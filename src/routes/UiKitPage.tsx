@@ -5,6 +5,8 @@ import { CityBanner } from "../ui-kit/CityBanner";
 import { Notice } from "../ui-kit/Notice";
 import { CityMap } from "../ui-kit/CityMap";
 import { buildings } from "../economy/district";
+import { Resource } from "../economy/inventory";
+import { newNetwork } from "../economy/logistics";
 import {
   Activity,
   ChartCandlestick,
@@ -502,7 +504,35 @@ export default function UiKitPage() {
           <div class="relative mx-auto max-w-[820px] h-[470px] overflow-hidden">
             <CityMap
               seed={117}
-              roads={[278, 279]}
+              roads={[276, 277, 278, 279]}
+              offset={0}
+              progress={0.45}
+              network={{
+                ...newNetwork(),
+                sites: [{ i: 302, firm: "riverside", kind: "clinic" }],
+                lines: [{ from: 274, to: 302, good: Resource.Food }],
+                shops: { 251: { shift: "vacant", until: 0, input: {}, output: 0, batches: 0 } },
+                trips: [
+                  {
+                    path: [274, 275, 276, 277, 278, 302],
+                    kind: "contract",
+                    start: 12,
+                    due: 13,
+                    units: 4,
+                    good: Resource.Food,
+                    destination: 302,
+                  },
+                  {
+                    path: [300, 276, 275],
+                    kind: "commute",
+                    start: 12,
+                    due: 13,
+                    units: 1,
+                    good: null,
+                    destination: 275,
+                  },
+                ],
+              }}
               blueprint={new Map([[298, "mill"]])}
               borough="riverside"
               cycle={12}
@@ -518,7 +548,7 @@ export default function UiKitPage() {
               selected={274}
               onSelect={() => {}}
               paused={false}
-              preview="farm"
+              preview={null}
               status={() => "running"}
             />
           </div>
@@ -536,7 +566,7 @@ export default function UiKitPage() {
           <NeighborhoodGallery />
         </Panel>
         <Panel title="Illustrated scenes" bodyClass="grid gap-3">
-          <For each={["market", "school", "office", "diner"] as const}>
+          <For each={["market", "school", "office", "diner", "hall"] as const}>
             {(scene) => (
               <CityBanner scene={scene} eyebrow="Capital City" title={scene} description="Watch the city grow." />
             )}

@@ -1,14 +1,16 @@
-import { adjoining, side } from "../economy/terrain";
+import { adjoining, side, type Terrain } from "../economy/terrain";
 import { positions } from "./mapCamera";
-import { For, Show, createMemo } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
+import type { DistrictSnapshot } from "../economy/district";
+import { mapJourney } from "./mapJourney";
 
 const colors = ["#fad54f", "#ee6f46", "#7bb9c2", "#fff4d0", "#a576b4", "#9bae54"];
 
-function Pedestrian(props: { index: number }) {
+function Pedestrian(props: { index: number; strolling: boolean }) {
   const tone = ["#91503e", "#f4b574", "#c57a53", "#f5c99b"][props.index % 4];
   return (
     <g
-      class="pedestrian"
+      classList={{ pedestrian: props.strolling }}
       style={{ "animation-delay": `-${props.index * 3.1}s`, "animation-duration": `${9 + (props.index % 5)}s` }}
     >
       <ellipse cx="1" rx="4" ry="1.7" fill="#15253d" opacity=".45" />
@@ -23,33 +25,153 @@ function Pedestrian(props: { index: number }) {
   );
 }
 
-function Car(props: { index: number; truck: boolean }) {
-  const color = colors[props.index % colors.length];
+function DeliveryTruck(props: { away: boolean }) {
   return (
     <g>
-      <path d="M-17 2L-5-4 23 10 11 16Z" fill="#162233" opacity=".45" />
-      <path d="M-17 0v-8l10-6 24 12v8L7 12Z" fill={color} />
-      <path d="M-17 0v-8L7 4v8Z" fill="#472e34" opacity=".38" />
-      <path d="M-17-8l10-6 24 12L7 4" fill="white" opacity=".32" />
+      <ellipse cx="2" cy="3" rx="20" ry="7" fill="#162233" opacity=".34" />
+      <path d="M-21-3V-11L-8-18 20-4V5L8 11Z" fill="#fff0bd" />
+      <path d="M-21-3V-11L8 3V11Z" fill="#97573e" />
+      <path d="M-21-3L8 11 20 5" stroke="#243449" stroke-width="3" fill="none" />
       <Show
-        when={props.truck}
+        when={props.away}
         fallback={
-          <g>
-            <path d="M-11-8l6-6 14 7-4 7" fill="#293d4d" />
-            <path d="M-8-12l5-4 10 5-5 4" fill={color} />
-            <path d="M2-12l6 5-5 4-2-5Z" fill="#4a747e" />
-          </g>
+          <>
+            <path d="M1-7V-11L11-16 20-5 8 1Z" fill="#174058" stroke="#ffba52" stroke-width="1.8" />
+            <path d="M9 8L26 27 46 16 16 4Z" fill="#ffe997" opacity="var(--lamps,0)" fill-opacity=".38" />
+            <path d="M9 7l10-5" stroke="#fffad7" stroke-width="3" stroke-dasharray="3 5" />
+            <path d="M-21-4V-20L-9-26 12-16V1L0 6Z" fill="currentColor" />
+            <path d="M-21-20L-9-26 12-16 0-10Z" fill="#fff" opacity=".5" />
+            <path d="M0-10L12-16V1L0 6Z" fill="#1e222b" opacity=".35" />
+            <path d="M-17-12L-4-6" stroke="#fff4d0" stroke-width="3" />
+          </>
         }
       >
-        <path d="M-26-4V-21L-15-27 4-17V-1L-7 5Z" fill="#fff2c2" />
-        <path d="M-26-4V-21L-7-11V5Z" fill="#c66942" />
-        <path d="M-7 5V-11L4-17V-1Z" fill="#824a3e" />
-        <path d="M4-7L11-4 14-1 7 3 2 0Z" fill="#314752" />
+        <path d="M-21-11L-14-21-3-15-9-6Z" fill="#263e4d" stroke="#ffba52" stroke-width="1.8" />
+        <path d="M-11 0V-16L1-22 20-12V5L8 11Z" fill="currentColor" />
+        <path d="M-11-16L1-22 20-12 8-6Z" fill="#fff" opacity=".5" />
+        <path d="M8 11V-6L20-12V5Z" fill="#263340" opacity=".4" />
+        <path d="M-8-8L5-2" stroke="#fff4d0" stroke-width="3" />
+        <path d="M10 7L19 2" stroke="#f05538" stroke-width="3" stroke-dasharray="3 4" />
       </Show>
-      <path d="M9 8l7-4M-16-2l3 2" stroke="#ffef9f" stroke-width="3" stroke-dasharray="3 3" />
-      <circle cx="-11" cy="3" r="3" fill="#203849" />
-      <circle cx="3" cy="10" r="3" fill="#203849" />
-      <path class="headlights" d="M9 8L26 27 46 16 16 4Z" fill="#ffe997" />
+      <circle cx="-14" cy="1" r="3.5" fill="#18354b" />
+      <circle cx="2" cy="9" r="3.5" fill="#18354b" />
+    </g>
+  );
+}
+
+function RiverLaunch() {
+  return (
+    <g>
+      <path d="M-17-5L-33-13M-11 2L-29-7" stroke="#bcebdd" stroke-width="2.5" />
+      <path d="M-17-8L10 6 22 5 18 11 9 12-15 0Z" fill="#15384b" />
+      <path d="M-17-8L-7-13 18 0 22 5 10 6Z" fill="#ffd37e" />
+      <path d="M-11-8V-14L2-7V-1Z" fill="#ffefb5" />
+      <path d="M-11-14L-5-17 8-10 2-7Z" fill="#e75838" />
+      <path d="M2-7L8-10V-4L2-1Z" fill="#337285" />
+    </g>
+  );
+}
+
+type Trip = DistrictSnapshot["network"]["trips"][number];
+const cargoPaint = {
+  Food: "#db883a",
+  Commodities: "#bb613a",
+  Medicine: "#32b897",
+  Tools: "#458bbc",
+  Engines: "#e44e3a",
+};
+const linePaint = { commute: "#b7ffea", return: "#b7ffea", freight: "#ffcf64", contract: "#a9eeff" };
+
+// The clock owns movement. A pause, speed change or restored save never leaves
+// a truck on its own independent animation timeline.
+export function TripTraffic(props: {
+  id: string;
+  trips: Trip[];
+  offset: number;
+  cycle: number;
+  progress: number;
+  inspect: number | null;
+  land: Terrain[];
+  roads: ReadonlySet<number>;
+  occupied: (i: number) => boolean;
+}) {
+  const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const [reduced, setReduced] = createSignal(preference.matches);
+  const update = () => setReduced(preference.matches);
+  preference.addEventListener("change", update);
+  onCleanup(() => preference.removeEventListener("change", update));
+  const time = createMemo(() => props.cycle + (reduced() ? 0.5 : props.progress));
+  return (
+    <g pointer-events="none" aria-hidden="true">
+      <defs>
+        <g id={"van" + props.id}>
+          <DeliveryTruck away={false} />
+        </g>
+        <g id={"away" + props.id}>
+          <DeliveryTruck away={true} />
+        </g>
+        <g id={"worker" + props.id}>
+          <Pedestrian index={0} strolling={false} />
+        </g>
+        <g id={"home" + props.id}>
+          <Pedestrian index={2} strolling={false} />
+        </g>
+        <g id={"launch" + props.id}>
+          <RiverLaunch />
+        </g>
+      </defs>
+      <For each={props.trips}>
+        {(trip) => {
+          const path = trip.path.map((i) => i - props.offset);
+          const route = createMemo(() => mapJourney(path, props.roads, props.land, props.occupied));
+          const point = createMemo(() => route().at((time() - trip.start) / (trip.due - trip.start)));
+          const active = () => props.inspect !== null && path.includes(props.inspect);
+          const sprite = () =>
+            point().water
+              ? "launch"
+              : trip.good
+                ? point().away
+                  ? "away"
+                  : "van"
+                : trip.kind === "commute"
+                  ? "worker"
+                  : "home";
+          const scale = () => (point().water ? 1.12 : !trip.good ? 1.55 : point().street ? 1.04 : 0.84);
+          return (
+            <g class="map-trip" data-kind={trip.kind} data-from={path[0]} data-to={path.at(-1)}>
+              <Show when={active()}>
+                <path
+                  d={route().d}
+                  stroke="#122d42"
+                  stroke-width="9"
+                  opacity=".78"
+                  fill="none"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d={route().d}
+                  stroke={linePaint[trip.kind]}
+                  stroke-width="4"
+                  fill="none"
+                  stroke-linecap="round"
+                  stroke-dasharray="10 9"
+                />
+              </Show>
+              <g transform={`translate(${point().left} ${point().top})`}>
+                <Show when={active()}>
+                  <ellipse rx="23" ry="11" fill="#10233677" stroke={linePaint[trip.kind]} stroke-width="3" />
+                </Show>
+                <use
+                  href={"#" + sprite() + props.id}
+                  transform={`scale(${point().sign * scale() * (point().away && trip.good && !point().water ? -1 : 1)} ${scale()})`}
+                  color={trip.good ? cargoPaint[trip.good] : undefined}
+                />
+              </g>
+            </g>
+          );
+        }}
+      </For>
     </g>
   );
 }
@@ -85,7 +207,6 @@ function streets(roads: ReadonlySet<number>, connects: (i: number) => boolean) {
 
 export function StreetLife(props: {
   residents: number;
-  deliveries: number;
   glow: string;
   roads: ReadonlySet<number>;
   station: number;
@@ -134,11 +255,8 @@ export function StreetLife(props: {
                 <circle class="lamp-halo" cx="11" cy="-29" r="32" fill={props.glow} />
               </g>
               <Show when={count() > order()}>
-                <g class="traffic" style={{ "animation-delay": `-${order() * 1.7}s` }}>
-                  <Car index={i} truck={!!props.deliveries && order() % 3 === 0} />
-                </g>
                 <g transform="translate(-25 23)">
-                  <Pedestrian index={order()} />
+                  <Pedestrian index={order()} strolling={true} />
                 </g>
               </Show>
             </g>
@@ -150,7 +268,7 @@ export function StreetLife(props: {
           {(n) => (
             <Show when={count() > n}>
               <g transform={`translate(${-67 + 6 * n} ${7 - n * 4})`}>
-                <Pedestrian index={n} />
+                <Pedestrian index={n} strolling={true} />
               </g>
             </Show>
           )}

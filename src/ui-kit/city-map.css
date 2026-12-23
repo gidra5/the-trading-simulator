@@ -42,9 +42,6 @@
 .working .smoke {
   animation: smoke 2.5s ease-out infinite;
 }
-.city-map .traffic {
-  animation: traffic 3.8s ease-in-out alternate infinite;
-}
 .city-map .rail {
   animation: rail 26s ease-in-out -13s infinite;
 }
@@ -58,6 +55,9 @@
 .city-map .construction {
   animation: construct 0.32s ease-out;
 }
+.city-map.stopped {
+  --motion: paused;
+}
 .city-map.stopped :not(.construction) {
   animation-play-state: paused;
 }
@@ -70,14 +70,6 @@
 @keyframes construct {
   from {
     transform: translateY(-12px);
-  }
-}
-@keyframes traffic {
-  from {
-    transform: translate(-5px, 5px);
-  }
-  to {
-    transform: translate(95px, 55px);
   }
 }
 @keyframes rail {
@@ -192,13 +184,20 @@
   --glass: #ffebac;
   --lamps: 0.6;
 }
-.city-map .headlights,
 .city-map .lamp-halo {
   opacity: var(--lamps, 0);
   transition: opacity 1s;
 }
-.city-map .headlights {
-  fill-opacity: 0.38;
+/* Shared SVG symbols inherit the clock through their use element. */
+.working :is(.rotor, .blade, .gear, .smoke, .furnace),
+.fountain-jet {
+  animation-play-state: var(--motion, running);
+}
+@media (prefers-reduced-motion: reduce) {
+  .working :is(.rotor, .blade, .gear, .smoke, .furnace),
+  .fountain-jet {
+    animation: none;
+  }
 }
 .lot.preview-site .lot-outline {
   stroke: #edf4bf88;
@@ -214,6 +213,11 @@
   stroke-width: 6;
   stroke-dasharray: 10 5;
 }
+.lot.supply-partner .lot-outline {
+  stroke: #8cfff9;
+  stroke-width: 7;
+  fill: #4adfde33;
+}
 .lot.preview-site:is(:hover, :focus-visible) .lot-outline {
   stroke: #e6ffba;
   stroke-width: 6;
@@ -222,6 +226,13 @@
   stroke: #ffdf73;
   stroke-width: 7;
   fill: #fff39426;
+}
+/* On occupied lots, paint the highlight beneath the building. A diamond
+   drawn above it cuts across windows and the neighboring roofs. */
+.lot.structural .lot-outline {
+  stroke: transparent;
+  fill: transparent;
+  filter: none;
 }
 .city-view .map-readout {
   position: absolute;

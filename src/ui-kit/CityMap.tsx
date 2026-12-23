@@ -9,7 +9,7 @@ import { Button } from "./Button";
 import { Atmosphere, Forecast } from "./CityWeather";
 import { Landscape, Scenery, drawSurvey } from "./CityLandscape";
 import { createMapCamera, homeCell, positions } from "./mapCamera";
-import { StreetLife } from "./StreetLife";
+import { StreetLife, TripTraffic } from "./StreetLife";
 import { Workshop } from "./Workshop";
 import "./city-map.css";
 
@@ -36,6 +36,9 @@ type CityMapProps = {
   borough: Borough;
   seed: number;
   cycle: number;
+  progress: number;
+  network: DistrictSnapshot["network"];
+  offset: number;
   residents: number;
   plots: DistrictSnapshot["plots"];
   roads: readonly number[];
@@ -55,8 +58,11 @@ export function CityMap(props: CityMapProps) {
   const id = createUniqueId();
   let map!: SVGSVGElement;
   const camera = createMapCamera(() => map);
-  const land = createMemo(() => terrainFor(props.seed, props.borough));
-  const survey = createMemo(() => drawSurvey(land(), props.seed));
+  const seed = createMemo(() => props.seed);
+  const borough = createMemo(() => props.borough);
+  const selected = createMemo(() => props.selected);
+  const land = createMemo(() => terrainFor(seed(), borough()));
+  const survey = createMemo(() => drawSurvey(land(), seed()));
   const weather = createMemo(() => forecast(props.seed, props.cycle));
   // District ticks replace the containing snapshot, even when no sites changed.
   const plots = createMemo(() => props.plots, [] as DistrictSnapshot["plots"], {
@@ -72,7 +78,29 @@ export function CityMap(props: CityMapProps) {
   const [hovered, hover] = createSignal<number | null>(null);
   const [focused, focus] = createSignal<number | null>(null);
   const target = () => (camera.dragging() ? null : (hovered() ?? focused()));
-  const kind = (i: number) => plots()[i]?.kind ?? blueprint().get(i) ?? (roads().has(i) ? "road" : null);
+  const local = (i: number) => i >= props.offset && i < props.offset + positions.length;
+  const firms = createMemo(() => props.network.sites);
+  const sites = createMemo(
+    () =>
+      new Map(
+        firms()
+          .filter((s) => local(s.i))
+          .map((s) => [s.i - props.offset, s]),
+      ),
+  );
+  const tripList = createMemo(() => props.network.trips);
+  const trips = createMemo(() => tripList().filter((trip) => local(trip.path[0])));
+  const inspect = () => props.selected ?? target();
+  const kind = (i: number) =>
+    plots()[i]?.kind ?? sites().get(i)?.kind ?? blueprint().get(i) ?? (roads().has(i) ? "road" : null);
+  const connections = createMemo(() => {
+    const source = inspect();
+    if (source === null || props.preview) return [];
+    const key = source + props.offset;
+    return props.network.lines.flatMap(({ from, to }) =>
+      from === key ? [to - props.offset] : to === key ? [from - props.offset] : [],
+    );
+  });
   const linked = createMemo(() => {
     const active = props.preview ? target() : props.selected;
     if (active === null || plots()[active]?.paused) return [];
@@ -89,13 +117,28 @@ export function CityMap(props: CityMapProps) {
     return list[Math.floor(list.length / 2)]?.i;
   });
   createEffect(
-    on([() => props.borough, () => props.seed], () => {
+    on([borough, seed], () => {
       camera.reset();
       setCursor(homeCell);
       hover(null);
       focus(null);
     }),
   );
+  createEffect(
+    on(selected, (i) => {
+      if (i !== null && positions[i]) {
+        camera.reveal(i);
+        setCursor(i);
+      }
+    }),
+  );
+  function rim(i: number) {
+    if (selected() === i) return "#ffce51";
+    if (target() === i) return "#fffcd7";
+    if (connections().includes(i)) return "#64fff5";
+    if (linked().includes(i)) return "#83f9b4";
+    return null;
+  }
   function jumpTo(i: number) {
     camera.reveal(i);
     setCursor(i);
@@ -146,28 +189,54 @@ export function CityMap(props: CityMapProps) {
   });
   const zoom = () => camera.camera().zoom;
   const overviewPoints = createMemo(() =>
-    positions.filter(
-      ({ i }) =>
-        plots()[i] || blueprint().has(i) || roads().has(i) || land()[i] === "station" || land()[i] === "landmark",
-    ),
+    positions.filter(({ i }) => kind(i) || land()[i] === "station" || land()[i] === "landmark"),
   );
   // A reused symbol keeps even a mature industrial district inexpensive to pan.
   const buildings = createMemo(() => {
     const used = new Set<string>();
     for (const plot of plots()) if (plot) used.add(plot.kind + plot.level);
+    for (const site of sites().values()) used.add(site.kind + 1);
     for (const plan of blueprint().values()) if (plan !== "road") used.add(plan + 1);
     if (props.preview && props.preview !== "road") used.add(props.preview + 1);
     return [...used];
   });
   const status = (i: number) => (plots()[i]?.paused ? "paused" : props.status(i));
+  const shift = (i: number) => props.network.shops[i + props.offset]?.shift;
+  function marker(i: number) {
+    const mode = shift(i);
+    if (plots()[i]?.paused) return "paused";
+    if (mode === "home" || mode === "commute" || mode === "return") return "commuting";
+    if (mode === "vacant") return "vacant";
+    return status(i);
+  }
+  function description(i: number) {
+    const p = plots()[i];
+    const site = sites().get(i);
+    if (site) return t(`neighbor.${site.firm}.firm`);
+    if (!p) return t(`map.${land()[i]}`);
+    const labels = [t("city.level", { level: p.level })];
+    const mode = shift(i);
+    if (!p.paused && mode) labels.push(t(`industry.${mode}`));
+    const state = status(i);
+    if (
+      p.paused ||
+      (plans[p.kind].output && mode !== "vacant" && mode !== "home" && mode !== "commute" && mode !== "return")
+    )
+      labels.push(t(`city.${state}`));
+    return labels.join(" · ");
+  }
   const readout = createMemo(() => {
     const i = target();
     if (i === null) return "";
     const plot = plots()[i];
-    if (plot) {
-      const details = [name(plot.kind), t("city.level", { level: plot.level })];
-      if (plot.paused || plans[plot.kind].output) details.push(t(`city.${status(i)}`));
-      return details.join(" · ");
+    if (plot) return name(plot.kind) + " · " + description(i);
+    const site = sites().get(i);
+    if (site) return description(i) + " · " + name(site.kind);
+    const trip = trips().find((trip) => trip.path.includes(i + props.offset));
+    if (trip) {
+      const heading = t(`map.trip.${trip.kind}`);
+      const cargo = trip.good ? " · " + trip.units + " " + t(`resource.${trip.good}`) : "";
+      return heading + cargo + " → " + t("industry.lot", { number: trip.path.at(-1)! - props.offset + 1 });
     }
     const plan = blueprint().get(i);
     if (plan) return t("map.plan", { name: name(plan) });
@@ -215,6 +284,15 @@ export function CityMap(props: CityMapProps) {
               </For>
             )}
           </For>
+          <g id={id + "vacant"}>
+            <circle r="16" fill="#ffce73" stroke="#67472e" stroke-width="2.5" />
+            <circle cx="-4" cy="-5" r="4.3" fill="#333842" />
+            <path d="M-11 7Q-5-7 3 7ZM3-2h10M8-7V3" stroke="#333842" stroke-width="2.8" fill="#333842" />
+          </g>
+          <g id={id + "commuting"}>
+            <circle r="12" fill="#1b4858" stroke="#bcebdd" stroke-width="2.5" />
+            <path d="M0-7V0L5 3" stroke="#e9fff0" stroke-width="3" fill="none" stroke-linecap="round" />
+          </g>
           <g id={id + "paused"}>
             <circle r="14" fill="#273c4d" stroke="#fff1cd" stroke-width="2.5" />
             <path d="M-4-6V6M4-6V6" stroke="#fff1cd" stroke-width="4" />
@@ -244,7 +322,6 @@ export function CityMap(props: CityMapProps) {
           />
           <StreetLife
             residents={props.residents}
-            deliveries={props.deliveries}
             glow={`url(#light${id})`}
             roads={roads()}
             station={station()}
@@ -254,7 +331,7 @@ export function CityMap(props: CityMapProps) {
             {({ i, at }) => {
               const plot = createMemo(() => plots()[i]);
               const plan = () => blueprint().get(i);
-              const activity = createMemo(() => (plot() ? status(i) : "running"));
+              const activity = createMemo(() => (plot() ? marker(i) : "running"));
               const variant = () => (props.seed + i * 7919 + (i % side) * i) % 97;
               return (
                 <g transform={at}>
@@ -266,16 +343,41 @@ export function CityMap(props: CityMapProps) {
                         when={plan()}
                         keyed
                         fallback={
-                          <Show when={!roads().has(i)}>
-                            <Scenery
-                              id={id}
-                              terrain={land()[i]}
-                              variant={variant()}
-                              borough={props.borough}
-                              stage={props.stage}
-                              metro={props.publicWorks.metro > 0}
-                              hospital={props.publicWorks.hospital > 0}
-                            />
+                          <Show
+                            when={sites().get(i)}
+                            keyed
+                            fallback={
+                              <Show when={!roads().has(i)}>
+                                <Scenery
+                                  id={id}
+                                  terrain={land()[i]}
+                                  variant={variant()}
+                                  borough={props.borough}
+                                  stage={props.stage}
+                                  metro={props.publicWorks.metro > 0}
+                                  hospital={props.publicWorks.hospital > 0}
+                                />
+                              </Show>
+                            }
+                          >
+                            {(site) => (
+                              <g class="firm-site" data-owner={site.firm}>
+                                <path
+                                  d={diamond}
+                                  fill="#477a76"
+                                  stroke={rim(i) ?? "#b4edcf"}
+                                  stroke-width={rim(i) ? 9 : 4}
+                                />
+                                <path d="M-87 0L0-43.5 87 0 0 43.5Z" fill="#b9bb90" />
+                                <use href={"#" + id + site.kind + "1running"} />
+                                <g transform="translate(-57 15)">
+                                  <path d="M-5 0L0-3 5 0 0 3Z" fill="#1e3d3f" />
+                                  <path d="M0 0V-54" stroke="#264149" stroke-width="4" />
+                                  <path d="M0-53H31L25-43 31-33H0Z" fill="#046862" stroke="#b2f6d5" stroke-width="2" />
+                                  <path d="M7-38V-46L13-50 20-46V-38H7M12-38V-43H15V-38" fill="#faf2c1" />
+                                </g>
+                              </g>
+                            )}
                           </Show>
                         }
                       >
@@ -299,7 +401,7 @@ export function CityMap(props: CityMapProps) {
                   >
                     {(p) => (
                       <g class="construction">
-                        <path d={diamond} fill="#ded1af" stroke="#f4e3ba" stroke-width="2" />
+                        <path d={diamond} fill="#ded1af" stroke={rim(i) ?? "#f4e3ba"} stroke-width={rim(i) ? 9 : 2} />
                         <path
                           d="M-88 0L0-44 88 0 0 44Z"
                           fill={p.kind === "farm" || p.kind === "turbine" ? "#a4b96c" : "#c2ac82"}
@@ -331,13 +433,23 @@ export function CityMap(props: CityMapProps) {
               );
             }}
           </For>
+          <TripTraffic
+            id={id}
+            trips={trips()}
+            cycle={props.cycle}
+            progress={props.progress}
+            offset={props.offset}
+            inspect={inspect()}
+            land={land()}
+            roads={roads()}
+            occupied={(i) => !!plots()[i] || sites().has(i) || land()[i] === "station" || land()[i] === "landmark"}
+          />
         </g>
         <path class="light-wash" d="M-7500-5000H7500V5000H-7500Z" pointer-events="none" />
         <For each={camera.visible()}>
           {({ i, at }) => {
-            const plot = createMemo(() => plots()[i]);
             const terrain = () => land()[i];
-            const vacant = () => !plot() && !roads().has(i) && !blueprint().has(i);
+            const vacant = () => !kind(i);
             const label = () =>
               t("city.lot", {
                 number: i + 1,
@@ -362,14 +474,16 @@ export function CityMap(props: CityMapProps) {
                 class="lot"
                 role="button"
                 aria-label={label()}
-                aria-description={plot() ? t(`city.${status(i)}`) : t(`map.${terrain()}`)}
+                aria-description={description(i)}
                 aria-pressed={props.selected === i}
                 data-cell={i}
                 data-terrain={terrain()}
                 transform={at}
                 tabindex={hotkey() === i ? 0 : -1}
                 classList={{
+                  structural: !!plots()[i] || sites().has(i),
                   linked: linked().includes(i),
+                  "supply-partner": connections().includes(i),
                   "preview-site": !!props.preview && vacant() && props.isOpen(i),
                   fertile: resource() === terrain() && vacant(),
                 }}
@@ -426,7 +540,9 @@ export function CityMap(props: CityMapProps) {
                   cx={left}
                   cy={top}
                   r={roads().has(i) ? 39 : 58}
-                  fill={plots()[i] ? "#f05425" : blueprint().has(i) ? "#abeaff" : "#244655"}
+                  fill={
+                    sites().has(i) ? "#02ffda" : plots()[i] ? "#f05425" : blueprint().has(i) ? "#abeaff" : "#244655"
+                  }
                 />
               )}
             </For>

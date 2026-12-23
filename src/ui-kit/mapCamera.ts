@@ -18,7 +18,7 @@ export function createMapCamera(surface: () => SVGSVGElement) {
   const [aspect, setAspect] = createSignal(1.62);
   const [camera, setCamera] = createSignal(home);
   const [dragging, setDragging] = createSignal(false);
-  const widthAtHome = () => Math.max(1680, 940 * aspect());
+  const widthAtHome = () => Math.max(1120, 940 * aspect());
   const minZoom = () => widthAtHome() / Math.max(5000, 2620 * aspect());
   const width = () => widthAtHome() / camera().zoom;
   const height = () => width() / aspect();
