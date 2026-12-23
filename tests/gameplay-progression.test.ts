@@ -61,6 +61,7 @@ const createTestProgression = (completedNodes: ProgressionNode[] = []) => {
   };
   const progression = {
     graph: progressionGraph,
+    price: (node) => progressionGraph[node].prices,
     frontier: () => [],
     metrics,
     scheduler: {

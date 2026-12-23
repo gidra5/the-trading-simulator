@@ -201,7 +201,7 @@ test("ten paper shifts fund a first investment and a saved crew returns alongsid
     expect(actor.inventory.resources().Money).toBe(0);
     next(12);
     district.bank.back("riverside", 0.5);
-    for (let i = 0; i < 10; i++) work.shift("papers");
+    for (let i = 0; i < 22; i++) work.shift("papers");
     actor.progression.advanceFrontier(Management);
     district.register("Tin Roof");
     district.crew.assign("dispatcher");

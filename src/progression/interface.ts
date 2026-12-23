@@ -1,5 +1,6 @@
 import { batch, createEffect, createMemo, createSignal } from "solid-js";
 import {
+  careerPaths,
   ProgressionMetric,
   ProgressionNode,
   type ProgressionGraph,
@@ -116,6 +117,14 @@ export const createProgression = (graph: ProgressionGraph, inventory: InventoryS
   const compareWithFrontier = (node: ProgressionFrontierNode): number => compareNodeWithFrontier(node, frontier());
   const isComplete = (node: ProgressionFrontierNode) => compareWithFrontier(node) < 0;
 
+  const specialties = careerPaths.filter((node) => node !== ProgressionNode.Handwork);
+  const fees = [5, 12, 30, 65, 125, 240, 480];
+  const price = (node: ProgressionNode) => {
+    if (!specialties.some((key) => key === node) || isComplete(node)) return graph[node].prices;
+    const earned = specialties.filter(isComplete).length;
+    return { ...graph[node].prices, [Resource.Money]: fees[earned] };
+  };
+
   const getStatus = (node: ProgressionFrontierNode): ProgressionNodeStatus => {
     const comparison = compareWithFrontier(node);
 
@@ -141,7 +150,7 @@ export const createProgression = (graph: ProgressionGraph, inventory: InventoryS
     nextFrontier.push(...accessibleNodes);
 
     batch(() => {
-      const prices = graph[node].prices;
+      const prices = price(node);
       for (const resource of resourceValues) inventory.removeResource(resource, prices[resource] ?? 0);
 
       setFrontier(nextFrontier);
@@ -158,9 +167,8 @@ export const createProgression = (graph: ProgressionGraph, inventory: InventoryS
     const areMilestonesReached = metricValues.every((metric) =>
       isMilestoneReached(metric, graphNode.milestones[metric] ?? 0),
     );
-    const arePricesAffordable = resourceValues.every((resource) =>
-      isAffordable(resource, graphNode.prices[resource] ?? 0),
-    );
+    const prices = price(node);
+    const arePricesAffordable = resourceValues.every((resource) => isAffordable(resource, prices[resource] ?? 0));
 
     return areMilestonesReached && arePricesAffordable;
   };
@@ -220,6 +228,7 @@ export const createProgression = (graph: ProgressionGraph, inventory: InventoryS
     snapshot,
 
     tierList,
+    price,
     advanceFrontier,
     getStatus,
     isComplete,

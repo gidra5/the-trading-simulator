@@ -109,7 +109,7 @@ test.each(careerPaths)("ten shifts let a new worker choose %s first and keep all
   progression.advanceFrontier(choice);
   expect(inventory.resources().Money).toBe(5 - price);
   expect(careerPaths.filter(progression.isComplete)).toEqual([choice]);
-  inventory.addResource(Resource.Money, 32);
+  inventory.addResource(Resource.Money, 954);
   for (const next of careerPaths) {
     if (next === choice) continue;
     expect(progression.getStatus(next)).toBe("available");
@@ -129,4 +129,20 @@ test("an unaffordable career can wait in the queue while a worker earns its pric
   expect(progression.isComplete(ProgressionNode.Engineering)).toBe(true);
   expect(progression.scheduler.nodes()).toHaveLength(0);
   expect(inventory.resources().Money).toBe(0);
+});
+
+test("queued licenses use the new rate after each purchase while Handwork stays accessible", () => {
+  const { inventory, progression } = createTestProgression();
+  progression.addMetric(ProgressionMetric.Handwork, 10);
+  progression.scheduler.toggle(ProgressionNode.Science);
+  progression.scheduler.toggle(ProgressionNode.Trading);
+  inventory.addResource(Resource.Money, 10);
+  expect(progression.isComplete(ProgressionNode.Science)).toBe(true);
+  expect(progression.price(ProgressionNode.Trading).Money).toBe(12);
+  expect(progression.price(ProgressionNode.Handwork).Money).toBe(2);
+  expect(progression.scheduler.nodes()).toEqual([ProgressionNode.Trading]);
+  inventory.addResource(Resource.Money, 7);
+  expect(progression.isComplete(ProgressionNode.Trading)).toBe(true);
+  expect(inventory.resources().Money).toBe(0);
+  expect(progression.price(ProgressionNode.Management).Money).toBe(30);
 });

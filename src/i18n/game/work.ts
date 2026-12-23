@@ -41,7 +41,7 @@ export const work = {
   "work.gain": "+{{ amount }}",
   "work.returns": "Current job",
 
-  "work.short": "Earn another {{ amount }} to cover a $5 license.",
+  "work.short": "Earn another {{ amount }} for the next license.",
 
   "work.welcome": "The career office is open. Choose your first skill.",
 };

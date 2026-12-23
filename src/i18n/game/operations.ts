@@ -40,7 +40,7 @@ export const operations = {
   "ops.leveraged": "Borrowed capital · {{ value }} / {{ total }}s",
   "ops.track.licenses": "Licenses",
   "ops.chooseLicense":
-    "Pick a trade to begin. You can learn every path, and queue your next license to buy it as soon as you earn enough.",
+    "Each new specialty costs more. Handwork stays at $2. Queue a license to buy it automatically at the going rate.",
   "ops.licenseCount": "{{ n }} of {{ total }} licensed",
   "ops.licensed": "Licensed",
   "ops.visit": "Open {{ place }}",

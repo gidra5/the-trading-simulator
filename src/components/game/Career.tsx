@@ -235,10 +235,10 @@ function Licenses(props: { learn: Learn; visit: Learn }) {
       <For each={careerPaths}>
         {(node) => {
           const Icon = symbols[node];
-          const cost = graph[node].prices.Money!;
+          const cost = () => progression.price(node).Money!;
           const status = createMemo(() => progression.getStatus(node));
           const queued = () => scheduler.getNodeOrder(node);
-          const shortfall = () => cost - inventory.resources().Money;
+          const shortfall = () => cost() - inventory.resources().Money;
           return (
             <article
               class="career-license"
@@ -272,10 +272,10 @@ function Licenses(props: { learn: Learn; visit: Learn }) {
                     <Button
                       size="sm"
                       disabled={status() !== "available"}
-                      aria-label={t("ops.enroll", { title: title(node), price: formatMoney(cost) })}
+                      aria-label={t("ops.enroll", { title: title(node), price: formatMoney(cost()) })}
                       onClick={() => props.learn(node)}
                     >
-                      {t("city.learn")} {formatMoney(cost)}
+                      {t("city.learn")} {formatMoney(cost())}
                     </Button>
                     <Show when={shortfall() > 0 || queued()}>
                       <Button

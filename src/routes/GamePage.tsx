@@ -261,7 +261,7 @@ export default function GamePage() {
       district.found(mode, name);
       if (mode === "builder") {
         actor.progression.addMetric(ProgressionMetric.Handwork, 10);
-        actor.inventory.addResource(Resource.Money, actor.progression.graph.Entrepreneur.prices.Money!);
+        actor.inventory.addResource(Resource.Money, actor.progression.price(ProgressionNode.Entrepreneur).Money!);
         actor.progression.advanceFrontier(ProgressionNode.Entrepreneur);
       }
     };

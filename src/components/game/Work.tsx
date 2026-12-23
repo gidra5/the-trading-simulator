@@ -108,6 +108,10 @@ export function TimeCard(props: WorkProps) {
   const shifts = props.office.progress;
   const pay = () => formatMoney(state().work.income);
   const completed = createMemo(earned);
+  const shortfall = () =>
+    Math.min(
+      ...careerPaths.filter((key) => !completed().includes(key)).map((key) => actor.progression.price(key).Money!),
+    ) - actor.inventory.resources().Money;
   const duty = () => state().work.duty;
   return (
     <div class="work-record">
@@ -157,8 +161,8 @@ export function TimeCard(props: WorkProps) {
           >
             <p>{t("work.ready")}</p>
           </Show>
-          <Show when={actor.inventory.resources().Money < 5 && completed().length < careerPaths.length}>
-            <small>{t("work.short", { amount: formatMoney(5 - actor.inventory.resources().Money) })}</small>
+          <Show when={completed().length < careerPaths.length && shortfall() > 0}>
+            <small>{t("work.short", { amount: formatMoney(shortfall()) })}</small>
           </Show>
           <Button variant={completed().length ? "secondary" : "primary"} onClick={props.career}>
             {t(completed().length ? "work.more" : "work.choose")}
