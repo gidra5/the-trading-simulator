@@ -2,7 +2,7 @@ import { createRoot } from "solid-js";
 import { expect, test } from "vitest";
 import { adjoining, terrainFor, side } from "../src/economy/terrain";
 import { createDistrict } from "../src/economy/district";
-import { createInventory } from "../src/economy/inventory";
+import { createInventory, Resource } from "../src/economy/inventory";
 
 test("survey preserves river access, reproducible resources and buildable starter land", () => {
   const land = terrainFor(390, "riverside");
@@ -44,5 +44,37 @@ test("roads connect plants to stations and depots, removing a link loses the out
     const ore = terrainFor(390, "riverside").indexOf("ore");
     d.build(ore, "forge");
     expect(d.production(ore)?.natural).toBe(true);
+    dispose();
+  }));
+
+test("a blueprint survives saving, quotes one free starter and only spends when the whole development fits", () =>
+  createRoot((dispose) => {
+    const inventory = createInventory();
+    const d = createDistrict(
+      inventory,
+      () => 17,
+      () => 1,
+      () => false,
+    );
+    d.sketch(274, "farm");
+    d.sketch(275, "mill");
+    d.sketch(276, "road");
+    d.sketch(277, "works");
+    expect(d.draft()).toHaveLength(3);
+    expect(d.pricePlan()).toBe(39);
+    const draft = structuredClone(d.state());
+    d.discard();
+    expect(d.draft()).toHaveLength(0);
+    d.restore(draft);
+    d.construct();
+    expect(d.state().plots[274]).toBeNull();
+    inventory.addResource(Resource.Money, 39);
+    d.construct();
+    expect(d.draft()).toHaveLength(0);
+    expect(d.state().plots[274]?.kind).toBe("farm");
+    expect(d.state().plots[275]?.paid).toBe(36);
+    expect(d.state().roads).toEqual([276]);
+    expect(inventory.resources().Money).toBe(0);
+    expect(d.state().contracts[0].cargo).toEqual({ Food: 6 });
     dispose();
   }));

@@ -1,4 +1,29 @@
 export const city = {
+  "plan.title": "Site plan",
+  "plan.draw": "Plan layout",
+  "plan.lift": "Remove road",
+  "plan.undo": "Undo last site",
+  "plan.commit": "Build {{ count }} · {{ price }}",
+  "plan.discard": "Clear plan",
+  "plan.landBonus": "Terrain",
+  "plan.road":
+    "Run a continuous road to a freight station or working depot. Workshops and farms beside it make one extra unit.",
+  "plan.connected": "Connected to freight. Businesses beside this street produce one extra unit.",
+  "plan.tap": "Tap to sketch. Tap the same plan again to erase.",
+  "plan.pick": "Pick any open site.",
+  "plan.edit":
+    "Choose a building or road, then mark sites. The plan stays with this district until you build or clear it.",
+  "plan.local":
+    "Build beside a supplier for +1 output. Fertile land, woodland and iron give a bonus to matching businesses.",
+  "plan.first": "Gardens thrive on fertile land. Sawmills cut more in woodland. Drag to pan and scroll to zoom.",
+  "plan.land.grass": "Open meadow. Any business can go here.",
+  "plan.land.loam": "Fertile land. A market garden here grows one extra food each cycle.",
+  "plan.land.grove": "Woodland. A sawmill here produces one extra timber each cycle.",
+  "plan.land.ore": "Iron deposit. A tool shop here makes an extra tool each cycle.",
+  "plan.land.ridge": "Steep ground. Choose a site below the ridge.",
+  "plan.land.water": "River channel. Choose a site along the bank.",
+  "plan.land.station": "Freight station. Build roads beside it to supply your businesses.",
+  "plan.land.landmark": "The city has reserved this square for the district landmark.",
   "fair.title": "World’s Fair · {{ round }}",
   "fair.rules":
     "Meet all three targets in 24 production cycles. Each win adds $50 to your next founding grant. Retry for free.",
@@ -99,7 +124,8 @@ export const city = {
   "city.rate": "Next cycle in {{ seconds }}s",
   "city.next": "Next • {{ name }} at delivery {{ count }}",
   "city.intro": "Your first block",
-  "city.welcome": "Your first business is free. Pick a garden or sawmill, then choose any open land. Drag the map to explore.",
+  "city.welcome":
+    "Your first business is free. Pick a garden or sawmill, then choose any open land. Drag the map to explore.",
   "city.wait": "Your crew works every six seconds. Stock up for your first delivery or take a shift for cash.",
   "city.returning": "Back in {{ seconds }}s",
   "city.ship": "Deliver",

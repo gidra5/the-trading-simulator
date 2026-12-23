@@ -2,8 +2,23 @@ import { Directory } from "./Directory";
 import { levelOf, offsetOf, plotsPerBorough } from "../../economy/metropolis";
 import { residents } from "../../economy/neighbors";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { Hammer, X, Clock3, Move, ArrowUp, TreePine, Wheat, Pill, Wrench, Cog, Wallet } from "lucide-solid";
-import { buildings, plans, goods, cycleMs, type Building, type Cargo } from "../../economy/district";
+import {
+  Route,
+  Undo2,
+  PencilRuler,
+  Hammer,
+  X,
+  Clock3,
+  Move,
+  ArrowUp,
+  TreePine,
+  Wheat,
+  Pill,
+  Wrench,
+  Cog,
+  Wallet,
+} from "lucide-solid";
+import { buildings, plans, goods, cycleMs, type Plan, type Cargo } from "../../economy/district";
 import { t } from "../../i18n/game";
 import { actor, district, settings, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
@@ -72,7 +87,12 @@ export function EconomyBody() {
   const offset = () => offsetOf(area());
 
   const [selected, select] = createSignal<number | null>(null);
-  const [preview, setPreview] = createSignal<Building | null>(null);
+  const [preview, setPreview] = createSignal<Plan | null>(null);
+  const [planning, setPlanning] = createSignal(false);
+  const draft = district.draft;
+  const editing = () => planning() || draft().length > 0;
+  const blueprint = createMemo(() => new Map(draft().map(({ i, kind }) => [i - offset(), kind] as const)));
+  const road = () => selected() !== null && state().roads.includes(selected()!);
   const [moving, move] = createSignal(false);
   const [confirm, setConfirm] = createSignal(false);
   const plot = () => state().plots[selected()!];
@@ -83,35 +103,68 @@ export function EconomyBody() {
     move(false);
     setConfirm(false);
   };
-  const place = (i: number) => {
-    if (!district.isOpen(i)) {
-      clear();
-      select(i);
+  const finish = (build: boolean) => {
+    if (build) district.construct();
+    else district.discard();
+    setPlanning(false);
+    clear();
+  };
+  const apply = (i: number, kind: Plan) => {
+    if (editing()) {
+      district.sketch(i, kind);
+      setPlanning(true);
+      select(null);
       return;
     }
+    if (kind === "road") district.pave(i);
+    else district.build(i, kind);
+    clear();
+  };
+  const place = (i: number) => {
     if (moving()) {
+      if (!district.isOpen(i) || blueprint().has(i - offset())) return;
       district.move(selected()!, i);
       clear();
       select(i);
       return;
     }
-    if (preview() && !state().plots[i] && district.cost(preview()!) <= resources().Money) {
-      district.build(i, preview()!);
-      clear();
+    if (preview() && district.isOpen(i) && !state().plots[i]) {
+      apply(i, preview()!);
+      return;
+    }
+    if (blueprint().has(i - offset())) {
+      district.unplan(i);
+      setPlanning(true);
       return;
     }
     clear();
     select(i);
   };
-  const choose = (kind: Building) => {
+  const choose = (kind: Plan) => {
     if (selected() !== null && district.isOpen(selected()!) && !plot()) {
-      district.build(selected()!, kind);
-      clear();
+      apply(selected()!, kind);
       return;
     }
     const previous = preview();
     clear();
     setPreview(previous === kind ? null : kind);
+  };
+  const hint = () => {
+    const kind = preview();
+    const i = selected();
+    if (kind === "road") return t("plan.road");
+    if (kind) return t(`plan.${kind}`) + " " + t(editing() ? "plan.tap" : "plan.pick");
+    if (i !== null) {
+      if (road()) return t(district.links().has(i) ? "plan.connected" : "plan.road");
+      return t(`plan.land.${district.land(i)}`);
+    }
+    if (editing()) return t("plan.edit");
+    return t(district.permits() ? "plan.local" : "plan.first");
+  };
+  const planPrice = (kind: Plan) => {
+    if (kind === "road") return district.roadCost();
+    if (district.builder()) return 0;
+    return draft().some((x) => x.kind !== "road") ? plans[kind].cost : district.cost(kind);
   };
   const next = createMemo(
     () =>
@@ -129,7 +182,7 @@ export function EconomyBody() {
           roads={state()
             .roads.filter((i) => i >= offset() && i < offset() + plotsPerBorough)
             .map((i) => i - offset())}
-          blueprint={new Map()}
+          blueprint={blueprint()}
           borough={area()}
           cycle={state().cycle}
           residents={state().metro.population[area()] + residents(state().neighbors, area())}
@@ -143,7 +196,12 @@ export function EconomyBody() {
           onSelect={(i) => place(i + offset())}
           selected={selected() === null ? null : selected()! - offset()}
         />
-        <Directory clear={clear} />
+        <Directory
+          clear={() => {
+            clear();
+            setPlanning(false);
+          }}
+        />
         <Show when={state().contracts.length}>
           <div class="map-clock">
             <Clock3 size={15} />
@@ -156,26 +214,82 @@ export function EconomyBody() {
           when={plot()}
           fallback={
             <>
-              <div class="line">
+              <div class="line layout-line">
                 <strong>
                   <Hammer size={17} />
-                  {selected() !== null && district.isOpen(selected()!)
-                    ? t("city.lot", { number: selected()! - offset() + 1, name: t("city.free") })
-                    : t("city.build")}
+                  {selected() !== null
+                    ? t("city.lot", {
+                        number: selected()! - offset() + 1,
+                        name: road() ? t("map.road") : t(`map.${district.land(selected()!)}`),
+                      })
+                    : t(editing() ? "plan.title" : "city.build")}
                 </strong>
-                <Show
-                  when={selected() !== null || preview()}
-                  fallback={
-                    <Show when={next()}>
-                      {(k) => <small>{t("city.next", { name: t(`building.${k()}`), count: plans[k()].unlock })}</small>}
+                <div class="layout-options">
+                  <Show when={road()}>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        district.pave(selected()!);
+                        clear();
+                      }}
+                    >
+                      {t("plan.lift")}
+                    </Button>
+                  </Show>
+                  <Show
+                    when={editing()}
+                    fallback={
+                      <>
+                        <Show when={!preview() && selected() === null && next()}>
+                          {(k) => (
+                            <small>{t("city.next", { name: t(`building.${k()}`), count: plans[k()].unlock })}</small>
+                          )}
+                        </Show>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            clear();
+                            setPlanning(true);
+                          }}
+                        >
+                          <PencilRuler size={15} />
+                          {t("plan.draw")}
+                        </Button>
+                      </>
+                    }
+                  >
+                    <Show when={draft().length}>
+                      <Button
+                        size="sm"
+                        title={t("plan.undo")}
+                        aria-label={t("plan.undo")}
+                        onClick={() => {
+                          district.unplan(draft().at(-1)!.i);
+                          setPlanning(true);
+                        }}
+                      >
+                        <Undo2 size={16} />
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={resources().Money < district.pricePlan()}
+                        onClick={() => finish(true)}
+                      >
+                        {t("plan.commit", { count: draft().length, price: formatMoney(district.pricePlan()) })}
+                      </Button>
                     </Show>
-                  }
-                >
-                  <Button size="sm" variant="ghost" onClick={clear}>
-                    <X size={15} />
-                    {t("city.cancel")}
-                  </Button>
-                </Show>
+                    <Button size="sm" variant="ghost" onClick={() => finish(false)}>
+                      {t("plan.discard")}
+                    </Button>
+                  </Show>
+                  <Show when={!editing() && (selected() !== null || preview())}>
+                    <Button size="sm" variant="ghost" onClick={clear}>
+                      <X size={15} />
+                      {t("city.cancel")}
+                    </Button>
+                  </Show>
+                </div>
               </div>
               <div class="blueprints">
                 <For each={buildings}>
@@ -184,7 +298,7 @@ export function EconomyBody() {
                       <Button
                         class="plan"
                         title={t(`plan.${kind}`)}
-                        disabled={resources().Money < district.cost(kind)}
+                        disabled={!editing() && resources().Money < planPrice(kind)}
                         active={preview() === kind}
                         onClick={() => choose(kind)}
                       >
@@ -193,22 +307,27 @@ export function EconomyBody() {
                         </svg>
                         <span>
                           {t(`building.${kind}`)}
-                          <b>{district.cost(kind) ? formatMoney(district.cost(kind)) : t("city.freeCost")}</b>
+                          <b>{planPrice(kind) ? formatMoney(planPrice(kind)) : t("city.freeCost")}</b>
                         </span>
                       </Button>
                     </Show>
                   )}
                 </For>
+                <Button
+                  class="plan plan-road"
+                  title={t("plan.road")}
+                  active={preview() === "road"}
+                  disabled={!editing() && resources().Money < district.roadCost()}
+                  onClick={() => choose("road")}
+                >
+                  <Route size={26} />
+                  <span>
+                    {t("map.road")}
+                    <b>{district.roadCost() ? formatMoney(district.roadCost()) : t("city.freeCost")}</b>
+                  </span>
+                </Button>
               </div>
-              <small aria-live="polite">
-                {preview()
-                  ? t("city.place", { name: t(`building.${preview()!}`) }) + " " + t(`plan.${preview()!}`)
-                  : selected() !== null && !district.isOpen(selected()!)
-                    ? t("city.locked")
-                    : district.permits()
-                      ? t("city.adjacency")
-                      : t("city.select")}
-              </small>
+              <small aria-live="polite">{hint()}</small>
             </>
           }
         >
@@ -234,6 +353,15 @@ export function EconomyBody() {
                       </Show>
                       <Show when={r().regional}>
                         <b class="met">+1 {t("borough.local")}</b>
+                      </Show>
+                      <Show when={r().natural}>
+                        <b class="met">+1 {t("plan.landBonus")}</b>
+                      </Show>
+                      <Show when={r().freight}>
+                        <b class="met">+1 {t("map.road")}</b>
+                      </Show>
+                      <Show when={r().weather}>
+                        <b class="met">+1 {t("weather.forecast")}</b>
                       </Show>
                       <Show when={r().power}>
                         <b class="met">+1 {t("building.turbine")}</b>

@@ -27,9 +27,15 @@ export function CityNews(props: { pay: number }) {
       { defer: true },
     ),
   );
-  createEffect(on(() => actor.progression.metrics().Handwork, (shifts,previous)=>{
-    if(shifts===10 && previous===9) announce(t("work.welcome"));
-  },{defer:true}));
+  createEffect(
+    on(
+      () => actor.progression.metrics().Handwork,
+      (shifts, previous) => {
+        if (shifts === 10 && previous === 9) announce(t("work.welcome"));
+      },
+      { defer: true },
+    ),
+  );
   createEffect(
     on(district.state, (s, prev) => {
       if (!prev || gameSaves.busy() || prev.legacy !== s.legacy || prev.cycle > s.cycle) return announce("");

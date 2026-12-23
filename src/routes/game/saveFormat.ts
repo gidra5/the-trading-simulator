@@ -73,6 +73,11 @@ const validSites = (d: SaveFile["district"], seed: number) => {
   const usable = (i: number) => d.metro.open.includes(boroughOf(i)) && developable(land[i]);
   return (
     d.plots.every((p, i) => !p || usable(i)) &&
+    new Set(d.blueprint.map((x) => x.i)).size === d.blueprint.length &&
+    d.blueprint.every(
+      ({ i, kind }) =>
+        count(i) && usable(i) && !d.plots[i] && !d.roads.includes(i) && (kind === "road" || buildings.includes(kind)),
+    ) &&
     new Set(d.roads).size === d.roads.length &&
     d.roads.every((i) => count(i) && usable(i) && !d.plots[i])
   );

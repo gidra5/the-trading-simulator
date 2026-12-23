@@ -20,7 +20,7 @@ test("from empty pockets to a job and a license, without a property or an order"
   actor.progression.advanceFrontier(ProgressionNode.Trading);
   expect(actor.progression.isComplete(ProgressionNode.Entrepreneur)).toBe(false);
   expect(district.state().contracts).toEqual([]);
-  expect(actor.inventory.resources().Money).toBeCloseTo(0.5);
+  expect(actor.inventory.resources().Money).toBe(0.5);
   const saved = structuredClone(snapshot());
   resetProgress();
   restore(saved);

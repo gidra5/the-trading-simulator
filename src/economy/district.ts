@@ -43,6 +43,7 @@ export const buildings = [
   "office",
 ] as const;
 export type Building = (typeof buildings)[number];
+export type Plan = Building | "road";
 type Facility = { kind: Building; level: number; paused: boolean; paid: number };
 type Recipe = { unlock: number; cost: number; inputs: Cargo; output: Good | null; units: number };
 export const plans: Record<Building, Recipe> = {
@@ -114,6 +115,7 @@ const initial = () => ({
   legacy: 0,
   charter: null as Charter | null,
   roads: [] as number[],
+  blueprint: [] as { i: number; kind: Plan }[],
   plots: Array<Facility | null>(plotsPerBorough * boroughs.length).fill(null),
   contracts: [] as Contract[],
   routes: {} as Partial<Record<Good, Sale>>,
@@ -466,6 +468,45 @@ export const createDistrict = (
         }));
       }
     });
+  const draft = createMemo(() => state().blueprint.filter((x) => boroughOf(x.i) === metro().current));
+  const pricePlan = createMemo(() => {
+    let waived = first();
+    let cash = 0;
+    for (const { kind } of draft()) {
+      if (kind === "road") cash += roadCost();
+      else if (waived) waived = false;
+      else if (!builder()) cash += plans[kind].cost;
+    }
+    return cash;
+  });
+  const unplan = (i: number) => set((s) => ({ ...s, blueprint: s.blueprint.filter((x) => x.i !== i) }));
+  const sketch = (i: number, kind: Plan) => {
+    if (!isOpen(i) || state().plots[i] || (kind !== "road" && permits() < plans[kind].unlock)) return;
+    const existing = draft().find((x) => x.i === i);
+    if (existing?.kind === kind) return unplan(i);
+    set((s) => ({
+      ...s,
+      blueprint: existing ? s.blueprint.map((x) => (x.i === i ? { i, kind } : x)) : [...s.blueprint, { i, kind }],
+    }));
+  };
+  const discard = () =>
+    set((s) => ({ ...s, blueprint: s.blueprint.filter((x) => boroughOf(x.i) !== s.metro.current) }));
+  const construct = () =>
+    batch(() => {
+      const jobs = draft();
+      if (
+        resources().Money < pricePlan() ||
+        jobs.some(
+          ({ i, kind }) => !isOpen(i) || state().plots[i] || (kind !== "road" && permits() < plans[kind].unlock),
+        )
+      )
+        return;
+      discard();
+      for (const { i, kind } of jobs) {
+        if (kind === "road") pave(i);
+        else build(i, kind);
+      }
+    });
   const upgradeCost = (p: Facility) => (builder() ? 0 : plans[p.kind].cost * p.level * 2);
   const manage = (i: number, action: "pause" | "upgrade" | "remove") =>
     batch(() => {
@@ -484,7 +525,7 @@ export const createDistrict = (
     });
   const move = (from: number, to: number) =>
     batch(() => {
-      if (!isOpen(to) || !state().plots[from]) return;
+      if (!isOpen(to) || !state().plots[from] || draft().some((x) => x.i === to)) return;
       const a = state().plots[from];
       changePlot(from, state().plots[to]);
       changePlot(to, a);
@@ -804,6 +845,12 @@ export const createDistrict = (
     cost,
     isOpen,
     land,
+    draft,
+    pricePlan,
+    sketch,
+    unplan,
+    discard,
+    construct,
     pave,
     links,
     roadCost,

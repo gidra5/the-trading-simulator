@@ -29,11 +29,16 @@ export const createInventory = () => {
   const [resources, setResources] = createSignal<Inventory>(createEmptyInventory());
 
   const addResource = (resource: Resource, value: number, quality = 1) => {
-    setResources((current) => ({ ...current, [resource]: current[resource] + value * quality }));
+    setResources((current) => {
+      const next = current[resource] + value * quality;
+      // Preserve sub-cent trading proceeds while making exact cent amounts spendable.
+      const cents = Math.round(next * 100) / 100;
+      return { ...current, [resource]: resource === Resource.Money && Math.abs(next - cents) < 1e-10 ? cents : next };
+    });
   };
 
   const removeResource = (resource: Resource, value: number) => {
-    setResources((current) => ({ ...current, [resource]: current[resource] - value }));
+    addResource(resource, -value);
   };
 
   const snapshot = (): InventorySnapshot => ({
