@@ -68,6 +68,13 @@ try {
   await tab("City");
   await button("Lot 6 · Market garden").waitFor();
   await screenshot("district");
+  assert.equal(
+    await page
+      .locator(".lot .construction")
+      .first()
+      .evaluate((element) => getComputedStyle(element).opacity),
+    "1",
+  );
   // Exercise late-game views through the real import boundary without special runtime hooks.
   Object.assign(save.actor.inventory.resources, {
     Money: 8000,
@@ -115,6 +122,12 @@ try {
   await page.getByRole("dialog").getByText("Exchange Tower is open").waitFor();
   await screenshot("tower");
   await click("Keep playing");
+  await page.getByText("World’s Fair · 1", { exact: true }).waitFor();
+  await tab("Goods");
+  await button("Start exports").first().click();
+  await tab("City");
+  await click("Open the fair · 24 cycles");
+  await page.getByText("0 / 180", { exact: true }).waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await screenshot("phone");
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
