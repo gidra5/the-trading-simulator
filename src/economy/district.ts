@@ -417,6 +417,14 @@ export const createDistrict = (
   const freightRate = () => (perk("press") ? 1.25 : 1);
   const makeContract = (town: Town): Contract => {
     const { deliveries, cycle, relationships, expired } = state();
+    // Give founders a familiar order while they decide whether to staff
+    // a second shop. The other yard buys the complementary raw material.
+    if (deliveries === 1 && !builder() && !rush()) {
+      const owner = Object.entries(state().network.shops).find(([, shop]) => shop.shift === "owner");
+      const timber = owner ? state().plots[+owner[0]].kind === "mill" : false;
+      const food = town === "orchard" ? !timber : timber;
+      return { town, cargo: food ? { Food: 12 } : { Commodities: 8 }, reward: food ? 60 : 66, due: 0 };
+    }
     const rng = createRng(seed() + cycle + deliveries * 197 + expired * 53 + towns.indexOf(town) * 117);
     const pool = goods.filter(unlocked);
     const favorite = pool[(towns.indexOf(town) + deliveries) % pool.length];

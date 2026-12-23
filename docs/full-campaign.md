@@ -1,5 +1,16 @@
 # Full city campaign
 
+## 2026-12-23 · Continuous map and a slower start
+
+All 18 simulated campaigns opened Exchange Tower, Grand Terminal, Metropolitan Hall and Empire Spire, won all three public projects and took gold in all three fairs. The first shipment left on cycle 2. No run lost a fair or triggered a strike. The first two shipments now stay open while a player learns production and hiring. The test waits for two orders to be ready before starting a fair. Earlier runs that opened the fair immediately lost one on seed 17.
+
+| Layout | Final cycle | Completed freight orders | Expired freight offers | Units made |
+| --- | ---: | ---: | ---: | ---: |
+| 48 sites | 408–463 | 131–180 | 8–18 | 45,947–51,791 |
+| 60 sites with 13 roads | 371–401 | 116–156 | 11–21 | 45,026–48,774 |
+
+This exercises seeds 17, 42 and 1729, each with Manufacturer, Merchant and Stockbroker, with and without the Crown Heights expansion. Run `FULL_CITY_REPORT=1 pnpm exec vitest run tests/full-city.test.ts --reporter=verbose --maxWorkers=1` for the raw cycle counts. These simulations use game actions and resources. They measure campaign balance separately from the browser playtests.
+
 ## 2026-12-23 · Four boroughs on 24×24 terrain, with seasons
 
 **All 18 runs finished the four landmarks, all three public works and three gold-medal fairs.** Every city started with an empty inventory and zero cash. Every first shipment left on cycle 2. There were no missed fairs, strikes, negative balances or storage overflows.

@@ -80,6 +80,13 @@ export function EconomySidebar(props: {
       return units;
     }),
   );
+  const firstStaff = createMemo(() => {
+    const network = state().network;
+    if (Object.values(network.shops).some((s) => s.shift === "vacant")) return "vacant";
+    if (Object.values(network.shops).some((s) => s.shift === "commute")) return "commute";
+    if (Object.keys(network.shops).length > 1) return "route";
+    return "choice";
+  });
   const shipments = createMemo(() => state().contracts.filter(canDispatch).length);
   const towerReady = () => {
     const next = stage();
@@ -168,8 +175,17 @@ export function EconomySidebar(props: {
             scene="market"
             eyebrow={t("city.start")}
             title={t("city.intro")}
-            description={t(state().contracts.length ? "city.wait" : "city.welcome")}
+            description={t(shipments() ? "city.firstReady" : state().contracts.length ? "city.wait" : "city.welcome")}
           />
+        </Show>
+        <Show when={state().campaign.mode === "classic" && state().deliveries === 1}>
+          <section class="first-staff">
+            <div class="kicker">
+              <Truck size={15} />
+              {t("city.nextOrder")}
+            </div>
+            <p>{t(`city.mentor.${firstStaff()}`)}</p>
+          </section>
         </Show>
         <Show when={desksUnlocked() && !state().charter}>
           <section>
@@ -212,18 +228,20 @@ export function EconomySidebar(props: {
               </h2>
               <small>{t("city.delivered", { count: state().deliveries })}</small>
             </div>
-            <Show
-              when={bonus()}
-              fallback={
-                <Show when={state().deliveries > 0}>
-                  <p>{t("city.ordersHint")}</p>
-                </Show>
-              }
-            >
-              <div class="reward line">
-                <Zap size={15} />
-                {t("city.bonus", { bonus: bonus(), seconds: until(state().lastDispatch + 7) })}
-              </div>
+            <Show when={state().deliveries > 1 || state().campaign.mode === "rush"}>
+              <Show
+                when={bonus()}
+                fallback={
+                  <Show when={state().deliveries > 0}>
+                    <p>{t("city.ordersHint")}</p>
+                  </Show>
+                }
+              >
+                <div class="reward line">
+                  <Zap size={15} />
+                  {t("city.bonus", { bonus: bonus(), seconds: until(state().lastDispatch + 7) })}
+                </div>
+              </Show>
             </Show>
             <For each={state().contracts}>
               {(c) => (
@@ -371,7 +389,7 @@ export function EconomySidebar(props: {
           </section>
         </Show>
       </Show>
-      <Show when={!desksUnlocked() || desk() === "wire"}>
+      <Show when={desksUnlocked() && desk() === "wire"}>
         <Show when={desksUnlocked()}>
           <NeighborNote onOpen={props.onNeighbors} />
         </Show>
@@ -387,9 +405,6 @@ export function EconomySidebar(props: {
           <Show when={actor.progression.isComplete(ProgressionNode.Trading)}>
             <strong>{t("city.sentiment", { value: signedPercent(state().sentiment) })}</strong>
             <small>{t("city.influence")}</small>
-          </Show>
-          <Show when={!state().deliveries}>
-            <small>{t("city.tip")}</small>
           </Show>
         </section>
         <Show when={desksUnlocked() && state().ledger.length}>

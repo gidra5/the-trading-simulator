@@ -181,7 +181,14 @@ function play(seed: number, charter: Charter, expand: boolean) {
             d.supply();
           }
         }
-        if (state().league.round < 3 && !state().league.deadline && d.hired("dispatcher")) {
+        // Open the fair with two orders ready. Building the last floor
+        // or a public project can otherwise empty the warehouse on opening day.
+        if (
+          state().league.round < 3 &&
+          !state().league.deadline &&
+          d.hired("dispatcher") &&
+          state().contracts.filter(d.canDispatch).length >= 2
+        ) {
           d.visit("riverside");
           d.startFair();
         }

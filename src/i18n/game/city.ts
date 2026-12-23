@@ -19,8 +19,7 @@ export const city = {
   "plan.connected": "Connected to freight. Businesses beside this street produce one extra unit.",
   "plan.tap": "Tap to sketch. Tap the same plan again to erase.",
   "plan.pick": "Pick any open site.",
-  "plan.edit":
-    "Choose a building or road, then mark sites. The plan stays with this district until you build or clear it.",
+  "plan.edit": "Choose a building or road, then mark sites. Keep panning to extend the same plan across districts.",
   "plan.local":
     "Build beside a supplier for +1 output. Fertile land, woodland and iron give a bonus to matching businesses.",
   "plan.first": "Gardens thrive on fertile land. Sawmills cut more in woodland. Drag to pan and scroll to zoom.",
@@ -134,7 +133,17 @@ export const city = {
   "city.intro": "Your first block",
   "city.welcome":
     "Your first business is free. Pick a garden or sawmill, then choose any open land. Drag the map to explore.",
-  "city.wait": "Your crew works every six seconds. Stock up for your first delivery or take a shift for cash.",
+  "city.wait": "You run the first shop yourself. It makes a batch every six seconds. Your customer will wait.",
+  "city.firstReady": "Your first load is ready. Select Deliver below to collect $55 and meet a second customer.",
+  "city.nextOrder": "A second customer",
+  "city.mentor.choice":
+    "Keep supplying Union Station or open another business for West Side Yards. Both orders can wait. Timed work starts after the next delivery.",
+  "city.mentor.vacant":
+    "Your second shop needs a worker. Select its building and hire someone. You only pay for batches they finish.",
+  "city.mentor.commute":
+    "Your new worker is on the way. A home near the shop shortens future commutes. Follow the dotted line to see the trip.",
+  "city.mentor.route":
+    "Your shops send goods to storage. To supply a pharmacy directly, select a garden, then Route output and choose the pharmacy.",
   "city.returning": "Back in {{ seconds }}s",
   "city.ship": "Deliver",
   "city.orders": "Freight orders",
@@ -216,7 +225,6 @@ export const city = {
   "city.district": "Riverside",
   "city.close": "Close",
   "city.day": "Day {{ day }}",
-  "city.tip": "Pause with Space to plan while the clock is stopped.",
   "tabs.goods": "Goods",
   "tabs.skills": "Career",
   "tabs.life": "After hours",

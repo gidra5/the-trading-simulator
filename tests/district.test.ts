@@ -35,8 +35,13 @@ test("either free starter earns a guaranteed first delivery, exactly once", () =
     expect(port.state().deliveries).toBe(1);
     expect(port.state().contracts).toHaveLength(2);
     port.advance(27 * cycleMs);
-    expect(port.state().expired).toBe(2);
-    expect(port.state().contracts.every((c) => c.due > 27)).toBe(true);
+    expect(port.state().expired).toBe(0);
+    expect(port.state().contracts.every((c) => c.due === 0)).toBe(true);
+    const next = port.state().contracts[0];
+    expect(port.canDispatch(next)).toBe(true);
+    expect(next.cargo).toEqual(type === "farm" ? { Food: 12 } : { Commodities: 8 });
+    port.dispatch(next);
+    expect(port.state().contracts.filter((c) => c.due > 0)).toHaveLength(2);
   }
 });
 
@@ -228,7 +233,9 @@ test("freight results move market interest between buyers and sellers, then fade
   expect(freightActivity(base, port.state().sentiment)).toEqual([6, 9, 4, 6, 2, 2]);
   port.advance(3 * cycleMs);
   expect(port.state().sentiment).toBeCloseTo(0.15);
-  port.advance(27 * cycleMs);
+  port.advance(6 * cycleMs);
+  port.dispatch(port.state().contracts[0]);
+  port.advance(31 * cycleMs);
   expect(port.state().sentiment).toBeLessThan(0);
   expect(freightActivity(base, port.state().sentiment)[1]).toBeGreaterThan(10);
   expect(base).toEqual([5, 10, 4, 6, 2, 2]);
