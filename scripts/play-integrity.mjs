@@ -41,7 +41,9 @@ try {
   await click("Pause");
   await tab("Goods");
   for (const name of ["Food", "Timber"]) {
-    const card = page.locator(".commodity").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    const card = page
+      .locator(".commodity")
+      .filter({ has: page.getByRole("heading", { name: new RegExp("^" + name) }) });
     for (let i = 0; i < 4; i++) await card.locator("button.purchase").last().click();
   }
   await skip(6);

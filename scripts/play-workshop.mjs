@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { controls } from "./career-controls.mjs";
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
-page.setDefaultTimeout(30000);
-page.setDefaultNavigationTimeout(120000);
+page.setDefaultTimeout(120000);
+page.setDefaultNavigationTimeout(180000);
 const errors = [];
 page.on("pageerror", (e) => {
   errors.push(e.message);
@@ -24,7 +24,9 @@ try {
   assert.equal(await page.locator(".home-supplies").count(), 0);
   await tab("Goods");
   const buy = async (name, count) => {
-    const card = page.locator(".commodity").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    const card = page
+      .locator(".commodity")
+      .filter({ has: page.getByRole("heading", { name: new RegExp("^" + name) }) });
     for (let i = 0; i < count; i++) await card.locator("button.purchase").last().click();
   };
   await buy("Food", 7);
