@@ -1157,3 +1157,46 @@ button:focus-visible {
     min-height: 410px;
   }
 }
+.city-bookmarks {
+  margin-block: 0 12px;
+}
+.city-bookmarks summary {
+  cursor: pointer;
+  color: var(--key);
+  font-size: 14px;
+  font-weight: 600;
+}
+.city-bookmarks summary svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline: 4px;
+}
+.city-bookmarks form,
+.city-bookmark {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-block: 8px;
+}
+.city-bookmarks form input {
+  flex: 1;
+  min-width: 0;
+}
+.city-bookmarks form button {
+  min-height: 36px;
+}
+.city-bookmark button:first-child {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+}
+.city-bookmark button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.city-bookmark small {
+  flex: none;
+  color: #9cdbc4;
+  font-variant-numeric: tabular-nums;
+}

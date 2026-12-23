@@ -129,3 +129,16 @@ test("rail signals extend delivery beyond cart range in a working career", () =>
   expect(d.logistics.connect(farm, store)).toBe(true);
   expect(validNetwork(d.state())).toBe(true);
 });
+test("a named place can move the camera after a restore without changing development rights", () => {
+  const { d } = city();
+  const i = worldId(-495234, 452319);
+  d.bookmark(i, " Pine Grove ");
+  d.bookmark(i, "Freight yard");
+  d.bookmark(-1, "Unknown");
+  d.restore(JSON.parse(JSON.stringify(d.state())));
+  expect(d.state().metro.bookmarks).toEqual([{ i, name: "Freight yard" }]);
+  d.center(d.state().metro.bookmarks[0].i);
+  expect(d.state().metro.current).toBe("uptown");
+  d.bookmark(i, null);
+  expect(d.state().metro.bookmarks).toEqual([]);
+});

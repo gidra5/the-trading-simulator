@@ -107,6 +107,11 @@ try {
     mill = worldId(x - 1, y);
   await goTo(x, y);
   assert.equal(await cell(station).getAttribute("data-terrain"), "station");
+  await click("City directory");
+  await page.locator(".city-bookmarks summary").click();
+  await page.getByLabel("Name this location").fill("Western timber");
+  await click("Save location");
+  await page.locator(".city-bookmark button").first().click();
   await cell(mill).click();
   await choose("Sawmill");
   assert.match(await cell(mill).getAttribute("aria-label"), /Sawmill$/);
@@ -134,10 +139,31 @@ try {
   await photo("railhead-phone");
   await page.setViewportSize({ width: 1440, height: 900 });
 
+  await cell(mill).click();
+  await click("Hire · $1.00 per batch");
+  await click("Route output");
+  await page.locator(".route-targets button").filter({ hasText: "Freight depot" }).first().click();
+  await page
+    .getByText(/By rail ·/)
+    .first()
+    .waitFor();
+  await skip(24);
+  await tab("Goods");
+  await tab("Logistics");
+  await page.getByText(/aboard/).waitFor();
+  await photo("freight-train");
+  await tab("City");
   await goTo(worldMin, worldMin);
   await cell(worldId(worldMin, worldMin)).focus();
   await page.keyboard.press("ArrowLeft");
   assert.equal(await page.evaluate(() => document.activeElement.dataset.cell), String(worldId(worldMin, worldMin)));
+  await click("City directory");
+  await page.locator(".city-bookmarks summary").click();
+  await page.locator(".city-bookmark button").filter({ hasText: "Western timber" }).click();
+  await checkCenter(x, y);
+  await skip(120);
+  await skip(60);
+  assert.ok(Number(await page.locator(".stockbar span").filter({ hasText: "Timber" }).locator("b").innerText()) > 0);
   await goTo(worldMax, worldMax);
   await photo("corner");
   await page.setViewportSize({ width: 390, height: 844 });

@@ -79,6 +79,7 @@ const applySave = (data: SaveFile, ask: boolean) => {
   }
   if (data.district && !("fabrication" in data.district))
     Object.assign(data.district, { fabrication: newFabrication() });
+  if (data.district?.metro) data.district.metro.bookmarks ??= [];
   if (data.district?.finance) data.district.finance.future ??= null;
   if (data.district?.council) data.district.council.grant ??= null;
   if (data.district?.council) data.district.council.laborMarket ??= null;

@@ -1,4 +1,15 @@
-import { Check, ChevronDown, Factory, Landmark, LocateFixed, TrainFront, TreePine, X } from "lucide-solid";
+import {
+  BookMarked,
+  BookmarkPlus,
+  Check,
+  ChevronDown,
+  Factory,
+  Landmark,
+  LocateFixed,
+  TrainFront,
+  TreePine,
+  X,
+} from "lucide-solid";
 import { createSignal, For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import {
@@ -25,6 +36,12 @@ const { state } = district;
 const metro = () => state().metro;
 export function Directory(props: { jump: (i: number) => void }) {
   const [open, setOpen] = createSignal(false);
+  const [label, setLabel] = createSignal("");
+  const here = () => metro().bookmarks.find((b) => b.i === metro().center);
+  const show = () => {
+    setLabel(here()?.name ?? "");
+    setOpen(true);
+  };
   const permits = (area: Borough) => area !== "riverside" && !metro().open.includes(area) && canAnnex(state(), area);
   const position = () => worldPosition(metro().center);
   const locate = (i: number) => {
@@ -37,7 +54,7 @@ export function Directory(props: { jump: (i: number) => void }) {
   };
   return (
     <>
-      <Button size="sm" class="map-label travel" aria-label={t("borough.directory")} onClick={() => setOpen(true)}>
+      <Button size="sm" class="map-label travel" aria-label={t("borough.directory")} onClick={show}>
         <Dynamic component={icons[metro().current]} size={16} />
         {t(`borough.${metro().current}`)}
         <span class="map-coordinates">
@@ -88,6 +105,53 @@ export function Directory(props: { jump: (i: number) => void }) {
             {t("map.locate")}
           </Button>
         </form>
+        <details class="city-bookmarks">
+          <summary>
+            <BookMarked size={16} /> {t("map.places", { count: metro().bookmarks.length })}
+          </summary>
+          <Show when={here() || metro().bookmarks.length < 16} fallback={<small>{t("map.pinLimit")}</small>}>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                district.bookmark(metro().center, label());
+              }}
+            >
+              <TextInput
+                value={label()}
+                onInput={(e) => setLabel(e.currentTarget.value)}
+                maxlength={32}
+                aria-label={t("map.placeName")}
+                placeholder={t("map.placeName")}
+              />
+              <Button size="sm" type="submit" disabled={!label().trim() || here()?.name === label().trim()}>
+                <BookmarkPlus size={16} />
+                {t(here() ? "map.rename" : "map.pin")}
+              </Button>
+            </form>
+          </Show>
+          <For each={metro().bookmarks}>
+            {(b) => {
+              const at = worldPosition(b.i);
+              return (
+                <div class="city-bookmark">
+                  <Button variant="ghost" size="sm" onClick={() => locate(b.i)}>
+                    <span>{b.name}</span>
+                    <small>
+                      {at.x}, {at.y}
+                    </small>
+                  </Button>
+                  <Button
+                    variant="icon"
+                    aria-label={t("map.removePin", { name: b.name })}
+                    onClick={() => district.bookmark(b.i, null)}
+                  >
+                    <X size={15} />
+                  </Button>
+                </div>
+              );
+            }}
+          </For>
+        </details>
         <For each={boroughs}>
           {(b) => {
             const count = () => district.local(b).length;

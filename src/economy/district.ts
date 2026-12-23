@@ -657,6 +657,15 @@ export const createDistrict = (
   const center = (i: number) => {
     if (validCell(i) && metro().center !== i) updateMetro({ center: i, current: boroughOf(i) });
   };
+  const bookmark = (i: number, label: string | null) => {
+    const bookmarks = metro().bookmarks.filter((b) => b.i !== i);
+    if (label !== null) {
+      const name = label.trim();
+      if (!validCell(i) || !name || name.length > 32 || bookmarks.length >= 16) return;
+      bookmarks.push({ i, name });
+    }
+    updateMetro({ bookmarks });
+  };
   const visit = (area: Borough) => {
     if (metro().open.includes(area)) center(offsetOf(area) + 276);
   };
@@ -882,6 +891,7 @@ export const createDistrict = (
     annex,
     visit,
     center,
+    bookmark,
     local,
     site,
     fund,

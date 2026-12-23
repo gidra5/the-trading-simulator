@@ -118,6 +118,11 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   validAuction(d.auction) &&
   validCampaign(d.campaign) &&
   d.metro.open.includes("riverside") &&
+  d.metro.bookmarks.length <= 16 &&
+  d.metro.bookmarks.every(
+    (b) => validCell(b.i) && typeof b.name === "string" && b.name.trim().length > 0 && b.name.length <= 32,
+  ) &&
+  new Set(d.metro.bookmarks.map((b) => b.i)).size === d.metro.bookmarks.length &&
   validCell(d.metro.center) &&
   d.metro.current === boroughOf(d.metro.center) &&
   d.metro.open.every((area) => boroughs.includes(area)) &&

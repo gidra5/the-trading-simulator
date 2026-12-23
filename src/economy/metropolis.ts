@@ -18,6 +18,7 @@ export const concessions = {
 export const newMetropolis = () => ({
   current: "riverside" as Borough,
   center: 276,
+  bookmarks: [] as { i: number; name: string }[],
   open: ["riverside"] as Borough[],
   production: { riverside: 0, foundry: 0, uptown: 0, heights: 0 },
   population: { riverside: 0, foundry: 0, uptown: 0, heights: 0 },
