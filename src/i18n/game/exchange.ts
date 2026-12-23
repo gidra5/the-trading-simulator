@@ -42,6 +42,7 @@ export const exchange = {
   "exchange.issue.self": "Cancel the opposing order first. You can’t trade with yourself.",
   "exchange.issue.margin": "Keep at least half the position value in equity. Reduce the size or add cash.",
   "exchange.issue.pending": "Cancel open orders before borrowing.",
+  "exchange.issue.capacity": "All standing offers are in use. Cancel one or buy more space below.",
   "exchange.issue.locked": "Unlock advanced trading to set a price.",
   "exchange.borrow": "Allow borrowing for this order",
   "exchange.risk": "Interest accrues while you borrow. A forced sale or repurchase can leave a debt.",

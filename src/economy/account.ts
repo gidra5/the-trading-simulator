@@ -38,8 +38,47 @@ type OrderHistorySnapshot = {
   nextEntryId: number;
 };
 
+// Ten purchases at each size, then one block of 100 and a lifetime permit.
+const unlimited = 72;
+export const orderCapacity = (upgrades: number) => {
+  if (upgrades === unlimited) return Infinity;
+  const tier = 2 ** Math.floor(upgrades / 10);
+  return 2 + 10 * (tier - 1) + (upgrades % 10) * Math.min(100, tier);
+};
+const slotOffer = (upgrades: number, bundle: boolean) => {
+  if (upgrades === unlimited) return null;
+  const count = bundle && upgrades < 70 ? 10 - (upgrades % 10) : 1;
+  const slots = orderCapacity(upgrades + count) - orderCapacity(upgrades);
+  const cost = slots === Infinity ? 25_000 : slots * (10 + upgrades + (count - 1) / 2);
+  return { count, slots, cost };
+};
+
+const recurringInterval = 15_000;
+const recurringStatuses = ["scheduled", "price", "cash", "empty", "complete", "canceled"] as const;
+type RecurringOptions = { limit: number; budget: number; lot: number };
+type Recurring = RecurringOptions & {
+  spent: number;
+  shares: number;
+  checks: number;
+  nextAt: number;
+  status: (typeof recurringStatuses)[number];
+};
+const validOptions = ({ limit, budget, lot }: RecurringOptions) =>
+  [limit, budget, lot].every((n) => Number.isFinite(n) && n > 0 && n <= 1e9);
+export const validRecurring = (plan: Recurring | null) =>
+  plan === null ||
+  (!!plan &&
+    validOptions(plan) &&
+    recurringStatuses.includes(plan.status) &&
+    Number.isSafeInteger(plan.checks) &&
+    plan.checks >= 0 &&
+    [plan.nextAt, plan.spent, plan.shares].every((n) => Number.isFinite(n) && n >= 0) &&
+    plan.spent <= plan.budget);
+
 export type AccountSnapshot = {
   activeOrders: PendingOrder[];
+  orderUpgrades: number;
+  recurring: Recurring | null;
   orderHistory: OrderHistorySnapshot;
   portfolio: Portfolio;
   exitPlan: ExitPlan | null;
@@ -56,7 +95,17 @@ type AccountStateOptions = {
   maintenanceMargin: Accessor<number>;
 };
 
-type OrderIssue = "invalid" | "locked" | "empty" | "cash" | "shares" | "margin" | "pending" | "self" | "plan";
+type OrderIssue =
+  | "invalid"
+  | "locked"
+  | "empty"
+  | "cash"
+  | "shares"
+  | "margin"
+  | "pending"
+  | "self"
+  | "plan"
+  | "capacity";
 type OrderQuote = {
   issue: OrderIssue | null;
   size: number;
@@ -75,6 +124,8 @@ export const createAccount = (options: AccountStateOptions) => {
   const [exitPlan, setExitPlan] = createSignal<ExitPlan | null>(null);
   const [fees, setFees] = createSignal(0);
   const [activeOrders, setActiveOrders] = createSignal<PendingOrder[]>([]);
+  const [orderUpgrades, setOrderUpgrades] = createSignal(0);
+  const [recurring, setRecurring] = createSignal<Recurring | null>(null);
   const subscriptions = new Map<number, VoidFunction>();
   const [orderHistory, setHistory] = createSignal<OrderHistoryEntry[]>([]);
   let nextEntryId = 0;
@@ -95,6 +146,45 @@ export const createAccount = (options: AccountStateOptions) => {
     return available;
   });
   const withdrawable = () => (portfolio().Stock < 0 ? 0 : Math.max(0, availablePortfolio().Money));
+  const advanced = () => progression.isComplete(ProgressionNode.TradingAdvanced);
+  const capacity = () => orderCapacity(orderUpgrades());
+  const offer = (bundle: boolean) => slotOffer(orderUpgrades(), bundle);
+  const buySlots = (bundle: boolean) => {
+    const upgrade = offer(bundle);
+    if (!advanced() || !upgrade || withdrawable() < upgrade.cost) return false;
+    batch(() => {
+      setPortfolio((p) => ({ ...p, Money: p.Money - upgrade.cost }));
+      setOrderUpgrades((current) => current + upgrade.count);
+    });
+    return true;
+  };
+  const recurringActive = () => {
+    const plan = recurring();
+    return !!plan && plan.status !== "canceled" && plan.status !== "complete";
+  };
+  const cancelRecurring = () => {
+    if (recurringActive()) setRecurring({ ...recurring()!, status: "canceled" });
+  };
+  const recurringIssue = (options: RecurringOptions) => {
+    if (!advanced() || recurringActive()) return "locked";
+    if (exitPlan()) return "exit";
+    if (portfolio().Stock < 0) return "short";
+    if (!validOptions(options)) return "invalid";
+    if (options.budget > withdrawable()) return "cash";
+    return null;
+  };
+  const startRecurring = (options: RecurringOptions) => {
+    if (recurringIssue(options)) return false;
+    setRecurring({
+      ...options,
+      spent: 0,
+      shares: 0,
+      checks: 0,
+      nextAt: time.time() + recurringInterval,
+      status: "scheduled",
+    });
+    return true;
+  };
   const stockValue = () => {
     const stock = portfolio().Stock;
     if (!stock) return 0;
@@ -125,7 +215,8 @@ export const createAccount = (options: AccountStateOptions) => {
       return;
     }
     const { Stock } = portfolio();
-    if (!progression.isComplete(ProgressionNode.TradingAdvanced) || !Stock || activeOrders().length) return;
+    if (!advanced() || !Stock || activeOrders().length) return;
+    cancelRecurring();
     const mark = market.marketPriceSpread()[Stock > 0 ? "sell" : "buy"];
     const gap = (mark * percent) / 100;
     setExitPlan({ low: mark - gap, high: mark + gap, triggered: null });
@@ -135,7 +226,7 @@ export const createAccount = (options: AccountStateOptions) => {
   const quote = (side: OrderSide, size: number, price: number | null): OrderQuote => {
     const reject = (issue: OrderIssue): OrderQuote => ({ issue, total: 0, size: 0, fee: 0, borrowing: false });
     if (!(size > 0 && size <= 1e9) || (price !== null && !(price > 0 && price <= 1e9))) return reject("invalid");
-    if (price !== null && !progression.isComplete(ProgressionNode.TradingAdvanced)) return reject("locked");
+    if (price !== null && !advanced()) return reject("locked");
 
     if (price !== null && exitPlan()) return reject("plan");
     let cost = 0;
@@ -149,7 +240,10 @@ export const createAccount = (options: AccountStateOptions) => {
       filled += amount;
       cost += order.price * amount;
     }
-    if (price !== null) cost += (size - filled) * price;
+    if (price !== null && filled < size) {
+      if (activeOrders().length >= capacity()) return reject("capacity");
+      cost += (size - filled) * price;
+    }
     const quantity = price === null ? filled : size;
     if (quantity === 0) return reject("empty");
     const fee = cost * options.feeRate();
@@ -180,6 +274,7 @@ export const createAccount = (options: AccountStateOptions) => {
     kind: "partial-fill" | "filled" | "liquidation" | ExitCause,
   ) => {
     if (!size) return;
+    if (side === "sell" || kind === "liquidation") cancelRecurring();
     const fee = cost * options.feeRate();
     const nextStock = portfolio().Stock + (side === "buy" ? size : -size);
     if (Math.sign(nextStock) !== Math.sign(portfolio().Stock)) setExitPlan(null);
@@ -245,6 +340,8 @@ export const createAccount = (options: AccountStateOptions) => {
 
   const snapshot = (): AccountSnapshot => ({
     activeOrders: activeOrders(),
+    orderUpgrades: orderUpgrades(),
+    recurring: recurring(),
     orderHistory: { entries: orderHistory(), nextEntryId },
     portfolio: portfolio(),
     fees: fees(),
@@ -261,6 +358,8 @@ export const createAccount = (options: AccountStateOptions) => {
       setExitPlan(snapshot.exitPlan);
       setLastExit(null);
       setActiveOrders(snapshot.activeOrders);
+      setOrderUpgrades(snapshot.orderUpgrades);
+      setRecurring(snapshot.recurring);
       setHistory(snapshot.orderHistory.entries);
       nextEntryId = snapshot.orderHistory.nextEntryId;
       for (const order of snapshot.activeOrders) subscribe(order);
@@ -284,10 +383,41 @@ export const createAccount = (options: AccountStateOptions) => {
     fill(side, result.id, result.fulfilled, result.cost, triggered);
   };
 
+  // Sample the best external offer once per interval. No accumulated orders
+  // after a skip, no sweep into higher prices, and no drawing on margin.
+  const checkRecurring = () => {
+    const plan = recurring();
+    if (!plan || !recurringActive() || time.time() < plan.nextAt) return;
+    const next = { ...plan, checks: plan.checks + 1, nextAt: time.time() + recurringInterval };
+    const ask = market.orderBook().sell.at(-1);
+    if (!ask || subscriptions.has(ask.id)) return setRecurring({ ...next, status: "empty" });
+    if (ask.price > plan.limit) return setRecurring({ ...next, status: "price" });
+    const remaining = plan.budget - plan.spent;
+    const rate = options.feeRate();
+    // Round the last fractional lot down so fees cannot overdraw the budget.
+    const requested = Math.min(plan.lot, ask.size);
+    const gross = requested * ask.price;
+    const last = gross + gross * rate >= remaining;
+    const lot =
+      gross + gross * rate > remaining ? (remaining * (1 - 4 * Number.EPSILON)) / (ask.price * (1 + rate)) : requested;
+    const cost = lot * ask.price;
+    const debit = cost + rate * cost;
+    if (debit > withdrawable()) return setRecurring({ ...next, status: "cash" });
+    const result = market.takeOrder("buy", lot, plan.limit);
+    fill("buy", result.id, result.fulfilled, result.cost, "filled");
+    setRecurring({
+      ...next,
+      spent: plan.spent + debit,
+      shares: plan.shares + result.fulfilled,
+      status: last ? "complete" : "scheduled",
+    });
+  };
+
   createEffect(() => {
     const elapsed = time.dt();
     untrack(() => {
       checkExit();
+      checkRecurring();
       const { Money, Stock } = portfolio();
       if (elapsed <= 0 || (Money >= 0 && Stock >= 0)) return;
       progression.addMetric(ProgressionMetric.LeveragedTime, elapsed);
@@ -322,6 +452,15 @@ export const createAccount = (options: AccountStateOptions) => {
     netDeposits,
     fees,
     quote,
+    capacity,
+    offer,
+    buySlots,
+    recurring,
+    recurringActive,
+    recurringIssue,
+    recurringInterval,
+    startRecurring,
+    cancelRecurring,
     activeOrders,
     orderHistory,
     capital,
