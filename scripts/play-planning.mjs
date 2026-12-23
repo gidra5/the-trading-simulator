@@ -100,6 +100,17 @@ try {
   await button("Build 7 · $0.00").waitFor();
   await click("Settings");
   await page.getByRole("button", { name: /^Cycle 10 ·/ }).waitFor();
+  await tab("Career");
+  await click("Learn Handwork · $2.00");
+  await page
+    .locator('[data-job="papers"] button')
+    .last()
+    .evaluate((shift) => {
+      for (let i = 0; i < 190; i++) shift.click();
+    });
+  await click("Collect honor");
+  await page.getByText("Mastered", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: /^Start a new generation/ }).count(), 0);
   assert.deepEqual(errors, []);
   console.log("Camera, saved neighborhood, construction, checkpoint, postcard, rewind and optional catch-up passed");
 } catch (e) {

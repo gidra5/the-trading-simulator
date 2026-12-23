@@ -84,6 +84,8 @@ export const work = {
   "work.master": "Mastered",
   "work.collect": "Collect honor",
   "work.won": "{{ title }} mastered. Collect your honor in Work.",
+  "work.practice":
+    "Collect honors here for practice. Open City keeps its free construction and family records separate from First Avenue.",
   "work.mission": "Each honor adds $50 to the family grant. Collect one to teach your trade to the next generation.",
   "work.retire": "Start a new generation · {{ grant }}",
   "work.mentor": "Family apprenticeship",

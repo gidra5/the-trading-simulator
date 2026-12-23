@@ -167,8 +167,8 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
         </div>
         <Show when={shifts() >= 10} fallback={<p>{t("work.first")}</p>}>
           <Show when={completed().length} fallback={<p>{t("work.ready")}</p>}>
-            <p>{t("work.mission")}</p>
-            <Show when={state().work.honors.length}>
+            <p>{t(district.builder() ? "work.practice" : "work.mission")}</p>
+            <Show when={!district.builder() && state().work.honors.length}>
               <Button variant="primary" onClick={props.succeed}>
                 {t("work.retire", { grant: formatMoney(50 * district.nextLegacy()) })}
               </Button>
