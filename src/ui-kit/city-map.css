@@ -1,0 +1,100 @@
+.city-map {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  user-select: none;
+  isolation: isolate;
+}
+.city-map * {
+  transition-duration: 0s;
+}
+.lot {
+  cursor: pointer;
+  outline: none;
+}
+.lot .lot-outline {
+  stroke: transparent;
+  transition: stroke 0.12s;
+}
+.lot:is(:hover, :focus-visible, [aria-pressed="true"]) .lot-outline {
+  stroke: #fff9cb;
+  filter: drop-shadow(0 2px 3px #633816);
+}
+.lot[aria-pressed="true"] .lot-outline {
+  stroke: #ffc342;
+}
+.lot .preview,
+.lot:has(.preview):hover .plus {
+  display: none;
+}
+.lot:is(:hover, :focus-visible) .preview {
+  display: block;
+  opacity: 0.8;
+}
+.working .rotor {
+  animation: spin 6s linear infinite;
+}
+.smoke {
+  opacity: 0;
+}
+.working .smoke {
+  animation: smoke 2.5s ease-out infinite;
+}
+.city-map .car {
+  animation: traffic 13s linear infinite;
+}
+.city-map .rail {
+  animation: rail 26s linear infinite;
+}
+.city-map .barge {
+  animation: bob 4s ease-in-out infinite;
+  transition: transform 2s;
+}
+.city-map .departing {
+  transform: translate(130px, 65px);
+}
+.city-map .construction {
+  animation: construct 0.32s ease-out;
+}
+.city-map.stopped * {
+  animation-play-state: paused;
+}
+@keyframes construct {
+  from {
+    transform: translateY(-21px);
+    opacity: 0;
+  }
+}
+@keyframes traffic {
+  from {
+    transform: translate(-80px, 74px);
+  }
+  to {
+    transform: translate(1150px, 689px);
+  }
+}
+@keyframes rail {
+  0%,
+  15% {
+    transform: translate(500px, -250px);
+  }
+  65%,
+  100% {
+    transform: translate(-420px, 210px);
+  }
+}
+@keyframes bob {
+  50% {
+    translate: 0 3px;
+  }
+}
+@keyframes smoke {
+  0% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(24px, -38px) scale(2);
+  }
+}

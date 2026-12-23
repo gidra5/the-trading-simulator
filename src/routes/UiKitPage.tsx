@@ -1,3 +1,5 @@
+import { CityMap } from "../ui-kit/CityMap";
+import { buildings } from "../economy/district";
 import {
   Activity,
   ChartCandlestick,
@@ -491,6 +493,23 @@ export default function UiKitPage() {
           <Link href="/game">Game</Link>
         </header>
 
+        <Panel title="City map and workshops" bodyClass="overflow-hidden">
+          <div class="mx-auto max-w-[820px]">
+            <CityMap
+              plots={Array.from({ length: 12 }, (_, i) =>
+                buildings[i] ? { kind: buildings[i], level: 1, paused: false, paid: 0 } : null,
+              )}
+              isOpen={(i) => i < 10}
+              stage={2}
+              deliveries={5}
+              selected={5}
+              onSelect={() => {}}
+              paused={false}
+              preview="farm"
+              status={() => "running"}
+            />
+          </div>
+        </Panel>
         <Panel title="Palette">
           <div class="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">
             <For each={paletteSwatches}>
