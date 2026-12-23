@@ -20,6 +20,7 @@ import { CityBanner } from "../../ui-kit/CityBanner";
 import { TextInput } from "../../ui-kit/TextInput";
 import { Field } from "../../ui-kit/Field";
 import { Radio } from "../../ui-kit/Radio";
+import { Fabrication } from "./Fabrication";
 import { MarketHall } from "./MarketHall";
 import { Panel } from "../../ui-kit/Panel";
 import { formatMoney } from "./format";
@@ -249,21 +250,24 @@ function Wholesale() {
   );
 }
 export function Goods() {
-  const [view, setView] = createSignal<"wholesale" | "hall">("wholesale");
-  const options = createMemo(() =>
-    (["wholesale", "hall"] as const).map((value) => ({ value, label: t(`hall.view.${value}`) })),
-  );
   const hasHall = () => district.permits() >= 8 || district.engineer();
+  const [view, setView] = createSignal<"wholesale" | "hall" | "bench">("wholesale");
+  const options = createMemo(() =>
+    (["wholesale", "hall", "bench"] as const)
+      .filter((v) => v === "wholesale" || (v === "hall" ? hasHall() : district.fabrication.unlocked()))
+      .map((value) => ({ value, label: t(`hall.view.${value}`) })),
+  );
+  const workshop = () => view() === "bench" && district.fabrication.unlocked();
   const hall = () => hasHall() && view() === "hall";
   return (
     <div class="city-page operations wholesale">
       <CityBanner
         scene="market"
         eyebrow={t("ops.market")}
-        title={t(hall() ? "hall.view.hall" : "city.goods")}
-        description={t(hall() ? "hall.hint" : "city.demand")}
+        title={t(workshop() ? "hall.view.bench" : hall() ? "hall.view.hall" : "city.goods")}
+        description={t(workshop() ? "bench.hint" : hall() ? "hall.hint" : "city.demand")}
       />
-      <Show when={hasHall()}>
+      <Show when={options().length > 1}>
         <div class="course-picker">
           <Radio options={options()} value={view()} onChange={setView} />
           <Show when={district.state().auction.live}>
@@ -278,7 +282,14 @@ export function Goods() {
           </Show>
         </div>
       </Show>
-      <Show when={hall()} fallback={<Wholesale />}>
+      <Show
+        when={hall()}
+        fallback={
+          <Show when={workshop()} fallback={<Wholesale />}>
+            <Fabrication />
+          </Show>
+        }
+      >
         <MarketHall />
       </Show>
     </div>

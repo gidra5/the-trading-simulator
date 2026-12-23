@@ -1,3 +1,4 @@
+import { Resource } from "../src/economy/inventory";
 import { expect, test, vi } from "vitest";
 import { openBrowserSlots } from "../src/storage/browserSlots";
 import { district, restore, snapshot } from "../src/routes/game/state";
@@ -10,7 +11,8 @@ import { ProgressionNode } from "../src/progression/data";
 const initial = snapshot();
 
 test("corrupt nested values are rejected before imported progress can affect play", () => {
-  const file = (): SaveFile => ({ ...structuredClone(initial), format: "capital-city/1" });
+  const file = (): SaveFile => ({ ...structuredClone(initial), format: "capital-city/4" });
+  expect(validSave(file(), initial)).toBe(true);
   const corrupt = (edit: (save: SaveFile) => void) => {
     const data = file();
     edit(data);
@@ -18,6 +20,8 @@ test("corrupt nested values are rejected before imported progress can affect pla
   };
   corrupt((s) => s.district.contracts.push({ town: "station", reward: 20, due: 2, cargo: { Food: -1 } }));
   corrupt((s) => (s.district.routes.Food = { reserve: -1, floor: 2 }));
+  corrupt((s) => s.district.network.lines.push({ from: 2, to: 3, good: Resource.Food }));
+  corrupt((s) => (s.district.fabrication.lots.bread = { units: -1, grade: 100, made: 1 }));
   corrupt((s) => (s.district.sentiment = 1.1));
   corrupt((s) => (s.district.league.exports = -1));
   corrupt((s) => s.district.ledger.push(null!));

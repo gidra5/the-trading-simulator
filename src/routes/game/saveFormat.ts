@@ -1,3 +1,4 @@
+import { validFabrication } from "../../economy/fabrication";
 import { validNetwork } from "../../economy/logistics";
 import { validCouncil } from "../../economy/council";
 import { jobs } from "../../economy/jobs";
@@ -93,6 +94,7 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   count(d.deliveries) &&
   count(d.legacy) &&
   Object.values(d.trucks).every(count) &&
+  validFabrication(d.fabrication) &&
   validNetwork(d) &&
   validCouncil(d.council) &&
   count(d.orientation) &&

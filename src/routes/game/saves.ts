@@ -18,6 +18,7 @@ import {
   type GameSnapshot,
 } from "./state";
 import { Resource } from "../../economy/inventory";
+import { newFabrication } from "../../economy/fabrication";
 import { validSave, versionedStore, type SaveFile } from "./saveFormat";
 
 declare global {
@@ -70,6 +71,10 @@ const checkPendingOrders = (data: SaveFile) => {
 };
 
 const applySave = (data: SaveFile, ask: boolean) => {
+  // Workshop and futures orders were added during the live city preview.
+  if (data.district && !("fabrication" in data.district))
+    Object.assign(data.district, { fabrication: newFabrication() });
+  if (data.district?.finance) data.district.finance.future ??= null;
   if (!validSave(data, shape)) throw new Error(t("saves.invalid"));
   if (ask && !window.confirm(t("saves.loadConfirm"))) return false;
   const previous = snapshot();

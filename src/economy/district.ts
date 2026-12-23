@@ -1,3 +1,4 @@
+import { createFabrication, newFabrication } from "./fabrication";
 import { createLogistics, newNetwork } from "./logistics";
 import { newWork } from "./jobs";
 import { newCouncil, createCouncil } from "./council";
@@ -104,6 +105,7 @@ const emptyRound = { deadline: 0, delivered: 0, produced: 0, exports: 0 };
 const initial = () => ({
   work: newWork(),
   network: newNetwork(),
+  fabrication: newFabrication(),
   council: newCouncil(),
   orientation: 0,
   campaign: newCampaign(),
@@ -482,6 +484,15 @@ export const createDistrict = (
     post: log,
     firms: (firms) => set((s) => ({ ...s, neighbors: { ...s.neighbors, firms } })),
   });
+  const fabrication = createFabrication(
+    state,
+    (fabrication) => set((s) => ({ ...s, fabrication })),
+    inventory,
+    log,
+    () => engineer() || permits() >= 3,
+    capacity,
+    logistics.canAutomate,
+  );
   const roadCost = () => (builder() ? 0 : 3);
   const pave = (i: number) =>
     batch(() => {
@@ -775,6 +786,7 @@ export const createDistrict = (
     updateMetro({ production: productionByArea });
     settleCity();
     logistics.settle();
+    fabrication.tick();
     bank.tick();
     council.tick();
     if (settling() && hasCareer()) set((s) => ({ ...s, orientation: s.orientation + 1 }));
@@ -839,6 +851,7 @@ export const createDistrict = (
     state,
     bank,
     logistics,
+    fabrication,
     council,
     government,
     waiting,

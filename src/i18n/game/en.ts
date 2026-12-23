@@ -1,3 +1,4 @@
+import { fabrication } from "./fabrication";
 import { industry } from "./industry";
 import { government } from "./government";
 import { work } from "./work";
@@ -13,6 +14,7 @@ import { saves } from "./saves";
 export const dict = {
   ...government,
   ...industry,
+  ...fabrication,
   ...work,
   ...campaign,
   ...finance,
