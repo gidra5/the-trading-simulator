@@ -1,0 +1,296 @@
+import {
+  ArrowRight,
+  ArrowRightLeft,
+  ChevronRight,
+  Clock3,
+  Factory,
+  HandHeart,
+  Mail,
+  MapPin,
+  Sparkles,
+  Star,
+} from "lucide-solid";
+import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
+import { cycleMs, type Good } from "../../economy/district";
+import { boroughs, type Borough } from "../../economy/metropolis";
+import { neighborPrice, neighborsByBorough, residents } from "../../economy/neighbors";
+import { t } from "../../i18n/game";
+import { actor, district, time } from "../../routes/game/state";
+import { Button } from "../../ui-kit/Button";
+import { formatAmount, formatMoney, signedPercent } from "./format";
+import { NeighborPortrait } from "./NeighborPortrait";
+import "./neighbors.css";
+
+const neighborhood = () => district.state().neighbors;
+const firm = (id: Borough) => neighborhood().firms[id];
+const name = (id: Borough) => t(`neighbor.${id}.name`);
+const rival = (id: Borough) => t(`neighbor.${id}.firm`);
+const chapter = (id: Borough) => ([0, 1, 2, 3, 4] as const)[firm(id).trust];
+const item = (g: Good) => t(`resource.${g}`);
+const stock = (g: Good) => Math.floor(actor.inventory.resources()[g]);
+const deadline = (cycle: number) =>
+  t("city.time", { seconds: Math.max(0, Math.ceil((cycle * cycleMs - time.time()) / 1000)) });
+
+export function NeighborhoodGallery() {
+  return (
+    <div class="neighbor-gallery">
+      <For each={boroughs}>
+        {(id) => (
+          <figure>
+            <NeighborPortrait borough={id} />
+            <figcaption>{name(id)}</figcaption>
+          </figure>
+        )}
+      </For>
+    </div>
+  );
+}
+
+function Trust(props: { borough: Borough }) {
+  return (
+    <span class="neighbor-trust" role="img" aria-label={t("neighbor.trust", { trust: firm(props.borough).trust })}>
+      <For each={[1, 2, 3, 4]}>
+        {(n) => <Star aria-hidden="true" size={14} fill={firm(props.borough).trust >= n ? "currentColor" : "none"} />}
+      </For>
+    </span>
+  );
+}
+
+export function NeighborNote(props: { onOpen: () => void }) {
+  return (
+    <Show when={neighborhood().offer} keyed>
+      {(offer) => (
+        <Button class="neighbor-note" variant="ghost" onClick={props.onOpen} title={t("neighbor.invite")}>
+          <NeighborPortrait borough={offer.borough} />
+          <span>
+            <b>{t("neighbor.mail", { name: name(offer.borough) })}</b>
+            <small>
+              {t(`neighbor.${offer.borough}.story.${chapter(offer.borough)}`)} · {deadline(offer.closes)}
+            </small>
+          </span>
+          <ChevronRight size={17} aria-hidden="true" />
+        </Button>
+      )}
+    </Show>
+  );
+}
+
+function Letter() {
+  const wait = () => neighborhood().cooldown;
+  return (
+    <Show
+      when={neighborhood().offer}
+      keyed
+      fallback={
+        <div class="neighbor-reply" role="status">
+          <Show
+            when={neighborhood().last?.decision === "give" && neighborhood().last?.borough}
+            fallback={<Mail size={24} aria-hidden="true" />}
+          >
+            {(id) => <NeighborPortrait borough={id()} />}
+          </Show>
+          <div>
+            <Show when={neighborhood().last} fallback={<b>{t("neighbor.empty")}</b>}>
+              {(last) => (
+                <>
+                  <b>
+                    {t(`neighbor.result.${last().decision}`, {
+                      name: name(last().borough),
+                      firm: rival(last().borough),
+                      price: formatMoney(last().amount),
+                      item: item(neighborsByBorough[last().borough].request),
+                    })}
+                  </b>
+                  <Show when={last().decision === "give"}>
+                    <blockquote>“{t(`neighbor.${last().borough}.reply.${chapter(last().borough)}`)}”</blockquote>
+                  </Show>
+                  <p>{t("neighbor.days", { count: wait() + 1 })}</p>
+                </>
+              )}
+            </Show>
+          </div>
+        </div>
+      }
+    >
+      {(offer) => {
+        const id = offer.borough;
+        const { request, input } = neighborsByBorough[id];
+        const support = () =>
+          chapter(id) < 3
+            ? t("neighbor.project", { item: item(request) })
+            : t(chapter(id) === 3 ? "neighbor.launch" : "neighbor.repeat", { item: item(request) });
+        return (
+          <article class="neighbor-letter">
+            <div class="neighbor-paper">
+              <div class="neighbor-photo">
+                <NeighborPortrait borough={id} />
+              </div>
+              <div class="neighbor-letter-body">
+                <header>
+                  <span>
+                    <MapPin size={14} />
+                    {t(`borough.${id}`)}
+                  </span>
+                  <span>
+                    <Clock3 size={14} />
+                    {deadline(offer.closes)}
+                  </span>
+                </header>
+                <h1>{t(`neighbor.${id}.story.${chapter(id)}`)}</h1>
+                <blockquote>“{t(`neighbor.${id}.line.${chapter(id)}`)}”</blockquote>
+                <div class="neighbor-byline">
+                  <b>{name(id)}</b> · {t(`neighbor.${id}.role`)} <Trust borough={id} />
+                </div>
+              </div>
+            </div>
+            <div class="neighbor-options">
+              <div>
+                <h2>
+                  <HandHeart size={20} />
+                  {t("neighbor.local")}
+                </h2>
+                <p>{support()}</p>
+                <div class="neighbor-reply-row">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={stock(request) < offer.requested}
+                    onClick={() => district.respond(offer, "give")}
+                  >
+                    {t("neighbor.give", { amount: offer.requested, item: item(request) })}
+                  </Button>
+                  <small>{t("neighbor.stock", { count: stock(request) })}</small>
+                </div>
+              </div>
+              <div>
+                <h2>
+                  <ArrowRightLeft size={18} />
+                  {t("neighbor.sell")}
+                </h2>
+                <p>{t("neighbor.trade", { firm: rival(id), price: formatMoney(offer.bid) })}</p>
+                <div class="neighbor-reply-row">
+                  <Button
+                    size="sm"
+                    disabled={!offer.bid || stock(input) < offer.units}
+                    onClick={() => district.respond(offer, "supply")}
+                  >
+                    {t("neighbor.deliver", { amount: offer.units, item: item(input) })}
+                  </Button>
+                  <small>{t("neighbor.stock", { count: stock(input) })}</small>
+                </div>
+              </div>
+            </div>
+            <Button class="neighbor-pass" variant="ghost" size="sm" onClick={() => district.respond(offer, "pass")}>
+              {t("neighbor.pass")}
+            </Button>
+          </article>
+        );
+      }}
+    </Show>
+  );
+}
+
+function Directory() {
+  const [picked, pick] = createSignal<Borough>("riverside");
+  const invitation = createMemo(() => neighborhood().offer?.borough);
+  createEffect(
+    on(invitation, (id) => {
+      if (id) pick(id);
+    }),
+  );
+  const selected = () => firm(picked());
+  const plan = () => neighborsByBorough[picked()];
+  const move = (g: Good) => signedPercent(neighborPrice(neighborhood(), g) - 1);
+  const localAreas = () => district.state().metro.open;
+  return (
+    <section class="neighbor-directory">
+      <header>
+        <h2>{t("neighbor.directory")}</h2>
+        <Show when={localAreas().length === 1}>
+          <small>{t("neighbor.meet")}</small>
+        </Show>
+      </header>
+      <div class="neighbor-picker">
+        <For each={localAreas()}>
+          {(id) => (
+            <Button variant="ghost" size="sm" aria-pressed={id === picked()} onClick={() => pick(id)}>
+              <NeighborPortrait borough={id} />
+              <span>
+                <b>{name(id)}</b>
+                <small>{t(`borough.${id}`)}</small>
+                <Trust borough={id} />
+              </span>
+            </Button>
+          )}
+        </For>
+      </div>
+      <div class="neighbor-stats">
+        <span>{t("neighbor.regulars", { count: residents(neighborhood(), picked()) })}</span>
+        <span>{t("neighbor.requests", { count: selected().gifts })}</span>
+        <Show when={selected().trust} fallback={<small>{t("neighbor.scale")}</small>}>
+          <b>{t("neighbor.premium", { percent: selected().trust * 3, item: item(plan().request) })}</b>
+        </Show>
+        <Show when={selected().festival}>
+          <b>
+            <Sparkles size={14} />
+            {t("neighbor.festival", { count: selected().festival })}
+          </b>
+        </Show>
+      </div>
+      <div class="neighbor-business">
+        <div>
+          <small>
+            {t("neighbor.rival")} · {t("neighbor.level", { level: selected().level })}
+          </small>
+          <h3>{rival(picked())}</h3>
+          <p>
+            {t(`neighbor.action.${selected().action}`, {
+              amount: selected().quantity,
+              input: item(plan().input),
+              output: item(plan().output),
+            })}
+          </p>
+          <small>
+            {t("neighbor.sold", { count: formatAmount(selected().sold) })} ·{" "}
+            {t("neighbor.deals", { count: selected().deals })} ·{" "}
+            {t("neighbor.funds", { amount: formatMoney(selected().cash) })}
+          </small>
+        </div>
+        <div class="neighbor-flow">
+          <div>
+            <small>{t("neighbor.incoming")}</small>
+            <strong>{item(plan().input)}</strong>
+            <span>{t("neighbor.stored", { amount: selected().raw })}</span>
+            <b classList={{ discount: neighborPrice(neighborhood(), plan().input) < 1 }}>
+              {t("neighbor.impact", { change: move(plan().input) })}
+            </b>
+          </div>
+          <ArrowRight size={15} />
+          <Factory size={26} />
+          <ArrowRight size={15} />
+          <div>
+            <small>{t("neighbor.outgoing")}</small>
+            <strong>{item(plan().output)}</strong>
+            <span>{t("neighbor.stored", { amount: selected().stock })}</span>
+            <b classList={{ discount: neighborPrice(neighborhood(), plan().output) < 1 }}>
+              {t("neighbor.impact", { change: move(plan().output) })}
+            </b>
+          </div>
+        </div>
+      </div>
+      <p>
+        {t("neighbor.reaction")}{" "}
+        <Show when={district.state().charter}>{(charter) => t(`neighbor.reaction.${charter()}`)}</Show>
+      </p>
+    </section>
+  );
+}
+
+export function Neighbors() {
+  return (
+    <div class="neighbors-page">
+      <Letter />
+      <Directory />
+    </div>
+  );
+}

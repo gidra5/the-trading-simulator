@@ -1,3 +1,5 @@
+import { createRoot } from "solid-js";
+import { createDistrict, cycleMs } from "../src/economy/district";
 import { expect, test } from "vitest";
 import {
   createResponse,
@@ -113,4 +115,31 @@ test("invalid saved choices, fabricated inventory and overdrawn bids are rejecte
   expect(validNeighbors({ ...snapshot, offer: { ...snapshot.offer!, bid: 1e6 } })).toBe(false);
   snapshot.firms.foundry.stock++;
   expect(validNeighbors(snapshot)).toBe(false);
+});
+
+test("the district carries local trades into player balances, its ledger and live wholesale quotes", () => {
+  createRoot((dispose) => {
+    const inventory = createInventory();
+    const district = createDistrict(
+      inventory,
+      () => 4,
+      () => 1,
+    );
+    district.restore({ ...district.state(), deliveries: 3 });
+    inventory.addResource(Resource.Food, 45);
+    district.advance(cycleMs);
+    const invitation = district.state().neighbors.offer!;
+    const quote = () => district.quoteTrade(Resource.Food, 1, "sale").price;
+    const before = quote();
+    district.respond(invitation, "give");
+    expect(quote()).toBeGreaterThan(before);
+    district.advance(cycleMs * 7);
+    const next = district.state().neighbors.offer!;
+    district.respond(next, "supply");
+    expect(district.state().ledger[0]).toMatchObject({ kind: "neighbor", amount: next.bid });
+    expect(inventory.resources().Money).toBe(next.bid);
+    expect(inventory.resources().Food).toBe(45 - invitation.requested - next.units);
+    expect(validNeighbors(district.state().neighbors)).toBe(true);
+    dispose();
+  });
 });

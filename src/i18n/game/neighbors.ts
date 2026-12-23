@@ -1,0 +1,147 @@
+export const neighbors = {
+  "tabs.neighbors": "Neighbors",
+  "city.ledger.neighbor": "Local supply deal",
+  "neighbor.riverside.name": "Marisol Vega",
+  "neighbor.riverside.role": "Union Diner cook",
+  "neighbor.riverside.firm": "Keel & Co. Remedies",
+  "neighbor.riverside.line.0":
+    "My diner closes at ten. The dock crew clocks off at eleven. Help me keep the griddle hot for them?",
+  "neighbor.riverside.line.1":
+    "You should see the lunch rush at midnight. I’ve got room for a second counter if you can fill the pantry.",
+  "neighbor.riverside.line.2":
+    "A conductor tried to pay me with a train ticket. Let’s pack hot breakfasts for the whole night line.",
+  "neighbor.riverside.line.3":
+    "My old regulars want to run the block’s first supper club. I’ve promised them pie for a hundred.",
+  "neighbor.riverside.line.4":
+    "The supper club is taking over Pier 19 again! Drop off a crate and I’ll have my sisters bake all weekend.",
+  "neighbor.riverside.story.0": "A table for the night shift",
+  "neighbor.riverside.story.1": "The midnight rush",
+  "neighbor.riverside.story.2": "Breakfast on the line",
+  "neighbor.riverside.story.3": "A hundred slices",
+  "neighbor.riverside.story.4": "Pier 19 supper club",
+  "neighbor.foundry.name": "Clarence Reed",
+  "neighbor.foundry.role": "Streetcar mechanic",
+  "neighbor.foundry.firm": "Red Hook Tool & Die",
+  "neighbor.foundry.line.0":
+    "They’re scrapping car 82. First one I ever drove. Lend my crew some tools and we’ll put her back on the rails.",
+  "neighbor.foundry.line.1":
+    "The bell still works. Can’t say the same for the brakes. We need some proper wrenches down here.",
+  "neighbor.foundry.line.2":
+    "Three apprentices just knocked on my door. Figure we could turn the old roundhouse into a school.",
+  "neighbor.foundry.line.3":
+    "The kids rebuilt the motor themselves. One last push and we can run a streetcar parade through Ironworks.",
+  "neighbor.foundry.line.4": "The whole fleet wants in on the parade this year. Help the class fit out another car?",
+  "neighbor.foundry.story.0": "Save car 82",
+  "neighbor.foundry.story.1": "Safety first",
+  "neighbor.foundry.story.2": "The roundhouse school",
+  "neighbor.foundry.story.3": "Opening the old line",
+  "neighbor.foundry.story.4": "Streetcar parade",
+  "neighbor.uptown.name": "Ruth Kwan",
+  "neighbor.uptown.role": "Visiting nurse",
+  "neighbor.uptown.firm": "Linden Greenhouses",
+  "neighbor.uptown.line.0":
+    "I make house calls before sunrise. The walk is easy. Keeping my bag stocked is the hard part.",
+  "neighbor.uptown.line.1":
+    "Word gets around. I’ve got appointments all the way up the hill now, and my shelves are bare.",
+  "neighbor.uptown.line.2":
+    "The library offered us its reading room every Thursday. We could see twice as many families there.",
+  "neighbor.uptown.line.3":
+    "We’ve signed a lease on Baxter Street! Help me open a neighborhood clinic with a free dispensary.",
+  "neighbor.uptown.line.4":
+    "It’s open house at the clinic. Bring a few supplies and we’ll send teams out to the schools too.",
+  "neighbor.uptown.story.0": "Before sunrise",
+  "neighbor.uptown.story.1": "Up the hill",
+  "neighbor.uptown.story.2": "Thursdays at the library",
+  "neighbor.uptown.story.3": "Keys to Baxter Street",
+  "neighbor.uptown.story.4": "Clinic open house",
+  "neighbor.heights.name": "Leo Walsh",
+  "neighbor.heights.role": "Cab captain",
+  "neighbor.heights.firm": "Sterling Motors",
+  "neighbor.heights.line.0":
+    "I know every shortcut to the ballpark. Too bad my cab won’t make it out of the garage. Got a spare engine?",
+  "neighbor.heights.line.1":
+    "Back on the meter! A couple of drivers want to join me on the hill. They’ve got cars. I need motors.",
+  "neighbor.heights.line.2":
+    "The theaters all let out at once. I’ve got a line around the block and a dozen cabs in pieces.",
+  "neighbor.heights.line.3": "There’s a whole generation of drivers waiting to start their own co-op. Get us rolling?",
+  "neighbor.heights.line.4":
+    "Our co-op is putting on a motor show downtown. The old roadsters could use your best engines.",
+  "neighbor.heights.story.0": "A yellow cab on blocks",
+  "neighbor.heights.story.1": "Three of a kind",
+  "neighbor.heights.story.2": "The theater rush",
+  "neighbor.heights.story.3": "A fleet of our own",
+  "neighbor.heights.story.4": "Downtown motor show",
+  "neighbor.riverside.reply.0": "My diner is right off the pier. Stop by anytime.",
+  "neighbor.riverside.reply.1":
+    "We served forty plates after midnight. You should’ve heard them cheer when I flipped the sign back to OPEN.",
+  "neighbor.riverside.reply.2": "The second counter is full. We’ve named the last stool after you.",
+  "neighbor.riverside.reply.3":
+    "Your breakfasts made it to the last stop. That conductor finally gave me a ticket I can use.",
+  "neighbor.riverside.reply.4":
+    "There’s a seat for you at the head of the table. All of Riverside is coming down to the pier.",
+  "neighbor.foundry.reply.0": "I still remember that old streetcar bell.",
+  "neighbor.foundry.reply.1": "She’s out of the scrapyard. First thing I did was polish that brass number plate.",
+  "neighbor.foundry.reply.2": "Stops on a dime now. I even rang the bell twice for good measure.",
+  "neighbor.foundry.reply.3":
+    "Every bench has a toolbox. The youngest apprentice already knows more about motors than I do.",
+  "neighbor.foundry.reply.4": "Car 82 is leading the parade. The apprentices insisted that I drive.",
+  "neighbor.uptown.reply.0": "You’ll find me up the hill in the morning.",
+  "neighbor.uptown.reply.1":
+    "I finished the whole route before breakfast. There’s even a little left in my bag for tomorrow.",
+  "neighbor.uptown.reply.2":
+    "Every family on the hill got a visit. One of them sent me home with these flowers for you.",
+  "neighbor.uptown.reply.3": "We ran out of chairs by noon, but we had enough supplies for everyone.",
+  "neighbor.uptown.reply.4": "The clinic is open! I’ve hung your thank-you card on the wall by the dispensary.",
+  "neighbor.heights.reply.0": "I’ll be at the cab stand until midnight.",
+  "neighbor.heights.reply.1": "Took the long way home for a change. That new motor barely makes a sound.",
+  "neighbor.heights.reply.2": "Three yellow cabs on the hill and three happy drivers. I saved you the first ride.",
+  "neighbor.heights.reply.3": "Last night everyone made it home before the lights went out on Broadway.",
+  "neighbor.heights.reply.4": "The drivers voted to put your name on our first cab stand. We’ve got a co-op now!",
+
+  "neighbor.mail": "A note from {{ name }}",
+  "neighbor.invite": "Read the note",
+  "neighbor.days": "Cycles until the next visit · {{ count }}",
+  "neighbor.empty": "Your first visitor arrives next cycle.",
+  "neighbor.directory": "People & businesses",
+  "neighbor.meet": "Expand into another neighborhood to meet more people.",
+  "neighbor.action.waiting": "Between shifts",
+  "neighbor.action.buying": "Bought {{ input }} × {{ amount }}",
+  "neighbor.action.working": "Made {{ output }} × {{ amount }}",
+  "neighbor.action.selling": "Sold {{ output }} × {{ amount }}",
+  "neighbor.action.holding": "Holding for a better price",
+  "neighbor.action.growing": "Opened a new production line",
+  "neighbor.result.give": "You backed {{ name }}. Local demand for {{ item }} is up.",
+  "neighbor.result.supply": "You sold a shipment to {{ firm }} for {{ price }}.",
+  "neighbor.result.pass": "You passed on the invitation from {{ name }}.",
+  "neighbor.result.late": "The invitation from {{ name }} expired.",
+  "neighbor.level": "Level {{ level }}",
+  "neighbor.trust": "Trust {{ trust }} of 4",
+  "neighbor.local": "Back the neighborhood",
+  "neighbor.sell": "Supply a competitor",
+  "neighbor.project": "Gain 1 trust and permanently raise local {{ item }} prices by 3%.",
+  "neighbor.launch": "Reach 4 trust and launch a celebration with an extra 25% price boost for 24 cycles.",
+  "neighbor.repeat": "Renew the celebration. Extra 25% on {{ item }} for 24 cycles.",
+  "neighbor.trade": "{{ firm }} offers {{ price }} now. The first five deals raise its future bids.",
+  "neighbor.deliver": "Sell {{ item }} × {{ amount }}",
+  "neighbor.give": "Give {{ item }} × {{ amount }}",
+  "neighbor.pass": "Pass this time",
+  "neighbor.stock": "{{ count }} in stock",
+  "neighbor.regulars": "{{ count }} regulars",
+  "neighbor.requests": "Projects backed · {{ count }}",
+  "neighbor.rival": "Local competitor",
+  "neighbor.incoming": "Input",
+  "neighbor.outgoing": "Output",
+  "neighbor.impact": "{{ change }}% local price",
+  "neighbor.stored": "{{ amount }} stored",
+  "neighbor.scale": "Permanent price bonus at 4 trust · +12%",
+  "neighbor.funds": "{{ amount }} cash",
+  "neighbor.sold": "{{ count }} sold",
+  "neighbor.deals": "Deals · {{ count }}",
+  "neighbor.premium": "+{{ percent }}% on {{ item }}",
+  "neighbor.festival": "Celebration +25% · {{ count }} cycles left",
+  "neighbor.reaction.maker": "To keep up with your workshops, local firms run an extra batch per shift.",
+  "neighbor.reaction.merchant": "To protect their margins against your exports, firms hold more stock when prices dip.",
+  "neighbor.reaction.broker": "Following your lead, firms buy an extra batch of supplies when prices fall.",
+  "neighbor.reaction":
+    "Local businesses buy supplies and sell finished goods. Their trades and your projects move wholesale prices.",
+};
