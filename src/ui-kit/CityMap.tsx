@@ -1,3 +1,7 @@
+import type { Borough } from "../economy/metropolis";
+import { CityTree } from "./CivicBuildings";
+import { BoroughBlock, BoroughFront } from "./BoroughScenery";
+import { CityLandmark } from "./CityLandmark";
 import { For, Match, Show, Switch, createUniqueId } from "solid-js";
 import { type DistrictSnapshot, type Building } from "../economy/district";
 import { Workshop } from "./Workshop";
@@ -55,54 +59,6 @@ function Tower(props: { x: number; y: number; h: number; style: number }) {
           </g>
         )}
       </For>
-    </g>
-  );
-}
-
-function ExchangeTower(props: { stage: number }) {
-  return (
-    <g class="exchange-tower">
-      <title>{t(props.stage === 3 ? "city.won" : "city.goal")}</title>
-      <path d="M-65 0L0-33 89-3 18 35Z" fill="#24354a" opacity=".38" />
-      <path d="M-64-39L0-71 64-39 0-7Z" fill="#ffe5a0" />
-      <For each={[-1, 1]}>
-        {(side) => (
-          <g transform={`matrix(${side} -.5 0 1 0 32)`}>
-            <path d="M0 0H64V-39H0Z" fill={side < 0 ? "#edbe68" : "#b97c42"} />
-            <path d="M0-2H64M0-34H64" stroke="#fff1ba" stroke-width="4" />
-            <path d="M6-17H61" stroke="#183848" stroke-width="24" stroke-dasharray="7 5" />
-            <path d="M6-24H61" stroke="#ffd781" stroke-width="5" stroke-dasharray="7 5" />
-          </g>
-        )}
-      </For>
-      <Show when={props.stage >= 2}>
-        <path d="M-42-126L0-147 42-126 0-105Z" fill="#ffdf91" />
-        <For each={[-1, 1]}>
-          {(side) => (
-            <g transform={`matrix(${side} -.5 0 1 0 -18)`}>
-              <path d="M0 0H42V-87H0Z" fill={side < 0 ? "#458588" : "#163f54"} />
-              <path d="M4-46H41" stroke="#183646" stroke-width="72" stroke-dasharray="6 4" />
-              <path d="M4-46H41" stroke="#ffdf87" stroke-width="65" stroke-dasharray="2 8" />
-              <path d="M0-4H42M0-83H42" stroke="#efa842" stroke-width="7" />
-              <path d="M0-7H42M0-87H42M1-87V0" stroke="#fff2b6" stroke-width="3" />
-            </g>
-          )}
-        </For>
-        <path d="M0-42L13-28 0-14-13-28Z" fill="#133d4c" stroke="#ffc65c" stroke-width="3" />
-        <path d="M-6-27L0-33 6-27M0-32V-22" fill="none" stroke="#ffde8a" stroke-width="3" />
-      </Show>
-      <Show when={props.stage === 3}>
-        <path d="M-28-126V-149L-17-155V-165L0-177 17-165V-155L28-149V-126L0-112Z" fill="#ffde83" />
-        <path d="M0-112V-177L17-165V-155L28-149V-126Z" fill="#cf8030" />
-        <path d="M-19-130V-146M-9-125V-158M9-125V-158M19-130V-146" stroke="#265061" stroke-width="5" />
-        <path d="M0-135V-191" stroke="#fff6c1" stroke-width="4" />
-        <path
-          d="M0-202L3-192 13-190 3-187 0-177-3-187-13-190-3-192Z"
-          fill="#ffeb8c"
-          stroke="#fff8d3"
-          stroke-width="2"
-        />
-      </Show>
     </g>
   );
 }
@@ -174,6 +130,9 @@ function Waterfront(props: { deliveries: number; bridge: boolean }) {
 }
 
 type CityMapProps = {
+  borough: Borough;
+  cycle: number;
+  residents: number;
   plots: DistrictSnapshot["plots"];
   stage: number;
   publicWorks: DistrictSnapshot["company"]["wins"];
@@ -188,13 +147,15 @@ type CityMapProps = {
 export function CityMap(props: CityMapProps) {
   const id = createUniqueId();
   const tree = "#tree" + id;
+  const riverside = () => props.borough === "riverside";
   return (
     <svg
       class="city-map"
       classList={{ stopped: props.paused }}
       viewBox="0 0 1000 620"
       role="group"
-      aria-label={t("city.map")}
+      aria-label={t(`borough.${props.borough}`)}
+      data-borough={props.borough}
     >
       <defs>
         <pattern width="142" height="66" id={"water" + id} patternUnits="userSpaceOnUse">
@@ -214,16 +175,24 @@ export function CityMap(props: CityMapProps) {
           />
         </pattern>
         <g id={"tree" + id}>
-          <ellipse rx="17" ry="7" cx="8" fill="#264330" opacity=".3" />
-          <path d="M0 1V-27" stroke="#744932" stroke-width="5" />
-          <path d="M-15-13L-18-27-10-47 1-53 12-45 18-21 10-11-3-7" fill="#34725b" />
-          <path d="M-15-13L-18-27-10-47 1-53 7-32-3-13" fill="#6ba755" />
-          <path d="M-17-28L-10-47 1-53-4-31" fill="#acce52" />
+          <CityTree />
         </g>
+        <For each={[0, 1, 2, 3]}>
+          {(variant) => (
+            <g id={"skyline" + id + variant}>
+              <BoroughBlock borough={props.borough} tree={tree} variant={variant} />
+            </g>
+          )}
+        </For>
       </defs>
-      <path d="M-900-700H1900V1300H-900Z" fill="#3296a6" />
-      <path d="M-900-700H1900V1300H-900Z" fill={`url(#water${id})`} />
-      <path d="M-900-170L1800 1180V-700H-900Z" fill="#56616a" />
+      <Show when={riverside()}>
+        <path d="M-900-700H1900V1300H-900Z" fill="#3296a6" />
+        <path d="M-900-700H1900V1300H-900Z" fill={`url(#water${id})`} />
+      </Show>
+      <path
+        d={riverside() ? "M-900-170L1800 1180V-700H-900Z" : "M-900-700H1900V1300H-900Z"}
+        fill="var(--road,#56616a)"
+      />
       <g transform="matrix(112 56 -112 56 444 169)">
         <For each={blocks}>
           {(i) => <path d={`M${i - 0.5} -6v8.8`} stroke="#e5d4ad" stroke-dasharray=".1 .12" stroke-width=".012" />}
@@ -259,21 +228,22 @@ export function CityMap(props: CityMapProps) {
           <For each={[-4, -3, -2, -1, 0, 1, 2]}>
             {(row) => {
               const n = (col + 5) * 17 + (row + 4) * 11;
+              const variant = (n * 7 + row * row + Math.floor(n / 3)) % 11;
               if (col >= 0 && col < 4 && row >= 0) return;
               return (
                 <g transform={at(col >= 4 ? col + 0.48 : col, row)}>
                   <path d={diamond} fill="#b3ac92" stroke="#e5d6b7" stroke-width="6" />
                   <Switch>
                     <Match when={col === 3 && row === -1 && props.stage > 0}>
-                      <ExchangeTower stage={props.stage} />
+                      <CityLandmark borough={props.borough} stage={props.stage} />
                     </Match>
-                    <Match when={col === -1 && row === 1 && props.publicWorks.hospital}>
+                    <Match when={riverside() && col === -1 && row === 1 && props.publicWorks.hospital}>
                       <title>{t("firm.job.hospital")}</title>
                       <Tower x={0} y={0} h={82} style={1} />
-                      <path d="M-18-68v28m-12-20 24 12" stroke="#c23829" stroke-width="9" />
+                      <path d="M-18-68v28m-12-20 24 12" stroke="#298565" stroke-width="9" />
                       <use href={tree} x="43" y="12" />
                     </Match>
-                    <Match when={col === 4 && row === 1 && props.publicWorks.metro}>
+                    <Match when={riverside() && col === 4 && row === 1 && props.publicWorks.metro}>
                       <title>{t("firm.job.metro")}</title>
                       <Workshop kind="depot" level={1} active={true} />
                       <path d="M-48 12v-35" stroke="#223c4a" stroke-width="4" />
@@ -282,8 +252,11 @@ export function CityMap(props: CityMapProps) {
                         M
                       </text>
                     </Match>
-                    <Match when={n % 6 === 0}>
+                    <Match when={variant === 3 || (variant === 8 && props.borough === "uptown")}>
                       <Park tree={tree} index={n} />
+                    </Match>
+                    <Match when={!riverside() && variant !== 7 && variant !== 9}>
+                      <use href={"#skyline" + id + (variant % 4)} transform={col >= 4 ? "scale(.82)" : "scale(1)"} />
                     </Match>
                     <Match when={true}>
                       <Tower x={-39} y={0} h={34 + (n % 5) * 15} style={n % 5} />
@@ -297,21 +270,23 @@ export function CityMap(props: CityMapProps) {
           </For>
         )}
       </For>
-      <Waterfront deliveries={props.deliveries} bridge={props.publicWorks.bridge > 0} />
-      <Show when={props.publicWorks.bridge}>
-        <g transform={at(3.5, 2.5)} pointer-events="none">
-          <path d="M0 0L-420 210" stroke="#334655" stroke-width="46" />
-          <path d="M0 0L-420 210" stroke="#ffda84" stroke-width="2" stroke-dasharray="14 8" />
-          <For each={[-1, 1]}>
-            {(side) => (
-              <g transform={`translate(${12 * side} ${19 * side})`}>
-                <path d="M0 0L-420 210M-104 79V-36M-304 182V64" stroke="#a3452c" stroke-width="9" />
-                <path d="M0 0Q-48 18-104-36Q-200 138-304 64L-420 210" stroke="#ef8750" fill="none" stroke-width="5" />
-                <path d="M-131 4v62m-35-22v39m-36-5v23m-36-10v28m-36-34v52" stroke="#ed9863" stroke-width="3" />
-              </g>
-            )}
-          </For>
-        </g>
+      <Show when={riverside()} fallback={<BoroughFront borough={props.borough} tree={tree} />}>
+        <Waterfront deliveries={props.deliveries} bridge={props.publicWorks.bridge > 0} />
+        <Show when={props.publicWorks.bridge}>
+          <g transform={at(3.5, 2.5)} pointer-events="none">
+            <path d="M0 0L-420 210" stroke="#334655" stroke-width="46" />
+            <path d="M0 0L-420 210" stroke="#ffda84" stroke-width="2" stroke-dasharray="14 8" />
+            <For each={[-1, 1]}>
+              {(side) => (
+                <g transform={`translate(${12 * side} ${19 * side})`}>
+                  <path d="M0 0L-420 210M-104 79V-36M-304 182V64" stroke="#a3452c" stroke-width="9" />
+                  <path d="M0 0Q-48 18-104-36Q-200 138-304 64L-420 210" stroke="#ef8750" fill="none" stroke-width="5" />
+                  <path d="M-131 4v62m-35-22v39m-36-5v23m-36-10v28m-36-34v52" stroke="#ed9863" stroke-width="3" />
+                </g>
+              )}
+            </For>
+          </g>
+        </Show>
       </Show>
       <g class="car" pointer-events="none">
         <path d="M-17 0v-8l10-6 24 12v8L7 12Z" fill="#ce5a1d" />
