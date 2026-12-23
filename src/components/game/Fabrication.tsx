@@ -1,4 +1,4 @@
-import { Cog, FlaskConical, Wheat, Wrench, ArrowRight, Award } from "lucide-solid";
+import { Cog, FlaskConical, Wheat, Wrench, ArrowRight, Award, Scissors, Factory, Newspaper } from "lucide-solid";
 import { Dynamic } from "solid-js/web";
 import { createSignal, For, Show } from "solid-js";
 import { goods } from "../../economy/district";
@@ -12,7 +12,14 @@ import { formatMoney } from "./format";
 import "./fabrication.css";
 const { fabrication: f } = district;
 const { resources } = actor.inventory;
-const icons = { bakery: Wheat, laboratory: FlaskConical, railshop: Cog };
+const icons = {
+  bakery: Wheat,
+  laboratory: FlaskConical,
+  mill: Scissors,
+  foundry: Factory,
+  printingHouse: Newspaper,
+  railshop: Cog,
+};
 const options = trades.map((value) => ({ value, label: t(`bench.${value}`) }));
 export function Fabrication() {
   const [trade, pick] = createSignal(f.bench().line ? recipes[f.bench().line!].trade : "bakery");

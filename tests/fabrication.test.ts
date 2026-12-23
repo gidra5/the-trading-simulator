@@ -148,3 +148,111 @@ test("jars, soap and first aid restore their advertised needs without spending r
   expect(b.lot("remedy").units).toBe(1);
   expect(validFabrication(b.bench())).toBe(true);
 });
+
+const industrial = () => {
+  const state = start();
+  state.d.study(5000);
+  for (const tech of techs) state.d.learn(tech);
+  return state;
+};
+
+test("a bill of materials reuses leftovers across products and exactly matches every real stock debit", () => {
+  const { b, inv } = industrial();
+  b.craft("cotton");
+  const targets = { blanket: 1, atlas: 2, canvas: 1, robot: 1, fieldKit: 2 };
+  const { steps, cost } = b.plan(targets);
+  const initial = inv.resources();
+  expect(steps.length).toBeGreaterThan(30);
+  for (const item of steps) {
+    expect(b.possible(item), item).toBe(true);
+    b.craft(item);
+  }
+  expect(b.plan(targets).steps).toEqual([]);
+  for (const good of goods) expect(initial[good] - inv.resources()[good]).toBe(cost[good] ?? 0);
+  expect(validFabrication(b.bench())).toBe(true);
+});
+
+test("six increasing guild orders pay once per delivery, including orders which reserve intermediate parts", () => {
+  const { b, inv } = industrial();
+  for (let index = 0; index < 6; index++) {
+    for (const good of goods) inv.addResource(good, 50);
+    const before = inv.resources().Money;
+    const { pay } = b.commission();
+    b.deliver();
+    expect(b.bench().missions.completed).toBe(index);
+    const plan = b.plan(b.request());
+    for (const item of plan.steps) b.craft(item);
+    expect(b.plan(b.request()).steps).toEqual([]);
+    b.deliver();
+    expect(b.bench().missions.completed).toBe(index + 1);
+    expect(inv.resources().Money).toBe(before + pay);
+  }
+  expect(b.commission().customer).toBe("kitchen");
+  expect(validFabrication(b.bench())).toBe(true);
+});
+
+test("six installed items spend a single unit and upgrade tools, shipping, rates and real automatic production", () => {
+  const { b, d } = industrial();
+  const limit = b.stockLimit();
+  const ingredients = { overalls: 1, atlas: 1, lathe: 1, dynamo: 1, robot: 1, tram: 1 };
+  b.install("overalls");
+  expect(b.bench().installed).toEqual([]);
+  for (const item of b.plan(ingredients).steps) b.craft(item);
+  const handGrade = b.grade("bread", false);
+  const rate = b.price("tram");
+  for (const machine of ["overalls", "atlas", "lathe", "dynamo", "robot", "tram"] as const) {
+    expect(b.lot(machine).units).toBe(1);
+    b.install(machine);
+    b.install(machine);
+    expect(b.lot(machine).units).toBe(0);
+  }
+  expect(b.stockLimit()).toBe(limit + 60);
+  expect(b.price("tram")).toBeGreaterThan(rate);
+  expect(b.grade("bread", false)).toBe(handGrade + 5);
+  expect(b.speed()).toBe(3);
+  b.assign("bread");
+  d.advance(cycleMs);
+  expect(b.lot("bread")).toEqual({ units: 4, grade: 110, made: 2 });
+  expect(b.bench().installed).toHaveLength(6);
+  expect(validFabrication(b.bench())).toBe(true);
+  expect(validFabrication({ ...b.bench(), installed: ["lathe", "lathe"] })).toBe(false);
+  expect(validFabrication({ ...b.bench(), missions: { completed: -1 } })).toBe(false);
+});
+
+test("practice unlocks better prices but master grade requires three distinct designs", () => {
+  const { b } = industrial();
+  for (let i = 0; i < 24; i++) b.craft("flour");
+  expect(b.mastery("bakery")).toBe("skilled");
+  const price = b.price("cake");
+  b.craft("bread");
+  b.craft("preserves");
+  expect(b.mastery("bakery")).toBe("master");
+  expect(b.price("cake")).toBeGreaterThan(price);
+  expect(b.grade("bread", true)).toBe(115);
+});
+
+test("a blanket and a weekly restore sleep and calm from the household inventory", () => {
+  const { b } = industrial();
+  const person = resident();
+  for (const item of b.plan({ blanket: 1, weekly: 1 }).steps) b.craft(item);
+  person.restore({ needs: { Food: 50, Health: 50, Sleep: 1, Stress: 1 } });
+  expect(b.use("blanket", person)).toEqual(b.benefits("blanket"));
+  expect(b.use("weekly", person)).toEqual(b.benefits("weekly"));
+  expect(b.supplies()).toEqual(["weekly"]);
+});
+
+test("engineering specialists improve every batch while guild instructors earn study only by hand", () => {
+  const { b, d } = industrial();
+  d.restore({
+    ...d.state(),
+    academy: { ...d.academy(), mastery: { Engineering: "specialist", Handwork: "mentor" } },
+  });
+  const points = d.academy().points;
+  b.craft("flour");
+  expect(b.lot("flour").grade).toBe(95);
+  expect(d.academy().points).toBe(points + 1);
+  b.assign("bread");
+  d.advance(cycleMs);
+  expect(b.lot("bread").grade).toBe(110);
+  expect(d.academy().points).toBe(points + 1);
+});

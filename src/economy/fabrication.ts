@@ -3,20 +3,50 @@ import { goods, type Cargo, type DistrictSnapshot } from "./district";
 import { Resource, type InventoryState } from "./inventory";
 import type { Technology } from "./knowledge";
 import { Need, type createNeeds } from "./needs";
-export const trades = ["bakery", "laboratory", "railshop"] as const;
+export const trades = ["bakery", "laboratory", "mill", "foundry", "printingHouse", "railshop"] as const;
 type Trade = (typeof trades)[number];
 export const items = [
   "flour",
   "bread",
   "preserves",
+  "cream",
+  "cake",
+  "packedLunch",
   "herbs",
   "solvent",
   "soap",
   "remedy",
+  "dressing",
+  "fieldKit",
+  "cotton",
+  "yarn",
+  "canvas",
+  "blanket",
+  "overalls",
+  "belt",
+  "ore",
+  "sand",
+  "charcoal",
+  "ingot",
+  "glass",
+  "gear",
+  "lens",
+  "bearing",
+  "pulp",
+  "paper",
+  "ink",
+  "weekly",
+  "atlas",
+  "camera",
+  "photobook",
   "plate",
   "coil",
   "meter",
   "tram",
+  "dynamo",
+  "lathe",
+  "radio",
+  "robot",
 ] as const;
 type Item = (typeof items)[number];
 type Ingredients = Partial<Record<Item, number>>;
@@ -31,6 +61,23 @@ export const recipes: Record<Item, Recipe> = {
     yield: 3,
     price: 13,
     tech: "coldStorage",
+  },
+  cream: { trade: "bakery", goods: { Food: 4 }, parts: {}, yield: 3, price: 6, tech: "coldStorage" },
+  cake: {
+    trade: "bakery",
+    goods: {},
+    parts: { flour: 2, cream: 1, preserves: 1 },
+    yield: 2,
+    price: 27,
+    tech: "agronomy",
+  },
+  packedLunch: {
+    trade: "bakery",
+    goods: {},
+    parts: { bread: 2, preserves: 1, paper: 1 },
+    yield: 2,
+    price: 29,
+    tech: "dietary",
   },
   herbs: { trade: "laboratory", goods: { Food: 3 }, parts: {}, yield: 3, price: 4, tech: null },
   solvent: {
@@ -57,6 +104,78 @@ export const recipes: Record<Item, Recipe> = {
     price: 59,
     tech: "sanitation",
   },
+  dressing: {
+    trade: "laboratory",
+    goods: { Medicine: 1 },
+    parts: { yarn: 1, herbs: 2 },
+    yield: 3,
+    price: 16,
+    tech: "sanitation",
+  },
+  fieldKit: {
+    trade: "laboratory",
+    goods: { Medicine: 2 },
+    parts: { remedy: 1, dressing: 2, canvas: 1, glass: 1 },
+    yield: 1,
+    price: 224,
+    tech: "antibiotics",
+  },
+  cotton: { trade: "mill", goods: { Food: 3, Commodities: 1 }, parts: {}, yield: 4, price: 5, tech: null },
+  yarn: { trade: "mill", goods: {}, parts: { cotton: 2 }, yield: 3, price: 6, tech: "textiles" },
+  canvas: { trade: "mill", goods: {}, parts: { yarn: 3 }, yield: 2, price: 14, tech: "textiles" },
+  blanket: { trade: "mill", goods: {}, parts: { yarn: 3, canvas: 1 }, yield: 1, price: 54, tech: "textiles" },
+  overalls: {
+    trade: "mill",
+    goods: {},
+    parts: { canvas: 2, yarn: 1, plate: 1 },
+    yield: 1,
+    price: 88,
+    tech: "textiles",
+  },
+  belt: { trade: "mill", goods: {}, parts: { canvas: 2, ingot: 1 }, yield: 2, price: 41, tech: "machining" },
+  ore: { trade: "foundry", goods: { Food: 2, Tools: 1 }, parts: {}, yield: 4, price: 8, tech: null },
+  sand: { trade: "foundry", goods: { Food: 2, Commodities: 1 }, parts: {}, yield: 3, price: 5, tech: null },
+  charcoal: { trade: "foundry", goods: { Commodities: 3 }, parts: {}, yield: 3, price: 7, tech: null },
+  ingot: { trade: "foundry", goods: {}, parts: { ore: 3, charcoal: 1 }, yield: 2, price: 23, tech: "metallurgy" },
+  glass: { trade: "foundry", goods: {}, parts: { sand: 2, charcoal: 1 }, yield: 2, price: 13, tech: "glassworks" },
+  gear: { trade: "foundry", goods: {}, parts: { ingot: 1, plate: 1 }, yield: 2, price: 29, tech: "precision" },
+  lens: { trade: "foundry", goods: {}, parts: { glass: 2, solvent: 1 }, yield: 2, price: 35, tech: "precision" },
+  bearing: {
+    trade: "foundry",
+    goods: {},
+    parts: { gear: 2, solvent: 1, ingot: 1 },
+    yield: 2,
+    price: 69,
+    tech: "precision",
+  },
+  pulp: { trade: "printingHouse", goods: { Commodities: 2, Food: 1 }, parts: {}, yield: 3, price: 6, tech: null },
+  paper: { trade: "printingHouse", goods: {}, parts: { pulp: 2 }, yield: 3, price: 6, tech: "printing" },
+  ink: { trade: "printingHouse", goods: {}, parts: { herbs: 1, charcoal: 1 }, yield: 3, price: 6, tech: "printing" },
+  weekly: { trade: "printingHouse", goods: {}, parts: { paper: 2, ink: 1 }, yield: 2, price: 15, tech: "printing" },
+  atlas: {
+    trade: "printingHouse",
+    goods: {},
+    parts: { paper: 3, ink: 2, canvas: 1 },
+    yield: 1,
+    price: 74,
+    tech: "printing",
+  },
+  camera: {
+    trade: "printingHouse",
+    goods: {},
+    parts: { lens: 2, gear: 1, plate: 2 },
+    yield: 1,
+    price: 195,
+    tech: "precision",
+  },
+  photobook: {
+    trade: "printingHouse",
+    goods: {},
+    parts: { paper: 3, ink: 2, camera: 1, canvas: 1 },
+    yield: 4,
+    price: 103,
+    tech: "syndication",
+  },
   plate: { trade: "railshop", goods: { Tools: 1, Commodities: 3 }, parts: {}, yield: 3, price: 13, tech: null },
   coil: { trade: "railshop", goods: { Tools: 2 }, parts: { plate: 2 }, yield: 2, price: 42, tech: "electrics" },
   meter: {
@@ -75,8 +194,52 @@ export const recipes: Record<Item, Recipe> = {
     price: 1290,
     tech: "assembly",
   },
+  dynamo: {
+    trade: "railshop",
+    goods: { Engines: 1 },
+    parts: { coil: 2, gear: 2, bearing: 1 },
+    yield: 1,
+    price: 425,
+    tech: "powerGrid",
+  },
+  lathe: {
+    trade: "railshop",
+    goods: { Engines: 1 },
+    parts: { bearing: 2, plate: 3, belt: 1 },
+    yield: 1,
+    price: 470,
+    tech: "precision",
+  },
+  radio: {
+    trade: "railshop",
+    goods: {},
+    parts: { coil: 1, glass: 1, meter: 1, canvas: 1 },
+    yield: 1,
+    price: 335,
+    tech: "powerGrid",
+  },
+  robot: {
+    trade: "railshop",
+    goods: { Engines: 2 },
+    parts: { dynamo: 1, bearing: 3, lens: 2, meter: 2 },
+    yield: 1,
+    price: 1830,
+    tech: "robotics",
+  },
 };
-const provisions = ["bread", "preserves", "soap", "remedy"] as const;
+const provisions = [
+  "bread",
+  "preserves",
+  "soap",
+  "remedy",
+  "cake",
+  "packedLunch",
+  "blanket",
+  "dressing",
+  "fieldKit",
+  "weekly",
+  "photobook",
+] as const;
 type Provision = (typeof provisions)[number];
 const recovery: Record<Provision, [Need, number][]> = {
   bread: [
@@ -95,9 +258,44 @@ const recovery: Record<Provision, [Need, number][]> = {
     [Need.Health, 65],
     [Need.Stress, 12],
   ],
+  cake: [
+    [Need.Food, 30],
+    [Need.Stress, 42],
+  ],
+  packedLunch: [
+    [Need.Food, 70],
+    [Need.Sleep, 25],
+  ],
+  blanket: [
+    [Need.Sleep, 60],
+    [Need.Stress, 18],
+  ],
+  dressing: [[Need.Health, 30]],
+  fieldKit: [
+    [Need.Health, 95],
+    [Need.Sleep, 24],
+    [Need.Stress, 30],
+  ],
+  weekly: [[Need.Stress, 36]],
+  photobook: [
+    [Need.Stress, 85],
+    [Need.Sleep, 25],
+  ],
 };
+const machines = ["overalls", "atlas", "tram", "dynamo", "lathe", "robot"] as const;
+type Machine = (typeof machines)[number];
+const commissions = [
+  { customer: "kitchen", asks: { bread: 6, herbs: 2 }, pay: 84 },
+  { customer: "shelter", asks: { blanket: 2, preserves: 3 }, pay: 260 },
+  { customer: "school", asks: { weekly: 4, atlas: 2 }, pay: 385 },
+  { customer: "infirmary", asks: { dressing: 3, soap: 2, fieldKit: 2 }, pay: 925 },
+  { customer: "station", asks: { tram: 1, overalls: 2, meter: 1 }, pay: 2875 },
+  { customer: "exposition", asks: { robot: 1, radio: 2, photobook: 4 }, pay: 5250 },
+] as const;
 type Lot = { units: number; grade: number; made: number };
 export const newFabrication = () => ({
+  installed: [] as Machine[],
+  missions: { completed: 0 },
   lots: {} as Partial<Record<Item, Lot>>,
   line: null as Item | null,
   specialty: null as Trade | null,
@@ -110,6 +308,9 @@ export const validFabrication = (b: Fabrication) => {
   const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
   return (
     count(b.sold) &&
+    count(b.missions.completed) &&
+    new Set(b.installed).size === b.installed.length &&
+    b.installed.every((i) => machines.includes(i)) &&
     count(b.tools) &&
     b.tools <= 3 &&
     count(b.revenue) &&
@@ -128,6 +329,7 @@ export function createFabrication(
   unlocked: () => boolean,
   capacity: () => number,
   canAutomate: () => boolean,
+  study: (points: number) => void,
 ) {
   const bench = () => read().fabrication;
   const lot = (i: Item) => bench().lots[i] ?? { units: 0, grade: 100, made: 0 };
@@ -143,26 +345,37 @@ export function createFabrication(
     return r.tech && !learned(r.tech) ? r.tech : null;
   };
   const known = (i: Item) => !requiredTech(i);
+  const installed = (i: Machine) => bench().installed.includes(i);
+  const stockLimit = () => capacity() + (installed("tram") ? 60 : 0);
+  const full = (i: Item) => lot(i).units + recipes[i].yield > stockLimit();
   const possible = (i: Item) => {
     const r = recipes[i];
     return (
       unlocked() &&
       known(i) &&
-      lot(i).units + r.yield <= capacity() &&
+      !full(i) &&
       goods.every((g) => inventory.resources()[g] >= (r.goods[g] ?? 0)) &&
       items.every((p) => lot(p).units >= (r.parts[p] ?? 0))
     );
   };
   const batches = (trade: Trade) => items.reduce((sum, i) => sum + (recipes[i].trade === trade ? lot(i).made : 0), 0);
+  const designs = (trade: Trade) => items.filter((i) => recipes[i].trade === trade && lot(i).made).length;
+  const mastery = (trade: Trade) => {
+    if (batches(trade) >= 24 && designs(trade) >= 3) return "master";
+    return batches(trade) >= 12 ? "skilled" : "apprentice";
+  };
   const grade = (i: Item, automated: boolean) => {
     const r = recipes[i];
-    if (automated) return 100;
+    const engineering = read().academy.mastery.Engineering === "specialist" ? 10 : 0;
+    if (automated) return 100 + (mastery(r.trade) === "master" ? 15 : 0) + (installed("lathe") ? 10 : 0) + engineering;
     const ingredients = items.filter((p) => r.parts[p]);
     const input = ingredients.length ? ingredients.reduce((sum, p) => sum + lot(p).grade, 0) / ingredients.length : 100;
     return Math.min(
       150,
       Math.round(
         85 +
+          engineering +
+          (installed("overalls") ? 5 : 0) +
           (input - 100) / 2 +
           5 * bench().tools +
           Math.min(25, batches(r.trade)) +
@@ -182,12 +395,25 @@ export function createFabrication(
       const units = old.units + r.yield;
       lots[i] = { units, grade: Math.round((old.grade * old.units + quality * r.yield) / units), made: old.made + 1 };
       change({ lots });
+      if (!automated && read().academy.mastery.Handwork === "mentor") study(1);
     });
   const demand = () => items[Math.floor(read().cycle / 12) % items.length];
-  const price = (i: Item) => Math.round(((recipes[i].price * lot(i).grade) / 100) * (demand() === i ? 1.35 : 1));
+  const price = (i: Item) => {
+    const premium = { apprentice: 0, skilled: 0.1, master: 0.2 }[mastery(recipes[i].trade)];
+    const factor = 1 + premium + (installed("atlas") ? 0.1 : 0) + (demand() === i ? 0.35 : 0);
+    return Math.round((recipes[i].price * lot(i).grade * factor) / 100);
+  };
   const take = (i: Item, units: number) =>
     change({ lots: { ...bench().lots, [i]: { ...lot(i), units: lot(i).units - units } } });
   const supplies = () => provisions.filter((i) => lot(i).units > 0);
+  const provision = (item: Item) => provisions.find((p) => p === item);
+  const machine = (item: Item) => machines.find((p) => p === item);
+  const install = (item: Machine) =>
+    batch(() => {
+      if (!unlocked() || installed(item) || !lot(item).units) return;
+      take(item, 1);
+      change({ installed: [...bench().installed, item] });
+    });
   const benefits = (i: Provision) =>
     recovery[i].map(([need, base]) => ({ need, amount: Math.round((base * lot(i).grade) / 100) }));
   const use = (i: Provision, person: ReturnType<typeof createNeeds>) =>
@@ -200,15 +426,54 @@ export function createFabrication(
       for (const { need, amount } of effects) person.fulfillNeed(need, amount);
       return effects.map(({ need }) => ({ need, amount: Math.floor(person.needs()[need]) - Math.floor(before[need]) }));
     });
+  const recordSale = (qty: number, amount: number) => {
+    change({ sold: bench().sold + qty, revenue: bench().revenue + amount });
+    log("sale", amount);
+  };
   const sell = (i: Item) =>
     batch(() => {
       const qty = lot(i).units;
       if (!qty) return;
       const amount = qty * price(i);
       take(i, qty);
-      change({ sold: bench().sold + qty, revenue: bench().revenue + amount });
-      log("sale", amount);
+      recordSale(qty, amount);
     });
+  const commission = () => commissions[bench().missions.completed % commissions.length];
+  const request = (): Ingredients => commission().asks;
+  const deliver = () =>
+    batch(() => {
+      const quantities = request();
+      if (!unlocked() || items.some((i) => lot(i).units < (quantities[i] ?? 0))) return;
+      let total = 0;
+      for (const i of items) {
+        const amount = quantities[i];
+        if (!amount) continue;
+        take(i, amount);
+        total += amount;
+      }
+      recordSale(total, commission().pay);
+      change({ missions: { completed: bench().missions.completed + 1 } });
+    });
+  // Reserve stock once across the whole order. Surplus from a batch can
+  // supply a later branch, including a different product on the same order.
+  const plan = (targets: Ingredients) => {
+    const remaining: Ingredients = {};
+    const cost: Cargo = {};
+    const steps: Item[] = [];
+    const reserve = (i: Item, amount: number) => {
+      const r = recipes[i];
+      const left = (remaining[i] ?? lot(i).units) - amount;
+      const count = Math.max(0, Math.ceil(-left / r.yield));
+      remaining[i] = left + count * r.yield;
+      for (let n = 0; n < count; n++) {
+        for (const p of items) if (r.parts[p]) reserve(p, r.parts[p]!);
+        for (const g of goods) if (r.goods[g]) cost[g] = (cost[g] ?? 0) + r.goods[g]!;
+        steps.push(i);
+      }
+    };
+    for (const i of items) if (targets[i]) reserve(i, targets[i]!);
+    return { steps, cost };
+  };
   const tune = () =>
     batch(() => {
       const tools = bench().tools;
@@ -223,18 +488,20 @@ export function createFabrication(
     if (bench().line === i) change({ line: null });
     else if (known(i) && canAutomate() && unlocked()) change({ line: i });
   };
-  // A single packing bench works back from the ordered product. Each cycle
-  // does one real batch, including any intermediate operation that is short.
+  // Each operation makes a real batch, including any missing part.
   const next = (i: Item): Item => {
     const part = items.find((p) => lot(p).units < (recipes[i].parts[p] ?? 0));
     return part ? next(part) : i;
   };
+  const speed = () => 1 + Number(installed("dynamo")) + Number(installed("robot"));
   const tick = () => {
     const i = bench().line;
-    if (!i || !canAutomate() || lot(i).units + recipes[i].yield > capacity()) return;
-    const job = next(i);
-    if (!possible(job)) return;
-    make(job, true);
+    if (!i || !canAutomate()) return;
+    for (let n = 0; n < speed() && !full(i); n++) {
+      const job = next(i);
+      if (!possible(job)) return;
+      make(job, true);
+    }
   };
   return {
     bench,
@@ -243,6 +510,19 @@ export function createFabrication(
     possible,
     known,
     batches,
+    designs,
+    mastery,
+    full,
+    stockLimit,
+    provision,
+    machine,
+    installed,
+    install,
+    commission,
+    request,
+    deliver,
+    plan,
+    speed,
     grade,
     craft: (i: Item) => make(i, false),
     demand,

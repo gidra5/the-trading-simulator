@@ -513,6 +513,7 @@ export const createDistrict = (
     () => engineer() || permits() >= 3,
     capacity,
     logistics.canAutomate,
+    study,
   );
   const roadCost = () => (builder() ? 0 : 3);
   const pave = (i: number) =>
