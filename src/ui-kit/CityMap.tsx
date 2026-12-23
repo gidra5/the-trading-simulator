@@ -3,7 +3,7 @@ import { For, Show, createMemo, createSignal, createUniqueId, createEffect, on }
 import { plans, type DistrictSnapshot, type Building, type Plan } from "../economy/district";
 import { lotNumber } from "../components/game/location";
 import { boroughOf, type Borough } from "../economy/metropolis";
-import { adjoining, developable, landAt } from "../economy/terrain";
+import { adjoining, developable, landAt, type Terrain } from "../economy/terrain";
 import { validCell, worldId, worldPosition } from "../economy/world";
 import { forecast } from "../economy/weather";
 import { t } from "../i18n/game";
@@ -66,8 +66,23 @@ export function CityMap(props: CityMapProps) {
   const camera = createMapCamera(() => map);
   const seed = createMemo(() => props.seed);
   const selected = createMemo(() => props.selected);
-  const land = (i: number) => landAt(seed(), i);
-  const survey = createMemo(() => drawSurvey(camera, land, seed(), props.open));
+  // Terrain is fixed for a seed. Keep enough samples for the overview and
+  // nearby lots, without retaining every district visited during a long game.
+  const samples = createMemo(() => {
+    const key = seed();
+    const cache = new Map<number, Terrain>();
+    return (i: number) => {
+      const known = cache.get(i);
+      if (known) return known;
+      if (cache.size >= 8192) cache.clear();
+      const terrain = landAt(key, i);
+      cache.set(i, terrain);
+      return terrain;
+    };
+  });
+  const land = (i: number) => samples()(i);
+  const open = createMemo(() => props.open);
+  const survey = createMemo(() => drawSurvey(camera, land, seed(), open()));
   const overview = createMemo(() => overviewTerrain(camera.origin(), land));
   const weather = createMemo(() => forecast(props.seed, props.cycle));
   const plots = createMemo(() => props.plots);
