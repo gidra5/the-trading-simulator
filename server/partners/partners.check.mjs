@@ -82,6 +82,17 @@ test("membership, code changes, four seats, host permissions and dormant expiry"
   assert.equal(call("d", "join", { code: locked.code }).error, "invite");
   assert.equal(db.command("a", { op: "sync", id }, 31 * 86400000).error, "missing");
 });
+test("a running city can take its next production turn after the workshop update", () => {
+  const city = startCity(73);
+  assert.ok(simulate(city, 0, "red", { kind: "build", at: 274, plan: "farm" }));
+  delete city.district.work.household;
+  delete city.district.fabrication.brand;
+  simulate(city, 3, "blue", null);
+  assert.equal(city.district.cycle, 3);
+  assert.equal(city.district.fabrication.brand.serial, 0);
+  assert.equal(city.district.work.household.house, null);
+  assert.ok(city.stock.Food > 0);
+});
 test("a replacement seat keeps its cooldown, not the last partner’s work or a pending removal", (t) => {
   const db = openRooms(setup(t));
   t.after(() => db.close());

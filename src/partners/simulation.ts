@@ -236,6 +236,10 @@ export function simulate(city: City, cycles: number, seat: Seat, action: Action 
     try {
       const office = createOffice(city.seed);
       const { d, inv } = office;
+      // Cities stay active while a new client is deployed. Initialize the
+      // optional businesses that arrived after the first shared cities.
+      city.district.work.household ??= d.state().work.household;
+      city.district.fabrication.brand ??= d.state().fabrication.brand;
       d.restore(city.district);
       inv.restore({ resources: city.stock });
       if (cycles) d.advance((d.state().cycle + cycles) * cycleMs);

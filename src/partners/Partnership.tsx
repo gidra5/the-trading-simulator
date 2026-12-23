@@ -224,7 +224,9 @@ export function Partnership(props: { session: ReturnType<typeof connectCity> }) 
               onClick={() => act({ kind: "employ", at: at() })}
               disabled={shop().shift === "vacant" && !net.available(boroughOf(at()))}
             >
-              {t(shop().shift === "vacant" ? "partners.hire" : "industry.release")}
+              {shop().shift === "vacant"
+                ? t("industry.hire", { amount: money(d.council.wageFactor()) })
+                : t("industry.release")}
             </Button>
           </Show>
           <Show when={shop() || net.site(at())}>
@@ -1016,11 +1018,19 @@ export function Partnership(props: { session: ReturnType<typeof connectCity> }) 
             </Switch>
           </div>
           <div class="union-shift">
-            <strong>{t(turn() ? "partners.shiftDone" : "partners.shift")}</strong>
+            <div class="line">
+              <strong>{t(turn() ? "partners.shiftDone" : "partners.shift")}</strong>
+              <small title={t("partners.studyHint")}>{t("partners.study", { count: d.academy().points })}</small>
+            </div>
             <div class="union-market">
               <For each={jobs}>
                 {(job) => (
-                  <Button size="sm" disabled={turn() || session.busy()} onClick={() => act({ kind: "shift", job })}>
+                  <Button
+                    size="sm"
+                    disabled={turn() || session.busy() || (job === "yard" && r().Commodities + 2 > d.capacity())}
+                    title={job === "library" ? t("partners.studyHint") : undefined}
+                    onClick={() => act({ kind: "shift", job })}
+                  >
                     {t(`partners.job.${job}`)}
                   </Button>
                 )}
