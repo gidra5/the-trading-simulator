@@ -1,25 +1,54 @@
-import { createSignal, For, Show } from "solid-js";
-import { ArrowUpRight, ArrowDownLeft } from "lucide-solid";
-import { goods, type Good } from "../../economy/district";
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ChevronDown,
+  Cog,
+  Flame,
+  Pill,
+  Snowflake,
+  TreePine,
+  Truck,
+  Wheat,
+  Wrench,
+} from "lucide-solid";
+import { cycleMs, goods, type Good } from "../../economy/district";
 import { t } from "../../i18n/game";
-import { actor, district } from "../../routes/game/state";
+import { actor, district, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
+import { CityBanner } from "../../ui-kit/CityBanner";
 import { TextInput } from "../../ui-kit/TextInput";
 import { Field } from "../../ui-kit/Field";
 import { Panel } from "../../ui-kit/Panel";
 import { formatMoney } from "./format";
+import "./operations.css";
 
 const { resources } = actor.inventory;
+const symbols = { Food: Wheat, Commodities: TreePine, Medicine: Pill, Tools: Wrench, Engines: Cog };
+const routeSize = () => district.depots() * district.exportRate();
 function Route(props: { good: Good }) {
   const g = props.good;
   const rule = () => district.state().routes[g];
   const [reserve, setReserve] = createSignal(rule()?.reserve ?? 12);
   const [floor, setFloor] = createSignal(rule()?.floor ?? 0);
+  const projection = createMemo(() => {
+    const current = rule();
+    if (!current) return "";
+    const count = Math.min(routeSize(), Math.floor(resources()[g] - current.reserve));
+    if (count <= 0) return t("ops.reserved");
+    const quote = district.quoteTrade(g, count, "route");
+    return quote.units
+      ? t("ops.projected", { units: quote.units, price: formatMoney(quote.price) })
+      : t("ops.priceLow");
+  });
+  const valid = () => Number.isInteger(reserve()) && reserve() >= 0 && floor() >= 0;
+  const changed = () => rule() && (rule()!.floor !== floor() || rule()!.reserve !== reserve());
+  const apply = () => district.setRoute(g, { reserve: reserve(), floor: floor() });
   return (
-    <div class="route">
+    <div class="freight-rule" classList={{ shipping: !!rule() }}>
+      <Truck size={18} aria-hidden="true" />
       <Field label={t("city.reserve")}>
         <TextInput
-          disabled={!!rule()}
           type="number"
           min={0}
           step={1}
@@ -29,7 +58,6 @@ function Route(props: { good: Good }) {
       </Field>
       <Field label={t("city.floor")}>
         <TextInput
-          disabled={!!rule()}
           type="number"
           min={0}
           step={0.01}
@@ -37,86 +65,185 @@ function Route(props: { good: Good }) {
           onInput={(e) => setFloor(e.currentTarget.valueAsNumber)}
         />
       </Field>
-      <Button
-        size="sm"
-        active={!!rule()}
-        disabled={!(reserve() >= 0 && floor() >= 0)}
-        onClick={() => district.setRoute(g, rule() ? null : { reserve: Math.ceil(reserve()), floor: floor() })}
-      >
-        {t(rule() ? "city.stop" : "city.auto")}
-      </Button>
+      <div class="freight-direct">
+        <Show when={changed()}>
+          <Button size="sm" variant="primary" disabled={!valid()} onClick={apply}>
+            {t("ops.apply")}
+          </Button>
+        </Show>
+        <Button
+          size="sm"
+          disabled={!rule() && !valid()}
+          onClick={() => (rule() ? district.setRoute(g, null) : apply())}
+        >
+          {t(rule() ? "city.stop" : "city.auto")}
+        </Button>
+      </div>
+      <Show when={rule()}>
+        <small>{projection()}</small>
+      </Show>
     </div>
   );
 }
-export function Goods() {
+
+function Commodity(props: { good: Good; lot: number }) {
+  const g = props.good;
+  const Icon = symbols[g];
+  const stock = () => Math.floor(resources()[g]);
+  const hot = () => district.event().good === g;
+  const loss = createMemo(() => district.spoilage(g));
+  const [receipt, setReceipt] = createSignal("");
+  let timeout: number;
+  onCleanup(() => window.clearTimeout(timeout));
+  const sellOrBuy = (kind: "sale" | "purchase", count: number) => {
+    const price = district.quoteTrade(g, count, kind).price;
+    district.trade(g, count, kind);
+    setReceipt(t(`ops.traded.${kind}`, { count, price: formatMoney(price) }));
+    window.clearTimeout(timeout);
+    timeout = window.setTimeout(() => setReceipt(""), 2600);
+  };
   return (
-    <div class="city-page">
-      <div class="line">
-        <h1>{t("city.goods")}</h1>
-        <small>{t("city.storage", { count: district.capacity() })}</small>
-      </div>
-      <p>{t("city.demand")}</p>
-      <Show when={district.depots()}>
-        <p>{t("city.routeHint", { count: 4 + Math.min(10, district.company().wins.bridge) })}</p>
-      </Show>
-      <For each={goods}>
-        {(g) => (
-          <Show when={district.unlocked(g)}>
-            <Panel
-              title={t(`resource.${g}`)}
-              actions={
-                <strong>
-                  {Math.floor(resources()[g])} / {district.capacity()}
-                </strong>
-              }
-            >
-              <div class="actions">
-                <For each={[1, 5]}>
-                  {(count) => (
-                    <Button
-                      size="sm"
-                      disabled={resources()[g] < count}
-                      onClick={() => district.trade(g, count, "sale")}
-                    >
-                      <ArrowUpRight size={15} class="met" />
-                      {t("city.sell", { count, price: formatMoney(district.quoteTrade(g, count, "sale").price) })}
-                    </Button>
-                  )}
-                </For>
-                <For each={[1, 5]}>
-                  {(count) => (
-                    <Button
-                      size="sm"
-                      disabled={
-                        resources().Money < district.quoteTrade(g, count, "purchase").price ||
-                        resources()[g] + count > district.capacity()
-                      }
-                      onClick={() => district.trade(g, count, "purchase")}
-                    >
-                      <ArrowDownLeft size={15} />
-                      {t("city.buy", { count, price: formatMoney(district.quoteTrade(g, count, "purchase").price) })}
-                    </Button>
-                  )}
-                </For>
-              </div>
-              <Show when={district.depots()}>
-                <Route good={g} />
-              </Show>
-            </Panel>
-          </Show>
-        )}
-      </For>
-      <h2>{t("city.activity")}</h2>
-      <For each={district.state().ledger} fallback={<p>{t("city.empty")}</p>}>
-        {(entry) => (
-          <div class="line">
-            <span>
-              #{entry.cycle} · {t(`city.ledger.${entry.kind}`)}
-            </span>
-            <b classList={{ met: entry.amount > 0 }}>{formatMoney(entry.amount)}</b>
+    <Panel class="commodity" bodyClass="commodity-body">
+      <div class="commodity-row" classList={{ "in-demand": hot() }}>
+        <div class="commodity-name">
+          <div class="commodity-medallion">
+            <Icon strokeWidth={1.8} size={24} aria-hidden="true" />
           </div>
-        )}
-      </For>
+          <div>
+            <h2>{t(`resource.${g}`)}</h2>
+            <strong>
+              {stock()} / {district.capacity()}
+            </strong>
+          </div>
+          <Show when={hot()}>
+            <span class="market-surge">
+              <Flame size={13} aria-hidden="true" /> +65%
+            </span>
+          </Show>
+        </div>
+        <div class="commodity-quotes">
+          <For each={["sale", "purchase"] as const}>
+            {(kind) => (
+              <For each={[1, props.lot]}>
+                {(count) => {
+                  const selling = kind === "sale";
+                  const Direction = selling ? ArrowUpRight : ArrowDownLeft;
+                  const price = () => district.quoteTrade(g, count, kind).price;
+                  const blocked = () =>
+                    selling
+                      ? resources()[g] < count
+                      : resources().Money < price() || resources()[g] + count > district.capacity();
+                  return (
+                    <Button class={kind} size="sm" disabled={blocked()} onClick={() => sellOrBuy(kind, count)}>
+                      <Direction size={15} aria-hidden="true" />
+                      {t(selling ? "city.sell" : "city.buy", { count, price: formatMoney(price()) })}
+                    </Button>
+                  );
+                }}
+              </For>
+            )}
+          </For>
+        </div>
+      </div>
+      <Show when={loss()?.units}>
+        <small class="spoilage">
+          <Snowflake size={14} aria-hidden="true" />
+          {t("ops.spoilage", {
+            count: loss()!.units,
+            seconds: Math.max(0, Math.ceil((loss()!.cycle * cycleMs - time.time()) / 1000)),
+          })}
+        </small>
+      </Show>
+      <Show when={district.depots()}>
+        <Route good={g} />
+      </Show>
+      <output class="trade-receipt">{receipt()}</output>
+    </Panel>
+  );
+}
+export function Goods() {
+  const [batch, setBatch] = createSignal(5);
+  const [expanded, setExpanded] = createSignal(false);
+  let lot!: HTMLInputElement;
+  const seconds = createMemo(() => Math.max(0, Math.ceil((district.untilTide() * cycleMs - time.time()) / 1000)));
+  onMount(() => {
+    const key = (event: KeyboardEvent) => {
+      if (
+        event.key !== "l" ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.repeat ||
+        document.querySelector("[role=dialog]")
+      )
+        return;
+      if ((event.target as Element).closest("input,textarea,select,[contenteditable]")) return;
+      event.preventDefault();
+      lot.focus();
+      lot.select();
+    };
+    window.addEventListener("keydown", key);
+    onCleanup(() => window.removeEventListener("keydown", key));
+  });
+  return (
+    <div class="city-page operations wholesale">
+      <CityBanner scene="market" eyebrow={t("ops.market")} title={t("city.goods")} description={t("city.demand")} />
+      <div class="trading-post">
+        <div>
+          <b>
+            <Flame size={16} aria-hidden="true" />
+            {t(`city.news.${district.event().name}`)}
+          </b>
+          <small>{t("city.premium", { item: t(`resource.${district.event().good}`), seconds: seconds() })}</small>
+        </div>
+        <Field label={t("ops.lot")} class="wholesale-lot">
+          <TextInput
+            ref={lot}
+            type="number"
+            min={2}
+            max={district.capacity()}
+            step={1}
+            value={batch()}
+            aria-keyshortcuts="L"
+            onInput={(e) => {
+              const amount = e.currentTarget.valueAsNumber;
+              if (Number.isInteger(amount) && amount >= 2 && amount <= district.capacity()) setBatch(amount);
+            }}
+            onBlur={(e) => (e.currentTarget.value = String(batch()))}
+          />
+        </Field>
+      </div>
+      <Show when={district.depots()}>
+        <small>{t("ops.route", { count: routeSize() })}</small>
+      </Show>
+      <div class="price-board">
+        <For each={goods}>
+          {(g) => (
+            <Show when={district.unlocked(g)}>
+              <Commodity good={g} lot={batch()} />
+            </Show>
+          )}
+        </For>
+      </div>
+      <div class="market-journal">
+        <div class="article-title">
+          <h2>{t("city.activity")}</h2>
+          <Show when={district.state().ledger.length > 5}>
+            <Button size="sm" variant="ghost" aria-expanded={expanded()} onClick={() => setExpanded(!expanded())}>
+              {t(expanded() ? "ops.recent" : "ops.older")} <ChevronDown size={16} aria-hidden="true" />
+            </Button>
+          </Show>
+        </div>
+        <For each={district.state().ledger.slice(0, expanded() ? 30 : 5)} fallback={<p>{t("city.empty")}</p>}>
+          {(entry) => (
+            <div class="entry">
+              <small>#{entry.cycle}</small>
+              <span>{t(`city.ledger.${entry.kind}`)}</span>
+              <b classList={{ met: entry.amount > 0 }}>{formatMoney(entry.amount)}</b>
+            </div>
+          )}
+        </For>
+      </div>
     </div>
   );
 }

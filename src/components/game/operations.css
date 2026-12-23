@@ -1,0 +1,299 @@
+.city-page.operations {
+  padding: clamp(14px, 2vw, 32px);
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+}
+.operations .article-title,
+.trading-post,
+.commodity-name,
+.freight-rule,
+.freight-direct,
+.trading-post b,
+.market-surge,
+.spoilage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.operations .article-title,
+.trading-post {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.operations .article-title {
+  border-bottom: 3px double #cda86d66;
+  padding-bottom: 9px;
+}
+.operations .article-title h2 {
+  font:
+    bold 22px/1.14 Georgia,
+    "Liberation Serif",
+    serif;
+  color: #ffedc5;
+}
+.operations :where(button) {
+  min-height: 34px;
+}
+.operations input[type="number"] {
+  min-width: 0;
+}
+.operations .trading-post b,
+.operations .market-surge {
+  color: var(--key);
+}
+.operations .trading-post small {
+  color: #b6e4d1;
+}
+.operations .wholesale-lot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wholesale-lot input {
+  width: 82px;
+  font-weight: 700;
+}
+.price-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: 6px;
+  border: 1px solid #496572;
+  overflow: hidden;
+}
+.price-board .commodity {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: #1b3345;
+}
+.price-board .commodity + .commodity {
+  border-top: 1px solid #45606c;
+}
+.price-board .commodity-body {
+  padding: 0;
+}
+.commodity-row {
+  display: grid;
+  grid-template-columns: minmax(191px, 1fr) minmax(0, 3fr);
+  gap: 10px;
+  align-items: center;
+  padding: 14px;
+}
+.commodity-row.in-demand {
+  background: linear-gradient(90deg, #423d30, #1d3946 65%);
+  box-shadow: inset 3px 0 #f6b560;
+}
+.commodity-name h2 {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.commodity-name strong {
+  font-size: 12px;
+  font-weight: 550;
+  color: #cee1e5;
+}
+.market-surge {
+  font-size: 12px;
+  font-weight: 650;
+  gap: 2px;
+}
+.commodity-medallion {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  place-items: center;
+  background: #153042;
+  color: #c6ddd9;
+  border: 3px double #618590;
+  transform: rotate(-6deg);
+  border-radius: 50%;
+}
+.in-demand .commodity-medallion {
+  color: #ffdb8e;
+  border-color: #d29551;
+  background: #654229;
+}
+.commodity-quotes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.commodity-quotes button {
+  min-height: 38px;
+  padding: 5px 4px;
+  font-size: 12px;
+  gap: 3px;
+  background: #284657;
+  border-color: #537586;
+  line-height: 1.4;
+}
+.commodity-quotes .sale {
+  color: #adf7d8;
+  background: #204a48;
+  border-color: #3e7d72;
+}
+.commodity-quotes button:not(:disabled):hover {
+  background: #365b72;
+  border-color: #8cb5c8;
+}
+.commodity-quotes .sale:not(:disabled):hover {
+  background: #236658;
+  border-color: #85ceaa;
+}
+.commodity-quotes button:disabled {
+  opacity: 0.65;
+  filter: saturate(0.6);
+}
+.commodity-body .spoilage {
+  color: #f3c783;
+  padding: 0 14px 8px;
+  font-size: 12px;
+}
+.commodity-body .spoilage svg {
+  flex-shrink: 0;
+}
+.freight-rule {
+  background: #132b3b;
+  padding: 8px 14px;
+  color: #8ca8b8;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.freight-rule > svg {
+  flex-shrink: 0;
+}
+.freight-rule.shipping > :is(svg, small) {
+  color: #81e7ba;
+}
+.freight-rule .field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.freight-rule .field input {
+  width: 80px;
+  height: 32px;
+  font-size: 13px;
+}
+.freight-rule .field:nth-child(3) input {
+  width: 98px;
+}
+.freight-direct button {
+  padding: 4px 10px;
+}
+.trade-receipt:not(:empty) {
+  position: absolute;
+  right: 14px;
+  top: 4px;
+  z-index: 1;
+  background: #132a39;
+  color: #f8cc77;
+  border: 1px solid #d5aa5b;
+  border-radius: 4px;
+  padding: 5px 12px;
+  pointer-events: none;
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .trade-receipt:not(:empty) {
+    animation: ops-trade 2600ms both;
+  }
+  @keyframes ops-trade {
+    0% {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+    15%,
+    78% {
+      opacity: 1;
+      transform: none;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-5px);
+    }
+  }
+}
+.market-journal .entry {
+  padding: 9px 0;
+  border-bottom: 1px dotted #476372;
+  display: grid;
+  align-items: baseline;
+  gap: 12px;
+  grid-template-columns: minmax(42px, auto) 1fr auto;
+  font-size: 14px;
+}
+.market-journal .entry b:not(.met) {
+  color: #f2b89e;
+}
+@container (max-width: 830px) {
+  .commodity-quotes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .commodity-row {
+    grid-template-columns: minmax(173px, 1fr) minmax(0, 2fr);
+  }
+  .commodity-name {
+    flex-wrap: wrap;
+  }
+}
+@container (max-width: 600px) {
+  .commodity-row {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+  .commodity-name > div:nth-child(2) {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+  }
+  .commodity-medallion {
+    width: 32px;
+    height: 32px;
+  }
+  .commodity-medallion svg {
+    width: 18px;
+    height: 18px;
+  }
+  .freight-rule {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .freight-rule > svg {
+    display: none;
+  }
+  .freight-rule .field {
+    display: grid;
+    gap: 2px;
+  }
+  .freight-rule .field input,
+  .freight-rule .field:nth-child(3) input {
+    width: 100%;
+  }
+  .freight-direct,
+  .freight-rule small {
+    grid-column: span 2;
+  }
+  .freight-direct button {
+    flex: 1;
+  }
+}
+@container (max-width: 380px) {
+  .commodity-quotes svg,
+  .market-surge svg {
+    display: none;
+  }
+  .operations .wholesale-lot {
+    font-size: 12px;
+    gap: 4px;
+    display: grid;
+  }
+  .operations .wholesale-lot input {
+    height: 29px;
+    width: 68px;
+  }
+}
