@@ -33,7 +33,7 @@
 	}
 	handle /api/partners {
 		request_body {
-			max_size 1KB
+			max_size 512KB
 		}
 		reverse_proxy unix//run/capital-partners/public.sock {
 			header_up X-Game-Address {remote_host}

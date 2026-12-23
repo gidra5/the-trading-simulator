@@ -17,7 +17,7 @@ function quota() {
     }
     const bucket = addresses.get(address) ?? { calls: 0, rooms: 0, joins: 0 };
     if (all >= 9000 || bucket.calls >= 480) return false;
-    if (op === "create" && ++bucket.rooms > 6) return false;
+    if ((op === "create" || op === "open") && ++bucket.rooms > 6) return false;
     if (op === "join" && ++bucket.joins > 24) return false;
     all++;
     bucket.calls++;
@@ -27,7 +27,13 @@ function quota() {
 }
 async function body(req) {
   const n = Number(req.headers["content-length"]);
-  if (!Number.isInteger(n) || n < 2 || n > 1024 || req.headers["transfer-encoding"] || req.headers["content-encoding"])
+  if (
+    !Number.isInteger(n) ||
+    n < 2 ||
+    n > 512000 ||
+    req.headers["transfer-encoding"] ||
+    req.headers["content-encoding"]
+  )
     return null;
   const chunks = [];
   let total = 0;
@@ -37,7 +43,18 @@ async function body(req) {
     chunks.push(chunk);
   }
   try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+    const value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+    if (n > (value?.op === "open" ? 512000 : value?.op === "act" ? 16384 : 1024)) return null;
+    // A starting save is data, never a set of keys to apply to an object.
+    // Cap nesting before validation or any structured clone.
+    const safe = (input, depth) =>
+      depth <= 48 &&
+      (input === null ||
+        typeof input !== "object" ||
+        Object.keys(input).every(
+          (k) => !["__proto__", "prototype", "constructor"].includes(k) && safe(input[k], depth + 1),
+        ));
+    return safe(value, 0) ? value : null;
   } catch {
     return null;
   }

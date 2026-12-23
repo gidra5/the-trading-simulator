@@ -164,6 +164,18 @@ const initial = () => ({
 });
 export type DistrictSnapshot = ReturnType<typeof initial>;
 
+type SharedDistrict = {
+  occupied: Set<number>;
+  roads: number[];
+  labor: Record<Borough, number>;
+  employed: boolean;
+  publicShift: boolean;
+  residents: boolean;
+  government: boolean;
+  marketOpen: Borough[];
+  deliveries: number;
+};
+
 export const createDistrict = (
   inventory: InventoryState,
   seed: () => number,
@@ -171,6 +183,7 @@ export const createDistrict = (
   trained: (node: ProgressionNode) => boolean,
 ) => {
   const [state, set] = createSignal(initial());
+  const [shared, share] = createSignal<SharedDistrict | null>(null);
   const { resources, addResource, removeResource, circulation } = inventory;
   const plots = createMemo(() => state().plots);
   const developed = createMemo(() => {
@@ -205,7 +218,7 @@ export const createDistrict = (
   const capacity = createMemo(() => warehouseLimit(state(), count("depot")));
   const land = (i: number) => landAt(seed(), i);
   const streets = createMemo(() => state().roads);
-  const roads = createMemo(() => new Set(streets()));
+  const roads = createMemo(() => new Set([...streets(), ...(shared()?.roads ?? [])]));
   const links = createMemo(() => {
     const reached = new Set<number>();
     const connects = (i: number) => {
@@ -611,12 +624,14 @@ export const createDistrict = (
     metro().open.includes(boroughOf(i)) &&
     developable(land(i)) &&
     !roads().has(i) &&
+    !shared()?.occupied.has(i) &&
     !state().network.sites.some((s) => s.i === i);
   const logistics = createLogistics({
     read: state,
     write: (network) => set((s) => ({ ...s, network })),
     inventory,
     roads,
+    labor: (b) => shared()?.labor[b] ?? 0,
     land,
     free: isOpen,
     seed,
@@ -646,7 +661,7 @@ export const createDistrict = (
   const roadCost = () => (builder() ? 0 : 3);
   const pave = (i: number) =>
     batch(() => {
-      if (roads().has(i)) {
+      if (streets().includes(i)) {
         set((s) => ({ ...s, roads: s.roads.filter((j) => i !== j) }));
         return;
       }
@@ -891,20 +906,24 @@ export const createDistrict = (
     council.arrivals() + (learned("zoning") ? 2 : 0) + (state().finance.policy === "housing" ? 8 : 4);
   const settleCity = (workforce: Record<Borough, number>) => {
     const { cycle } = state();
-    set((s) => ({
-      ...s,
-      neighbors: stepNeighbors(s.neighbors, {
-        circulation,
-        cycle,
-        deliveries: investor() || management() || builder() ? Math.max(3, s.deliveries) : s.deliveries,
-        charter: s.charter,
-        workforce,
-        wage: council.wageFactor(),
-        boroughs: s.metro.open,
-        pressure: s.pressure,
-        seed: seed(),
-      }),
-    }));
+    if (shared()?.publicShift !== false)
+      set((s) => ({
+        ...s,
+        neighbors: stepNeighbors(s.neighbors, {
+          circulation,
+          cycle,
+          deliveries: Math.max(
+            shared()?.deliveries ?? 0,
+            investor() || management() || builder() ? Math.max(3, s.deliveries) : s.deliveries,
+          ),
+          charter: s.charter,
+          workforce,
+          wage: council.wageFactor(),
+          boroughs: shared()?.marketOpen ?? s.metro.open,
+          pressure: s.pressure,
+          seed: seed(),
+        }),
+      }));
     study(count("college") * studyRate() + (academy().tutorUntil >= cycle ? 3 : 0));
     if (cycle % 4 === 0) {
       const population = { ...metro().population };
@@ -945,7 +964,7 @@ export const createDistrict = (
   };
   const step = () => {
     const pressure = { ...state().pressure };
-    for (const g of goods) pressure[g] *= 0.9;
+    if (shared()?.publicShift !== false) for (const g of goods) pressure[g] *= 0.9;
     set((s) => ({ ...s, cycle: s.cycle + 1, pressure, sentiment: s.sentiment * 0.75 }));
     circulation.update({ cycle: state().cycle });
     const c = company();
@@ -972,8 +991,8 @@ export const createDistrict = (
     logistics.settle();
     fabrication.tick();
     bank.tick();
-    council.tick();
-    residents.tick();
+    if (shared()?.government !== false) council.tick();
+    if (shared()?.residents !== false) residents.tick();
     if (settling() && hasCareer()) set((s) => ({ ...s, orientation: s.orientation + 1 }));
     auction.tick();
     score("produced", produced);
@@ -1034,6 +1053,8 @@ export const createDistrict = (
   };
   return {
     state,
+    share,
+    employed: () => !!shared()?.employed,
     bank,
     logistics,
     fabrication,

@@ -68,6 +68,7 @@ export function createJobs(
         (household.active() === "coat" ? 35 : 0),
     ) / 100;
   const canWork = (job: Job) =>
+    !district.employed() &&
     inventory.circulation.balance("employers") >= pay(job) &&
     progress() >= requiredShifts[job] &&
     (job !== "freight" || needs.needs().Stress >= 5);

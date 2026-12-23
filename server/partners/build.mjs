@@ -8,6 +8,6 @@ await build({
     outDir: ".partners-build",
     target: "esnext",
     minify: false,
-    lib: { entry: "src/partners/simulation.ts", formats: ["es"], fileName: () => "engine.mjs" },
+    lib: { entry: "src/partners/engine.ts", formats: ["es"], fileName: () => "engine.mjs" },
   },
 });

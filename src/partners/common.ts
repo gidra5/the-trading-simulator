@@ -1,0 +1,53 @@
+import { boroughOf, boroughs, type Borough } from "../economy/metropolis";
+import type { GameSnapshot } from "../routes/game/createGame";
+import type { Command } from "./commands";
+import { isEmployed, type ContractsState, type DealAction } from "./contracts";
+import type { Seat } from "./simulation";
+
+export function publicFounder(seat: Seat, p: GameSnapshot) {
+  const { company, network, plots, roads, metro, deliveries } = p.district;
+  const labor: Record<Borough, number> = { riverside: 0, foundry: 0, uptown: 0, heights: 0 };
+  for (const area of boroughs) labor[area] = Math.floor(metro.population[area] / 3);
+  for (const [cell, s] of Object.entries(network.shops))
+    if (!s.partner?.hire && !["vacant", "owner", "machine"].includes(s.shift)) labor[boroughOf(+cell)]--;
+  return {
+    seat,
+    name: p.actor.meta.name,
+    company: company.name,
+    plots,
+    roads,
+    trips: network.trips,
+    shops: network.shops,
+    labor,
+    open: metro.open,
+    deliveries,
+  };
+}
+type Peer = ReturnType<typeof publicFounder>;
+export type WorldView = {
+  player: GameSnapshot;
+  peers: Peer[];
+  contracts: ContractsState;
+  chair: Seat | null;
+  otherMoney: number;
+  breakUntil: number;
+};
+export function neighborhood(seat: Seat, peers: Peer[], player: GameSnapshot, book: ContractsState) {
+  const labor: Record<Borough, number> = { riverside: 0, foundry: 0, uptown: 0, heights: 0 };
+  for (const p of peers) for (const b of boroughs) labor[b] += p.labor[b];
+  return {
+    occupied: new Set(peers.flatMap((p) => Object.keys(p.plots).map(Number))),
+    roads: peers.flatMap((p) => p.roads),
+    labor,
+    employed: isEmployed(book, seat),
+    publicShift: true,
+    residents: true,
+    government: true,
+    marketOpen: [...new Set([...player.district.metro.open, ...peers.flatMap((p) => p.open)])],
+    deliveries: Math.max(player.district.deliveries, ...peers.map((p) => p.deliveries)),
+  };
+}
+export type WorldAction =
+  | { kind: "commands"; commands: Command[] }
+  | { kind: "deal"; action: DealAction }
+  | { kind: "break" | "comfort" | "sleep" | "interrupt" | "recover" };
