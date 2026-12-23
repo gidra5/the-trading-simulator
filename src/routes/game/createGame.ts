@@ -1,0 +1,233 @@
+import { assert } from "../../utils";
+import { ProgressionNode } from "../../progression/data";
+import { createJobs } from "../../economy/jobs";
+import { Resource } from "../../economy/inventory";
+import { Need } from "../../economy/needs";
+import { handRecipes, goods, type Good } from "../../economy/district";
+import { batch, createMemo } from "solid-js";
+import { createMarketState, type MarketSnapshot } from "../../market";
+import { createTradingSimulationState, type TradingSimulationSnapshot } from "../../simulation";
+import { freightActivity } from "../../simulation/types";
+import { createSimulationTimeState, type SimulationTimeSnapshot } from "../../simulation/time";
+import { createSettings, type SettingsSnapshot } from "../../settings/settings";
+import { createDistrict, type DistrictSnapshot } from "../../economy/district";
+import { createActor, type ActorSnapshot } from "../../economy/actor";
+import { progressionGraph } from "../../progression/data";
+import { createOrchestrator, type SimulationOrchestratorSnapshot } from "../../simulation/orchestrator";
+import { createRng, type RngSnapshot } from "../../rng";
+import { createDistributions } from "../../distributions";
+import type { Store } from "../../storage/interface";
+
+export type GameSnapshot = {
+  actor: ActorSnapshot;
+  district: DistrictSnapshot;
+  market: MarketSnapshot;
+  orchestrator: SimulationOrchestratorSnapshot;
+  rng: RngSnapshot;
+  settings: SettingsSnapshot;
+  simulation: TradingSimulationSnapshot;
+  time: SimulationTimeSnapshot;
+};
+
+export type Game = ReturnType<typeof createGame>;
+export function createGame() {
+  const settings = createSettings();
+  const currentRng = createMemo(() => createRng(settings.seed()));
+  const rng = (): number => currentRng().sample();
+  const distributions = createDistributions(rng);
+  const time = createSimulationTimeState();
+  const market = createMarketState({
+    time: time.time,
+    deltaSnapshotInterval: settings.deltaSnapshotInterval,
+    orderBookFanout: settings.orderBookFanout,
+    orderBookLevels: settings.orderBookLevels,
+    histogramPriceReference: settings.histogramPriceReference,
+    histogramFanout: settings.histogramFanout,
+  });
+  const { controller: orchestratorController, orchestrator } = createOrchestrator({ distributions });
+  const actor = createActor({
+    name: "Player",
+    market,
+    time,
+    progressionGraph,
+    sampleCraftingQuality: distributions.sampleLogNormal,
+    sampleSleepDuration: (durationMs) => Math.max(1, distributions.sampleNormal(durationMs, durationMs / 12)),
+    feeRate: (): number =>
+      (district.state().work.deals.Trading === "partner" ? 0.00005 : 0.0001) *
+      (district.academy().mastery.Trading === "mentor" ? 0.5 : 1),
+    debtCapitalizationRate: () => 0.00001,
+    maintenanceMargin: () => 0.05,
+
+    needs: {
+      base: () => ({ Food: 100, Sleep: 100, Health: 100, Stress: 100 }),
+      decayRates: () => {
+        const rate = district.settling() ? 0 : 1e-4;
+        const recovery = district.academy().mastery.PersonalDevelopment === "mentor" ? 0.5 : 1;
+        return { Food: rate * recovery, Sleep: rate, Health: rate * recovery, Stress: rate };
+      },
+      thresholds: () => ({
+        Food: [0.35, 0.7, 0.9, 1.5],
+        Sleep: [0.35, 0.7, 0.9, 1.5],
+        Health: [0.35, 0.7, 0.9, 1.5],
+        Stress: [0.35, 0.7, 0.9, 1.5],
+      }),
+    },
+  });
+
+  const district = createDistrict(actor.inventory, settings.seed, market.midPrice, actor.progression.isComplete);
+  const simulation = createTradingSimulationState({
+    market,
+    time,
+    initialCapital: actor.account.exchangeBalances,
+    eventStream: {
+      ...orchestrator.eventStream,
+      baselineActivity: createMemo(() =>
+        freightActivity(orchestrator.eventStream.baselineActivity(), district.state().sentiment),
+      ),
+    },
+    orderPlacement: orchestrator.orderPlacement,
+    cancellation: { ...orchestrator.cancellation, candidatesCount: settings.cancellationCandidatesCount },
+  });
+  const snapshot = (): GameSnapshot => ({
+    district: district.state(),
+    actor: actor.snapshot(),
+    market: market.snapshot(),
+    orchestrator: orchestratorController.snapshot(),
+    rng: currentRng().snapshot(),
+    settings: settings.snapshot(),
+    simulation: simulation.snapshot(),
+    time: time.snapshot(),
+  });
+
+  const restore = (snapshot: GameSnapshot): void =>
+    batch(() => {
+      settings.restore(snapshot.settings);
+      currentRng().restore(snapshot.rng);
+      orchestratorController.restore(snapshot.orchestrator);
+      time.restore(snapshot.time);
+      market.restore(snapshot.market);
+      simulation.restore(snapshot.simulation);
+      actor.restore(snapshot.actor);
+      district.restore(snapshot.district);
+    });
+
+  const initialProgressSnapshot = structuredClone(snapshot());
+
+  const resetProgress = (): void => {
+    const currentSettings = settings.snapshot();
+
+    restore({
+      ...structuredClone(initialProgressSnapshot),
+      rng: createRng(currentSettings.seed).snapshot(),
+      settings: currentSettings,
+    });
+  };
+
+  const saveSnapshot = async (store: Store<GameSnapshot>): Promise<void> => {
+    const previousLastSaveAt = settings.lastSaveAt();
+    settings.setLastSaveAt(new Date().toISOString());
+
+    try {
+      await store.save(snapshot());
+    } catch (error) {
+      settings.setLastSaveAt(previousLastSaveAt);
+      throw error;
+    }
+  };
+
+  const skill = actor.progression.isComplete;
+  const wellness = () => skill(ProgressionNode.PersonalDevelopment);
+  const pay = createMemo(() => {
+    const weakest = Math.min(...Object.values(actor.needs.needs()));
+    return weakest < 35 ? 50 : weakest < 70 ? 80 : weakest < 90 ? 100 : 110;
+  });
+  const clickValue = createMemo(
+    () =>
+      (((skill(ProgressionNode.Handwork) ? 1 : 0.5) * (skill(ProgressionNode.HandworkProficiency) ? 2 : 1) +
+        Number(skill(ProgressionNode.Hardworking))) *
+        pay() *
+        (wellness() ? 1.2 : 1)) /
+      100,
+  );
+  const office = createJobs(actor, district, clickValue);
+  const makeResource = (resource: Good) =>
+    batch(() => {
+      const { circulation, resources, removeResource, addResource } = actor.inventory;
+      const inputs = handRecipes[resource];
+      const raw = resource === Resource.Food || resource === Resource.Commodities;
+      const room = district.capacity() - resources()[resource];
+      if (
+        room <= 0 ||
+        !district.has(inputs) ||
+        (raw && !circulation.state().plots[resource]) ||
+        actor.needs.needs().Stress < (wellness() ? 2 : 3)
+      )
+        return;
+      district.study(district.learned("apprentices") ? 2 : 1);
+      const quality =
+        (pay() / 100) *
+        (district.state().work.deals.Engineering === "partner" ? 1.5 : 1) *
+        actor.crafting.craftResource(resource) *
+        (skill(ProgressionNode.HandworkProficiency) ? 1.5 : 1);
+      const units = Math.min(room, Math.max(0, quality), raw ? circulation.state().plots[resource] : Infinity);
+      if (raw) circulation.harvest(resource, units, "wallet");
+      else {
+        for (const g of goods)
+          if (inputs[g]) {
+            removeResource(g, inputs[g]!);
+            circulation.note("wallet", "workbench", g, inputs[g]!);
+          }
+        circulation.note("workbench", "wallet", resource, units);
+      }
+      actor.needs.consumeNeed(Need.Stress, wellness() ? 2 : 3);
+      addResource(resource, units);
+    });
+  const eatFood = (): void => {
+    const amount = 1;
+    assert(actor.inventory.resources().Food >= amount);
+
+    batch(() => {
+      actor.inventory.removeResource(Resource.Food, 1);
+      actor.needs.fulfillNeed(Need.Food, wellness() ? 40 : 25);
+      actor.needs.fulfillNeed(Need.Health, wellness() ? 3 : 1);
+      actor.needs.fulfillNeed(Need.Stress, wellness() ? 6 : 2);
+    });
+  };
+  const useMedicine = (): void => {
+    const amount = 1;
+    assert(actor.inventory.resources().Medicine >= amount);
+
+    batch(() => {
+      actor.inventory.removeResource(Resource.Medicine, amount);
+      actor.needs.fulfillNeed(Need.Health, 35);
+      actor.needs.fulfillNeed(Need.Stress, 4);
+    });
+  };
+
+  const tick = (dt: number, remember: () => void) => {
+    const previous = district.state().cycle;
+    const awake = !actor.sleep.sleeping();
+    simulation.tick(dt);
+    district.advance(time.time());
+    const cycles = district.state().cycle - previous;
+    if (awake && cycles > 0) office.tick();
+    if (awake && cycles > 0 && skill(ProgressionNode.Habits)) office.shift("papers");
+    if (cycles > 0) office.story.tick();
+    if (awake && cycles > 0 && district.state().cycle % 10 === 0) remember();
+  };
+
+  const economy = { office, wellness, clickValue, pay, eatFood, useMedicine, makeResource, tick };
+  return {
+    actor,
+    economy,
+    district,
+    market,
+    resetProgress,
+    restore,
+    saveSnapshot,
+    settings,
+    simulation,
+    snapshot,
+    time,
+  };
+}

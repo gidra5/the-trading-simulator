@@ -3,7 +3,6 @@ import { ActionReceipt } from "../components/game/ActionReceipt";
 import { Work, TimeCard } from "../components/game/Work";
 import { Government } from "../components/game/Government";
 import { Finance } from "../components/game/Finance";
-import { createJobs } from "../economy/jobs";
 import { Title } from "../components/game/Title";
 import { Postcard, Successor } from "../components/game/Family";
 import type { Mode } from "../economy/campaign";
@@ -28,7 +27,7 @@ import {
 } from "solid-js";
 import { LoaderCircle } from "lucide-solid";
 import type { MarketState, PriceCandle } from "../market/index";
-import { actor, market, district, settings, simulation, time } from "./game/state";
+import { actor, market, district, settings, economy, time } from "./game/state";
 import type { ChartViewport } from "../components/Chart";
 import { AccountBody } from "../components/game/AccountBody";
 import { AccountSidebar } from "../components/game/AccountSidebar";
@@ -44,7 +43,7 @@ import { Resource } from "../economy/inventory";
 import { Need } from "../economy/needs";
 import { t } from "../i18n/game";
 import { type CareerPath, ProgressionMetric, ProgressionNode } from "../progression/data";
-import { stages, handRecipes, goods, type Good } from "../economy/district";
+import { stages } from "../economy/district";
 import { useGameSaves } from "./game/saves";
 import { Goods } from "../components/game/Goods";
 import { Career, Crafting, Life } from "../components/game/Career";
@@ -53,7 +52,7 @@ import { formatMoney } from "../components/game/format";
 import "./game/city.css";
 import { Button } from "../ui-kit/Button";
 import { Dialog } from "../ui-kit/Dialog";
-import { assert, createThrottledMemo, promiseYield } from "../utils";
+import { createThrottledMemo, promiseYield } from "../utils";
 
 const pollingInterval = 200;
 const timeSkipChunkMs = 2_000;
@@ -128,90 +127,6 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
     setViewport,
     viewport,
   };
-};
-
-const createEconomyGameState = (remember: () => void) => {
-  const skill = actor.progression.isComplete;
-  const wellness = () => skill(ProgressionNode.PersonalDevelopment);
-  const pay = createMemo(() => {
-    const weakest = Math.min(...Object.values(actor.needs.needs()));
-    return weakest < 35 ? 50 : weakest < 70 ? 80 : weakest < 90 ? 100 : 110;
-  });
-  const clickValue = createMemo(
-    () =>
-      (((skill(ProgressionNode.Handwork) ? 1 : 0.5) * (skill(ProgressionNode.HandworkProficiency) ? 2 : 1) +
-        Number(skill(ProgressionNode.Hardworking))) *
-        pay() *
-        (wellness() ? 1.2 : 1)) /
-      100,
-  );
-  const office = createJobs(actor, district, clickValue);
-  const makeResource = (resource: Good) =>
-    batch(() => {
-      const { circulation, resources, removeResource, addResource } = actor.inventory;
-      const inputs = handRecipes[resource];
-      const raw = resource === Resource.Food || resource === Resource.Commodities;
-      const room = district.capacity() - resources()[resource];
-      if (
-        room <= 0 ||
-        !district.has(inputs) ||
-        (raw && !circulation.state().plots[resource]) ||
-        actor.needs.needs().Stress < (wellness() ? 2 : 3)
-      )
-        return;
-      district.study(district.learned("apprentices") ? 2 : 1);
-      const quality =
-        (pay() / 100) *
-        (district.state().work.deals.Engineering === "partner" ? 1.5 : 1) *
-        actor.crafting.craftResource(resource) *
-        (skill(ProgressionNode.HandworkProficiency) ? 1.5 : 1);
-      const units = Math.min(room, Math.max(0, quality), raw ? circulation.state().plots[resource] : Infinity);
-      if (raw) circulation.harvest(resource, units, "wallet");
-      else {
-        for (const g of goods)
-          if (inputs[g]) {
-            removeResource(g, inputs[g]!);
-            circulation.note("wallet", "workbench", g, inputs[g]!);
-          }
-        circulation.note("workbench", "wallet", resource, units);
-      }
-      actor.needs.consumeNeed(Need.Stress, wellness() ? 2 : 3);
-      addResource(resource, units);
-    });
-  const eatFood = (): void => {
-    const amount = 1;
-    assert(actor.inventory.resources().Food >= amount);
-
-    batch(() => {
-      actor.inventory.removeResource(Resource.Food, 1);
-      actor.needs.fulfillNeed(Need.Food, wellness() ? 40 : 25);
-      actor.needs.fulfillNeed(Need.Health, wellness() ? 3 : 1);
-      actor.needs.fulfillNeed(Need.Stress, wellness() ? 6 : 2);
-    });
-  };
-  const useMedicine = (): void => {
-    const amount = 1;
-    assert(actor.inventory.resources().Medicine >= amount);
-
-    batch(() => {
-      actor.inventory.removeResource(Resource.Medicine, amount);
-      actor.needs.fulfillNeed(Need.Health, 35);
-      actor.needs.fulfillNeed(Need.Stress, 4);
-    });
-  };
-
-  const tick = (dt: number) => {
-    const previous = district.state().cycle;
-    const awake = !actor.sleep.sleeping();
-    simulation.tick(dt);
-    district.advance(time.time());
-    const cycles = district.state().cycle - previous;
-    if (awake && cycles > 0) office.tick();
-    if (awake && cycles > 0 && skill(ProgressionNode.Habits)) office.shift("papers");
-    if (cycles > 0) office.story.tick();
-    if (awake && cycles > 0 && district.state().cycle % 10 === 0) remember();
-  };
-  return { office, wellness, clickValue, pay, eatFood, useMedicine, makeResource, tick };
 };
 
 export default function GamePage() {
@@ -341,7 +256,6 @@ export default function GamePage() {
   });
   const accountState = createAccountGameState();
   const marketState = createMarketGameState({ market, time: time.time, active: () => activeTab() === "market" });
-  const economy = createEconomyGameState(saves.remember);
 
   const timeSkip = (durationMs: number, rest: "none" | "break" | "comfort" = "none"): void => {
     if (isTimeSkipRunning()) return;
@@ -356,7 +270,7 @@ export default function GamePage() {
         let elapsed = 0;
         while (!actor.needs.dead() && elapsed < durationMs && runId === timeSkipRunId) {
           const dt = Math.min(timeSkipChunkMs, durationMs - elapsed);
-          economy.tick(dt);
+          economy.tick(dt, saves.remember);
           if (rest !== "none") {
             const ratio = ((elapsed + dt) ** 2 - elapsed ** 2) / durationMs ** 2;
             actor.needs.fulfillNeed(
@@ -452,7 +366,7 @@ export default function GamePage() {
         !settings.isSimulationPaused() &&
         !isTimeSkipRunning()
       ) {
-        economy.tick(Math.min(250, elapsed) * settings.simulationSpeed());
+        economy.tick(Math.min(250, elapsed) * settings.simulationSpeed(), saves.remember);
       }
 
       animationFrameId = requestAnimationFrame(tick);

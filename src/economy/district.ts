@@ -1,7 +1,7 @@
 import { createResidents } from "./residents";
 import type { Sector } from "./circulation";
 import { createFabrication, newFabrication } from "./fabrication";
-import { createLogistics, newNetwork } from "./logistics";
+import { createLogistics, newNetwork, warehouseLimit } from "./logistics";
 import { newWork } from "./jobs";
 import { nightLineDemand } from "./story";
 import { newCouncil, createCouncil } from "./council";
@@ -202,16 +202,7 @@ export const createDistrict = (
   const academy = () => state().academy;
   const learned = (tech: Technology) => academy().tech.includes(tech);
   const perk = (p: Perk) => academy().perks.includes(p);
-  const capacity = createMemo(
-    () =>
-      48 +
-      (perk("survey") ? 50 : 0) +
-      (state().work.deals.Entrepreneur === "partner" ? 36 : 0) +
-      60 * (metro().open.length - 1) +
-      (learned("containers") ? 120 : 72) * count("depot") +
-      state().stage * 24 +
-      Math.min(state().company.wins.hospital, 10) * 10,
-  );
+  const capacity = createMemo(() => warehouseLimit(state(), count("depot")));
   const land = (i: number) => landAt(seed(), i);
   const streets = createMemo(() => state().roads);
   const roads = createMemo(() => new Set(streets()));
@@ -460,7 +451,7 @@ export const createDistrict = (
   const supply = () =>
     batch(() => {
       const c = company();
-      if (!c.project) return;
+      if (!c.project || circulation.balance("freight") < c.payment + c.deposit) return;
       const remaining = { ...c.remaining };
       for (const g of goods) {
         if (!remaining[g]) continue;
@@ -597,7 +588,7 @@ export const createDistrict = (
       const streak = nextStreak();
       log("order", reward(contract, streak));
       set({
-        ...s,
+        ...state(),
         deliveries: s.deliveries + 1,
         streak,
         lastDispatch: s.cycle,
