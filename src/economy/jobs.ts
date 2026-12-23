@@ -6,6 +6,7 @@ import { investmentTarget } from "./finance";
 import type { createDistrict } from "./district";
 import { Resource } from "./inventory";
 import { Need } from "./needs";
+import { createHousehold, equipped, newHousehold } from "./household";
 import { createStory, newStory } from "./story";
 
 export const jobs = ["papers", "freight", "library"] as const;
@@ -14,6 +15,7 @@ export const requiredShifts = { papers: 0, freight: 3, library: 6 };
 export const shiftStudy = (job: Job, district: ReturnType<typeof createDistrict>) =>
   (job === "library" ? (district.state().work.deals.Science === "partner" ? 8 : 4) : 1) *
     (district.learned("apprentices") ? 2 : 1) +
+  (equipped(district.state().work.household) === "vest" ? 2 : 0) +
   (job === "library" && district.academy().mastery.Science === "mentor" ? 4 : 0) +
   (job === "library" && district.learned("correspondence") ? 2 : 0) +
   (job === "library" && district.council.program() === "mainStreet" ? 2 : 0) +
@@ -33,6 +35,7 @@ export const invitations = {
 type Decision = "cash" | "partner";
 export const newWork = () => ({
   story: newStory(),
+  household: newHousehold(),
   deals: {} as Partial<Record<CareerPath, Decision>>,
   duty: null as Job | null,
   shifts: { papers: 0, freight: 0, library: 0 },
@@ -50,6 +53,7 @@ export function createJobs(
   const progress = () => progression.metrics().Handwork;
   const work = () => district.state().work;
   const story = createStory(actor, district);
+  const household = createHousehold(actor, district);
   const premium = () => jobs[(Math.floor(district.state().cycle / 12) + 1) % jobs.length];
   const pay = (job: Job) =>
     Math.round(
@@ -59,7 +63,8 @@ export function createJobs(
         (work().story.finished[0] === "express" ? 1.2 : 1) *
         district.council.wageFactor() *
         { papers: 1, freight: 1.55, library: 0.85 }[job] *
-        (premium() === job ? 1.2 : 1),
+        (premium() === job ? 1.2 : 1) +
+        (household.active() === "coat" ? 35 : 0),
     ) / 100;
   const canWork = (job: Job) => progress() >= requiredShifts[job] && (job !== "freight" || needs.needs().Stress >= 5);
   const clock = (job: Job | null) => {
@@ -83,6 +88,7 @@ export function createJobs(
         inventory.addResource(item, Math.max(0, Math.min(units, district.capacity() - inventory.resources()[item])));
       }
       if (work().story.finished[0] === "local" && progress() % 4 === 0) needs.fulfillNeed(Need.Food, 6);
+      household.afterShift();
       district.setWork({ ...work(), income: work().income + earned, shifts: { ...work().shifts, [job]: count } });
     });
   const targets = {
@@ -159,5 +165,20 @@ export function createJobs(
     if (!canWork(job)) clock(null);
     else shift(job);
   };
-  return { story, pay, clock, shift, tick, canWork, progress, premium, targets, earned, award, invited, reply };
+  return {
+    story,
+    household,
+    pay,
+    clock,
+    shift,
+    tick,
+    canWork,
+    progress,
+    premium,
+    targets,
+    earned,
+    award,
+    invited,
+    reply,
+  };
 }

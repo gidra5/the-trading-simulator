@@ -1,3 +1,4 @@
+import { newHousehold } from "../../economy/household";
 import { newStory } from "../../economy/story";
 import { newAuction } from "../../economy/auction";
 import { offsetOf } from "../../economy/metropolis";
@@ -93,7 +94,10 @@ const applySave = (data: SaveFile, ask: boolean) => {
   if (data.district?.finance) data.district.finance.future ??= null;
   if (data.district?.council) data.district.council.grant ??= null;
   if (data.district?.council) data.district.council.laborMarket ??= null;
-  if (data.district?.work) data.district.work.story ??= newStory();
+  if (data.district?.work) {
+    data.district.work.story ??= newStory();
+    data.district.work.household ??= newHousehold();
+  }
   if (data.district?.auction) data.district.auction.book ??= newAuction().book;
   if (data.district?.finance) data.district.finance.bulletin ??= null;
   if (data.district?.neighbors) data.district.neighbors.invoice ??= null;

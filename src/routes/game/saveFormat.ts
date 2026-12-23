@@ -2,6 +2,7 @@ import { validFabrication } from "../../economy/fabrication";
 import { validNetwork } from "../../economy/logistics";
 import { validCouncil } from "../../economy/council";
 import { jobs } from "../../economy/jobs";
+import { validHousehold } from "../../economy/household";
 import { validStory } from "../../economy/story";
 import { validCell } from "../../economy/world";
 import { landAt, developable } from "../../economy/terrain";
@@ -105,6 +106,8 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   validInvestment(d.finance) &&
   validCrew(d.company.crew) &&
   validStory(d.work.story, d.cycle) &&
+  validHousehold(d.work.household) &&
+  d.work.household.shifts <= jobs.reduce((sum, id) => sum + d.work.shifts[id], 0) &&
   (d.work.duty === null || jobs.includes(d.work.duty)) &&
   jobs.every((j) => count(d.work.shifts[j])) &&
   Object.entries(d.work.deals).every(
