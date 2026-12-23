@@ -119,6 +119,25 @@ test.each(careerPaths)("a signed %s assignment starts with no work credited", (p
   expect(validStory(story(), district.state().cycle)).toBe(true);
 });
 
+test("investment chapters measure gains to the cent from the moment of signing", () => {
+  district.found("classic", "Alma");
+  shift("papers", 10);
+  actor.progression.advanceFrontier(ProgressionNode.Investment);
+  run(20);
+  const mark = (income: number) => {
+    const current = district.state();
+    district.restore({ ...current, finance: { ...current.finance, income } });
+  };
+  mark(0.99);
+  guide.accept(ProgressionNode.Investment);
+  mark(2.98);
+  guide.signOff();
+  expect(story().finished).toHaveLength(0);
+  mark(2.99);
+  guide.signOff();
+  expect(story().finished).toEqual(["express"]);
+});
+
 test("three local chapters unlock meals, night classes, clinic service and higher food demand", () => {
   start();
   run(20);

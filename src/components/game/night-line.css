@@ -1,0 +1,183 @@
+.night-line {
+  background: #193444;
+  border-bottom: 1px solid #536459;
+  flex: none;
+  border-radius: 0;
+}
+.night-line > button {
+  padding: 14px clamp(22px, 3vw, 60px);
+}
+.night-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffd489;
+  font:
+    700 19px/1.2 Georgia,
+    serif;
+}
+.night-heading > span {
+  color: #b7d5da;
+  font:
+    600 13px/1.2 system-ui,
+    sans-serif;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.night-edition {
+  display: grid;
+  min-width: 0;
+  gap: 13px;
+  padding: 0 clamp(10px, calc(3vw - 12px), 48px) 15px;
+  font-size: 14px;
+}
+.night-edition header {
+  border-block: 3px double #dbb66a66;
+  padding-block: 8px;
+}
+.night-edition h3 {
+  font:
+    700 clamp(23px, 2.1vw, 34px)/1.12 Georgia,
+    serif;
+  color: var(--paper);
+}
+.night-track {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 23px;
+  position: relative;
+}
+.night-track:before {
+  content: "";
+  position: absolute;
+  height: 2px;
+  width: 100%;
+  background: #779097;
+}
+.night-track i {
+  position: relative;
+  width: 11px;
+  height: 11px;
+  background: #193444;
+  border: 2px solid #779097;
+  border-radius: 50%;
+}
+.night-track i.served {
+  background: #90dcc0;
+  border-color: #90dcc0;
+}
+.night-track i.upcoming {
+  border-color: var(--key);
+  outline: 1px solid #cca45a;
+  outline-offset: 3px;
+}
+.night-deck {
+  max-width: 76ch;
+  font:
+    18px/1.45 Georgia,
+    serif;
+  color: #ffefd6;
+}
+.night-stamp {
+  text-transform: uppercase;
+  border: 1px solid #89cdb2;
+  color: #98e6c6;
+  padding: 4px 7px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+.night-edition small {
+  color: #c2d3d9;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.night-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+.night-assignment,
+.night-choices > div {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #102635;
+  border: 1px solid #486972;
+  border-radius: 6px;
+}
+.night-choices > [data-route="local"] {
+  border-top: 3px solid #8cc9a5;
+}
+.night-choices > [data-route="local"] .kicker {
+  color: #94ddba;
+}
+.night-choices > [data-route="express"] {
+  border-top: 3px solid #ecbb70;
+}
+.night-choices h4 {
+  font:
+    700 21px/1.2 Georgia,
+    serif;
+  color: var(--paper);
+  margin: 0 0 4px;
+}
+.night-choices p,
+.night-assignment p {
+  color: #a0e9ce;
+  font-size: 13px;
+}
+.night-choices > div > button {
+  margin-top: auto;
+  justify-content: space-between;
+  min-height: 40px;
+  white-space: normal;
+}
+.night-assignment progress {
+  accent-color: var(--key);
+  width: 100%;
+  height: 9px;
+}
+.night-assignment b,
+.night-choices b {
+  color: var(--key);
+  white-space: nowrap;
+}
+.night-edition footer {
+  border-block-start: 1px solid #ffffff33;
+  padding-top: 10px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: #bcd1d9;
+}
+.night-edition footer > div {
+  display: flex;
+  gap: 7px;
+  align-items: start;
+}
+.night-edition footer svg {
+  flex: none;
+  color: #91dfc2;
+}
+.night-edition footer b {
+  color: var(--paper);
+}
+@media (max-width: 1080px) {
+  .night-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .night-track {
+    gap: 13px;
+  }
+  .night-deck {
+    font-size: 16px;
+  }
+  .night-edition .kicker {
+    letter-spacing: 1.2px;
+    font-size: 11px;
+  }
+}

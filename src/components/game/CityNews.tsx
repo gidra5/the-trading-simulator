@@ -66,6 +66,11 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
   createEffect(
     on(district.state, (s, prev) => {
       if (!prev || gameSaves.busy() || prev.legacy !== s.legacy || prev.cycle > s.cycle) return announce("");
+      const story = s.work.story,
+        last = prev.work.story;
+      if (story.briefing && !last.briefing) return announce(t("night.arrival"));
+      if (story.misses > last.misses) return announce(t("night.missed"));
+      if (story.active?.secured && !last.active?.secured) return announce(t("night.earned"));
       if (s.league.round > prev.league.round) return announce(t("fair.gold"));
       if (s.league.misses > prev.league.misses) return announce(t("fair.miss"));
       if (s.company.strikes > prev.company.strikes) return announce(t("firm.quit"));

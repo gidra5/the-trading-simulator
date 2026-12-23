@@ -5,7 +5,7 @@ import type { createDistrict, DistrictSnapshot, Good } from "./district";
 import { Resource } from "./inventory";
 import { Need } from "./needs";
 
-const chapters = ["platform", "carriage", "charter"] as const;
+export const chapters = ["platform", "carriage", "charter"] as const;
 const localJobs = ["papers", "library", "freight"] as const;
 const moods = ["relief", "steady", "boom"] as const;
 type Mood = (typeof moods)[number];
@@ -85,7 +85,7 @@ const targets: Record<Task, readonly [number, number, number]> = {
   Handwork: [10, 16, 24],
   Engineering: [1, 2, 3],
   Management: [2, 4, 6],
-  Investment: [2, 5, 10],
+  Investment: [200, 500, 1000],
   Science: [7, 12, 18],
   PersonalDevelopment: [8, 12, 18],
   Government: [1, 2, 3],
@@ -108,7 +108,7 @@ export function createStory(actor: ReturnType<typeof createActor>, district: Ret
     Handwork: () => progression.metrics().Handwork,
     Engineering: () => Object.values(read().auction.sold).reduce((a, b) => a + b, 0),
     Management: district.crew.completed,
-    Investment: () => Math.floor(read().finance.income),
+    Investment: () => Math.round(read().finance.income * 100),
     Science: () => read().work.shifts.library,
     PersonalDevelopment: () => read().work.healthyCycles,
     Government: () => read().council.bills,
@@ -141,14 +141,15 @@ export function createStory(actor: ReturnType<typeof createActor>, district: Ret
     };
   };
   const visible = () => !!story().briefing;
-  const mood = () => story().active?.mood ?? (story().late ? "relief" : story().briefing!.mood);
+  const mood = () => story().active?.mood ?? (story().late ? "relief" : (story().briefing?.mood ?? "steady"));
   const terms = (task: Task) => {
     const timed = express(task);
     const factor = { relief: 0.65, steady: 1, boom: 1.5 }[mood()];
     const target = Math.ceil(targets[task][parts()] * factor);
     const cycles = timed ? (mood() === "relief" ? 60 : 40) : 0;
     const prize = (timed ? 15 : 6) * (parts() + 1) * (mood() === "boom" ? 2 : 1);
-    return { target, cycles, prize };
+    const route: Route = timed ? "express" : "local";
+    return { target, cycles, prize, route };
   };
   const value = (a: Assignment) => {
     const { target } = terms(a.task);
@@ -177,10 +178,10 @@ export function createStory(actor: ReturnType<typeof createActor>, district: Ret
     batch(() => {
       const a = story().active;
       if (!a || !fulfilled(a)) return;
-      const { prize } = terms(a.task);
+      const { prize, route } = terms(a.task);
       write({
         active: null,
-        finished: [...story().finished, express(a.task) ? "express" : "local"],
+        finished: [...story().finished, route],
         late: false,
         aided: false,
         next: read().cycle + 6,

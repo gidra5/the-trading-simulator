@@ -1,4 +1,7 @@
+import { story } from "./story";
+
 export const work = {
+  ...story,
   "mail.received": "A letter from {{ name }} is waiting in Work.",
   "mail.choose": "Choose a partnership for this lifetime or take the check.",
   "mail.cash": "Take {{ amount }}",

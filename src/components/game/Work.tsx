@@ -7,6 +7,7 @@ import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import "./work.css";
 import { formatMoney } from "./format";
+import { NightLine } from "./NightLine";
 
 const { state } = district;
 const icons = { papers: Newspaper, freight: Box, library: BookOpen };
@@ -28,6 +29,9 @@ export function Work(props: WorkProps) {
           <p>{t(shifts() >= 10 ? "work.later" : "work.intro")}</p>
         </div>
       </div>
+      <Show when={office.story.visible()}>
+        <NightLine guide={office.story} />
+      </Show>
       <div class="job-board">
         <div class="line">
           <h2>{t("work.board")}</h2>

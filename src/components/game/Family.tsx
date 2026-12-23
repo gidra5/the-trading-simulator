@@ -2,6 +2,7 @@ import { type CareerPath } from "../../progression/data";
 import { Download } from "lucide-solid";
 import { createSignal, For, Show } from "solid-js";
 import { foundingRecord } from "../../economy/campaign";
+import { nightLineEnding } from "../../economy/story";
 import type { Technology } from "../../economy/knowledge";
 import { t } from "../../i18n/game";
 import { district, settings } from "../../routes/game/state";
@@ -137,12 +138,18 @@ export function FamilyAlbum() {
       <Show when={campaign().inherited}>
         {(id) => <small>{t("home.book", { title: t(`school.tech.${id()}`) })}</small>}
       </Show>
+      <Show when={nightLineEnding(district.state().work.story)}>
+        {(ending) => <small>{t("night.album", { ending: t(`night.ending.${ending()}`) })}</small>}
+      </Show>
       <Postcard />
       <For each={campaign().ancestors}>
         {(a) => (
           <div class="grid gap-1">
             <strong>{t("home.current", { name: a.name, number: a.generation })}</strong>
             <small>{record(a)}</small>
+            <Show when={a.ending}>
+              {(ending) => <small>{t("night.album", { ending: t(`night.ending.${ending()}`) })}</small>}
+            </Show>
             <small>
               {t("work.paid")} · {formatMoney(a.wages)}
             </small>
