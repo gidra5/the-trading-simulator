@@ -1,5 +1,5 @@
 import { afterAll, expect, test, vi } from "vitest";
-import { createRoot } from "solid-js";
+import { batch, createRoot } from "solid-js";
 import type { MarketState } from "../src/market/index";
 
 const loadMarket = async (): Promise<MarketState> => {
@@ -41,4 +41,19 @@ test("subscribeToOrder notifies for matching order changes until unsubscribed", 
   unsubscribe();
   market.makeOrder("buy", { price: 0.5, size: 10 });
   expect(changes).toHaveLength(1);
+});
+
+test("equal-price fills follow time priority and notify owners for every batched trade", async () => {
+  const market = await loadMarket();
+  const older = market.makeOrder("sell", { price: 1, size: 3 }).order;
+  const newer = market.makeOrder("sell", { price: 1, size: 4 }).order;
+  const fills: number[] = [];
+  market.subscribeToOrder(older.id, (change) => fills.push(change.order.size));
+  batch(() => {
+    market.takeOrder("buy", 2);
+    market.takeOrder("buy", 1);
+  });
+  expect(fills).toEqual([1, 1]);
+  expect(market.orderBook().sell).toEqual([newer]);
+  expect(market.querySideVolumeInPriceRange("sell", 0.5, 2)).toBe(4);
 });

@@ -62,16 +62,18 @@ const getQuotePrice = (side: QuotePriceKind, spread: PriceSpread): number => {
 
 export const createMarketState = (options: MarketStateOptions) => {
   let nextOrderId = 0;
+  const orderSubscriptions = createOrderSubscriptionState();
   const orderBookState = createOrderBook({
+    notify: orderSubscriptions.notify,
     time: options.time,
     deltaSnapshotInterval: options.deltaSnapshotInterval,
     fanout: options.orderBookFanout,
     levels: options.orderBookLevels,
   });
 
-  const orderSubscriptions = createOrderSubscriptionState(orderBookState.latestOrderBookChange);
   const { getOrderBookHistogram, getOrderBookHistogramSeries, querySideVolumeInPriceRange } = createHistogramState({
-    orderBookChangeset: () => orderBookState.latestOrderBookChange().changes,
+    orderBook: orderBookState.orderBook,
+    latestOrderBookChange: orderBookState.latestOrderBookChange,
     priceReference: options.histogramPriceReference,
     fanout: options.histogramFanout,
   });
@@ -131,33 +133,39 @@ export const createMarketState = (options: MarketStateOptions) => {
   };
 
   const getOrderBookRegion = (region: OrderBookHeatmapRegion): OrderBookHeatmapEntry[] => {
-    const resolution = region.resolution;
-    const priceRange = region.price;
+    const [columns, rows] = region.resolution;
+    const [start, end] = region.timestamp;
+    const columnWidth = (end - start) / columns;
+    const history = orderBookState.regionHistory(start, end);
+    // The chart infers texture dimensions from the maximum coordinates.
+    const cells: OrderBookHeatmapEntry[] = [{ x: columns - 1, y: rows - 1, size: 0 }];
 
-    const cellSize = Math.max(region.timestamp[1] - region.timestamp[0], 1) / resolution[0];
-    const heatmap: Map<number, OrderBookHeatmapEntry> = new Map();
+    // Keep an aggregate for each price row. Each column samples the book at its right edge.
+    const depth = new Map<number, number>();
+    const update = (order: RestingOrder, change: number) => {
+      const y = Math.floor(priceScalePosition(region.price, order.price, region.priceScale) * rows);
+      if (y < 0 || y >= rows) return;
+      const size = (depth.get(y) ?? 0) + change;
+      if (size > 1e-10) depth.set(y, size);
+      else depth.delete(y);
+    };
 
-    orderBookState.reconstructRegionStream(region.timestamp, (orderBook, timestamp) => {
-      const x = Math.floor((timestamp - region.timestamp[0]) / cellSize);
-
-      const h = (order: RestingOrder) => {
-        if (order.price < priceRange[0] || order.price > priceRange[1]) return;
-
-        const y = Math.floor(priceScalePosition(priceRange, order.price, region.priceScale) * resolution[1]);
-        if (y < 0 || y >= resolution[1]) return;
-
-        const key = y * resolution[0] + x;
-        const cell = heatmap.get(key);
-        if (cell) cell.size += order.size;
-        else heatmap.set(key, { x, y, size: order.size });
-      };
-
-      for (const order of orderBook.buy) h(order);
-      for (const order of orderBook.sell) h(order);
-    });
-
-    const cells = Array.from(heatmap.values());
-    cells.push({ x: resolution[0] - 1, y: resolution[1] - 1, size: 0 });
+    for (const order of history.initial.buy) update(order, order.size);
+    for (const order of history.initial.sell) update(order, order.size);
+    let next = 0;
+    for (let x = Math.floor((history.start - start) / columnWidth); x < columns; x++) {
+      if (start + x * columnWidth > history.end) break;
+      const until = start + (x + 1) * columnWidth;
+      while (next < history.deltas.length && history.deltas[next].timestamp <= until) {
+        for (const change of history.deltas[next++].changes) {
+          const { order } = change;
+          if (change.kind === "add") update(order, order.size);
+          else if (change.kind === "remove") update(order, -order.size);
+          else update(order, order.size - change.prevSize);
+        }
+      }
+      for (const [y, size] of depth) cells.push({ x, y, size });
+    }
     return cells;
   };
 
@@ -304,10 +312,14 @@ export const createMarketState = (options: MarketStateOptions) => {
     orderBookState.restore(snapshot.orderBook);
   };
 
-  const { restore: _restoreOrderBook, snapshot: _snapshotOrderBook, ...publicOrderBookState } = orderBookState;
-
   return {
-    ...publicOrderBookState,
+    orderBook: orderBookState.orderBook,
+    revision: orderBookState.revision,
+    latestOrderBookChange: orderBookState.latestOrderBookChange,
+    reconstruct: orderBookState.reconstruct,
+    priceHistory: orderBookState.priceHistory,
+    marketPriceSpread: orderBookState.marketPriceSpread,
+    midPrice: orderBookState.midPrice,
     cancelOrder,
     getOrderBookHistogram,
     getOrderBookHistogramSeries,

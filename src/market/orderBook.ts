@@ -1,4 +1,4 @@
-import { Accessor, createMemo, createSignal } from "solid-js";
+import { Accessor, batch, createMemo, createSignal, untrack } from "solid-js";
 import { assert, binarySearchIndex } from "../utils";
 import { cloneOrder, compareOrders, type OrderSide, type RestingOrder } from "./order";
 import type { PriceScaleKind } from "./priceScale";
@@ -62,6 +62,7 @@ type OrderBookHistory = OrderBookHistoryEntry[];
 type OrderBookMap = OrderBookMapEntry[];
 
 export type OrderBookSnapshot = {
+  checkpoint: OrderBookSnapshotEntry;
   history: OrderBookHistoryEntry[];
 };
 
@@ -74,12 +75,6 @@ type AcceleratedOrderBookMapState = {
   deltaSnapshotInterval: number;
   fanout: number;
   levels: number;
-};
-
-type OrderBookMemoState = {
-  entries: OrderBookHistory;
-  orderBook: OrderBook;
-  processedEntries: number;
 };
 
 type PriceHistoryMemoState = {
@@ -185,16 +180,25 @@ const mergeIntoChangesetMap = (prev: OrderBookChangesetMap, nextChanges: OrderBo
 };
 
 type OrderBookOptions = {
+  notify: (changes: OrderBookChangeset) => void;
   deltaSnapshotInterval: Accessor<number>;
   fanout: Accessor<number>;
   levels: Accessor<number>;
   time: Accessor<number>;
 };
 
-export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time }: OrderBookOptions) => {
+// Fold older deltas into a complete starting book, retaining enough depth for the live chart.
+const checkpointStride = 4096;
+
+export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, notify }: OrderBookOptions) => {
   const snapshotInterval = () => deltaSnapshotInterval() * fanout() ** levels();
 
-  const initialOrderBook: OrderBook = { buy: [], sell: [] };
+  let checkpoint: OrderBookSnapshotEntry = {
+    kind: "snapshot",
+    orderBook: { buy: [], sell: [] },
+    revision: 0,
+    timestamp: time(),
+  };
   const emptyOrderBookChange: OrderBookHistoryEntry = {
     kind: "delta",
     revision: 0,
@@ -210,41 +214,26 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time }:
   const createOrderBookDelta = (timestamp: number, changes: OrderBookChangeset) =>
     setOrderBookHistory((entries) => {
       entries.push({ kind: "delta", revision: revision() + 1, timestamp, changes });
-      return entries;
+      if (entries.length < 2 * checkpointStride) return entries;
+
+      for (let index = 0; index < checkpointStride; index++) {
+        applyChangeset(checkpoint.orderBook, entries[index].changes);
+      }
+      const last = entries[checkpointStride - 1];
+      checkpoint.revision = last.revision;
+      checkpoint.timestamp = last.timestamp;
+      return entries.slice(checkpointStride);
     });
 
-  const orderBookState = createMemo<OrderBookMemoState>(
-    (previousState) => {
-      const entries = orderBookHistory();
-      const canAppend = previousState.entries === entries && previousState.processedEntries <= entries.length;
-      const nextState = canAppend
-        ? previousState
-        : {
-            entries,
-            orderBook: cloneOrderBookFrom(initialOrderBook),
-            processedEntries: 0,
-          };
-
-      for (let index = nextState.processedEntries; index < entries.length; index += 1) {
-        applyChangeset(nextState.orderBook, entries[index]!.changes);
-      }
-
-      nextState.processedEntries = entries.length;
-      return nextState;
-    },
-    {
-      entries: [],
-      orderBook: cloneOrderBookFrom(initialOrderBook),
-      processedEntries: 0,
-    },
-    { equals: false },
-  );
-  const orderBook = () => orderBookState().orderBook;
-
-  const priceSpreadFrom = (source: OrderBook): PriceSpread => ({
-    buy: source.sell[source.sell.length - 1]?.price ?? Infinity,
-    sell: source.buy[source.buy.length - 1]?.price ?? 0,
-  });
+  const priceSpreadFrom = (source: OrderBook): PriceSpread => {
+    const ask = source.sell.at(-1)?.price;
+    const bid = source.buy.at(-1)?.price;
+    // Indicative quotes keep candles and new maker orders finite when liquidity dries up.
+    return {
+      buy: ask ?? (bid === undefined ? 1.01 : bid * 1.01),
+      sell: bid ?? (ask === undefined ? 0.99 : ask / 1.01),
+    };
+  };
 
   const appendPriceHistoryEntry = (
     entries: PriceHistoryEntry[],
@@ -267,7 +256,7 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time }:
         ? previousState
         : {
             entries: [],
-            orderBook: cloneOrderBookFrom(initialOrderBook),
+            orderBook: cloneOrderBookFrom(checkpoint.orderBook),
             processedEntries: 0,
             sourceEntries,
           };
@@ -275,8 +264,8 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time }:
       if (nextState.entries.length === 0) {
         appendPriceHistoryEntry(
           nextState.entries,
-          emptyOrderBookChange.revision,
-          emptyOrderBookChange.timestamp,
+          checkpoint.revision,
+          checkpoint.timestamp,
           priceSpreadFrom(nextState.orderBook),
         );
       }
@@ -297,12 +286,13 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time }:
     },
     {
       entries: [],
-      orderBook: cloneOrderBookFrom(initialOrderBook),
+      orderBook: cloneOrderBookFrom(checkpoint.orderBook),
       processedEntries: 0,
       sourceEntries: [],
     },
     { equals: false },
   );
+  const orderBook = () => priceHistoryState().orderBook;
   const priceHistory = () => priceHistoryState().entries;
 
   const marketPriceSpread = () => {
@@ -353,7 +343,7 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time }:
         ? previousState
         : {
             entries: [],
-            orderBook: cloneOrderBookFrom(initialOrderBook),
+            orderBook: cloneOrderBookFrom(checkpoint.orderBook),
             pendingChangesByLevel: [],
             processedEntries: 0,
             sourceEntries,
@@ -404,7 +394,7 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time }:
     },
     {
       entries: [],
-      orderBook: cloneOrderBookFrom(initialOrderBook),
+      orderBook: cloneOrderBookFrom(checkpoint.orderBook),
       pendingChangesByLevel: [],
       processedEntries: 0,
       sourceEntries: [],
@@ -420,14 +410,20 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time }:
   const appendChange = (changes: OrderBookChangeset): void => {
     if (changes.length === 0) return;
 
-    createOrderBookDelta(time(), changes);
+    // Notify owners for every fill, even when one UI action batches several orders.
+    batch(() => {
+      createOrderBookDelta(time(), changes);
+      untrack(() => notify(changes));
+    });
   };
 
   const snapshot = (): OrderBookSnapshot => ({
+    checkpoint: { ...checkpoint, orderBook: cloneOrderBookFrom(checkpoint.orderBook) },
     history: cloneOrderBookHistory(orderBookHistory()),
   });
 
   const restore = (snapshot: OrderBookSnapshot): void => {
+    checkpoint = { ...snapshot.checkpoint, orderBook: cloneOrderBookFrom(snapshot.checkpoint.orderBook) };
     setOrderBookHistory(cloneOrderBookHistory(snapshot.history));
   };
 
@@ -442,7 +438,7 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time }:
     }
   };
 
-  const reconstructAt = (targetIndex: number): OrderBook | null => {
+  const reconstructAt = (targetIndex: number): OrderBook => {
     const entries = orderBookMap();
     const pendingChanges: Array<number> = [];
     let coveredUntilCheckpointLevel = 0;
@@ -472,13 +468,14 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time }:
       }
     }
 
-    const reconstructedOrderBook = cloneOrderBookFrom(initialOrderBook);
+    const reconstructedOrderBook = cloneOrderBookFrom(checkpoint.orderBook);
     applyPendingChanges(reconstructedOrderBook, entries, pendingChanges);
     return reconstructedOrderBook;
   };
 
   const reconstruct = (revision: number): OrderBook | null => {
-    if (revision === 0) return cloneOrderBookFrom(initialOrderBook);
+    if (revision < checkpoint.revision) return null;
+    if (revision === checkpoint.revision) return cloneOrderBookFrom(checkpoint.orderBook);
 
     const entries = orderBookMap();
     const targetIndex = binarySearchIndex(entries, (entry) => entry.revision - revision);
@@ -487,36 +484,16 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time }:
     return reconstructAt(targetIndex);
   };
 
-  // todo: maybe use generator instead?
-  // todo: pass down price range as well? So we don't compute anything outside it.
-  const reconstructRegionStream = (
-    interval: [start: number, end: number],
-    stream: (slice: OrderBook, timestamp: number) => void,
-  ): void => {
-    assert(interval[0] < interval[1]);
+  const regionHistory = (start: number, end: number) => {
     const entries = orderBookHistory();
-    if (entries.length === 0) {
-      stream(cloneOrderBookFrom(initialOrderBook), emptyOrderBookChange.timestamp);
-      return;
-    }
-
-    const orderBookIndex = (() => {
-      const index = binarySearchIndex(entries, (entry) => entry.timestamp - interval[0]);
-      return Math.max(index - 1, 0);
-    })();
-    const startsBeforeHistory = entries[orderBookIndex]!.timestamp > interval[0];
-    let orderBook = startsBeforeHistory ? cloneOrderBookFrom(initialOrderBook) : reconstructAt(orderBookIndex);
-    if (!orderBook) return;
-    stream(orderBook, startsBeforeHistory ? emptyOrderBookChange.timestamp : entries[orderBookIndex]!.timestamp);
-
-    for (let index = startsBeforeHistory ? orderBookIndex : orderBookIndex + 1; index < entries.length; index += 1) {
-      const entry = entries[index]!;
-
-      applyChangeset(orderBook, entry.changes);
-      stream(orderBook, entry.timestamp);
-
-      if (entry.timestamp > interval[1]) return;
-    }
+    const first = binarySearchIndex(entries, (entry) => (entry.timestamp <= start ? -1 : 1));
+    const last = binarySearchIndex(entries, (entry) => (entry.timestamp <= end ? -1 : 1));
+    return {
+      start: Math.max(start, checkpoint.timestamp),
+      end: Math.min(end, time()),
+      initial: reconstructAt(first - 1),
+      deltas: entries.slice(first, last),
+    };
   };
 
   return {
@@ -524,14 +501,12 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time }:
     orderBookMap,
     revision,
 
-    orderBookHistory,
     latestOrderBookChange,
     orderBook,
     appendChange,
     restore,
     reconstruct,
-    reconstructAt,
-    reconstructRegionStream,
+    regionHistory,
     snapshot,
 
     priceHistory,

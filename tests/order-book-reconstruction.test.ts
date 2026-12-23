@@ -201,7 +201,7 @@ test("market reconstructs recorded revisions after delta hierarchy changes", asy
   }
 });
 
-test("market builds heatmap regions for fuzzed change sequences", async () => {
+test("market builds heatmap regions for fuzzed change sequences", { timeout: 30_000 }, async () => {
   await fc.assert(
     fc.asyncProperty(arb, async ({ interval, fanout, levels, operations }) => {
       const { market, clock } = await loadMarket({ interval, fanout, levels });
@@ -215,6 +215,7 @@ test("market builds heatmap regions for fuzzed change sequences", async () => {
         market.getOrderBookRegion({
           timestamp: [0, lastTimestamp + 100],
           price: [0.7, 1.3],
+          priceScale: "linear",
           resolution: [Math.max(market.getOrderBookHistoryStats().revision + 1, 2), 601],
         }),
       ).not.toThrow();

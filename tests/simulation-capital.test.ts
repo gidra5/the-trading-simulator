@@ -135,6 +135,8 @@ test("external trades change total simulated market capital", () => {
 
   try {
     state.simulation.tick(1);
+    // Remove the older test quote at the same price so the simulated maker is first.
+    state.market.cancelOrder(state.market.orderBook().sell.at(-1)!.id, "sell");
     state.market.takeOrder("buy", 2);
 
     expect(state.simulation.capital.total.Money()).toBe(9);
@@ -150,6 +152,7 @@ test("simulated market trades conserve total simulated market capital", () => {
 
   try {
     state.simulation.tick(1);
+    state.market.cancelOrder(state.market.orderBook().sell.at(-1)!.id, "sell");
 
     state.setEventType("market-buy");
     state.setSampleOrderSize(2);

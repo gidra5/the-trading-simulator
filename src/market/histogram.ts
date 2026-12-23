@@ -1,6 +1,6 @@
 import { Accessor, createMemo } from "solid-js";
 import { OrderSide, RestingOrder } from "./order";
-import { OrderBookChangeset } from "./orderBook";
+import type { OrderBook, OrderBookHistoryEntry } from "./orderBook";
 import { binarySearchIndex, inRange } from "../utils";
 import { priceAtScalePosition, type PriceScaleKind } from "./priceScale";
 
@@ -22,7 +22,8 @@ export type OrderBookHistogramSeries = {
 };
 
 type HistogramAccelerationStructureOptions = {
-  orderBookChangeset: Accessor<OrderBookChangeset>;
+  orderBook: Accessor<OrderBook>;
+  latestOrderBookChange: Accessor<OrderBookHistoryEntry>;
   priceReference: Accessor<number>;
   fanout: Accessor<number>;
 };
@@ -107,10 +108,6 @@ const createHistogramAccelerationStructure = (options: HistogramAccelerationStru
     leaf.children = undefined;
   };
 
-  const canSplit = (state: TreeState, depth: number): boolean => {
-    return true;
-  };
-
   const insertOrder = (state: TreeState, order: RestingOrder, depth = 0): boolean => {
     const logPrice = getLogPrice(order.price);
     if (!inRange(logPrice, state.minLogPrice, state.maxLogPrice)) return false;
@@ -118,7 +115,7 @@ const createHistogramAccelerationStructure = (options: HistogramAccelerationStru
     const volume = order.size;
 
     if (state.kind === "leaf") {
-      const canStayLeaf = leafPriceMatches(state, logPrice) || !canSplit(state, depth);
+      const canStayLeaf = leafPriceMatches(state, logPrice) || depth >= 32;
 
       if (canStayLeaf) {
         insertOrderById(state.value, order);
@@ -210,25 +207,43 @@ const createHistogramAccelerationStructure = (options: HistogramAccelerationStru
     return delta;
   };
 
-  const treeState = createMemo<{ buyTree: TreeState; sellTree: TreeState }>(
-    (state) => {
-      const changes = options.orderBookChangeset();
+  type HistogramState = {
+    buyTree: TreeState;
+    sellTree: TreeState;
+    source: OrderBook;
+    revision: number;
+    reference: number;
+    fanout: number;
+  };
 
-      for (const change of changes) {
-        const tree = change.side === "buy" ? state.buyTree : state.sellTree;
-        if (change.kind === "add") insertOrder(tree, change.order);
-        else if (change.kind === "remove") removeOrder(tree, getLogPrice(change.order.price), change.order.id);
-        else partialFillOrder(tree, getLogPrice(change.order.price), change.order.id, change.order);
-      }
+  const treeState = createMemo<HistogramState>((state) => {
+    const source = options.orderBook();
+    const { changes, revision } = options.latestOrderBookChange();
+    const fanout = options.fanout();
+    const reference = options.priceReference();
+    if (
+      !state ||
+      state.source !== source ||
+      state.revision + 1 !== revision ||
+      state.reference !== reference ||
+      state.fanout !== fanout
+    ) {
+      const buyTree = makeTree();
+      const sellTree = makeTree();
+      for (const order of source.buy) insertOrder(buyTree, order);
+      for (const order of source.sell) insertOrder(sellTree, order);
+      return { buyTree, sellTree, source, revision, reference, fanout };
+    }
 
-      return state;
-    },
-    {
-      buyTree: makeTree(),
-      sellTree: makeTree(),
-    },
-    { equals: false },
-  );
+    for (const change of changes) {
+      const tree = change.side === "buy" ? state.buyTree : state.sellTree;
+      if (change.kind === "add") insertOrder(tree, change.order);
+      else if (change.kind === "remove") removeOrder(tree, getLogPrice(change.order.price), change.order.id);
+      else partialFillOrder(tree, getLogPrice(change.order.price), change.order.id, change.order);
+    }
+
+    return { ...state, revision };
+  });
   const buyTreeState = () => treeState().buyTree;
   const sellTreeState = () => treeState().sellTree;
 
@@ -319,18 +334,8 @@ const createHistogramAccelerationStructure = (options: HistogramAccelerationStru
   return { querySideVolumeInPriceRange, querySideVolumeInPriceRangeAtResolution };
 };
 
-type Options = {
-  orderBookChangeset: Accessor<OrderBookChangeset>;
-  priceReference: Accessor<number>;
-  fanout: Accessor<number>;
-};
-
-export const createHistogramState = (options: Options) => {
-  const accelerationStructure = createHistogramAccelerationStructure({
-    orderBookChangeset: options.orderBookChangeset,
-    priceReference: options.priceReference,
-    fanout: options.fanout,
-  });
+export const createHistogramState = (options: HistogramAccelerationStructureOptions) => {
+  const accelerationStructure = createHistogramAccelerationStructure(options);
   const querySideVolumeInPriceRange = accelerationStructure.querySideVolumeInPriceRange;
   const querySideVolumeInPriceRangeAtResolution = accelerationStructure.querySideVolumeInPriceRangeAtResolution;
 
