@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Run from the repository root, after checking the production build.
+set -euo pipefail
+root=/srv/capital-city
+mkdir -p "$root"
+stage=$(mktemp -d "$root/build.XXXXXXXX")
+chmod 755 "$stage"
+mkdir "$stage/assets"
+install -m 644 dist/{index.html,mark.svg,NOTICES.md,capital-city.png,first-shift.png} "$stage/"
+# Preserve content-addressed bundles for clients that loaded the previous HTML.
+if [[ -d "$root/live/assets" ]]; then
+  cp -al "$root/live/assets/." "$stage/assets/"
+fi
+for file in dist/assets/*; do
+  [[ "$file" =~ \.(js|css|woff2|png|svg)$ ]] || continue
+  test -e "$stage/assets/${file##*/}" || install -m 644 "$file" "$stage/assets/"
+done
+printf '{"revision":"%s","published":"%s"}\n' "$(git rev-parse --short HEAD)" "$(date -u +%FT%TZ)" > "$stage/version.json"
+ln -s "$stage" "$stage.next"
+mv -Tf "$stage.next" "$root/live"
+cat "$stage/version.json"
