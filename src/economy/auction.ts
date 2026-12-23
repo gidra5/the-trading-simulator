@@ -65,7 +65,7 @@ export function createAuction(
   read: () => DistrictSnapshot,
   write: (auction: Auction) => void,
   inventory: InventoryState,
-  log: (amount: number) => void,
+  log: (amount: number) => boolean,
   seed: () => number,
   capacity: () => number,
   engineer: () => boolean,
@@ -89,12 +89,11 @@ export function createAuction(
     goods.every((g) => resources()[g] >= (catalog[product].cargo[g] ?? 0));
   const list = (product: Product, promoted: boolean) =>
     batch(() => {
-      if (!canList(product, promoted)) return;
+      if (!canList(product, promoted) || (promoted && !log(-paperRate()))) return;
       for (const g of goods) {
         const units = catalog[product].cargo[g];
         if (units) removeResource(g, units);
       }
-      if (promoted) log(-paperRate());
       const bidder = bidders[(seed() + read().cycle) % 3];
       write({
         ...current(),
@@ -117,13 +116,20 @@ export function createAuction(
       if (!live || !canClose()) return;
       const { product, promoted, bids } = live;
       const leader = bids.at(-1)!;
+      // Other founders can clear the auction house's cash between bid
+      // and settlement. Return the consignment if the bid cannot be paid.
+      if (!log(leader.amount)) {
+        const { cargo } = catalog[product];
+        for (const g of goods) if (cargo[g]) addResource(g, cargo[g]!);
+        write({ ...current(), live: null });
+        return;
+      }
       write({
         ...current(),
         live: null,
         sold: { ...sold, [product]: sold[product] + 1 },
         recent: [{ ...leader, product, promoted }, ...recent.slice(0, 3)],
       });
-      log(leader.amount);
     });
 
   // One binding bid at opening. Each round a different house may raise it.

@@ -174,3 +174,21 @@ test("the engineering license opens every commodity and the Market Hall without 
   expect(state().live?.product).toBe("radio");
   expect(room.quote(Commodities, Food, 1).status).toBe("full");
 });
+
+test("a competing settlement can exhaust the auction house, returning unsold goods without a phantom sale", () => {
+  const { room, state, inventory, city, run } = setup("maker");
+  const { circulation } = inventory;
+  const before = inventory.resources();
+  room.list("express", false);
+  run(auctionCycles - 1);
+  expect(state().live?.bids.length).toBeGreaterThan(0);
+  expect(circulation.transfer("auction", "industry", circulation.balance("auction"))).toBe(true);
+  run(1);
+  expect(state().live).toBeNull();
+  expect(state().sold.express).toBe(0);
+  expect(state().recent).toHaveLength(0);
+  expect(city.state().earned).toBe(0);
+  expect(inventory.resources()).toEqual(before);
+  room.close();
+  expect(inventory.resources()).toEqual(before);
+});
