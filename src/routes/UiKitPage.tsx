@@ -1,3 +1,4 @@
+import { plotsPerBorough } from "../economy/metropolis";
 import { CityPoster, Skyline } from "../ui-kit/CityPoster";
 import { NeighborhoodGallery } from "../components/game/Neighbors";
 import { CityBanner } from "../ui-kit/CityBanner";
@@ -498,19 +499,23 @@ export default function UiKitPage() {
         </header>
 
         <Panel title="City map and workshops" bodyClass="overflow-hidden">
-          <div class="mx-auto max-w-[820px]">
+          <div class="relative mx-auto max-w-[820px] h-[470px] overflow-hidden">
             <CityMap
+              seed={117}
+              roads={[278, 279]}
+              blueprint={new Map([[298, "mill"]])}
               borough="riverside"
               cycle={12}
               residents={80}
-              plots={Array.from({ length: 12 }, (_, i) =>
-                buildings[i] ? { kind: buildings[i], level: 1, paused: false, paid: 0 } : null,
-              )}
-              isOpen={(i) => i < 10}
+              plots={Array.from({ length: plotsPerBorough }, (_, i) => {
+                const kind = buildings[[274, 275, 250, 251, 252, 297, 299, 300, 301, 253, 254].indexOf(i)];
+                return kind ? { kind, level: 1, paused: false, paid: 0 } : null;
+              })}
+              isOpen={() => true}
               publicWorks={{ metro: 1, hospital: 1, bridge: 1 }}
               stage={2}
               deliveries={5}
-              selected={5}
+              selected={274}
               onSelect={() => {}}
               paused={false}
               preview="farm"

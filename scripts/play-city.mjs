@@ -1,3 +1,4 @@
+import { startCity } from "./start-city.mjs";
 import { chromium } from "playwright";
 import { mkdir, readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -25,26 +26,26 @@ const importGame = async (data) => {
 };
 try {
   await page.goto(process.argv[2] ?? "http://127.0.0.1:4182/game");
-  await button("Start building").click();
-  await button("Lot 6 · Vacant lot").waitFor();
+  await startCity(page);
+  await button("Lot 275 · Vacant lot").waitFor();
   await screenshot("opening");
   await plan("Market garden");
-  await click("Lot 6 · Vacant lot");
+  await click("Lot 275 · Vacant lot");
   await click("Simulation speed");
   await click("8x");
   await click("Deliver");
   await plan("Sawmill");
-  await click("Lot 7 · Vacant lot");
+  await click("Lot 276 · Vacant lot");
   await click("Pause");
-  await click("Lot 7 · Sawmill");
+  await click("Lot 276 · Sawmill");
   await click("Move");
-  await click("Lot 10 · Vacant lot");
-  await button("Lot 10 · Sawmill").waitFor();
+  await click("Lot 299 · Vacant lot");
+  await button("Lot 299 · Sawmill").waitFor();
   await click("Stop");
   await click("Start");
   await click("Close");
   await tab("Career");
-  await click("Learn $2.00");
+  await click("Learn Handwork · $2.00");
   await tab("Goods");
   await screenshot("goods");
   await tab("City");
@@ -55,24 +56,21 @@ try {
   await click("Export");
   const save = JSON.parse(await readFile(await (await file).path(), "utf8"));
   assert.equal(save.district.deliveries, 1);
-  assert.equal(save.district.plots[9].kind, "mill");
+  assert.equal(save.district.plots[298].kind, "mill");
   await page.reload();
-  await button("Lot 10 · Sawmill").waitFor();
+  await button("Lot 299 · Sawmill").waitFor();
   await click("Settings");
   await click("Reset");
-  await click("Start building");
-
-  await tab("City");
-  await button("Lot 6 · Vacant lot").waitFor();
+  await click("Start working");
   await click("Settings");
   await click("Load");
   await page.getByText("Save imported.").waitFor();
   await tab("City");
-  await button("Lot 6 · Market garden").waitFor();
+  await button("Lot 275 · Market garden").waitFor();
   await screenshot("district");
   assert.equal(
     await page
-      .locator(".lot .construction")
+      .locator(".city-map .construction")
       .first()
       .evaluate((element) => getComputedStyle(element).opacity),
     "1",
@@ -100,7 +98,7 @@ try {
   await screenshot("company");
   await tab("City");
   await plan("Freight depot");
-  await click("Lot 3 · Vacant lot");
+  await click("Lot 252 · Vacant lot");
   await tab("Goods");
   await button("Start exports").first().click();
   await button("Stop exports").click();
@@ -135,7 +133,7 @@ try {
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await click("Found a new city · $50.00 grant");
   await click("Pass on the business");
-  await button("Lot 6 · Vacant lot").waitFor();
+  await page.locator("[data-job=papers]").waitFor();
   await page.locator(".money").filter({ hasText: "$50.00" }).waitFor();
   assert.deepEqual(errors, []);
   console.log("Capital City browser playthrough passed");

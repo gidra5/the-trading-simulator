@@ -1,0 +1,186 @@
+import { BadgeCheck, BookOpen, Box, BriefcaseBusiness, Check, Clock3, Newspaper, Star } from "lucide-solid";
+import { createMemo, For, Show } from "solid-js";
+import { createJobs, jobs, requiredShifts } from "../../economy/jobs";
+import { careerPaths } from "../../progression/data";
+import { t } from "../../i18n/game";
+import { actor, district } from "../../routes/game/state";
+import { Button } from "../../ui-kit/Button";
+import "./work.css";
+import { formatMoney } from "./format";
+
+const { state } = district;
+const icons = { papers: Newspaper, freight: Box, library: BookOpen };
+type WorkProps = { office: ReturnType<typeof createJobs>; career: () => void };
+const earned = () => careerPaths.filter(actor.progression.isComplete);
+
+export function Work(props: WorkProps) {
+  const office = props.office;
+  const shifts = office.progress;
+  const duty = () => state().work.duty;
+  const stamp = () => state().work.income;
+  return (
+    <div class="workplace">
+      <div class="morning">
+        <img src="/first-shift.png" alt="" draggable={false} />
+        <div>
+          <div class="kicker">{t("work.street")}</div>
+          <h1>{t(shifts() >= 10 ? "work.day" : "work.title")}</h1>
+          <p>{t(shifts() >= 10 ? "work.later" : "work.intro")}</p>
+        </div>
+      </div>
+      <div class="job-board">
+        <div class="line">
+          <h2>{t("work.board")}</h2>
+          <Show when={shifts() >= 10}>
+            <Button size="sm" onClick={props.career}>
+              {t(earned().length ? "work.more" : "work.choose")}
+            </Button>
+          </Show>
+        </div>
+        <For each={jobs}>
+          {(job) => {
+            const Icon = icons[job];
+            const ongoing = () => duty() === job;
+            const bonus = () => office.premium() === job;
+            return (
+              <Show when={shifts() >= requiredShifts[job]}>
+                <article data-job={job} classList={{ working: ongoing() }}>
+                  <div class="field-stamp">
+                    <Icon size={28} />
+                  </div>
+                  <div class="job-description">
+                    <h3>
+                      {t(`work.job.${job}`)}
+                      <Show when={bonus()}>
+                        <span>
+                          <Star size={12} />
+                          {t("work.offer")}
+                        </span>
+                      </Show>
+                    </h3>
+                    <p>{t(`work.hint.${job}`)}</p>
+                  </div>
+                  <div class="job-actions">
+                    <Show when={shifts() >= 3}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-pressed={ongoing()}
+                        disabled={!ongoing() && !office.canWork(job)}
+                        onClick={() => office.clock(ongoing() ? null : job)}
+                      >
+                        <Clock3 size={15} />
+                        {t(ongoing() ? "work.leave" : "work.duty")}
+                      </Button>
+                    </Show>
+                    <Button
+                      variant={job === "papers" ? "primary" : "secondary"}
+                      disabled={!office.canWork(job)}
+                      onClick={() => office.shift(job)}
+                    >
+                      {t("work.shift")} <b>{t("work.gain", { amount: formatMoney(office.pay(job)) })}</b>
+                    </Button>
+                  </div>
+                </article>
+              </Show>
+            );
+          }}
+        </For>
+        <Show when={shifts() < 6}>
+          <p class="job-tip">{t(shifts() < 3 ? "work.first3" : "work.first6")}</p>
+        </Show>
+        <Show when={shifts() >= 3}>
+          <div class="work-status">
+            <BriefcaseBusiness size={19} />
+            <div>
+              <b>{duty() ? t("work.clocked", { job: t(`work.job.${duty()!}`) }) : t("work.auto")}</b>
+              <p>{t(duty() ? "work.time" : "work.note")}</p>
+            </div>
+            <span class="wages-total">{formatMoney(stamp())}</span>
+          </div>
+        </Show>
+      </div>
+    </div>
+  );
+}
+
+export function TimeCard(props: WorkProps) {
+  const shifts = props.office.progress;
+  const pay = () => formatMoney(state().work.income);
+  const completed = createMemo(earned);
+  const duty = () => state().work.duty;
+  return (
+    <div class="work-record">
+      <section class="time-card">
+        <header>
+          <span>{t("work.timecard")}</span>
+          <Clock3 size={20} />
+        </header>
+        <strong>{t("work.record", { name: state().campaign.name, shifts: shifts() })}</strong>
+        <div class="punches" aria-hidden="true">
+          <For each={Array.from({ length: 10 }, (_, i) => i)}>
+            {(i) => <i classList={{ punched: shifts() > i }}>{shifts() > i ? <Check size={18} /> : i + 1}</i>}
+          </For>
+        </div>
+        <div class="line">
+          <span>{t("work.paid")}</span>
+          <b>{pay()}</b>
+        </div>
+        <Show when={shifts() >= 6}>
+          <div class="line">
+            <span>{t("work.study")}</span>
+            <b>{district.academy().points}</b>
+          </div>
+        </Show>
+      </section>
+      <section>
+        <div class="kicker">
+          <BadgeCheck size={18} />
+          {t("work.training")}
+        </div>
+        <Show when={shifts() >= 10} fallback={<p>{t("work.first")}</p>}>
+          <Show
+            when={!completed().length}
+            fallback={
+              <div class="job-skills">
+                <strong>{t("work.medal", { count: completed().length })}</strong>
+                <For each={completed()}>
+                  {(id) => (
+                    <span>
+                      <Check size={15} />
+                      {t(`progression.node.title.${id}`)}
+                    </span>
+                  )}
+                </For>
+              </div>
+            }
+          >
+            <p>{t("work.ready")}</p>
+          </Show>
+          <Show when={actor.inventory.resources().Money < 5 && completed().length < careerPaths.length}>
+            <small>{t("work.short", { amount: formatMoney(5 - actor.inventory.resources().Money) })}</small>
+          </Show>
+          <Button variant={completed().length ? "secondary" : "primary"} onClick={props.career}>
+            {t(completed().length ? "work.more" : "work.choose")}
+          </Button>
+        </Show>
+      </section>
+      <Show when={duty()}>
+        {(job) => (
+          <section>
+            <div class="kicker">
+              <BriefcaseBusiness size={16} />
+              {t("work.returns")}
+            </div>
+            <b>
+              {t(`work.job.${job()}`)} · {formatMoney(props.office.pay(job()))}
+            </b>
+            <Button size="sm" onClick={() => props.office.clock(null)}>
+              {t("work.leave")}
+            </Button>
+          </section>
+        )}
+      </Show>
+    </div>
+  );
+}

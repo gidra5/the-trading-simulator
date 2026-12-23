@@ -1,3 +1,4 @@
+import { newWork } from "./jobs";
 import { ProgressionNode } from "../progression/data";
 import { weatherOutput } from "./weather";
 import { adjoining, terrainFor, developable } from "./terrain";
@@ -19,7 +20,7 @@ import {
 import { newAcademy, drawPerks, research, thresholds, type Perk, type Technology } from "./knowledge";
 import { newNeighbors, stepNeighbors, neighborPrice, createResponse } from "./neighbors";
 import { batch, createMemo, createSignal } from "solid-js";
-import { newCompany, wages, progressBid, type Role, type Project } from "./company";
+import { createCrew, newCompany, wages, progressBid, type Role, type Project } from "./company";
 import { clamp } from "../utils";
 import { createRng } from "../rng";
 import { Resource, type InventoryState } from "./inventory";
@@ -98,6 +99,7 @@ export const cycleMs = 6000;
 const cyclesPerTide = 12;
 const emptyRound = { deadline: 0, delivered: 0, produced: 0, exports: 0 };
 const initial = () => ({
+  work: newWork(),
   campaign: newCampaign(),
   league: { ...emptyRound, round: 0, misses: 0 },
   company: newCompany(),
@@ -286,6 +288,7 @@ export const createDistrict = (
   const company = () => state().company;
   const updateCompany = (change: Partial<ReturnType<typeof newCompany>>) =>
     set((s) => ({ ...s, company: { ...s.company, ...change } }));
+  const crew = createCrew(state, updateCompany, () => resources().Money, log, management);
   const shiftSentiment = (delta: number) => set((s) => ({ ...s, sentiment: clamp(s.sentiment + delta, -0.6, 0.6) }));
   const hired = (role: Role) => company().staff.includes(role);
   const register = (name: string) => {
@@ -662,6 +665,7 @@ export const createDistrict = (
       updateCompany({ project: null, failed: c.failed + 1, remaining: {} });
       shiftSentiment(-0.25);
     }
+    crew.tick();
     const pay = payroll();
     if (pay > 0) {
       if (resources().Money >= pay) log("wages", -pay);
@@ -747,6 +751,8 @@ export const createDistrict = (
   return {
     state,
     bank,
+    crew,
+    setWork: (work: DistrictSnapshot["work"]) => set((s) => ({ ...s, work })),
     found,
     builder,
     permits,

@@ -7,13 +7,13 @@ export const campaign = {
   "time.rewind": "Turn back the clock",
   "time.rewindHint":
     "Every minute of city time while awake, a snapshot joins this session’s history. Rewind costs 5% of the cash you had then. Amounts below include the fee.",
-  "time.wait": "Build a business to start recording. Only the last three snapshots are kept.",
+  "time.wait": "Complete a shift to start recording. Only the last three snapshots are kept.",
   "time.rewindConfirm":
     "Return to this point and pay 5% of the cash held then? Later progress will be lost. Your manual checkpoint stays available.",
   "time.return": "Cycle {{ cycle }} · {{ amount }}",
   "time.rewound": "Time restored. Your city is paused.",
   "home.menu": "Main menu",
-  "home.start": "Start building",
+  "home.start": "Start working",
   "home.resume": "Continue",
   "home.setup": "Choose a scenario",
   "home.guide": "How to play",
@@ -29,21 +29,22 @@ export const campaign = {
   "home.mode.classic": "First Avenue",
   "home.mode.rush": "Rail Rush",
   "home.mode.builder": "Open City",
-  "home.rule.classic": "One free business and a standing order. Grow from a riverfront block to four districts.",
+  "home.rule.classic": "No cash or property. Work your way into a profession and build a life on your terms.",
   "home.rule.rush": "Deliver 20 orders in 96 cycles for $2,500. Tighter deadlines, a new city every day.",
-  "home.rule.builder": "All 48 lots, free construction and upgrades, $100,000 in cash. Experiment with a working city.",
-  "home.guide.build": "Build your first business",
+  "home.rule.builder":
+    "All four districts, free construction and upgrades, $100,000 in cash. Experiment with a working city.",
+  "home.guide.build": "Start with empty pockets",
   "home.guide.work": "Keep the trucks moving",
   "home.guide.grow": "Change the neighborhood",
   "home.guide.keys": "Take your time",
   "home.help.build":
-    "Choose a market garden or sawmill, then a + lot. After two production cycles, send your first load to Union Station. That first customer will wait.",
+    "Deliver papers for cash and food. At three shifts, clock in for steady pay. Ten shifts open Career. Pick a license to begin a path. You can add more as you earn.",
   "home.help.work":
-    "Each driver takes three cycles to return. Alternate destinations for a streak. Buy missing supplies in Goods or place a workshop beside its supplier for extra output.",
+    "Learn Entrepreneurship to open the city. Place a garden or sawmill for free, then send two batches to Union Station. Drag to pan and use the wheel to zoom.",
   "home.help.grow":
     "Choose a specialty after two deliveries. Build a depot to export surplus. At four deliveries, use the district name to travel and Company to hire a crew.",
   "home.help.keys":
-    "Space pauses. Number keys open visible tabs. Escape returns to the city. Select the heart for meals and rest, the gear for saves, or the skyline for this menu.",
+    "Space pauses. Number keys open visible tabs. Escape returns to your job or city. Select the heart for meals and rest, the gear for saves, or the skyline for this menu.",
   "home.title1": "Capital",
   "home.title2": "City",
   "home.current": "{{ name }} · Generation {{ number }}",

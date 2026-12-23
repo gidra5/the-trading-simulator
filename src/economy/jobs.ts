@@ -1,0 +1,55 @@
+import { batch } from "solid-js";
+import { ProgressionMetric, ProgressionNode } from "../progression/data";
+import type { createActor } from "./actor";
+import type { createDistrict } from "./district";
+import { Resource } from "./inventory";
+import { Need } from "./needs";
+
+export const jobs = ["papers", "freight", "library"] as const;
+export type Job = (typeof jobs)[number];
+export const requiredShifts = { papers: 0, freight: 3, library: 6 };
+export const newWork = () => ({
+  duty: null as Job | null,
+  shifts: { papers: 0, freight: 0, library: 0 },
+  income: 0,
+});
+
+export function createJobs(
+  actor: ReturnType<typeof createActor>,
+  district: ReturnType<typeof createDistrict>,
+  wage: () => number,
+) {
+  const { inventory, progression, needs } = actor;
+  const progress = () => progression.metrics().Handwork;
+  const work = () => district.state().work;
+  const premium = () => jobs[(Math.floor(district.state().cycle / 12) + 1) % jobs.length];
+  const pay = (job: Job) =>
+    Math.round(100 * wage() * { papers: 1, freight: 1.55, library: 0.85 }[job] * (premium() === job ? 1.2 : 1)) / 100;
+  const canWork = (job: Job) => progress() >= requiredShifts[job] && (job !== "freight" || needs.needs().Stress >= 5);
+  const clock = (job: Job | null) => {
+    if (job && (progress() < 3 || !canWork(job))) return;
+    district.setWork({ ...work(), duty: job });
+  };
+  const shift = (job: Job) =>
+    batch(() => {
+      if (!canWork(job)) return;
+      const earned = pay(job);
+      const count = work().shifts[job] + 1;
+      inventory.addResource(Resource.Money, earned);
+      progression.addMetric(ProgressionMetric.Handwork, 1);
+      district.study((job === "library" ? 4 : 1) * (district.learned("apprentices") ? 2 : 1));
+      if (job === "freight")
+        needs.consumeNeed(Need.Stress, progression.isComplete(ProgressionNode.PersonalDevelopment) ? 0.5 : 1);
+      const item = job === "freight" ? Resource.Commodities : Resource.Food;
+      if (job !== "library" && count % 4 === 0)
+        inventory.addResource(item, Math.max(0, Math.min(1, district.capacity() - inventory.resources()[item])));
+      district.setWork({ ...work(), income: work().income + earned, shifts: { ...work().shifts, [job]: count } });
+    });
+  const tick = () => {
+    const job = work().duty;
+    if (!job) return;
+    if (!canWork(job)) clock(null);
+    else shift(job);
+  };
+  return { pay, clock, shift, tick, canWork, progress, premium };
+}

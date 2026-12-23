@@ -1,5 +1,5 @@
 import { Directory } from "./Directory";
-import { levelOf, offsetOf } from "../../economy/metropolis";
+import { levelOf, offsetOf, plotsPerBorough } from "../../economy/metropolis";
 import { residents } from "../../economy/neighbors";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { Hammer, X, Clock3, Move, ArrowUp, TreePine, Wheat, Pill, Wrench, Cog, Wallet } from "lucide-solid";
@@ -47,7 +47,15 @@ export function StockBar() {
         {(g) => {
           const Icon = icons[g];
           return (
-            <Show when={district.unlocked(g)}>
+            <Show
+              when={
+                district.unlocked(g) &&
+                (district.state().contracts.length ||
+                  district.engineer() ||
+                  district.management() ||
+                  resources()[g] > 0)
+              }
+            >
               <span title={t("city.storage", { count: district.capacity() })}>
                 <Icon size={16} /> {t(`resource.${g}`)} <b>{Math.floor(resources()[g])}</b>
               </span>
@@ -117,6 +125,11 @@ export function EconomyBody() {
       <div class="map-frame">
         <CityMap
           publicWorks={district.company().wins}
+          seed={settings.seed()}
+          roads={state()
+            .roads.filter((i) => i >= offset() && i < offset() + plotsPerBorough)
+            .map((i) => i - offset())}
+          blueprint={new Map()}
           borough={area()}
           cycle={state().cycle}
           residents={state().metro.population[area()] + residents(state().neighbors, area())}

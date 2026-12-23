@@ -3,7 +3,7 @@ import { boroughs, levelOf } from "../../economy/metropolis";
 import { createEffect, createSignal, on, onCleanup } from "solid-js";
 import { buildings, plans, stages } from "../../economy/district";
 import { t } from "../../i18n/game";
-import { district } from "../../routes/game/state";
+import { actor, district } from "../../routes/game/state";
 import { gameSaves } from "../../routes/game/saves";
 import { Notice } from "../../ui-kit/Notice";
 import { formatMoney } from "./format";
@@ -27,6 +27,9 @@ export function CityNews(props: { pay: number }) {
       { defer: true },
     ),
   );
+  createEffect(on(() => actor.progression.metrics().Handwork, (shifts,previous)=>{
+    if(shifts===10 && previous===9) announce(t("work.welcome"));
+  },{defer:true}));
   createEffect(
     on(district.state, (s, prev) => {
       if (!prev || gameSaves.busy() || prev.legacy !== s.legacy || prev.cycle > s.cycle) return announce("");

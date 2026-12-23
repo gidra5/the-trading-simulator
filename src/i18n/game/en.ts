@@ -1,3 +1,4 @@
+import { work } from "./work";
 import { campaign } from "./campaign";
 import { finance } from "./finance";
 import { knowledge } from "./knowledge";
@@ -8,6 +9,7 @@ import { city } from "./city";
 import { exchange } from "./exchange";
 import { saves } from "./saves";
 export const dict = {
+  ...work,
   ...campaign,
   ...finance,
   ...knowledge,
@@ -169,7 +171,8 @@ export const dict = {
   "progression.node.description.Journaling": "Record order history and review previous trading decisions.",
   "progression.node.description.LiquidationJournaling":
     "Track liquidation events separately from normal order history.",
-  "progression.node.description.Trading": "Trade on the stock exchange. Learn to place limit orders and borrow on margin.",
+  "progression.node.description.Trading":
+    "Trade on the stock exchange. Learn to place limit orders and borrow on margin.",
   "progression.node.description.TradingAdvanced": "Set limit prices and leave orders on the book.",
   "progression.node.description.TradingLeverage": "Borrow against capital to amplify trading results.",
   "progression.node.title.Handwork": "Handwork",

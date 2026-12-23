@@ -1,3 +1,6 @@
+import { Work, TimeCard } from "../components/game/Work";
+import { Finance } from "../components/game/Finance";
+import { createJobs } from "../economy/jobs";
 import { Title } from "../components/game/Title";
 import { Postcard, Successor } from "../components/game/Family";
 import type { Mode } from "../economy/campaign";
@@ -13,6 +16,7 @@ import {
   createMemo,
   createSignal,
   Match,
+  on,
   onCleanup,
   onMount,
   Switch,
@@ -125,6 +129,7 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
 
 const createEconomyGameState = (remember: () => void) => {
   const skill = actor.progression.isComplete;
+  const wellness = () => skill(ProgressionNode.PersonalDevelopment);
   const pay = createMemo(() => {
     const weakest = Math.min(...Object.values(actor.needs.needs()));
     return weakest < 35 ? 50 : weakest < 70 ? 80 : weakest < 90 ? 100 : 110;
@@ -133,22 +138,23 @@ const createEconomyGameState = (remember: () => void) => {
     () =>
       (((skill(ProgressionNode.Handwork) ? 1 : 0.5) * (skill(ProgressionNode.HandworkProficiency) ? 2 : 1) +
         Number(skill(ProgressionNode.Hardworking))) *
-        pay()) /
+        pay() *
+        (wellness() ? 1.2 : 1)) /
       100,
   );
-  const earnMoney = (clicks: number) =>
-    batch(() => {
-      actor.inventory.addResource(Resource.Money, clickValue() * clicks);
-      actor.progression.addMetric(ProgressionMetric.Handwork, clicks);
-      district.study(clicks * (district.learned("apprentices") ? 2 : 1));
-    });
+  const office = createJobs(actor, district, clickValue);
   const makeResource = (resource: Resource) =>
     batch(() => {
       district.study(district.learned("apprentices") ? 2 : 1);
       const quality =
         (pay() / 100) * actor.crafting.craftResource(resource) * (skill(ProgressionNode.HandworkProficiency) ? 1.5 : 1);
       if (resource === Resource.Medicine) actor.inventory.removeResource(Resource.Food, 2);
-      actor.needs.consumeNeed(Need.Stress, 3);
+      if (resource === Resource.Tools) actor.inventory.removeResource(Resource.Commodities, 2);
+      if (resource === Resource.Engines) {
+        actor.inventory.removeResource(Resource.Tools, 2);
+        actor.inventory.removeResource(Resource.Medicine, 1);
+      }
+      actor.needs.consumeNeed(Need.Stress, wellness() ? 2 : 3);
       actor.inventory.addResource(
         resource,
         Math.min(quality, district.capacity() - actor.inventory.resources()[resource]),
@@ -160,9 +166,9 @@ const createEconomyGameState = (remember: () => void) => {
 
     batch(() => {
       actor.inventory.removeResource(Resource.Food, 1);
-      actor.needs.fulfillNeed(Need.Food, 25);
-      actor.needs.fulfillNeed(Need.Health, 1);
-      actor.needs.fulfillNeed(Need.Stress, 2);
+      actor.needs.fulfillNeed(Need.Food, wellness() ? 40 : 25);
+      actor.needs.fulfillNeed(Need.Health, wellness() ? 3 : 1);
+      actor.needs.fulfillNeed(Need.Stress, wellness() ? 6 : 2);
     });
   };
   const useMedicine = (): void => {
@@ -182,22 +188,45 @@ const createEconomyGameState = (remember: () => void) => {
     simulation.tick(dt);
     district.advance(time.time());
     const cycles = district.state().cycle - previous;
-    if (awake && cycles > 0 && skill(ProgressionNode.Habits)) earnMoney(cycles);
+    if (awake && cycles > 0) office.tick();
+    if (awake && cycles > 0 && skill(ProgressionNode.Habits)) office.shift("papers");
     if (awake && cycles > 0 && district.state().cycle % 10 === 0) remember();
   };
-  return { clickValue, pay, eatFood, useMedicine, makeResource, tick, earnMoney: () => earnMoney(1) };
+  return { office, wellness, clickValue, pay, eatFood, useMedicine, makeResource, tick };
 };
 
 export default function GamePage() {
-  const [activeTab, setActiveTab] = createSignal<Tab>("economy");
+  const [activeTab, setActiveTab] = createSignal<Tab>("work");
   const [isTimeSkipRunning, setIsTimeSkipRunning] = createSignal(false);
   let resetNextAnimationFrameElapsed = false;
   let timeSkipRunId = 0;
   const gates = {
     market: () => actor.progression.isComplete(ProgressionNode.Trading),
+    city: () => actor.progression.isComplete(ProgressionNode.Entrepreneur),
+    skills: () => actor.progression.metrics().Handwork >= 10,
   };
   const saves = useGameSaves();
   useCitySound();
+  const home = () => (gates.city() ? "economy" : "work");
+  createEffect(
+    on(saves.ready, (ready) => {
+      if (ready) setActiveTab(home());
+    }),
+  );
+  const chooseCareer = () => setActiveTab("skills");
+  const onLearn = (key: ProgressionNode) => {
+    const destinations: Partial<Record<ProgressionNode, Tab>> = {
+      Entrepreneur: "economy",
+      Trading: "market",
+      Management: "company",
+      Investment: "invest",
+      Engineering: "life",
+      PersonalDevelopment: "life",
+      Handwork: "work",
+    };
+    const next = destinations[key];
+    if (next) setActiveTab(next);
+  };
   const [won, setWon] = createSignal(false);
   let previousStage = 0;
   let previousComplete = false;
@@ -220,26 +249,43 @@ export default function GamePage() {
       setWon(false);
       showSuccession(false);
       openMenu(false);
-      setActiveTab("economy");
       resetNextAnimationFrameElapsed = true;
-      void saves.reset(initialize);
+      void saves.reset(() => {
+        initialize();
+        actor.meta.setName(district.state().campaign.name);
+      });
+      setActiveTab(home());
     });
   const found = (mode: Mode, seed: number, name: string) => {
-    if (saves.warning() && !district.state().campaign.started) {
-      settings.setSeed(seed);
+    const initialize = () => {
       district.found(mode, name);
+      if (mode === "builder") {
+        actor.progression.addMetric(ProgressionMetric.Handwork, 10);
+        actor.inventory.addResource(Resource.Money, actor.progression.graph.Entrepreneur.prices.Money!);
+        actor.progression.advanceFrontier(ProgressionNode.Entrepreneur);
+      }
+    };
+    if (saves.warning() && !district.state().campaign.started) {
+      batch(() => {
+        settings.setSeed(seed);
+        initialize();
+        actor.meta.setName(name);
+        setActiveTab(home());
+      });
       return;
     }
-    start(seed, () => district.found(mode, name));
+    start(seed, initialize);
   };
   const mainTabs = createMemo(
     () => {
-      const tabs: Tab[] = ["economy"];
-      if (district.state().contracts.length) tabs.push("goods");
-      if (district.state().contracts.length || actor.progression.metrics().Handwork > 0) tabs.push("skills");
-      if (district.permits() >= 3) tabs.push("neighbors");
-      if (district.permits() >= 4) tabs.push("company");
+      const tabs: Tab[] = ["work"];
+      if (gates.skills()) tabs.push("skills");
+      if (gates.city()) tabs.push("economy");
+      if (district.state().contracts.length || district.engineer() || district.management()) tabs.push("goods");
       if (gates.market()) tabs.push("market");
+      if (district.investor()) tabs.push("invest");
+      if (district.permits() >= 4 || district.management()) tabs.push("company");
+      if (district.permits() >= 3 || district.investor() || district.management()) tabs.push("neighbors");
       return tabs;
     },
     [] as Tab[],
@@ -274,7 +320,10 @@ export default function GamePage() {
           economy.tick(dt);
           if (rest !== "none") {
             const ratio = ((elapsed + dt) ** 2 - elapsed ** 2) / durationMs ** 2;
-            actor.needs.fulfillNeed(Need.Stress, ratio * (rest === "comfort" ? 55 : 30));
+            actor.needs.fulfillNeed(
+              Need.Stress,
+              ratio * ((rest === "comfort" ? 55 : 30) + (economy.wellness() ? 15 : 0)),
+            );
             if (rest === "comfort") actor.needs.fulfillNeed(Need.Health, ratio * 5);
           }
           elapsed += dt;
@@ -307,7 +356,7 @@ export default function GamePage() {
 
   createEffect(() => {
     if (![...mainTabs(), "life", "settings", ...(gates.market() ? ["account"] : [])].includes(activeTab()))
-      setActiveTab("economy");
+      setActiveTab(home());
   });
   createEffect(() => {
     if (saves.ready() && actor.sleep.sleeping() && !actor.needs.dead() && !isTimeSkipRunning())
@@ -322,7 +371,7 @@ export default function GamePage() {
         event.preventDefault();
         settings.setIsSimulationPaused(!settings.isSimulationPaused());
       }
-      if (event.key === "Escape") setActiveTab("economy");
+      if (event.key === "Escape") setActiveTab(home());
       const tab = mainTabs()[Number(event.key) - 1];
       if (tab) setActiveTab(tab);
     };
@@ -402,7 +451,15 @@ export default function GamePage() {
               <Match when={activeTab() === "account"}>
                 <AccountBody />
               </Match>
-              <Match when={activeTab() === "economy"}>
+              <Match when={activeTab() === "work"}>
+                <Work office={economy.office} career={chooseCareer} />
+              </Match>
+              <Match when={activeTab() === "invest"}>
+                <div class="city-page operations">
+                  <Finance />
+                </div>
+              </Match>
+              <Match when={activeTab() === "economy" && gates.city()}>
                 <Show keyed when={settings.seed() + 1}>
                   {(_legacy) => <EconomyBody />}
                 </Show>
@@ -417,7 +474,7 @@ export default function GamePage() {
                 <Goods />
               </Match>
               <Match when={activeTab() === "skills"}>
-                <Career />
+                <Career onLearn={onLearn} />
               </Match>
               <Match when={activeTab() === "life"}>
                 <Life
@@ -445,11 +502,16 @@ export default function GamePage() {
               <Match when={activeTab() === "account"}>
                 <AccountSidebar liquidations={accountState.liquidations()} orderHistory={accountState.orderHistory()} />
               </Match>
-              <Match when={["economy", "goods", "life", "skills", "company", "neighbors"].includes(activeTab())}>
+              <Match when={activeTab() === "work" || (activeTab() !== "settings" && !gates.city())}>
+                <TimeCard office={economy.office} career={chooseCareer} />
+              </Match>
+              <Match
+                when={["economy", "goods", "life", "skills", "company", "neighbors", "invest"].includes(activeTab())}
+              >
                 <EconomySidebar
                   onNeighbors={() => setActiveTab("neighbors")}
-                  wage={economy.clickValue()}
-                  onWork={economy.earnMoney}
+                  wage={economy.office.pay("papers")}
+                  onWork={() => economy.office.shift("papers")}
                   onLegacy={legacy}
                 />
               </Match>

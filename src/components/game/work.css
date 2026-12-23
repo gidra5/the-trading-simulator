@@ -1,0 +1,264 @@
+.workplace {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #102433;
+}
+.morning {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: end;
+  min-height: clamp(240px, 36vh, 540px);
+  padding: clamp(25px, 3vw, 64px);
+  border-bottom: 2px solid #c18c48;
+  flex: 1;
+}
+.morning img,
+.morning:after {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  z-index: -1;
+}
+.morning:after {
+  content: "";
+  background:
+    linear-gradient(90deg, #061629df, #0b233779 40%, transparent 73%), linear-gradient(0deg, #07182699, transparent 58%);
+}
+.morning h1 {
+  font:
+    bold clamp(36px, 4.4vw, 85px)/1.07 Georgia,
+    serif;
+  color: #fff4d5;
+  margin: 10px 0 15px;
+  letter-spacing: -0.04em;
+  text-shadow: 0 3px 4px #07162555;
+}
+.morning p {
+  font-size: clamp(14px, 1.08vw, 19px);
+  max-width: 38ch;
+  color: #fff2d6;
+}
+.morning .kicker {
+  letter-spacing: 2.5px;
+}
+.job-board {
+  padding: clamp(19px, 2.1vw, 36px) clamp(22px, 3vw, 60px);
+  display: grid;
+  gap: 12px;
+}
+.job-board h2 {
+  font:
+    700 clamp(24px, 2vw, 34px)/1.25 Georgia,
+    serif;
+}
+.job-board article,
+.work-status {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.job-board article {
+  border: 1px solid #475f6b;
+  background: linear-gradient(110deg, #223d4e, #1a3344);
+  border-radius: 8px;
+  padding: 17px;
+}
+.job-board article.working {
+  background: linear-gradient(115deg, #224849, #18343f);
+  border-color: #68ae96;
+}
+.field-stamp {
+  display: grid;
+  place-items: center;
+  width: 51px;
+  height: 51px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid #daad65;
+  color: #ffce80;
+  outline: 1px dashed #daae6c9c;
+  outline-offset: 3px;
+}
+.job-board h3 {
+  font-weight: 710;
+  font-size: 17px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.job-board h3 span,
+.job-skills span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: #88e8bc;
+  font-size: 12px;
+}
+.job-board p,
+.work-record p {
+  font-size: 14px;
+  color: #bfd0d7;
+  margin-top: 3px;
+}
+.job-actions {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.job-actions button {
+  min-height: 39px;
+  font-size: 13px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.job-actions button[aria-pressed="true"] {
+  color: #81ecc1;
+}
+.job-tip {
+  min-height: 3em;
+}
+.work-status {
+  padding-top: 6px;
+  color: #c5d6e0;
+  font-size: 14px;
+}
+.wages-total {
+  margin-left: auto;
+  color: var(--key);
+  font-weight: 700;
+}
+.work-record {
+  padding: clamp(16px, 1.75vw, 30px);
+  display: grid;
+  gap: 24px;
+}
+.work-record section {
+  display: grid;
+  gap: 13px;
+}
+.work-record section button {
+  min-height: 37px;
+}
+.time-card {
+  position: relative;
+  color: #193446;
+  background: linear-gradient(123deg, #f9edc9, #f2d89e);
+  padding: 23px;
+  border-radius: 4px;
+  box-shadow: 0 5px 16px #09111c59;
+}
+.time-card:after {
+  position: absolute;
+  content: "";
+  inset: 6px;
+  pointer-events: none;
+  border: 1px solid #64432344;
+}
+.time-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font:
+    bold 24px/1 Georgia,
+    serif;
+  letter-spacing: 1.75px;
+  text-transform: uppercase;
+  border-bottom: 3px double #42555b;
+  padding-bottom: 12px;
+}
+.time-card strong,
+.time-card .line {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.punches {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  padding: 5px 0 15px;
+  border-bottom: 1px dashed #70492390;
+}
+.punches i {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  color: #785b33;
+  border: 1px dashed #785b3399;
+  background: #fff2d169;
+  font: 600 14px monospace;
+  border-radius: 4px;
+}
+.punches .punched {
+  color: #0e6252;
+  border: 2px solid;
+  background: #8fc5ae66;
+  rotate: -4deg;
+}
+.punches .punched:nth-child(even) {
+  rotate: 5deg;
+}
+.job-skills {
+  display: grid;
+  gap: 7px;
+}
+.job-skills span {
+  font-size: 14px;
+}
+@media (max-width: 1200px) {
+  .job-board article {
+    flex-wrap: wrap;
+    gap: 13px;
+  }
+  .job-description {
+    flex: 1;
+    min-width: 190px;
+  }
+  .job-actions {
+    flex-wrap: wrap;
+  }
+  .job-actions button {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 800px) {
+  .morning {
+    min-height: 280px;
+  }
+  .job-board {
+    padding: 16px;
+  }
+  .job-board article {
+    padding: 13px;
+  }
+  .job-board h3 {
+    font-size: 15px;
+  }
+  .field-stamp {
+    width: 39px;
+    height: 39px;
+  }
+  .work-record {
+    max-width: 550px;
+    margin: auto;
+  }
+  .morning p {
+    font-size: 14px;
+  }
+  .job-board p {
+    font-size: 13px;
+  }
+  .job-actions {
+    justify-content: flex-end;
+  }
+  .job-board .line {
+    flex-wrap: wrap;
+  }
+}

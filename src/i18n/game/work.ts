@@ -1,0 +1,47 @@
+export const work = {
+  "tabs.work": "Work",
+  "tabs.invest": "Invest",
+  "work.street": "Riverside · First Avenue",
+  "work.title": "Your first dollar",
+  "work.day": "Back on the block",
+  "work.intro":
+    "You stepped off the train with empty pockets. The morning edition just arrived, and the corner stand needs a runner.",
+  "work.later": "The early train brings new arrivals. Down the block, the shops are putting out their signs.",
+  "work.board": "Help wanted",
+  "work.shift": "Take a shift",
+  "work.offer": "Rush pay · +20%",
+
+  "work.job.papers": "Deliver papers",
+  "work.job.freight": "Unload boxcars",
+  "work.job.library": "Sort library books",
+  "work.hint.papers": "The newsstand buys you lunch every fourth shift.",
+  "work.hint.freight": "One timber every fourth shift. Heavy work costs calm.",
+  "work.hint.library": "Earn four study points each shift. Spend them on research.",
+  "work.duty": "Clock in",
+  "work.leave": "Clock out",
+  "work.clocked": "On duty · {{ job }}",
+  "work.time": "One paid shift every six seconds while awake. You can still take extra shifts.",
+
+  "work.timecard": "Time card",
+  "work.record": "{{ name }} · {{ shifts }} shifts",
+  "work.paid": "Wages to date",
+  "work.study": "Study points",
+  "work.training": "Career office",
+  "work.first": "Work ten shifts to earn a place at the career office. Keep $5 for a license.",
+  "work.first3": "After three shifts, steady work and the freight yard open up.",
+  "work.first6": "The library takes applicants with six shifts on their time card.",
+  "work.ready": "Your time card is full. Learn your first skill to open its part of the city.",
+  "work.choose": "Choose a career",
+  "work.more": "Learn another skill",
+  "work.path": "Your qualifications",
+
+  "work.medal": "{{ count }} of 8 skills",
+  "work.auto": "Steady work",
+  "work.note": "Choose one job for automatic pay while you explore other options.",
+  "work.gain": "+{{ amount }}",
+  "work.returns": "Current job",
+
+  "work.short": "Earn another {{ amount }} to cover a $5 license.",
+
+  "work.welcome": "The career office is open. Choose your first skill.",
+};

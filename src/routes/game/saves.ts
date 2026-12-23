@@ -39,7 +39,12 @@ const clearTimeline = () => {
   setAway(0);
 };
 const remember = () => {
-  if (!district.state().contracts.length || actor.sleep.sleeping() || actor.needs.dead()) return;
+  if (
+    (!district.state().contracts.length && !actor.progression.metrics().Handwork) ||
+    actor.sleep.sleeping() ||
+    actor.needs.dead()
+  )
+    return;
   const frame = structuredClone(snapshot());
   setHistory((frames) => [frame, ...frames.slice(0, 2)]);
 };
@@ -227,7 +232,7 @@ export const useGameSaves = () => {
           if (
             elapsed >= 60_000 &&
             data.district.campaign.started &&
-            data.district.contracts.length &&
+            (data.district.contracts.length || data.actor.progression.metrics.Handwork) &&
             !data.settings.isSimulationPaused &&
             !actor.sleep.sleeping() &&
             !actor.needs.dead()

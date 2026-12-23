@@ -58,7 +58,7 @@ export const metropolis = {
   "borough.rights": "Claim · {{ price }}",
   "borough.more": "Open at {{ amount }} deliveries",
   "borough.last": "Complete the first three landmarks and make 22 deliveries.",
-  "borough.lots": "{{ count }} of 12 sites built",
+  "borough.lots": "{{ count }} sites built",
   "borough.landmark.riverside": "Exchange Tower",
   "borough.landmark.foundry": "Grand Terminal",
   "borough.landmark.uptown": "Metropolitan Hall",

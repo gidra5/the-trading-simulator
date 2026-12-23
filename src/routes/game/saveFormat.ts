@@ -1,12 +1,13 @@
+import { jobs } from "../../economy/jobs";
 import { terrainFor, developable } from "../../economy/terrain";
 import { validCampaign } from "../../economy/campaign";
 import { validAuction } from "../../economy/auction";
 import { orderCapacity, validRecurring } from "../../economy/account";
-import { policies } from "../../economy/finance";
+import { policies, validInvestment } from "../../economy/finance";
 import { validNeighbors } from "../../economy/neighbors";
 import { opportunities, techs } from "../../economy/knowledge";
 import { boroughs, boroughOf, levelOf } from "../../economy/metropolis";
-import { projects, roles } from "../../economy/company";
+import { projects, roles, validCrew } from "../../economy/company";
 import { cycleMs, buildings, charters, goods, stages, type Cargo } from "../../economy/district";
 import { priceScaleKinds, quotePriceKinds } from "../../market";
 import { compareOrders, type RestingOrder } from "../../market/order";
@@ -17,7 +18,7 @@ import type { GameSnapshot } from "./state";
 
 // A save is a data file from outside the game. Check its structure before touching
 // the live simulation, including values used to drive loops and index recipes.
-const format = "capital-city/2";
+const format = "capital-city/3";
 export type SaveFile = GameSnapshot & { format: typeof format };
 
 const matchesShape = (value: unknown, example: unknown): boolean => {
@@ -86,9 +87,10 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   Object.values(d.trucks).every(count) &&
   policies.includes(d.finance.policy) &&
   count(d.finance.debt) &&
-  count(d.finance.savingsDue) &&
-  count(d.finance.savings) &&
-  d.finance.savings <= 50 &&
+  validInvestment(d.finance) &&
+  validCrew(d.company.crew) &&
+  (d.work.duty === null || jobs.includes(d.work.duty)) &&
+  jobs.every((j) => count(d.work.shifts[j])) &&
   count(d.finance.bondDue) &&
   boroughs.every((b) => count(d.finance.holdings[b]) && d.finance.holdings[b] <= 10 && count(d.finance.sales[b])) &&
   validNeighbors(d.neighbors) &&

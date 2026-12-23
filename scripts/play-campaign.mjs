@@ -1,3 +1,4 @@
+import { startCity } from "./start-city.mjs";
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -13,9 +14,9 @@ page.on("pageerror", (e) => errors.push(e.message));
 const button = (name) => page.getByRole("button", { name, exact: true });
 try {
   await page.goto(process.argv[2] ?? "http://127.0.0.1:4182/game");
-  await button("Start building").click();
+  await startCity(page);
   await page.locator(".plan").first().click();
-  await button("Lot 6 · Vacant lot").click();
+  await button("Lot 275 · Vacant lot").click();
   await button("Simulation speed").click();
   await button("8x").click();
   await button("Deliver").click();
@@ -27,7 +28,10 @@ try {
       const byText = (selector, pattern) =>
         [...document.querySelectorAll(selector)].find((el) => pattern.test(el.textContent.trim()));
       const press = (selector, pattern) => byText(selector, pattern)?.click();
-      const lot = (index) => document.querySelector(`.lot[aria-label^="Lot ${index} ·"]`);
+      const lot = (old) => {
+        const index = 250 + ((old - 1) % 4) + 24 * Math.floor((old - 1) / 4);
+        return document.querySelector(`.lot[aria-label^="Lot ${index} ·"]`);
+      };
       const choose = (index) => lot(index).dispatchEvent(new MouseEvent("click", { bubbles: true }));
       const goal = byText("aside button", /^Build ·/);
       if (document.querySelector("[role=dialog]")) return { finished: true, status: "City celebration" };
@@ -59,10 +63,10 @@ try {
       }
       press("[role=radio]", /^Goods$/);
       const reserves = target === 3 ? [16, 20, 16, 16, 16] : target === 7 ? [16, 16, 16, 16, 16] : [40, 16, 24, 16, 16];
-      document.querySelectorAll(".city-page section").forEach((panel, i) => {
+      document.querySelectorAll(".commodity").forEach((panel, i) => {
         const stock = parseInt(panel.querySelector("strong").textContent);
         const sell = [...panel.querySelectorAll("button")].find((b) => b.textContent.includes("Sell 5"));
-        if (stock >= reserves[i] + 5) sell.click();
+        if (sell && stock >= reserves[i] + 5) sell.click();
       });
       press("[role=radio]", /^City$/);
       const status =
