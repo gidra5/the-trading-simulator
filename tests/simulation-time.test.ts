@@ -32,7 +32,7 @@ test("multivariate Hawkes event callback receives millisecond gaps", () => {
   expect(eventGaps[0]).toBeCloseTo(500);
 });
 
-test("simulation ticks advance through quiet intervals", () => {
+test.each([true, false])("ticks end at exact city cycle boundaries with quiet market = %s", (quiet) => {
   const state = createRoot((dispose) => {
     const time = createSimulationTimeState();
     const market = createMarketState({
@@ -47,7 +47,7 @@ test("simulation ticks advance through quiet intervals", () => {
       distributions: createDistributions(createRng(0x5eed).sample),
     });
     const settings = cloneMarketModelSettings(defaultMarketModelSettings);
-    for (const eventType of simulationEventTypes) settings.publicInterest[eventType] = 0;
+    if (quiet) for (const eventType of simulationEventTypes) settings.publicInterest[eventType] = 0;
     controller.setMarketModelSettings(settings);
     const simulation = createTradingSimulationState({
       cancellation: orchestrator.cancellation,
@@ -67,6 +67,11 @@ test("simulation ticks advance through quiet intervals", () => {
 
     state.simulation.tick(750);
     expect(state.time.time()).toBe(1_000);
+    state.simulation.tick(5_000);
+    for (let cycle = 1; cycle <= 18; cycle++) {
+      expect(state.time.time()).toBe(cycle * 6_000);
+      state.simulation.tick(6_000);
+    }
   } finally {
     state.dispose();
   }

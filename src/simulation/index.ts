@@ -243,7 +243,9 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
   const tick = (dt: number): void => {
     options.eventStream.applyMarketParameterEvents(dt, capital);
 
-    let elapsed = 0;
+    // Settle at the requested clock time. Summing fractional event gaps a
+    // second time can otherwise leave a skip just short of the next payday.
+    const end = options.time.time() + dt;
 
     const decay = options.eventStream.excitementDecay();
     for (let i = 0; i < decay.length; i++) {
@@ -260,12 +262,12 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
         const event = events[index];
         assert(event !== undefined);
 
-        elapsed += dt;
         simulateEvent(event, dt);
       },
     );
 
-    if (elapsed < dt) options.time.advance(dt - elapsed);
+    const remaining = end - options.time.time();
+    if (remaining > 0) options.time.advance(remaining);
   };
 
   const snapshot = (): TradingSimulationSnapshot => ({
