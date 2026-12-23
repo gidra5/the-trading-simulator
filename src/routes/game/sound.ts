@@ -1,116 +1,151 @@
-import { createEffect, onCleanup, onMount } from "solid-js";
-import { district, settings } from "./state";
+import { createEffect, on, onCleanup, onMount, untrack } from "solid-js";
+import type { DistrictSnapshot } from "../../economy/district";
+import { createCityAudio } from "./cityAudio";
+import { gameSaves } from "./saves";
+import { actor, district, settings } from "./state";
 
-// A small swing combo. The arrangement grows from electric piano to bass and
-// brushed percussion as the city hires its first crews.
-const changes = [
-  [41, 57, 60, 64, 67],
-  [38, 54, 60, 64, 69],
-  [43, 58, 62, 65, 69],
-  [36, 58, 62, 64, 69],
-  [41, 57, 60, 64, 67],
-  [45, 55, 60, 64, 71],
-  [43, 58, 62, 65, 69],
-  [36, 58, 61, 64, 67],
-];
+type Audio = ReturnType<typeof createCityAudio>;
+type Cue = Parameters<Audio["cue"]>[0];
+const ledgerCues: Partial<Record<DistrictSnapshot["ledger"][number]["kind"], Cue>> = {
+  build: "build",
+  salvage: "salvage",
+  sale: "sale",
+  purchase: "purchase",
+  order: "order",
+  award: "award",
+  project: "project",
+  annex: "project",
+  tuition: "research",
+  listing: "exchange",
+  auction: "award",
+  bid: "purchase",
+  equity: "exchange",
+  loan: "sale",
+  bond: "purchase",
+};
+
 export function useCitySound() {
   let context: AudioContext | undefined;
-  let music: GainNode;
-  let effects: GainNode;
+  let audio: Audio | undefined;
+  let suspendTimer: number | undefined;
   let next = 0,
     beat = 0;
-  const levels = () => {
-    const volume = settings.masterVolume() / 100;
-    const score = (volume * settings.musicVolume()) / 100;
-    const sounds = (volume * settings.effectsVolume()) / 100;
-    if (!context) return;
-    music.gain.setTargetAtTime(score, context.currentTime, 0.03);
-    effects.gain.setTargetAtTime(sounds, context.currentTime, 0.03);
-  };
-  createEffect(levels);
-  const note = (bus: GainNode, pitch: number, when: number, length: number, volume: number, type: OscillatorType) => {
-    const ctx = context!;
-    const voice = ctx.createOscillator(),
-      envelope = ctx.createGain();
-    voice.type = type;
-    voice.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
-    envelope.gain.setValueAtTime(0, when);
-    envelope.gain.linearRampToValueAtTime(volume, when + 0.012);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, when + length);
-    voice.connect(envelope).connect(bus);
-    voice.start(when);
-    voice.stop(when + length + 0.01);
-  };
+  const enabled = () =>
+    !settings.isSimulationPaused() &&
+    !document.hidden &&
+    settings.masterVolume() > 0 &&
+    (settings.musicVolume() > 0 || settings.effectsVolume() > 0);
+
   const play = () => {
-    if (!context || context.state !== "running" || document.hidden || settings.isSimulationPaused()) return;
+    if (!context || context.state !== "running" || !enabled()) return;
     const now = context.currentTime;
-    next = Math.max(now, next);
-    while (next < now + 0.2) {
-      const bar = Math.floor(beat / 4);
-      const chord = changes[bar % changes.length];
-      const position = beat % 4;
-      if (position === 0 || position === 2) {
-        const at = next + (position === 2 ? 0.41 : 0);
-        chord
-          .slice(1)
-          .forEach((pitch, i) => note(music, pitch, at + i * 0.017, position === 0 ? 1.9 : 0.65, 0.032, "sine"));
-      }
-      if (district.state().contracts.length) {
-        note(music, chord[0] + [0, 12, 7, 10][position], next, 0.63, 0.079, "triangle");
-      }
-      if (district.state().deliveries >= 2) {
-        note(music, 99, next, 0.055, 0.006, "triangle");
-        if (position % 2) note(music, 94, next + 0.41, 0.06, 0.008, "triangle");
-      }
-      if ((bar % 4 === 1 || bar % 4 === 3) && position !== 0) {
-        note(music, chord[1 + ((bar + position) % 4)] + 12, next + (position === 2 ? 0.41 : 0), 0.64, 0.024, "sine");
-      }
-      beat++;
-      next += 0.625;
+    next = Math.max(now + 0.006, next);
+    const city = district.state();
+    const hour = city.cycle % 96;
+    // Keep the band on the audio clock even at the highest simulation speed.
+    while (next < now + 0.22) {
+      next += audio!.playBeat(
+        beat++,
+        next,
+        city.metro.current,
+        hour >= 56 && hour < 81,
+        city.contracts.length > 0,
+        city.deliveries,
+      );
     }
   };
-  const gesture = () => {
+
+  const update = () => {
+    const master = settings.masterVolume(),
+      music = settings.musicVolume(),
+      effects = settings.effectsVolume();
+    const paused = settings.isSimulationPaused();
+    if (!context) return;
+    window.clearTimeout(suspendTimer);
+    audio!.levels(paused || document.hidden ? 0 : master / 100, music / 100, effects / 100);
+    if (enabled()) {
+      if (context.state === "suspended") void context.resume();
+      untrack(play);
+    } else {
+      // Let the gain fade finish before suspending to avoid a click.
+      suspendTimer = window.setTimeout(() => void context?.suspend(), 110);
+    }
+  };
+  createEffect(update);
+
+  const unlock = () => {
     if (!window.AudioContext) return;
     if (!context) {
       context = new AudioContext();
-      music = context.createGain();
-      music.connect(context.destination);
-      effects = context.createGain();
-      effects.connect(context.destination);
-      levels();
+      audio = createCityAudio(context);
+      update();
+    } else if (context.state === "suspended" && enabled()) void context.resume();
+  };
+
+  const cue = (kind: Cue | undefined) => {
+    if (kind && context && enabled() && !gameSaves.busy()) {
+      audio!.cue(kind, district.state().metro.current, context.currentTime);
     }
-    if (context.state === "suspended") void context.resume();
   };
   const feedback = (event: MouseEvent) => {
-    if (!context || !(event.target as Element).closest("button,.lot")) return;
-    note(effects, 74, context.currentTime, 0.075, 0.045, "triangle");
-  };
-  let previous = district.state().ledger[0];
-  createEffect(() => {
-    const current = district.state().ledger[0];
-    if (context && current && previous !== current && !document.hidden) {
-      const cues: Partial<Record<typeof current.kind, number[]>> = {
-        build: [48, 55],
-        sale: [79, 83],
-        order: [67, 71, 74, 79],
-        award: [65, 69, 72, 76, 81],
-        project: [53, 60, 65, 69, 72, 77],
-      };
-      const phrase = cues[current.kind];
-      phrase?.forEach((pitch, i) => note(effects, pitch, context!.currentTime + i * 0.09, 0.5, 0.09, "sine"));
+    if (!(event.target instanceof Element)) return;
+    const target = event.target.closest("button,.lot");
+    if (target) {
+      unlock();
+      cue(target.matches(".lot") ? "lot" : "tap");
     }
-    previous = current;
-  });
+  };
+
+  createEffect(
+    on(district.state, (city, previous) => {
+      if (!previous) return;
+      if (city.league.round > previous.league.round || city.legacy > previous.legacy) cue("award");
+      else if (city.metro.open.length > previous.metro.open.length) cue("project");
+      else if (city.metro.current !== previous.metro.current) cue("travel");
+      else if (
+        city.academy.tech.length > previous.academy.tech.length ||
+        city.academy.books.length > previous.academy.books.length ||
+        city.academy.perks.length > previous.academy.perks.length
+      )
+        cue("research");
+      else if (city.company.staff.length > previous.company.staff.length) cue("hire");
+      else {
+        // Tax and repayment can land on top of the original sale in the same tick.
+        for (const entry of city.ledger) {
+          if (entry === previous.ledger[0]) break;
+          const sound = ledgerCues[entry.kind];
+          if (sound) {
+            cue(entry.kind === "auction" && entry.amount < 0 ? "purchase" : sound);
+            break;
+          }
+        }
+      }
+    }),
+  );
+  createEffect(
+    on(
+      () => actor.account.orderHistory()[0],
+      (entry) => {
+        if (entry?.kind === "filled" || entry?.kind === "target") cue("exchange");
+        if (entry?.kind === "liquidation" || entry?.kind === "stop") cue("caution");
+      },
+      { defer: true },
+    ),
+  );
+
   onMount(() => {
-    window.addEventListener("pointerdown", gesture);
-    window.addEventListener("keydown", gesture);
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
     window.addEventListener("click", feedback, true);
-    const interval = setInterval(play, 100);
+    document.addEventListener("visibilitychange", update);
+    const interval = window.setInterval(play, 90);
     onCleanup(() => {
-      window.removeEventListener("pointerdown", gesture);
-      window.removeEventListener("keydown", gesture);
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
       window.removeEventListener("click", feedback, true);
-      clearInterval(interval);
+      document.removeEventListener("visibilitychange", update);
+      window.clearTimeout(suspendTimer);
+      window.clearInterval(interval);
       void context?.close();
     });
   });
