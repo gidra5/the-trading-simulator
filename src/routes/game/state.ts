@@ -62,7 +62,7 @@ export const { actor, district, market, resetProgress, restore, saveSnapshot, se
       },
     });
 
-    const district = createDistrict(actor.inventory, settings.seed, market.midPrice);
+    const district = createDistrict(actor.inventory, settings.seed, market.midPrice, actor.progression.isComplete);
     const simulation = createTradingSimulationState({
       market,
       time,

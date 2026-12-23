@@ -11,6 +11,7 @@ const start = () =>
       inventory,
       () => 1,
       () => 1,
+      () => false,
     );
     return { city, inventory };
   });
@@ -21,7 +22,8 @@ test("open city gives creative freedom without adding fake delivery records or s
   expect(city.state().deliveries).toBe(0);
   expect(city.state().contracts).toHaveLength(3);
   const original = inventory.resources().Money;
-  for (let i = 0; i < 48; i++) {
+  for (let i = 0; i < city.state().plots.length; i++) {
+    if (!city.isOpen(i)) continue;
     city.build(i, "works");
     city.manage(i, "upgrade");
     expect(city.state().plots[i]?.level).toBe(2);
@@ -36,7 +38,7 @@ test("rail rush pays once on the final qualifying delivery and keeps play open a
   for (const late of [false, true]) {
     const { city, inventory } = start();
     city.found("rush", "Georgia");
-    city.build(5, "mill");
+    city.build(274, "mill");
     if (late) city.advance((railRush.cycles + 1) * cycleMs);
     for (const g of goods) inventory.addResource(g, 1000);
     for (let i = 0; i < railRush.target + 1; i++) {
@@ -53,7 +55,7 @@ test("rail rush pays once on the final qualifying delivery and keeps play open a
 test("a successor keeps a family book and the founding record without inheriting the buildings or debt", () => {
   const { city, inventory } = start();
   city.found("classic", "Kit");
-  city.build(5, "mill");
+  city.build(274, "mill");
   city.restore({ ...city.state(), stage: 3, deliveries: 20 });
   city.study(500);
   city.learn("apprentices");

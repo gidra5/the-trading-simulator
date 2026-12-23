@@ -1,3 +1,6 @@
+import { ProgressionNode } from "../progression/data";
+import { weatherOutput } from "./weather";
+import { adjoining, terrainFor, developable } from "./terrain";
 import { foundingRecord, newCampaign, railRush, type Mode } from "./campaign";
 import { createAuction, newAuction } from "./auction";
 import { createFinance, newFinance, type FinanceEntry } from "./finance";
@@ -6,7 +9,6 @@ import {
   concessions,
   newMetropolis,
   landmarks,
-  levelOf,
   boroughs,
   boroughOf,
   plotsPerBorough,
@@ -69,6 +71,7 @@ type Ledger = {
   kind:
     | FinanceEntry
     | "auction"
+    | "street"
     | "rent"
     | "annex"
     | "tuition"
@@ -93,7 +96,6 @@ export const stages: { deliveries: number; cash: number; cargo: Cargo }[] = [
 ];
 export const cycleMs = 6000;
 const cyclesPerTide = 12;
-const plotOrder = [5, 6, 9, 10, 1, 2, 4, 7, 8, 11, 0, 3];
 const emptyRound = { deadline: 0, delivered: 0, produced: 0, exports: 0 };
 const initial = () => ({
   campaign: newCampaign(),
@@ -109,6 +111,7 @@ const initial = () => ({
   stage: 0,
   legacy: 0,
   charter: null as Charter | null,
+  roads: [] as number[],
   plots: Array<Facility | null>(plotsPerBorough * boroughs.length).fill(null),
   contracts: [] as Contract[],
   routes: {} as Partial<Record<Good, Sale>>,
@@ -125,14 +128,32 @@ const initial = () => ({
 });
 export type DistrictSnapshot = ReturnType<typeof initial>;
 
-const adjacent = (a: number, b: number) =>
-  boroughOf(a) === boroughOf(b) && Math.abs((a % 4) - (b % 4)) + Math.abs(Math.floor(a / 4) - Math.floor(b / 4)) === 1;
-export const createDistrict = (inventory: InventoryState, seed: () => number, quote: () => number) => {
+export const createDistrict = (
+  inventory: InventoryState,
+  seed: () => number,
+  quote: () => number,
+  trained: (node: ProgressionNode) => boolean,
+) => {
   const [state, set] = createSignal(initial());
   const { resources, addResource, removeResource } = inventory;
-  const count = (kind: Building) => state().plots.filter((p) => p?.kind === kind && !p.paused).length;
+  const plots = createMemo(() => state().plots);
+  const developed = createMemo(() => {
+    const active: number[] = [];
+    const counts = new Map<Building, number>();
+    plots().forEach((p, i) => {
+      if (!p || p.paused) return;
+      active.push(i);
+      counts.set(p.kind, (counts.get(p.kind) ?? 0) + 1);
+    });
+    return { active, counts };
+  });
+  const count = (kind: Building) => developed().counts.get(kind) ?? 0;
   const metro = () => state().metro;
   const builder = () => state().campaign.mode === "builder";
+  const engineer = () => trained(ProgressionNode.Engineering);
+  const management = () => trained(ProgressionNode.Management);
+  const investor = () => trained(ProgressionNode.Investment);
+  const science = () => trained(ProgressionNode.Science) || permits() >= 5;
   const rush = () => state().campaign.mode === "rush";
   const permits = () => (builder() ? 48 : state().deliveries);
   const local = (area: Borough) => localPlots(state(), area);
@@ -148,6 +169,20 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       state().stage * 24 +
       Math.min(state().company.wins.hospital, 10) * 10,
   );
+  const survey = createMemo(() => boroughs.flatMap((b) => terrainFor(seed(), b)));
+  const land = (i: number) => survey()[i];
+  const streets = createMemo(() => state().roads);
+  const roads = createMemo(() => new Set(streets()));
+  const links = createMemo(() => {
+    const reached = new Set<number>();
+    const connects = (i: number) => {
+      const p = plots()[i];
+      return land(i) === "station" || (p?.kind === "depot" && !p.paused);
+    };
+    for (const i of roads()) if (adjoining(i).some(connects)) reached.add(i);
+    for (const i of reached) for (const j of adjoining(i)) if (roads().has(j)) reached.add(j);
+    return reached;
+  });
   const fair = () => state().league;
   const fairTargets = createMemo(() => {
     const tier = Math.min(fair().round, 8);
@@ -191,6 +226,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     (change) => set((s) => ({ ...s, finance: { ...s.finance, ...change } })),
     () => resources().Money,
     (kind, amount) => record(kind, amount, 0),
+    investor,
   );
   const log = (kind: Ledger["kind"], amount: number) => {
     const revenue = Math.max(0, kind === "salvage" || kind === "refund" ? 0 : amount);
@@ -204,6 +240,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     (amount) => log("auction", amount),
     seed,
     capacity,
+    engineer,
   );
   const respond = createResponse(
     () => state().neighbors,
@@ -224,7 +261,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   };
   const learn = (tech: Technology) => {
     const { prior, points } = research[tech];
-    if (permits() < 5 || learned(tech) || (prior && !learned(prior)) || academy().points < points) return;
+    if (!science() || learned(tech) || (prior && !learned(prior)) || academy().points < points) return;
     updateSchool({ points: academy().points - points, tech: [...academy().tech, tech] });
   };
   const publish = (tech: Technology) => {
@@ -233,11 +270,12 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   };
   const tutor = () =>
     batch(() => {
-      if (academy().tutorUntil > state().cycle || permits() < 5 || resources().Money < 250) return;
+      if (academy().tutorUntil > state().cycle || !science() || resources().Money < 250) return;
       log("tuition", -250);
       updateSchool({ tutorUntil: state().cycle + 20 });
     });
-  const unlocked = (g: Good) => buildings.some((b) => plans[b].output === g && plans[b].unlock <= permits());
+  const unlocked = (g: Good) =>
+    engineer() || management() || buildings.some((b) => plans[b].output === g && plans[b].unlock <= permits());
   const tide = createMemo(() => Math.floor(state().cycle / cyclesPerTide));
   const event = createMemo(() => {
     const available = goods.filter(unlocked);
@@ -251,7 +289,8 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   const shiftSentiment = (delta: number) => set((s) => ({ ...s, sentiment: clamp(s.sentiment + delta, -0.6, 0.6) }));
   const hired = (role: Role) => company().staff.includes(role);
   const register = (name: string) => {
-    if (!company().name && permits() >= 4 && name.trim()) updateCompany({ name: name.trim().slice(0, 32) });
+    if (!company().name && (permits() >= 4 || management()) && name.trim())
+      updateCompany({ name: name.trim().slice(0, 32) });
   };
   const hire = (role: Role) => {
     if (!company().name) return;
@@ -395,16 +434,18 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
         .map((t) => state().contracts.find((c) => c !== contract && c.town === t) ?? makeContract(t));
       set((s) => ({ ...s, contracts }));
     });
-  const isOpen = (i: number) => {
-    const area = boroughOf(i);
-    if (!metro().open.includes(area)) return false;
-    if (builder()) return true;
-    const available =
-      area === "riverside"
-        ? 4 + state().deliveries + state().stage
-        : 6 + Math.floor((state().deliveries - concessions[area].deliveries) / 2) + levelOf(state(), area) * 2;
-    return plotOrder.indexOf(i % plotsPerBorough) < available;
-  };
+  const isOpen = (i: number) => metro().open.includes(boroughOf(i)) && developable(land(i)) && !roads().has(i);
+  const roadCost = () => (builder() ? 0 : 3);
+  const pave = (i: number) =>
+    batch(() => {
+      if (roads().has(i)) {
+        set((s) => ({ ...s, roads: s.roads.filter((j) => i !== j) }));
+        return;
+      }
+      if (!isOpen(i) || state().plots[i] || resources().Money < roadCost()) return;
+      log("street", -roadCost());
+      set((s) => ({ ...s, roads: [...s.roads, i] }));
+    });
   const first = () => state().plots.every((p) => !p) && state().deliveries === 0;
   const cost = (kind: Building) => (builder() || first() ? 0 : plans[kind].cost);
   const changePlot = (i: number, plot: Facility | null) => set((s) => ({ ...s, plots: s.plots.with(i, plot) }));
@@ -440,7 +481,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     });
   const move = (from: number, to: number) =>
     batch(() => {
-      if (!isOpen(to)) return;
+      if (!isOpen(to) || !state().plots[from]) return;
       const a = state().plots[from];
       changePlot(from, state().plots[to]);
       changePlot(to, a);
@@ -450,7 +491,13 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     if (!p) return null;
     const { output, units, inputs } = plans[p.kind];
     if (!output) return null;
-    const nearby = state().plots.filter((q, j) => q && !q.paused && adjacent(i, j));
+    const neighbors = adjoining(i);
+    const nearby = neighbors.map((j) => state().plots[j]).filter((q) => q && !q.paused);
+    const freight = neighbors.some((j) => links().has(j));
+    const natural =
+      (p.kind === "mill" && land(i) === "grove") ||
+      (p.kind === "farm" && land(i) === "loam") ||
+      (p.kind === "forge" && land(i) === "ore");
     const power = nearby.some((q) => q?.kind === "turbine");
     const connected = nearby.some((q) => q && plans[q.kind].output && inputs[plans[q.kind].output!]);
     const cargo: Cargo = {};
@@ -460,9 +507,13 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       (area === "foundry" && output === Tools) ||
       (area === "uptown" && output === Medicine) ||
       (area === "heights" && output === Engines);
+    const weather = weatherOutput(state(), seed(), i);
     const amount =
       units * p.level +
+      weather +
       Number(regional) +
+      Number(freight) +
+      Number(natural) +
       Number(learned("machining") && output === Tools) +
       Number(learned("assembly") && output === Engines) +
       Number(perk("harvest") && output === Food) +
@@ -478,7 +529,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
         : resources()[output] + amount > capacity()
           ? "full"
           : "running";
-    return { amount, output, cargo, status, connected, power, regional } as const;
+    return { amount, output, cargo, status, connected, power, regional, freight, natural, weather } as const;
   };
   const setRoute = (g: Good, rule: Sale | null) => {
     if (!count("depot") || (rule && (rule.floor < 0 || rule.reserve < 0))) return;
@@ -542,7 +593,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     const plots = local(area);
     return plots.reduce((sum, p, i) => {
       if (!p || p.kind !== "homes" || p.paused) return sum;
-      const green = plots.some((q, j) => q?.kind === "park" && !q.paused && adjacent(i, j));
+      const green = adjoining(i).some((j) => plots[j]?.kind === "park" && !plots[j]?.paused);
       return sum + 16 + (green ? 12 : 0) + (learned("sanitation") ? 6 : 0);
     }, 0);
   };
@@ -561,7 +612,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       ...s,
       neighbors: stepNeighbors(s.neighbors, {
         cycle,
-        deliveries: s.deliveries,
+        deliveries: investor() || management() || builder() ? Math.max(3, s.deliveries) : s.deliveries,
         charter: s.charter,
         boroughs: s.metro.open,
         pressure: s.pressure,
@@ -624,7 +675,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     });
     let produced = 0;
     const productionByArea = { ...metro().production };
-    for (let i = 0; i < state().plots.length; i++) {
+    for (const i of developed().active) {
       const run = production(i);
       if (run?.status !== "running") continue;
       consume(run.cargo);
@@ -699,6 +750,10 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     found,
     builder,
     permits,
+    science,
+    investor,
+    engineer,
+    management,
     succession,
     auction,
     arrivals,
@@ -742,6 +797,10 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     production,
     cost,
     isOpen,
+    land,
+    pave,
+    links,
+    roadCost,
     canDispatch,
     dispatch,
     quoteTrade,

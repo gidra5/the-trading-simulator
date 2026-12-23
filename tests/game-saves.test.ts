@@ -44,9 +44,9 @@ test.each([jsonSerializer, binarySerializer])(
         const loaded = await serializer.deserialize<SaveFile>(file);
         expect(validSave(loaded, initial)).toBe(true);
         restore(initial);
-        expect(district.state().plots[5]).toBeNull();
+        expect(district.state().plots[274]).toBeNull();
         restore(loaded);
-        expect(district.state().plots[5]?.kind).toBe("farm");
+        expect(district.state().plots[274]?.kind).toBe("farm");
         expect(validSave({ ...loaded, format: "broken" } as unknown as SaveFile, initial)).toBe(false);
         expect(validSave({ ...loaded, district: { ...loaded.district, plots: [] } }, initial)).toBe(false);
         expect(validSave({ ...loaded, time: { time: 1e15 } }, initial)).toBe(false);
@@ -54,7 +54,7 @@ test.each([jsonSerializer, binarySerializer])(
       },
     });
     try {
-      district.build(5, "farm");
+      district.build(274, "farm");
       await store.save(snapshot());
     } finally {
       restore(initial);

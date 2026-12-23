@@ -9,6 +9,8 @@ const emptyHoldings = () => ({ riverside: 0, foundry: 0, uptown: 0, heights: 0 }
 export const newFinance = () => ({
   debt: 0,
   bondDue: 0,
+  savingsDue: 0,
+  savings: 0,
   listed: false,
   shareholderPayments: 0,
   taxes: 0,
@@ -24,17 +26,22 @@ export function createFinance(
   update: (change: Partial<Balance>) => void,
   cash: () => number,
   log: (kind: FinanceEntry, amount: number) => void,
+  investor: () => boolean,
 ) {
   const balance = () => state().finance;
   const firm = () => !!state().company.name;
   const apply = (kind: FinanceEntry, amount: number, change: Partial<Balance>) =>
     batch(() => {
-      if (!firm() || cash() + amount < 0) return;
+      if ((!firm() && !investor()) || cash() + amount < 0) return;
       log(kind, amount);
       update(change);
     });
   const borrow = () => {
-    if (balance().debt === 0) apply("loan", 1500, { debt: 1700 });
+    if (firm() && balance().debt === 0) apply("loan", 1500, { debt: 1700 });
+  };
+  const save = () => {
+    if (investor() && balance().savings < 50)
+      apply("bond", -5, { savingsDue: balance().savingsDue || state().cycle + 12, savings: balance().savings + 5 });
   };
   const buyBond = () => {
     if (!balance().bondDue) apply("bond", -500, { bondDue: state().cycle + 40 });
@@ -71,8 +78,16 @@ export function createFinance(
     }
   };
   const tick = () => {
-    if (!firm()) return;
+    if (!firm() && !investor()) return;
     const cycle = state().cycle;
+    if (balance().savingsDue && cycle >= balance().savingsDue) {
+      const interest = balance().savings / 5;
+      apply("maturity", balance().savings + interest, {
+        savingsDue: 0,
+        savings: 0,
+        income: balance().income + interest,
+      });
+    }
     if (balance().debt > 0) {
       const due = Math.min(balance().debt, 85, Math.floor(cash()));
       if (due > 0) apply("repayment", -due, { debt: balance().debt - due });
@@ -89,5 +104,5 @@ export function createFinance(
     if (dividends > 0) log("dividend", dividends);
     update({ sales, income: balance().income + dividends });
   };
-  return { borrow, buyBond, offering, list, vote, shares, stockPrice, rate, settle, tick };
+  return { save, borrow, buyBond, offering, list, vote, shares, stockPrice, rate, settle, tick };
 }

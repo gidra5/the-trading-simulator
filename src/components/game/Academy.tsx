@@ -39,7 +39,7 @@ export function Academy() {
           </div>
         )}
       </For>
-      <Show when={district.permits() >= 5}>
+      <Show when={district.science()}>
         <h2>
           <GraduationCap size={21} />
           {t("school.title")}

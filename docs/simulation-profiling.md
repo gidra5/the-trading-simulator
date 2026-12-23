@@ -1,3 +1,7 @@
+## 2026-12-23 • Larger land survey
+
+A repeatable Riverside stress case on seed 903 filled all 466 buildable cells with gardens. Seven batches of ten six-second cycles each measured the economic model on this shared Linux host. The median time per cycle was 5.60 ms scanning every cell for counts and production and 5.04 ms with active locations and counts derived when the building list changes. Individual batches varied widely (1.94–6.68 ms and 1.13–7.66 ms). This is a capacity check. The difference is within host variability. The run excluded rendering, weather effects and the stock exchange.
+
 # Long-session market profile · 2026-12-23
 
 After 30 simulated minutes the market and its simulated traders used 3.54 MB of JSON, down from 27.82 MB in the original build. After eight hours the same run held 6,731 of 649,803 revisions. Restoring that save and continuing for another second preserved the relationship between resting orders and reserved capital.

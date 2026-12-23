@@ -11,6 +11,7 @@ const start = () =>
       inventory,
       () => 17,
       () => 1,
+      () => false,
     );
     return { inventory, port, stock: inventory.resources };
   });
@@ -18,11 +19,11 @@ const start = () =>
 test("either free starter earns a guaranteed first delivery, exactly once", () => {
   for (const type of ["farm", "mill"] as const) {
     const { port, stock } = start();
-    port.build(0, type);
-    expect(port.state().plots[0]).toBeNull();
-    port.build(5, type);
-    port.build(6, type);
-    expect(port.state().plots[6]).toBeNull();
+    port.build(280, type);
+    expect(port.state().plots[280]).toBeNull();
+    port.build(274, type);
+    port.build(275, type);
+    expect(port.state().plots[275]).toBeNull();
     const first = port.state().contracts[0];
     port.advance(cycleMs);
     port.dispatch(first);
@@ -43,16 +44,16 @@ test("placement, pause and swapping change real production, inventory never over
   const { port, inventory, stock } = start();
   port.restore({ ...port.state(), deliveries: 7 });
   inventory.addResource(Resource.Money, 1000);
-  port.build(5, "mill");
-  port.build(6, "forge");
-  port.build(7, "turbine");
+  port.build(274, "mill");
+  port.build(275, "forge");
+  port.build(276, "turbine");
   port.advance(cycleMs);
   expect(stock().Tools).toBe(3);
-  port.manage(7, "pause");
+  port.manage(276, "pause");
   port.advance(cycleMs * 2);
   expect(stock().Tools).toBe(5);
-  port.move(5, 9);
-  expect(port.production(6)?.connected).toBe(false);
+  port.move(274, 298);
+  expect(port.production(275)?.connected).toBe(false);
   port.advance(cycleMs * 3);
   expect(stock().Tools).toBe(5);
   port.advance(cycleMs * 100);
@@ -65,7 +66,7 @@ test("sales depress demand, routes honor reserves and floors, snapshots resume e
   port.restore({ ...port.state(), deliveries: 3 });
   inventory.addResource(Resource.Money, 500);
   inventory.addResource(Resource.Food, 15);
-  port.build(5, "depot");
+  port.build(274, "depot");
   const price = port.quoteTrade(Resource.Food, 1, "sale").price;
   port.setRoute(Resource.Food, { reserve: 10, floor: price + 1 });
   port.advance(cycleMs);
@@ -145,9 +146,10 @@ test("a fresh city can finish Exchange Tower through production and trade alone"
         inventory,
         () => seed,
         () => 1,
+        () => false,
       );
       const { state } = city;
-      city.build(5, "farm");
+      city.build(274, "farm");
       for (let cycle = 1; cycle <= 400 && state().stage < stages.length; cycle++) {
         city.advance(cycleMs * cycle);
         const stage = stages[state().stage];
@@ -156,17 +158,17 @@ test("a fresh city can finish Exchange Tower through production and trade alone"
         }
         city.choose("maker");
         for (const [lot, kind] of [
-          [6, "mill"],
-          [9, "clinic"],
-          [10, "forge"],
-          [1, "farm"],
-          [2, "mill"],
-          [8, "works"],
-          [4, "turbine"],
+          [275, "mill"],
+          [298, "clinic"],
+          [299, "forge"],
+          [250, "farm"],
+          [251, "mill"],
+          [297, "works"],
+          [273, "turbine"],
         ] as const) {
           if (!state().plots[lot]) city.build(lot, kind);
         }
-        if (state().plots[8] && state().plots[10]?.level === 1) city.manage(10, "upgrade");
+        if (state().plots[297] && state().plots[299]?.level === 1) city.manage(299, "upgrade");
         for (const g of goods) {
           const reserve = Math.max(16, stage.cargo[g] ?? 0);
           if (stock()[g] >= reserve + 5) city.trade(g, 5, "sale");
@@ -204,7 +206,7 @@ test("depots stop filling part way through a batch at the export floor", () => {
   port.restore({ ...port.state(), deliveries: 3 });
   inventory.addResource(Resource.Money, 200);
   inventory.addResource(Resource.Food, 10);
-  port.build(5, "depot");
+  port.build(274, "depot");
   const floor = port.quoteTrade(Resource.Food, 1, "sale").price;
   port.setRoute(Resource.Food, { reserve: 0, floor });
   port.advance(cycleMs);
@@ -214,7 +216,7 @@ test("depots stop filling part way through a batch at the export floor", () => {
 
 test("freight results move market interest between buyers and sellers, then fade", () => {
   const { port } = start();
-  port.build(5, "farm");
+  port.build(274, "farm");
   port.advance(2 * cycleMs);
   port.dispatch(port.state().contracts[0]);
   const base = [5, 10, 4, 6, 2, 2];
@@ -233,10 +235,10 @@ test("the fair only counts new work, awards a larger founding grant and can be r
   expect(port.state().league.deadline).toBe(0);
   port.restore({ ...port.state(), stage: 3, deliveries: 12, produced: 5000 });
   inventory.addResource(Resource.Money, 2000);
-  port.build(5, "farm");
-  port.build(6, "farm");
-  port.build(10, "farm");
-  port.build(9, "depot");
+  port.build(274, "farm");
+  port.build(275, "farm");
+  port.build(299, "farm");
+  port.build(298, "depot");
   port.startFair();
   expect(port.state().league.deadline).toBe(0);
   port.setRoute(Resource.Food, { reserve: 0, floor: 0 });
@@ -263,7 +265,7 @@ test("the fair only counts new work, awards a larger founding grant and can be r
 
 test("each driver needs three cycles to return even when the next load is in stock", () => {
   const { port, inventory } = start();
-  port.build(5, "farm");
+  port.build(274, "farm");
   port.advance(cycleMs * 2);
   port.dispatch(port.state().contracts[0]);
   const [orchard, quarry] = port.state().contracts;

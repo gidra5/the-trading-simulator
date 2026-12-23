@@ -1,3 +1,4 @@
+import { terrainFor, developable } from "../../economy/terrain";
 import { validCampaign } from "../../economy/campaign";
 import { validAuction } from "../../economy/auction";
 import { orderCapacity, validRecurring } from "../../economy/account";
@@ -49,6 +50,7 @@ const ledgerKinds = [
   "tax",
   "neighbor",
   "annex",
+  "street",
   "auction",
   "rent",
   "tuition",
@@ -65,7 +67,16 @@ const ledgerKinds = [
   "salvage",
   "project",
 ];
-const validDistrict = ({ district: d, time }: SaveFile, shape: GameSnapshot) =>
+const validSites = (d: SaveFile["district"], seed: number) => {
+  const land = boroughs.flatMap((b) => terrainFor(seed, b));
+  const usable = (i: number) => d.metro.open.includes(boroughOf(i)) && developable(land[i]);
+  return (
+    d.plots.every((p, i) => !p || usable(i)) &&
+    new Set(d.roads).size === d.roads.length &&
+    d.roads.every((i) => count(i) && usable(i) && !d.plots[i])
+  );
+};
+const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSnapshot) =>
   count(d.cycle) &&
   Math.abs(d.cycle - Math.floor(time.time / cycleMs)) <= 1 &&
   count(d.stage) &&
@@ -75,6 +86,9 @@ const validDistrict = ({ district: d, time }: SaveFile, shape: GameSnapshot) =>
   Object.values(d.trucks).every(count) &&
   policies.includes(d.finance.policy) &&
   count(d.finance.debt) &&
+  count(d.finance.savingsDue) &&
+  count(d.finance.savings) &&
+  d.finance.savings <= 50 &&
   count(d.finance.bondDue) &&
   boroughs.every((b) => count(d.finance.holdings[b]) && d.finance.holdings[b] <= 10 && count(d.finance.sales[b])) &&
   validNeighbors(d.neighbors) &&
@@ -92,7 +106,7 @@ const validDistrict = ({ district: d, time }: SaveFile, shape: GameSnapshot) =>
   d.academy.tech.every((k) => techs.includes(k)) &&
   d.academy.books.every((k) => d.academy.tech.includes(k)) &&
   d.academy.perks.every((k) => opportunities.includes(k)) &&
-  d.plots.every((p, i) => !p || d.metro.open.includes(boroughOf(i))) &&
+  validSites(d, settings.seed) &&
   Math.abs(d.sentiment) <= 0.6 &&
   Object.values(d.league).every(count) &&
   Object.values(d.company.wins).every(count) &&

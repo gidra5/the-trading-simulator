@@ -1,9 +1,10 @@
+import { side } from "./terrain";
 import type { Building, Cargo, DistrictSnapshot } from "./district";
 
 export const boroughs = ["riverside", "foundry", "uptown", "heights"] as const;
 export type Borough = (typeof boroughs)[number];
 export type Expansion = Exclude<Borough, "riverside">;
-export const plotsPerBorough = 12;
+export const plotsPerBorough = side * side;
 export const boroughOf = (index: number) => boroughs[Math.floor(index / plotsPerBorough)];
 export const offsetOf = (borough: Borough) => boroughs.indexOf(borough) * plotsPerBorough;
 export const concessions = {

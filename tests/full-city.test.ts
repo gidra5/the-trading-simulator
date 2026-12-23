@@ -61,6 +61,7 @@ function play(seed: number, charter: Charter, expand: boolean) {
       inventory,
       () => seed,
       () => quote,
+      () => false,
     );
     const { state } = d;
     const canSpend = (price: number) => stock().Money >= price + d.payroll() * 3;

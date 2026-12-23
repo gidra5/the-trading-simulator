@@ -41,21 +41,21 @@ afterEach(() => {
 
 test("pagehide saves the latest city without touching the player's checkpoint", async () => {
   const saves = await startGame();
-  district.build(5, "farm");
+  district.build(274, "farm");
   await saves.save();
-  district.move(5, 6);
+  district.move(274, 275);
   window.dispatchEvent(new Event("pagehide"));
-  expect(files.get("resume")!.district.plots[6]?.kind).toBe("farm");
-  expect(files.get("checkpoint")!.district.plots[5]?.kind).toBe("farm");
+  expect(files.get("resume")!.district.plots[275]?.kind).toBe("farm");
+  expect(files.get("checkpoint")!.district.plots[274]?.kind).toBe("farm");
   dispose();
   resetProgress();
   await startGame();
-  expect(district.state().plots[6]?.kind).toBe("farm");
+  expect(district.state().plots[275]?.kind).toBe("farm");
   await gameSaves.load();
-  expect(district.state().plots[5]?.kind).toBe("farm");
+  expect(district.state().plots[274]?.kind).toBe("farm");
   await saves.reset(() => district.inherit(3));
   expect(files.get("resume")!.district.legacy).toBe(3);
-  expect(files.get("checkpoint")!.district.plots[5]?.kind).toBe("farm");
+  expect(files.get("checkpoint")!.district.plots[274]?.kind).toBe("farm");
 });
 
 test("a damaged resume is preserved until explicit replacement", async () => {
@@ -86,9 +86,9 @@ test("turning off autosave keeps the last explicit save intact", async () => {
 
 test("the desktop can await an exit save immediately after construction", async () => {
   await startGame();
-  district.build(5, "farm");
+  district.build(274, "farm");
   expect(await window.capitalCitySaveOnExit!()).toBe(true);
-  expect(files.get("resume")!.district.plots[5]?.kind).toBe("farm");
+  expect(files.get("resume")!.district.plots[274]?.kind).toBe("farm");
   expect(files.has("checkpoint")).toBe(false);
   dispose();
   expect(window.capitalCitySaveOnExit).toBeUndefined();
@@ -103,10 +103,10 @@ test("a broken checkpoint cannot replace a live district", async () => {
     revision: 1,
     changes: [{ kind: "remove", side: "buy", order: { id: 5, size: 1, price: 1 } }],
   });
-  district.build(5, "farm");
+  district.build(274, "farm");
   await gameSaves.load();
   expect(gameSaves.message()).toContain("damaged");
-  expect(district.state().plots[5]?.kind).toBe("farm");
+  expect(district.state().plots[274]?.kind).toBe("farm");
 });
 
 test(
@@ -115,7 +115,7 @@ test(
   async () => {
     const saves = await startGame();
     settings.setSeed(42);
-    district.build(5, "farm");
+    district.build(274, "farm");
     for (let i = 0; i < 16; i++) simulation.tick(15_000);
     district.advance(time.time());
     actor.inventory.addResource(Resource.Money, 300);
@@ -126,20 +126,20 @@ test(
     actor.progression.advanceFrontier(ProgressionNode.TradingAdvanced);
     const limit = actor.account.placeLimitOrder("buy", 0.0001, 10)!;
     await saves.save();
-    district.move(5, 6);
+    district.move(274, 275);
     await gameSaves.load();
-    expect(district.state().plots[5]?.kind).toBe("farm");
+    expect(district.state().plots[274]?.kind).toBe("farm");
     expect(actor.account.activeOrders()[0].id).toBe(limit.order.id);
     const checkpoint = files.get("checkpoint")!;
     expect(checkpoint.market.orderBook.checkpoint.revision).toBeGreaterThan(0);
     checkpoint.simulation.ownedOrders.orders.buy[0].size += 5;
     simulation.tick(1_000);
     district.advance(time.time());
-    district.move(5, 6);
+    district.move(274, 275);
     const before = market.snapshot();
     await gameSaves.load();
     expect(gameSaves.message()).toContain("damaged");
-    expect(district.state().plots[6]?.kind).toBe("farm");
+    expect(district.state().plots[275]?.kind).toBe("farm");
     expect(market.snapshot()).toEqual(before);
     actor.account.cancelActiveOrder(actor.account.activeOrders()[0]);
     expect(market.hasOrder(limit.order.id)).toBe(false);
@@ -151,7 +151,7 @@ test(
 test("returning owners can opt into a bounded absence, paused and manual saves stay put", async () => {
   const saves = await startGame();
   district.found("classic", "Jo");
-  district.build(5, "mill");
+  district.build(274, "mill");
   settings.setIsSimulationPaused(false);
   await saves.save();
   dispose();
@@ -170,7 +170,7 @@ test("returning owners can opt into a bounded absence, paused and manual saves s
 
 test("rewind charges the historical balance and cuts off the later timeline, keeping the manual save", async () => {
   const saves = await startGame();
-  district.build(5, "farm");
+  district.build(274, "farm");
   await saves.save();
   for (let i = 0; i < 4; i++) {
     actor.inventory.addResource(Resource.Money, 100);

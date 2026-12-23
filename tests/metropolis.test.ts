@@ -10,13 +10,14 @@ function city() {
       inventory,
       () => 17,
       () => 1,
+      () => false,
     );
     inventory.addResource(Resource.Money, 100000);
     const advance = (cycles: number) => d.advance((d.state().cycle + cycles) * cycleMs);
     return { d, inventory, advance, stock: inventory.resources };
   });
 }
-test("a concession opens twelve new sites without linking factories across district boundaries", () => {
+test("a concession opens another district without linking factories across district boundaries", () => {
   const { d, advance, stock } = city();
   d.annex("foundry");
   expect(d.state().metro.open).toEqual(["riverside"]);
@@ -26,15 +27,15 @@ test("a concession opens twelve new sites without linking factories across distr
   d.annex("foundry");
   d.annex("foundry");
   expect(stock().Money).toBe(99650);
-  d.build(10, "mill");
-  d.build(14, "forge");
-  expect(d.production(14)?.connected).toBe(false);
-  expect(d.production(14)?.regional).toBe(true);
+  d.build(299, "mill");
+  d.build(827, "forge");
+  expect(d.production(827)?.connected).toBe(false);
+  expect(d.production(827)?.regional).toBe(true);
   advance(1);
   expect(stock().Tools).toBe(2);
   expect(d.state().metro.production).toMatchObject({ riverside: 2, foundry: 2 });
-  d.move(10, 13);
-  expect(d.production(14)?.connected).toBe(true);
+  d.move(299, 826);
+  expect(d.production(827)?.connected).toBe(true);
   d.visit("uptown");
   expect(d.state().metro.current).toBe("foundry");
 });
@@ -42,8 +43,8 @@ test("local tenants benefit from parks and leave when their food runs out", () =
   const { d, advance, inventory, stock } = city();
   d.restore({ ...d.state(), deliveries: 14 });
   d.annex("uptown");
-  d.build(29, "homes");
-  d.build(30, "park");
+  d.build(1426, "homes");
+  d.build(1427, "park");
   expect(d.housing("uptown")).toBe(28);
   inventory.addResource(Resource.Food, 3);
   const before = stock().Money;
@@ -52,13 +53,13 @@ test("local tenants benefit from parks and leave when their food runs out", () =
   expect(stock().Money).toBeGreaterThan(before);
   advance(4);
   expect(d.state().metro.population.uptown).toBe(2);
-  d.manage(30, "pause");
+  d.manage(1427, "pause");
   expect(d.housing("uptown")).toBe(16);
 });
 test("research, tutors, publishing and spoilage persist across cycle boundaries", () => {
   const { d, advance, inventory, stock } = city();
   d.restore({ ...d.state(), deliveries: 5 });
-  d.build(5, "college");
+  d.build(274, "college");
   d.tutor();
   d.tutor();
   inventory.addResource(Resource.Food, 40);
@@ -88,7 +89,7 @@ test("civic sites accept partial shipments and collect each stage budget only on
   const { d, stock, inventory } = city();
   d.restore({ ...d.state(), deliveries: 10 });
   d.annex("foundry");
-  d.build(17, "forge");
+  d.build(850, "forge");
   d.fund("foundry");
   expect(d.site("foundry")!.remaining).toBeNull();
   d.restore({
