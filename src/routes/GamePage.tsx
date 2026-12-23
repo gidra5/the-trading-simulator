@@ -1,3 +1,4 @@
+import { useCitySound } from "./game/sound";
 import { Company } from "../components/game/Company";
 import {
   batch,
@@ -182,6 +183,7 @@ export default function GamePage() {
     market: () => actor.progression.isComplete(ProgressionNode.Trading),
   };
   const saves = useGameSaves();
+  useCitySound();
   const [won, setWon] = createSignal(false);
   let previousStage = 0;
   createEffect(() => {
@@ -196,13 +198,26 @@ export default function GamePage() {
     setActiveTab("economy");
     void saves.reset(() => district.inherit(next));
   };
-  const mainTabs = createMemo(() => {
-    const tabs: Tab[] = ["economy"];
-    if (district.state().contracts.length) tabs.push("goods");
-    if (district.state().contracts.length || actor.progression.metrics().Handwork > 0) tabs.push("skills");
-    if (district.state().deliveries >= 4) tabs.push("company");
-    if (gates.market()) tabs.push("market");
-    return tabs;
+  const mainTabs = createMemo(
+    () => {
+      const tabs: Tab[] = ["economy"];
+      if (district.state().contracts.length) tabs.push("goods");
+      if (district.state().contracts.length || actor.progression.metrics().Handwork > 0) tabs.push("skills");
+      if (district.state().deliveries >= 4) tabs.push("company");
+      if (gates.market()) tabs.push("market");
+      return tabs;
+    },
+    [] as Tab[],
+    { equals: (a, b) => a.join() === b.join() },
+  );
+  let workspace!: HTMLDivElement;
+  createEffect(() => {
+    activeTab();
+    if (workspace) {
+      workspace.scrollTop = 0;
+      workspace.querySelector("main")!.scrollTop = 0;
+      workspace.querySelector("aside")!.scrollTop = 0;
+    }
   });
   const accountState = createAccountGameState();
   const marketState = createMarketGameState({ market, time: time.time, active: () => activeTab() === "market" });
@@ -227,6 +242,8 @@ export default function GamePage() {
         }
       } finally {
         if (runId === timeSkipRunId) {
+          // Market event substeps can leave a fractional millisecond before wake-up.
+          if (actor.sleep.sleeping()) actor.sleep.interrupt();
           resetNextAnimationFrameElapsed = true;
           setIsTimeSkipRunning(false);
         }
@@ -239,17 +256,22 @@ export default function GamePage() {
     setIsTimeSkipRunning(false);
   };
   const sleep = (durationMs: number): void => {
-    const wakeAt = actor.sleep.start(durationMs);
-    timeSkip(wakeAt - time.time());
+    actor.sleep.start(durationMs);
   };
   const interruptSleep = (): void => {
-    actor.sleep.interrupt();
-    cancelTimeSkip();
+    batch(() => {
+      actor.sleep.interrupt();
+      cancelTimeSkip();
+    });
   };
 
   createEffect(() => {
     if (![...mainTabs(), "life", "settings", ...(gates.market() ? ["account"] : [])].includes(activeTab()))
       setActiveTab("economy");
+  });
+  createEffect(() => {
+    if (saves.ready() && actor.sleep.sleeping() && !actor.needs.dead() && !isTimeSkipRunning())
+      timeSkip(actor.sleep.wakeAt() - time.time());
   });
   const blocked = () => !saves.ready() || won() || actor.needs.dead();
   onMount(() => {
@@ -323,7 +345,7 @@ export default function GamePage() {
             {saves.warning()}
           </div>
         </Show>
-        <div class="workspace" data-view={activeTab()}>
+        <div ref={workspace} class="workspace" data-view={activeTab()}>
           <main>
             <Switch>
               <Match when={activeTab() === "market"}>
@@ -405,20 +427,11 @@ export default function GamePage() {
         <p>{t("city.recovery")}</p>
         <Button onClick={recover}>{t("city.recover")}</Button>
       </Dialog>
-      <Dialog class="w-80" open={isTimeSkipRunning() && !actor.sleep.sleeping()} onOpenChange={() => {}}>
-        <div class="flex items-center gap-3">
-          <LoaderCircle
-            aria-hidden="true"
-            class="h-6 w-6 shrink-0 animate-spin text-accent-primary"
-            strokeWidth={1.8}
-          />
-          <div class="flex flex-col gap-1">
-            <span class="font-body-primary-sm-semi text-text-primary">{t("timeSkip.modal.title")}</span>
-            <span class="font-body-primary-xs-rg text-text-secondary">{t("timeSkip.modal.description")}</span>
-          </div>
-        </div>
-      </Dialog>
-      <Dialog class="w-80" open={actor.sleep.sleeping() && !actor.needs.dead()} onOpenChange={() => {}}>
+      <Dialog
+        class="w-80"
+        open={(isTimeSkipRunning() || actor.sleep.sleeping()) && !actor.needs.dead()}
+        onOpenChange={() => {}}
+      >
         <div class="grid gap-4">
           <div class="flex items-center gap-3">
             <LoaderCircle
@@ -427,12 +440,16 @@ export default function GamePage() {
               strokeWidth={1.8}
             />
             <div class="flex flex-col gap-1">
-              <span class="font-body-primary-sm-semi text-text-primary">{t("economy.sleep.modal.title")}</span>
-              <span class="font-body-primary-xs-rg text-text-secondary">{t("economy.sleep.modal.description")}</span>
+              <span class="font-body-primary-sm-semi text-text-primary">
+                {t(actor.sleep.sleeping() ? "economy.sleep.modal.title" : "timeSkip.modal.title")}
+              </span>
+              <span class="font-body-primary-xs-rg text-text-secondary">
+                {t(actor.sleep.sleeping() ? "economy.sleep.modal.description" : "timeSkip.modal.description")}
+              </span>
             </div>
           </div>
           <Button type="button" onClick={interruptSleep}>
-            {t("economy.sleep.interrupt")}
+            {t(actor.sleep.sleeping() ? "economy.sleep.interrupt" : "city.cancel")}
           </Button>
         </div>
       </Dialog>

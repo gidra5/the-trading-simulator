@@ -133,3 +133,50 @@ test("public works accept partial loads and return deposits only when fulfilled"
   expect(stock().Money).toBe(760);
   expect(port.company().project).toBeNull();
 });
+
+test("a fresh city can finish Exchange Tower through production and trade alone", () => {
+  const results: number[] = [];
+  for (const seed of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 101, 492, 5876, 51325, 0xffffffff]) {
+    createRoot((dispose) => {
+      const inventory = createInventory();
+      const stock = inventory.resources;
+      const city = createDistrict(
+        inventory,
+        () => seed,
+        () => 1,
+      );
+      const { state } = city;
+      city.build(5, "farm");
+      for (let cycle = 1; cycle <= 400 && state().stage < stages.length; cycle++) {
+        city.advance(cycleMs * cycle);
+        const stage = stages[state().stage];
+        if (state().deliveries < stage.deliveries) {
+          for (const contract of state().contracts) if (city.has(contract.cargo)) city.dispatch(contract);
+        }
+        city.choose("maker");
+        for (const [lot, kind] of [
+          [6, "mill"],
+          [9, "clinic"],
+          [10, "forge"],
+          [1, "farm"],
+          [2, "mill"],
+          [8, "works"],
+          [4, "turbine"],
+        ] as const) {
+          if (!state().plots[lot]) city.build(lot, kind);
+        }
+        if (state().plots[8] && state().plots[10]?.level === 1) city.manage(10, "upgrade");
+        for (const g of goods) {
+          const reserve = Math.max(16, stage.cargo[g] ?? 0);
+          if (stock()[g] >= reserve + 5) city.trade(g, 5, "sale");
+        }
+        city.invest();
+        expect(Math.min(...Object.values(stock()))).toBeGreaterThanOrEqual(0);
+      }
+      expect(state().stage, `seed ${seed}, deliveries ${state().deliveries}: ${JSON.stringify(stock())}`).toBe(3);
+      results.push(state().cycle);
+      dispose();
+    });
+  }
+  console.info("Cycles to finish", results);
+});
