@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { partnersServer } from "../server/partners/http.mjs";
+import { worldId } from "../src/economy/world.ts";
 
 const origin = "http://127.0.0.1:4297";
 let now = 10000;
@@ -185,6 +186,40 @@ try {
   assert.equal(lessonTaken.contracts.history[0].paid, 3600);
   assert.ok(Math.abs(before - cash(lessonTaken) - 36) < 1e-6);
   assert.ok(Math.abs(cash((await sync(a)).city) - cash(published.city) - 36) < 1e-6);
+  // Cam's new pharmacy is one block from a remote station. Verify the
+  // licensing prompt before researching the missing technology, then watch
+  // the paid load change vehicles on the journey to the pharmacy.
+  const remote = worldId(-367, -373);
+  for (let i = 0; i < 3; i++) await work(b, ...Array(36).fill(shift));
+  await work(b, build(remote, "clinic"));
+  await a.tab("Neighbors");
+  await a.page.getByRole("radio", { name: /^Offers/ }).click();
+  await a.click("Post an offer");
+  await a.page.getByRole("combobox", { name: /^Supply from/ }).selectOption("274");
+  await a.page.getByLabel("Units", { exact: true }).fill("3");
+  await a.page.getByLabel("Price per unit ($)", { exact: true }).fill("2");
+  await a.submit("Offer supply");
+  await b.page.getByRole("combobox", { name: /^Deliver to/ }).selectOption(String(remote));
+  await b.page.getByText(/This route exceeds 192 blocks/).waitFor();
+  assert.ok(await b.page.getByRole("button", { name: "Connect workshops" }).isDisabled());
+  await work(b, course("learn", "machining"), course("learn", "switchyard"));
+  await b.page.getByText(/cycles by train plus local delivery/).waitFor();
+  await b.submit("Connect workshops");
+  const loading = await step();
+  assert.equal(loading.contracts.loads[0].trip.kind, "transfer");
+  const traffic = b.page.locator(".contract-trucks:not(.contract-library)");
+  await traffic.locator("summary").click();
+  await traffic.getByText(/To the station/).waitFor();
+  let state = await step();
+  for (let i = 0; i < 3 && state.contracts.loads[0].trip.kind === "transfer"; i++) state = await step();
+  assert.equal(state.contracts.loads[0].trip.kind, "rail");
+  await traffic.getByText(/By train/).waitFor();
+  await b.screenshot("rail");
+  for (let i = 0; i < 12 && state.contracts.loads.length; i++) state = await step();
+  assert.equal(state.contracts.loads.length, 0);
+  assert.equal(state.player.district.network.shops[remote].input.Food, 3);
+  assert.equal(state.contracts.history[0].paid, 600);
+  console.log("The rail connection opened after research and delivered three food to the distant pharmacy for $6.");
   assert.deepEqual(errors, []);
   console.log(JSON.stringify(finished.contracts.history));
 } catch (error) {
