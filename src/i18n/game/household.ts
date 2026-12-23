@@ -1,6 +1,7 @@
 export const household = {
   "house.open": "Find a place to live",
   "house.offer": "Homes available in After hours",
+  "house.single": "{{ name }} · 1 shift ready",
   "house.status": "{{ name }} · {{ count }} shifts ready",
   "house.off": "{{ name }} · Paused",
   "house.empty": "Restock at home in After hours.",

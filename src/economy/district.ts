@@ -334,7 +334,7 @@ export const createDistrict = (
     followPlan();
   };
   const bookCost = () => (academy().mastery.Science === "specialist" ? 20 : 40);
-  const royaltyRate = () => (perk("endowment") ? 28 : 14) + (learned("syndication") ? 10 : 0);
+  const royaltyRate = () => (learned("syndication") ? 24 : 14) * (perk("endowment") ? 2 : 1);
   const studyRate = () => (perk("nightSchool") ? 3 : 2) + Number(learned("correspondence"));
   const publish = (tech: Technology) => {
     if (!learned(tech) || !learned("library") || academy().books.includes(tech) || academy().points < bookCost())

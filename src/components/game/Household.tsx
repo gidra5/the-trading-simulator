@@ -15,7 +15,9 @@ export const housingStatus = () => {
   const house = h().house;
   if (!house) return t("house.open");
   const name = t(`house.house.${house}`);
-  return h().enabled ? t("house.status", { name, count: home.remaining() }) : t("house.off", { name });
+  if (!h().enabled) return t("house.off", { name });
+  const count = home.remaining();
+  return count === 1 ? t("house.single", { name }) : t("house.status", { name, count });
 };
 
 function Housing() {

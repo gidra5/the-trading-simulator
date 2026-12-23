@@ -55,6 +55,8 @@ test("every subject has a reachable path and a book, and known subjects are paid
   expect(academy().points).toBe(initial - techs.reduce((sum, k) => sum + research[k].points + 40, 0));
   expect(shiftStudy("library", district)).toBe(10);
   expect(district.royaltyRate()).toBe(24);
+  district.restore({ ...district.state(), academy: { ...academy(), perks: ["endowment"] } });
+  expect(district.royaltyRate()).toBe(48);
 });
 test("planning needs the Institute and save validation rejects incorrect paths and unearned specialties", () => {
   start(Handwork);
