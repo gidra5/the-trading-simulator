@@ -31,9 +31,10 @@ import {
   X,
 } from "lucide-solid";
 import { t } from "../../i18n/game";
-import { actor, district } from "../../routes/game/state";
+import { actor, district, economy } from "../../routes/game/state";
 import { goods, handRecipes as recipes, type Good } from "../../economy/district";
 import { Stock } from "./EconomyBody";
+import { routines } from "../../economy/routine";
 import { Need } from "../../economy/needs";
 import { Resource } from "../../economy/inventory";
 import { masteryCost, tracks as specialties } from "../../economy/knowledge";
@@ -505,32 +506,18 @@ const personal = () => progression.isComplete(ProgressionNode.PersonalDevelopmen
 function Routines() {
   const low = createMemo(() => Object.values(Need).filter((need) => needs.needs()[need] < 80));
   const [last, announce] = createSignal("");
-  const routine = {
-    walk: {
-      icon: Footprints,
-      available: () => needs.needs().Food >= 8 && (needs.needs().Health <= 99 || needs.needs().Stress <= 99),
-      run: () => {
-        const before = needs.needs();
-        needs.consumeNeed(Need.Food, 8);
-        needs.fulfillNeed(Need.Health, 15);
-        needs.fulfillNeed(Need.Stress, 15);
-        announce(
-          t("ops.after.walk", {
-            health: Math.round(needs.needs().Health - before.Health),
-            calm: Math.round(needs.needs().Stress - before.Stress),
-          }),
-        );
-      },
-    },
-    read: {
-      icon: BookOpen,
-      available: () => needs.needs().Stress >= 8,
-      run: () => {
-        needs.consumeNeed(Need.Stress, 8);
-        district.study(8);
-        announce(t("ops.after.read"));
-      },
-    },
+  const icons = { walk: Footprints, read: BookOpen };
+  const run = (id: (typeof routines)[number]) => {
+    const before = needs.needs();
+    economy.routines.run(id);
+    if (id === "read") announce(t("ops.after.read"));
+    else
+      announce(
+        t("ops.after.walk", {
+          health: Math.round(needs.needs().Health - before.Health),
+          calm: Math.round(needs.needs().Stress - before.Stress),
+        }),
+      );
   };
   return (
     <div class="daily-routine">
@@ -550,20 +537,15 @@ function Routines() {
         </p>
       </Show>
       <div class="routine-options">
-        <For each={["walk", "read"] as const}>
+        <For each={routines}>
           {(id) => {
-            const { icon: Icon, available, run } = routine[id];
+            const Icon = icons[id];
             return (
               <Button
                 aria-label={t(`ops.activity.${id}`)}
                 aria-describedby={`routine-${id}`}
-                disabled={needs.needs().Sleep < 4 || !available()}
-                onClick={() =>
-                  batch(() => {
-                    needs.consumeNeed(Need.Sleep, 4);
-                    run();
-                  })
-                }
+                disabled={!economy.routines.available(id)}
+                onClick={() => run(id)}
               >
                 <Icon size={28} aria-hidden="true" />
                 <span>

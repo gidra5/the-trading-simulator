@@ -1,5 +1,6 @@
 import { assert } from "../../utils";
 import { ProgressionNode } from "../../progression/data";
+import { createRoutines } from "../../economy/routine";
 import { createJobs } from "../../economy/jobs";
 import { Resource } from "../../economy/inventory";
 import { Need } from "../../economy/needs";
@@ -216,7 +217,17 @@ export function createGame() {
     if (awake && cycles > 0 && district.state().cycle % 10 === 0) remember();
   };
 
-  const economy = { office, wellness, clickValue, pay, eatFood, useMedicine, makeResource, tick };
+  const economy = {
+    routines: createRoutines(actor, district),
+    office,
+    wellness,
+    clickValue,
+    pay,
+    eatFood,
+    useMedicine,
+    makeResource,
+    tick,
+  };
   return {
     actor,
     economy,
