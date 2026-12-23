@@ -1,0 +1,325 @@
+import { createRoot } from "solid-js";
+import { afterEach, expect, test } from "vitest";
+import { cycleMs } from "../src/economy/district";
+import { Resource } from "../src/economy/inventory";
+import { Need } from "../src/economy/needs";
+import type { Instruction } from "../src/economy/tradeDesk";
+import { applyCommand, recordCommands, type Command } from "../src/partners/commands";
+import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
+import { createGame, type Game } from "../src/routes/game/createGame";
+
+const { Government, Management, Engineering, Entrepreneur, Investment, Trading, PersonalDevelopment, Science } =
+  ProgressionNode;
+const { Food, Money, Medicine, Commodities } = Resource;
+
+const roots = new Set<VoidFunction>();
+afterEach(() => {
+  for (const dispose of roots) dispose();
+  roots.clear();
+});
+
+function fresh() {
+  const game = createRoot((dispose) => {
+    roots.add(dispose);
+    return createGame();
+  });
+  game.settings.setSeed(824);
+  game.district.found("classic", "Cam");
+  return game;
+}
+
+function licensed(...paths: ProgressionNode[]) {
+  const game = fresh();
+  game.actor.progression.addMetric(ProgressionMetric.Handwork, 32);
+  game.actor.inventory.addResource(Money, 10_000);
+  for (const path of paths) game.actor.progression.advanceFrontier(path);
+  return game;
+}
+
+function mirror(client: Game) {
+  const server = fresh();
+  server.restore(structuredClone(client.snapshot()));
+  const sent: Command[] = [];
+  const stop = recordCommands(client, (command) => sent.push(JSON.parse(JSON.stringify(command))));
+  const sync = () => {
+    for (const command of sent) expect(applyCommand(server, command), JSON.stringify(command)).toBe(true);
+    sent.length = 0;
+    expect(server.district.state()).toEqual(client.district.state());
+    expect(server.actor.snapshot()).toEqual(client.actor.snapshot());
+  };
+  return { server, sent, sync, stop };
+}
+
+test("online founders can earn a license, plan a shop, fill its first contract and hire help from an empty wallet", () => {
+  const client = fresh();
+  const { economy, district, actor } = client;
+  const { sent, sync, stop, server } = mirror(client);
+  for (let i = 0; i < 10; i++) economy.office.shift("papers");
+  actor.progression.advanceFrontier(Entrepreneur);
+  district.sketch(276, "farm");
+  district.construct();
+  expect(district.production(276)?.status).toBe("running");
+  expect(sent).toHaveLength(13);
+  sync();
+
+  for (const g of [client, server]) g.district.advance(4 * cycleMs);
+  const contract = district.state().contracts[0];
+  expect(district.canDispatch(contract)).toBe(true);
+  district.dispatch(contract);
+  const dispatch = sent[0];
+  expect(dispatch).toEqual({ group: "district", method: "dispatch", args: ["orchard:0"] });
+  sync();
+  expect(applyCommand(server, dispatch)).toBe(false);
+  district.build(277, "mill");
+  district.logistics.employ(277);
+  district.logistics.recruit();
+  expect(district.logistics.shop(277).shift).toBe("home");
+  sync();
+  stop();
+  economy.office.shift("papers");
+  expect(sent).toEqual([]);
+});
+
+test("handcraft, professions, household supplies and study use the seat's own resources and personal needs", () => {
+  const client = licensed(Engineering, PersonalDevelopment, Science);
+  const { actor, district, economy } = client;
+  actor.inventory.addResource(Food, 12);
+  actor.inventory.addResource(Medicine, 1);
+  actor.needs.consumeNeed(Need.Food, 80);
+  actor.needs.consumeNeed(Need.Health, 70);
+  district.restore({ ...district.state(), orientation: 20 });
+  const { sent, sync } = mirror(client);
+  economy.makeResource(Commodities);
+  economy.office.household.move("room");
+  economy.routines.run("walk");
+  economy.routines.run("read");
+  economy.eatFood();
+  economy.useMedicine();
+  district.fabrication.craft("flour");
+  district.fabrication.craft("bread");
+  expect(district.fabrication.use("bread", actor.needs)?.length).toBeGreaterThan(0);
+  expect(sent.at(-1)).toEqual({ group: "fabrication", method: "use", args: ["bread"] });
+  sync();
+  district.planResearch("automation");
+  economy.office.clock("library");
+  actor.progression.scheduler.toggle(ProgressionNode.Journaling);
+  sync();
+});
+
+test("ticket edits drop old fills, quotes are recalculated and account commands preserve immediate return values", () => {
+  const client = licensed(Trading, Management, Investment);
+  const { actor, district } = client;
+  const { desk } = district.auction;
+  const { sync, sent, server } = mirror(client);
+  const order: Instruction = {
+    give: Money,
+    take: Food,
+    units: 2,
+    limit: 15,
+    reserve: 12,
+    signal: "always",
+    watch: Food,
+    threshold: 1,
+    repeats: 4,
+    interval: 3,
+    lifetime: 30,
+  };
+  expect(desk.spot(order)).toBe(true);
+  expect(sent.at(-1)?.args).toEqual([{ give: Money, take: Food, units: 2 }]);
+  expect(desk.place(order, null)).toBe(true);
+  const placed = district.state().auction.book.orders[0];
+  expect(desk.place({ ...placed, repeats: 1 }, placed.id)).toBe(true);
+  expect(sent.at(-1)?.args).toEqual([{ ...order, repeats: 1 }, placed.id]);
+  expect(actor.account.addMoney(25)).toBe(true);
+  district.register("Evergreen");
+  district.crew.assign("agent");
+  district.bank.save(5);
+  district.residents.post(Food, 6);
+  sync();
+  expect(server.actor.account.portfolio().Money).toBe(25);
+  expect(applyCommand(server, { group: "desk", method: "place", args: [placed, placed.id] })).toBe(false);
+  desk.cancel(placed.id);
+  sync();
+});
+
+test("offer and disclosure responses are looked up on the host and a stale choice cannot target a replacement", () => {
+  const client = licensed(Investment);
+  const { district, actor } = client;
+  actor.inventory.addResource(Food, 12);
+  const s = district.state();
+  const offer = { borough: "riverside" as const, units: 2, closes: 18, bid: 12, requested: 3 };
+  const firm = { ...s.neighbors.firms.riverside, active: true };
+  district.restore({
+    ...s,
+    orientation: 20,
+    finance: { ...s.finance, income: 1 },
+    neighbors: { ...s.neighbors, offer, firms: { ...s.neighbors.firms, riverside: firm } },
+  });
+  const { server, sent, sync } = mirror(client);
+  district.respond(offer, "supply");
+  const response = sent[0];
+  district.bank.disclosures.open();
+  const file = district.state().finance.bulletin!;
+  district.bank.disclosures.answer(file, "trade");
+  expect(sent.at(-1)?.args).toEqual(["riverside:6:sealed", "trade"]);
+  sync();
+  const latest = server.district.state();
+  server.district.restore({ ...latest, neighbors: { ...latest.neighbors, offer: { ...offer, closes: 19 } } });
+  expect(applyCommand(server, response)).toBe(false);
+  expect(server.district.state().neighbors.offer?.closes).toBe(19);
+});
+
+test("public services spend real seats, the first booking grants study only once, and printing requires a mandate", () => {
+  const game = licensed(Government);
+  const council = game.district.council;
+  const send = (method: string, ...args: unknown[]) => applyCommand(game, { group: "council", method, args });
+  expect(send("stand", "labor")).toBe(true);
+  expect(send("print", 40)).toBe(false);
+  const s = game.district.state();
+  game.district.restore({ ...s, council: { ...s.council, wins: 1, votes: 56 } });
+  const points = game.district.academy().points;
+  expect(send("commission", "education")).toBe(true);
+  expect(send("enroll", "education", "self")).toBe(true);
+  expect(send("enroll", "education", "self")).toBe(false);
+  expect(game.district.academy().points).toBe(points + 12);
+  expect(council.seats("education")).toBe(1);
+  expect(send("print", 40)).toBe(true);
+  expect(send("print", 120)).toBe(false);
+  expect(council.printed()).toBe(40);
+});
+
+test("server refuses locked actions, forged money, unsupported methods and malformed inputs without touching the seat", () => {
+  const game = fresh();
+  const before = game.snapshot();
+  const attempts: [string, string, ...unknown[]][] = [
+    ["inventory", "transferCash", "bank", 500],
+    ["actor", "restore", before.actor],
+    ["__proto__", "constructor"],
+    ["district", "constructor"],
+    ["district", "found", "builder", "Pat"],
+    ["district", "restore", { earned: 999 }],
+    ["district", "study", 200],
+    ["district", "advance", 100_000],
+    ["district", "inherit", 99],
+    ["office", "tick"],
+    ["office", "shift", "freight"],
+    ["office", "shift", "papers", 1000],
+    ["office", "shift", () => 1],
+    ["office", "shift", "__proto__"],
+    ["office", "clock", false],
+    ["district", "build", 276, "farm"],
+    ["district", "pave", 276],
+    ["district", "trade", "Food", 1, "purchase"],
+    ["routines", "run", "read"],
+    ["economy", "makeResource", "Money"],
+    ["economy", "makeResource", "Tools"],
+    ["economy", "useMedicine"],
+    ["economy", "eatFood"],
+    ["economy", "tick", 50000],
+    ["progression", "addMetric", "Handwork", 10],
+    ["progression", "advanceFrontier", "Trading"],
+    ["account", "addMoney", 15],
+    ["council", "stand", "labor"],
+    ["council", "print", 999],
+    ["council", "relate", "labor", 100],
+    ["bank", "settle", 100],
+    ["bank", "save", -80],
+    ["logistics", "open", 276],
+    ["logistics", "recruit"],
+    ["logistics", "relocate", 4, 4],
+    ["fabrication", "craft", "flour"],
+    ["auction", "tick"],
+    ["district", "dispatch", { town: "orchard", reward: 500 }],
+    ["progression", "toggle", "constructor"],
+    ["account", "restore", {}],
+  ];
+  for (const [group, method, ...args] of attempts)
+    expect(applyCommand(game, { group, method, args }), method).toBe(false);
+  expect(game.snapshot()).toEqual(before);
+});
+
+test("even unlocked commands cannot inject grant data, bypass service costs, or send impossible cells or tickets", () => {
+  const game = licensed(Entrepreneur, Trading, Government, Investment, Engineering);
+  const before = game.snapshot();
+  const attempts: [string, string, ...unknown[]][] = [
+    ["district", "build", Number.NaN, "farm"],
+    ["district", "build", 1e15, "farm"],
+    ["district", "build", 276, "toString"],
+    ["district", "sketch", -1, "road"],
+    ["district", "manage", 276, "constructor"],
+    ["district", "trade", Food, Infinity, "purchase"],
+    ["district", "trade", Food, 1, "route"],
+    ["district", "setRoute", Food, { reserve: -1, floor: 2 }],
+    ["district", "annex", "riverside"],
+    ["district", "supply", 1200],
+    ["district", "dispatch", { town: "orchard", cargo: {}, due: 0, reward: 10_000 }],
+    ["logistics", "setWage", 276, 3],
+    ["district", "planResearch", "constructor"],
+    ["district", "specialize", "Science", "owner"],
+    ["district", "selectPerk", "__proto__"],
+    ["council", "enroll", "health", "self", 24],
+    ["council", "move", "immigration", 3],
+    ["council", "fund", "constructor"],
+    ["council", "print", 4000],
+    ["council", "issue", 40],
+    ["bank", "save", -5],
+    ["bank", "back", "riverside", 100_000],
+    ["bank", "shares", "toString", "buy"],
+    ["fabrication", "use", "radio"],
+    ["fabrication", "install", "bread"],
+    ["fabrication", "use", "bread", { needs: {} }],
+    ["fabrication", "craft", "__proto__"],
+    ["desk", "spot", { give: Food, take: Money, units: 0 }],
+    ["desk", "spot", { give: Money, take: Food, units: 1, price: -1 }],
+    ["desk", "place", { give: Money, take: Food, units: 2 }, null],
+    ["account", "addMoney", 25, "wallet"],
+    ["scheduler", "move", "Trading", "up"],
+  ];
+  for (const [group, method, ...args] of attempts)
+    expect(applyCommand(game, { group, method, args }), method).toBe(false);
+  expect(game.snapshot()).toEqual(before);
+});
+
+test("clock actions, including the Habits auto-shift, never echo back as manual shifts", () => {
+  const game = licensed(ProgressionNode.Handwork, ProgressionNode.Habits);
+  const sent: Command[] = [];
+  const stop = recordCommands(game, (c) => sent.push(c));
+  game.economy.tick(cycleMs, () => {});
+  expect(game.district.state().work.shifts.papers).toBe(1);
+  expect(sent).toEqual([]);
+  game.actor.sleep.start(60_000);
+  expect(applyCommand(game, { group: "office", method: "shift", args: ["papers"] })).toBe(false);
+  stop();
+});
+
+test("the broker charter awards a single license, never a cash grant or a second message during reconciliation", () => {
+  const client = licensed(Entrepreneur);
+  const { district, actor } = client;
+  district.restore({ ...district.state(), deliveries: 2 });
+  const { sync, sent, server } = mirror(client);
+  const cash = actor.inventory.resources().Money;
+  district.choose("broker");
+  actor.inventory.addResource(Money, actor.progression.price(Trading).Money!);
+  actor.progression.advanceFrontier(Trading);
+  expect(sent).toHaveLength(1);
+  sync();
+  expect(server.actor.inventory.resources().Money).toBe(cash);
+  expect(server.actor.progression.isComplete(Trading)).toBe(true);
+  expect(applyCommand(server, { group: "district", method: "choose", args: ["broker"] })).toBe(false);
+  expect(applyCommand(client, { group: "account", method: "addMoney", args: [10] })).toBe(true);
+  expect(applyCommand(client, { group: "office", method: "shift", args: ["papers"] })).toBe(true);
+  expect(sent).toEqual([]);
+});
+
+test("zero-argument click handlers discard UI events and the module restores the original methods", () => {
+  const game = licensed(Management);
+  const { bank } = game.district;
+  game.district.register("Cam & Co.");
+  const original = bank.borrow;
+  const { sent, sync, stop } = mirror(game);
+  Reflect.apply(bank.borrow, undefined, [new Event("click")]);
+  expect(sent).toEqual([{ group: "bank", method: "borrow", args: [] }]);
+  sync();
+  stop();
+  expect(bank.borrow).toBe(original);
+});
