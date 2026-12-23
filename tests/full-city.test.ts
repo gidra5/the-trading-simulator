@@ -108,9 +108,14 @@ function play(seed: number, charter: Charter, expand: boolean) {
       // The freight index is an exogenous input in this economic test.
       quote = 1 + 0.18 * Math.sin(cycle / 15);
       d.advance(cycle * cycleMs);
-      if (!d.hired("dispatcher")) {
-        const ready = state().contracts.find(d.canDispatch);
-        if (ready) d.dispatch(ready);
+      const fair = state().league;
+      // During a fair, help the dispatcher on idle shifts. Ship an available
+      // load before a construction crew can claim those same materials.
+      const needsFreight = fair.deadline && fair.delivered < d.fairTargets().delivered;
+      if (!d.hired("dispatcher") || (needsFreight && state().lastDispatch !== cycle)) {
+        const ready = state().contracts.filter(d.canDispatch);
+        if (needsFreight) ready.sort((a, b) => a.due - b.due);
+        if (ready.length) d.dispatch(ready[0]);
       }
       const deliveries = state().deliveries;
       if (!state().charter && deliveries >= 2) d.choose(charter);
@@ -182,22 +187,23 @@ function play(seed: number, charter: Charter, expand: boolean) {
             d.supply();
           }
         }
-        // Open the fair with two orders ready. Building the last floor
-        // or a public project can otherwise empty the warehouse on opening day.
-        if (
-          state().league.round < 3 &&
-          !state().league.deadline &&
-          d.hired("dispatcher") &&
-          state().contracts.filter(d.canDispatch).length >= 2
-        ) {
-          d.visit("riverside");
-          d.startFair();
-        }
         for (const b of ["foundry", "uptown", "heights"] as const) {
           const site = d.site(b);
           if (!site?.ready || (!site.remaining && !canSpend(site.plan.cash))) continue;
           d.visit(b);
           d.fund(b);
+        }
+        // Check the remaining stock after all building and project deliveries.
+        // Two orders for the same product can each fit but exceed it together.
+        if (state().league.round < 3 && !state().league.deadline && d.hired("dispatcher")) {
+          const ready = state().contracts.filter(d.canDispatch);
+          const pair = ready.some((a, i) =>
+            ready.slice(i + 1).some((b) => goods.every((g) => (a.cargo[g] ?? 0) + (b.cargo[g] ?? 0) <= stock()[g])),
+          );
+          if (pair) {
+            d.visit("riverside");
+            d.startFair();
+          }
         }
       }
       if (deliveries) moments.first ??= cycle;

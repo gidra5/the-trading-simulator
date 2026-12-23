@@ -1,5 +1,18 @@
 # Full city campaign
 
+## 2026-12-23 · Funded markets and fair deliveries
+
+All 18 campaigns completed the four landmarks, three public works and three gold medals without a strike or missed fair. Every run made its first delivery on cycle 2. The audit reconciled cash held against cash issued on all 7,290 cycles, with 2,685 freight orders delivered. The campaign suite ran in 20.72 seconds with one worker.
+
+On seed 42 the Manufacturer previously missed the second fair by one delivery in both layouts. The test counted two orders as ready before construction took their supplies. It now checks whether both loads fit together after construction and helps the dispatcher send the earliest expiring load on idle shifts. Both layouts earned their third gold on cycle 102, down from 144 with a retry. The 48-site city finished on cycle 416 and the 60-site city on 394. All campaign targets and assertions remain unchanged.
+
+| Layout | Final cycle | Completed freight orders | Expired freight offers | Units made |
+| --- | ---: | ---: | ---: | ---: |
+| 48 sites | 409–432 | 130–170 | 12–18 | 42,452–44,073 |
+| 60 sites with 13 roads | 380–410 | 128–157 | 9–18 | 41,997–44,125 |
+
+Run `FULL_CITY_REPORT=1 pnpm test tests/full-city.test.ts --reporter=verbose --maxWorkers=1` to reproduce the matrix.
+
 ## 2026-12-23 · Continuous map and a slower start
 
 All 18 simulated campaigns opened Exchange Tower, Grand Terminal, Metropolitan Hall and Empire Spire, won all three public projects and took gold in all three fairs. The first shipment left on cycle 2. No run lost a fair or triggered a strike. The first two shipments now stay open while a player learns production and hiring. The test waits for two orders to be ready before starting a fair. Earlier runs that opened the fair immediately lost one on seed 17.
