@@ -23,6 +23,7 @@ import { Radio } from "../../ui-kit/Radio";
 import { Panel } from "../../ui-kit/Panel";
 import { Button } from "../../ui-kit/Button";
 import { Collapse } from "../../ui-kit/Collapse";
+import { Editions } from "./Editions";
 import { formatMoney } from "./format";
 import "./fabrication.css";
 const { fabrication: f } = district;
@@ -271,6 +272,9 @@ export function Fabrication() {
           </Show>
         </div>
       </div>
+      <Show when={f.editions.hasBrand()}>
+        <Editions prepare={(item, units) => choose({ item, units })} clearPlan={() => select(null)} />
+      </Show>
       <div ref={planSlot} class="bench-slot" tabIndex={-1}>
         <Show when={project()}>
           {(target) => <ProjectPlan project={target()} choose={choose} make={make} announce={announce} />}

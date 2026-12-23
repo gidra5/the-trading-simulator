@@ -141,3 +141,51 @@
 .bench-card > div:first-child {
   min-height: 50px;
 }
+.edition-release,
+.edition-active {
+  border: 1px solid var(--edge);
+  border-inline-start: 3px solid var(--key);
+  background: var(--panel);
+}
+.edition-release .bench-recipe {
+  padding-bottom: 6px;
+}
+.edition-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.edition-options > span {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.edition-options [role="radiogroup"] {
+  flex-wrap: wrap;
+}
+.edition-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.edition-metrics > div {
+  padding: 8px 10px;
+  background: var(--ink);
+  overflow-wrap: anywhere;
+}
+@container (max-width: 470px) {
+  .edition-options [role="radiogroup"] {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .edition-options [role="radio"] {
+    padding-inline: 5px;
+  }
+  .edition-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .edition-metrics > div:first-child {
+    grid-column: span 2;
+  }
+}

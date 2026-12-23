@@ -1,0 +1,168 @@
+import { BadgePercent, Megaphone } from "lucide-solid";
+import { createSignal, Show } from "solid-js";
+import { channels, signatures, type Channel, type Signature } from "../../economy/editions";
+import { t } from "../../i18n/game";
+import { actor, district } from "../../routes/game/state";
+import { Button } from "../../ui-kit/Button";
+import { Collapse } from "../../ui-kit/Collapse";
+import { Metric } from "../../ui-kit/Metric";
+import { Panel } from "../../ui-kit/Panel";
+import { Radio } from "../../ui-kit/Radio";
+import { Select } from "../../ui-kit/Select";
+import { formatMoney } from "./format";
+
+const { editions, lot } = district.fabrication;
+const media = channels.map((value) => ({ value, label: t(`editions.channel.${value}`) }));
+const products = signatures.map((value) => ({
+  value,
+  label: t(`editions.name.${value}`) + " · " + t(`bench.${value}`),
+}));
+const loyalty = () => t("editions.loyalty", { level: editions.brand().loyalty, bonus: editions.brand().loyalty * 2 });
+type EditionProps = { prepare: (item: Signature, units: number) => void; clearPlan: () => void };
+
+function ReleaseDesk(props: EditionProps) {
+  const [item, setItem] = createSignal<Signature>(signatures.find((i) => lot(i).units > 0) ?? "bread");
+  const [channel, select] = createSignal<Channel>("window");
+  const draft = () => editions.preview(item(), channel());
+  const offer = () => editions.quote(draft());
+  const stock = () => lot(item()).units;
+  const launch = () => {
+    editions.launch(item(), channel());
+    if (editions.brand().current) props.clearPlan();
+  };
+  return (
+    <Collapse class="edition-release" title={t("editions.title", { serial: editions.brand().serial + 1 })}>
+      <div class="bench-recipe">
+        <small>{t("editions.hint")}</small>
+        <div class="edition-options">
+          <Select
+            aria-label={t("editions.pick")}
+            options={products}
+            value={item()}
+            onChange={(e) => setItem(signatures.find((i) => i === e.currentTarget.value)!)}
+          />
+          <Radio options={media} value={channel()} onChange={select} />
+        </div>
+        <div class="edition-metrics">
+          <Metric
+            label={t("editions.stock")}
+            value={t("editions.ratio", { count: stock(), total: offer().size })}
+            detail={stock() ? t("bench.grade", { percent: draft().grade }) : t("editions.estimate")}
+          />
+          <Metric
+            label={t("editions.cost")}
+            value={formatMoney(offer().cost)}
+            detail={t("editions.visitors", { count: offer().visits })}
+          />
+          <Metric
+            label={t("editions.price")}
+            value={formatMoney(offer().price)}
+            tone="accent"
+            detail={t("editions.interest", { percent: offer().chance })}
+          />
+        </div>
+        <div class="bench-row">
+          <small>{t("editions.clearance", { amount: formatMoney(offer().clearance) })}</small>
+          <small>{loyalty()}</small>
+        </div>
+        <div class="bench-row">
+          <Show
+            when={stock() >= offer().size}
+            fallback={
+              <Button size="sm" onClick={() => props.prepare(item(), offer().size)}>
+                {t("editions.prepare", { name: t(`bench.${item()}`), count: offer().size })}
+              </Button>
+            }
+          >
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={launch}
+              disabled={actor.inventory.resources().Money < offer().cost}
+            >
+              <Megaphone size={15} />
+              {t("editions.launch", { count: offer().size, amount: formatMoney(offer().cost) })}
+            </Button>
+          </Show>
+          <small>{t("editions.compare", { amount: formatMoney(draft().regular * offer().size) })}</small>
+        </div>
+      </div>
+    </Collapse>
+  );
+}
+
+export function Editions(props: EditionProps) {
+  return (
+    <Show when={editions.brand().current} fallback={<ReleaseDesk {...props} />}>
+      {(issue) => {
+        const offer = () => editions.quote(issue());
+        const soldOut = () => issue().sold === offer().size;
+        const remaining = () => offer().visits - issue().visits;
+        const outcome = () => (soldOut() ? "soldOut" : issue().sold < offer().size / 2 ? "slump" : "steady");
+        const receipts = () => issue().income - offer().cost;
+        return (
+          <Panel
+            class="edition-active"
+            bodyClass="bench-recipe"
+            title={t("editions.number", { name: t(`editions.name.${issue().item}`), number: editions.brand().serial })}
+            actions={<strong class="reward">{t(`editions.channel.${issue().channel}`)}</strong>}
+          >
+            <div class="edition-metrics">
+              <Metric
+                label={t("editions.sold")}
+                tone={soldOut() ? "success" : "neutral"}
+                value={t("editions.ratio", { count: issue().sold, total: offer().size })}
+                detail={t(`bench.${issue().item}`)}
+              />
+              <Metric
+                label={t("editions.net")}
+                value={formatMoney(receipts())}
+                detail={t("editions.fee", { amount: formatMoney(offer().cost) })}
+              />
+              <Show
+                when={offer().closed}
+                fallback={
+                  <Metric
+                    label={t("editions.price")}
+                    value={formatMoney(offer().price)}
+                    tone="accent"
+                    detail={t("editions.interest", { percent: offer().chance })}
+                  />
+                }
+              >
+                <Metric
+                  label={t("editions.cleared")}
+                  value={offer().size - issue().sold}
+                  detail={t("bench.rate", { price: formatMoney(offer().clearance) })}
+                />
+              </Show>
+            </div>
+            <div class="bench-row">
+              <Show
+                when={offer().closed}
+                fallback={
+                  <>
+                    <b>{t("editions.remaining", { count: remaining() })}</b>
+                    <small>{t("editions.clearance", { amount: formatMoney(offer().clearance) })}</small>
+                    <Show when={!issue().markedDown} fallback={<small class="met">{t("editions.reduced")}</small>}>
+                      <Button size="sm" onClick={editions.markdown}>
+                        <BadgePercent size={15} />
+                        {t("editions.markdown")}
+                      </Button>
+                    </Show>
+                  </>
+                }
+              >
+                <b>{t(`editions.outcome.${outcome()}`)}</b>
+                <Button size="sm" onClick={editions.archive}>
+                  {t("editions.archive")}
+                </Button>
+              </Show>
+              <small>{loyalty()}</small>
+            </div>
+          </Panel>
+        );
+      }}
+    </Show>
+  );
+}
