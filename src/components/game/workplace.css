@@ -41,6 +41,14 @@
 .workplace-meta small.text-warning {
   color: #ffd074;
 }
+.land-reserve progress {
+  width: 68px;
+  height: 9px;
+  accent-color: #75e7c7;
+}
+.land-reserve .text-warning progress {
+  accent-color: #ff9979;
+}
 .route-targets {
   flex: 1 1 270px;
   overflow-x: auto;

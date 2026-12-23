@@ -1,5 +1,6 @@
 import { ArrowRight, TrainFront, Truck, UsersRound, X } from "lucide-solid";
 import { For, Show, createMemo, createSignal } from "solid-js";
+import { wageBands } from "../../economy/logistics";
 import { goods, plans } from "../../economy/district";
 import { lotNumber as lot } from "./location";
 import { boroughOf, type Borough } from "../../economy/metropolis";
@@ -158,11 +159,53 @@ export function FirmSite(props: { i: number; close: () => void }) {
   );
 }
 
+export function LandReserve(props: { i: number }) {
+  const available = () => actor.inventory.resources().Food >= 2 && actor.inventory.resources().Commodities >= 1;
+  return (
+    <Show when={ops.source(props.i)}>
+      {(field) => (
+        <div class="workplace-meta land-reserve">
+          <strong classList={{ "text-warning": field().stock * 4 < field().capacity }}>
+            {t(`land.stock.${field().kind}`)} {field().stock}/{field().capacity}
+            <progress aria-label={t(`land.stock.${field().kind}`)} max={field().capacity} value={field().stock} />
+          </strong>
+          <small>
+            {t("land.growth", { amount: field().renewal * (field().tended ? 2 : 1), period: field().interval })} ·{" "}
+            {t("land.next", { count: field().next })}
+          </small>
+          <Show
+            when={field().tended}
+            fallback={
+              <Show when={field().stock < field().capacity}>
+                <Button size="sm" title={t("land.help")} disabled={!available()} onClick={() => ops.tend(props.i)}>
+                  {t("land.tend")}
+                </Button>
+                <small>{t("land.help")}</small>
+              </Show>
+            }
+          >
+            <strong class="met">{t("land.active", { count: field().tended })}</strong>
+          </Show>
+        </div>
+      )}
+    </Show>
+  );
+}
+
 export function WorkshopStaff(props: { i: number }) {
   const shop = () => ops.shop(props.i);
   const reason = () => district.production(props.i)!.reason;
   const available = () => ops.available(boroughOf(props.i));
   const idle = () => shop().shift === "vacant";
+  const floor = () => state().council.code.wages;
+  const offers = createMemo(() =>
+    wageBands
+      .filter((b) => b >= floor())
+      .map((value) => ({
+        value: String(value),
+        label: t(`land.offer.${value}`, { amount: formatMoney(ops.wage(value)) }),
+      })),
+  );
   const inbound = () =>
     network()
       .trips.filter((t) => t.destination === props.i && t.good)
@@ -186,8 +229,17 @@ export function WorkshopStaff(props: { i: number }) {
           disabled={idle() && !available()}
           onClick={() => ops.employ(props.i)}
         >
-          {idle() ? t("industry.hire", { amount: formatMoney(district.council.wageFactor()) }) : t("industry.release")}
+          {idle() ? t("industry.hire", { amount: formatMoney(ops.wage(shop().wageBand)) }) : t("industry.release")}
         </Button>
+        <Show when={!idle()}>
+          <Select
+            aria-label={t("land.pay")}
+            value={String(Math.max(shop().wageBand, floor()))}
+            options={offers()}
+            onChange={(e) => ops.setWage(props.i, Number(e.currentTarget.value) as (typeof wageBands)[number])}
+          />
+          <small>{t(shop().wageBand > floor() || floor() === 2 ? "land.protected" : "land.minimum")}</small>
+        </Show>
         <Show when={idle()}>
           <small>{t("industry.pool", { count: available() })}</small>
         </Show>
@@ -201,7 +253,7 @@ export function WorkshopStaff(props: { i: number }) {
           {t("industry.auto")}
         </Button>
       </Show>
-      <Show when={["wages", "inputs", "blocked"].includes(reason())}>
+      <Show when={["wages", "inputs", "blocked", "regrowing", "strike"].includes(reason())}>
         <small class="text-warning">{t(`industry.${reason()}`)}</small>
       </Show>
       <For each={goods}>
@@ -246,7 +298,7 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
             freight().reduce((n, t) => (t.destination === i && t.good === g ? n + t.units : n), 0) < needed
           );
         });
-      return run.status === "full" || run.reason === "wages" || run.reason === "vacant";
+      return run.status === "full" || ["wages", "vacant", "strike", "regrowing"].includes(run.reason);
     });
     return { all: endpoints(), attention, routes: endpoints().filter((i) => linked.has(i)) };
   });
@@ -366,6 +418,19 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
                                 {stop() ? t("city.paused") : t(`industry.${r().reason}`)}
                               </span>
                             )}
+                          </Show>
+                          <Show when={ops.source(i)}>
+                            {(field) => (
+                              <small>
+                                {t(`land.stock.${field().kind}`)} {field().stock}/{field().capacity} ·{" "}
+                                {t("land.next", { count: field().next })}
+                              </small>
+                            )}
+                          </Show>
+                          <Show when={!source() && ops.rate(i)}>
+                            <small>
+                              {t("land.pay")} · {formatMoney(ops.rate(i))}
+                            </small>
                           </Show>
                           <Show when={inbound()}>
                             <small>{t("industry.arriving", { amount: inbound() })}</small>

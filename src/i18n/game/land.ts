@@ -1,0 +1,18 @@
+export const land = {
+  "industry.regrowing": "Resting until the next harvest",
+  "industry.strike": "Strike · No work or pay this cycle",
+  "map.key.depleted": "Low",
+  "land.stock.farm": "Crops",
+  "land.stock.mill": "Timber",
+  "land.growth": "+{{ amount }} every {{ period }} cycles",
+  "land.next": "Next in {{ count }}",
+  "land.tend": "Tend · 2 food + 1 timber",
+  "land.help": "Double the next 3 harvests",
+  "land.active": "Double harvests left · {{ count }}",
+  "land.pay": "Pay per batch",
+  "land.protected": "This crew won’t strike at this rate.",
+  "land.minimum": "Pay above the legal minimum to avoid a strike.",
+  "land.offer.0": "Base · {{ amount }}",
+  "land.offer.1": "Fair · {{ amount }}",
+  "land.offer.2": "Premium · {{ amount }}",
+} as const;

@@ -1,4 +1,5 @@
-import { FirmSite, HiringHall, SupplyLine, WorkshopStaff } from "./Workplace";
+import { landStock } from "../../economy/sources";
+import { FirmSite, HiringHall, LandReserve, SupplyLine, WorkshopStaff } from "./Workplace";
 import { Directory } from "./Directory";
 import { boroughOf } from "../../economy/metropolis";
 import { lotNumber } from "./location";
@@ -200,7 +201,14 @@ export function EconomyBody(props: { initial: number | null }) {
     if (kind) return t(`plan.${kind}`) + " " + t(editing() ? "plan.tap" : "plan.pick");
     if (i !== null) {
       if (road()) return t(district.links().has(i) ? "plan.connected" : "plan.road");
-      return t(`plan.land.${district.land(i)}`);
+      const land = district.land(i);
+      const hint = t(`plan.land.${land}`);
+      if (!district.isOpen(i)) return hint;
+      const reserves = (["farm", "mill"] as const).map((kind) => {
+        const field = landStock(state().network.sources, settings.seed(), i, land, kind, state().cycle);
+        return t(`land.stock.${kind}`) + " " + field.stock + "/" + field.capacity;
+      });
+      return [hint, ...reserves].join(" · ");
     }
     if (editing()) return t("plan.edit");
     return t(district.permits() ? "plan.local" : "plan.first");
@@ -435,6 +443,7 @@ export function EconomyBody(props: { initial: number | null }) {
                   </Show>
                 </div>
                 <Show when={run()}>
+                  <LandReserve i={selected()!} />
                   <WorkshopStaff i={selected()!} />
                 </Show>
                 <div class="actions">

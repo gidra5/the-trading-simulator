@@ -4,6 +4,7 @@ import { plans, type DistrictSnapshot, type Building, type Plan } from "../econo
 import { lotNumber } from "../components/game/location";
 import { boroughOf, type Borough } from "../economy/metropolis";
 import { adjoining, developable, landAt, type Terrain } from "../economy/terrain";
+import { landStock } from "../economy/sources";
 import { validCell, worldId, worldPosition } from "../economy/world";
 import { forecast } from "../economy/weather";
 import { t } from "../i18n/game";
@@ -18,7 +19,7 @@ import "./city-map.css";
 
 const layers = ["resources", "staff", "freight"] as const;
 const fields = {
-  resources: { loam: "#ffd85c", grove: "#72eac4", ore: "#ff9069" },
+  resources: { loam: "#ffd85c", grove: "#72eac4", ore: "#ff9069", depleted: "#ff6789" },
   staff: { vacant: "#ff9069", commuting: "#ffdc70", staffed: "#72eac4" },
   freight: { full: "#ff9069", waiting: "#ffdc70", running: "#72eac4" },
 };
@@ -256,6 +257,22 @@ export function CityMap(props: CityMapProps) {
     if (mode === "vacant") return "vacant";
     return status(i);
   }
+  function reserve(i: number, plan: Plan | null = plots()[i]?.kind) {
+    if (plan !== "farm" && plan !== "mill") return null;
+    return landStock(props.network.sources, seed(), i, land(i), plan, props.cycle);
+  }
+  function stockLabel(field: ReturnType<typeof landStock>) {
+    const amount = field.renewal * (field.tended ? 2 : 1);
+    return (
+      t(`land.stock.${field.kind}`) +
+      " " +
+      field.stock +
+      "/" +
+      field.capacity +
+      " · " +
+      t("land.growth", { amount, period: field.interval })
+    );
+  }
   function description(i: number) {
     const p = plots()[i];
     const site = sites().get(i);
@@ -270,6 +287,8 @@ export function CityMap(props: CityMapProps) {
       (plans[p.kind].output && mode !== "vacant" && mode !== "home" && mode !== "commute" && mode !== "return")
     )
       labels.push(t(`city.${state}`));
+    const field = reserve(i);
+    if (field) labels.push(stockLabel(field));
     return labels.join(" · ");
   }
   const [layer, setLayer] = createSignal<(typeof layers)[number]>("resources");
@@ -277,6 +296,11 @@ export function CityMap(props: CityMapProps) {
   const lens = () => showLayers() && layer();
   function color(i: number) {
     if (lens() === "resources") {
+      const raw = reserve(i);
+      if (raw)
+        return raw.stock * 4 < raw.capacity
+          ? fields.resources.depleted
+          : fields.resources[raw.kind === "farm" ? "loam" : "grove"];
       const field = land(i);
       if ((field === "loam" || field === "grove" || field === "ore") && !kind(i)) return fields.resources[field];
     } else if (shift(i) && !plots()[i]?.paused) {
@@ -310,10 +334,11 @@ export function CityMap(props: CityMapProps) {
     return "M" + start.join(" ") + "L" + end.join(" ");
   }
   const trouble = createMemo(() => {
-    if (!showLayers() || layer() === "resources") return [];
+    if (!showLayers()) return [];
     return Object.keys(props.network.shops)
       .map(Number)
       .filter((i) => {
+        if (layer() === "resources") return color(i) === fields.resources.depleted;
         const state = marker(i);
         return layer() === "staff" ? state === "vacant" : state === "full" || state === "waiting";
       });
@@ -331,6 +356,8 @@ export function CityMap(props: CityMapProps) {
     if (plot) return name(plot.kind) + " · " + description(i);
     const site = sites().get(i);
     if (site) return description(i) + " · " + name(site.kind);
+    const raw = reserve(i, blueprint().get(i) ?? props.preview);
+    if (raw && (blueprint().has(i) || props.isOpen(i))) return t(`map.${land(i)}`) + " · " + stockLabel(raw);
     const trip = trips().find((trip) => trip.path.includes(i));
     if (trip) {
       const heading = t(`map.trip.${trip.kind}`);
@@ -542,6 +569,30 @@ export function CityMap(props: CityMapProps) {
               {(i) => (
                 <g transform={camera.position(i).at}>
                   <path d={diamond} stroke={color(i)!} fill={color(i)!} stroke-width="5" fill-opacity=".29" />
+                  <Show when={layer() === "resources" && reserve(i)}>
+                    {(field) => (
+                      <g class="reserve-bar">
+                        <rect
+                          x="-55"
+                          y="-10"
+                          width="110"
+                          height="20"
+                          rx="8"
+                          fill="#082337"
+                          stroke="#f8f2d5"
+                          stroke-width="2"
+                        />
+                        <rect
+                          x="-50"
+                          y="-5"
+                          width={(100 * field().stock) / field().capacity}
+                          height="10"
+                          rx="4"
+                          fill={color(i)!}
+                        />
+                      </g>
+                    )}
+                  </Show>
                   <Show when={layer() !== "resources"}>
                     <circle r="16" stroke="#092639" stroke-width="4" fill={color(i)!} />
                     <Show when={layer() === "freight"}>

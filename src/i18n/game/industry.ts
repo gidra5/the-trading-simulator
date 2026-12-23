@@ -1,4 +1,7 @@
+import { land } from "./land";
+
 export const industry = {
+  ...land,
   "hall.view.network": "Logistics",
   "industry.filter": "Show",
   "industry.filter.all": "All sites ({{ count }})",
