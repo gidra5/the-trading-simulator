@@ -1,7 +1,8 @@
 import { ArrowRight, Truck, UsersRound, X } from "lucide-solid";
 import { For, Show, createMemo } from "solid-js";
 import { goods, plans } from "../../economy/district";
-import { boroughOf, offsetOf, type Borough } from "../../economy/metropolis";
+import { lotNumber as lot } from "./location";
+import { boroughOf, type Borough } from "../../economy/metropolis";
 import { neighborsByBorough } from "../../economy/neighbors";
 import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
@@ -11,7 +12,6 @@ import "./workplace.css";
 
 const { logistics: ops, state } = district;
 const network = () => state().network;
-const lot = (i: number) => i - offsetOf(boroughOf(i)) + 1;
 const label = (i: number) => {
   const neighbor = ops.site(i);
   return neighbor ? t(`neighbor.${neighbor.firm}.firm`) : t(`building.${state().plots[i]!.kind}`);
@@ -208,7 +208,7 @@ export function WorkshopStaff(props: { i: number }) {
 export function DispatchOffice(props: { inspect: (i: number) => void }) {
   const indices = createMemo(() => Object.keys(network().shops).map(Number));
   const open = (i: number) => {
-    district.visit(boroughOf(i));
+    district.center(i);
     props.inspect(i);
   };
   const endpoints = createMemo(() => [...indices(), ...network().sites.map((s) => s.i)]);

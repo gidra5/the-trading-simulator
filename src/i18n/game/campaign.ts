@@ -45,9 +45,9 @@ export const campaign = {
   "home.help.work":
     "Learn Entrepreneurship to open the city. Drag to explore, scroll to zoom. Your first garden or sawmill is free. Plan layout lets you try a whole block before paying.",
   "home.help.grow":
-    "Choose a specialty after two deliveries. Build a depot to export surplus. At four deliveries, use the district name to travel and Company to hire a crew.",
+    "Choose a specialty after two deliveries. Build a depot to export surplus. At four deliveries, open the city directory for development rights and Company to hire a crew.",
   "home.help.keys":
-    "Space pauses. Number keys open visible tabs. Escape returns to your job or city. Select the heart for meals and rest, the gear for saves, or the skyline for this menu.",
+    "Space pauses. Number keys open visible tabs. Escape returns to your job or city. Use Crafting to make supplies and After hours to eat and rest. Select the gear for saves or the skyline for this menu.",
   "home.title1": "Capital",
   "home.title2": "City",
   "home.current": "{{ name }} · Generation {{ number }}",
@@ -71,5 +71,5 @@ export const campaign = {
   "home.rush": "{{ sent }} / 20 delivered · {{ cycles }} cycles left",
   "home.rushWon": "Rail Rush won in {{ cycles }} cycles · $2,500 prize",
   "home.rushLost": "The express has left. Keep building at your own pace.",
-  "home.free": "Construction is free. Select the district name to travel between all four neighborhoods.",
+  "home.free": "Construction is free. Drag to explore the city or select the district name to find a landmark.",
 };

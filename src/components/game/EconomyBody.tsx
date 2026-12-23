@@ -1,6 +1,7 @@
 import { FirmSite, HiringHall, SupplyLine, WorkshopStaff } from "./Workplace";
 import { Directory } from "./Directory";
-import { levelOf, offsetOf, plotsPerBorough } from "../../economy/metropolis";
+import { boroughOf } from "../../economy/metropolis";
+import { lotNumber } from "./location";
 import { residents } from "../../economy/neighbors";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import {
@@ -92,7 +93,11 @@ export function StockBar() {
 
 export function EconomyBody(props: { initial: number | null }) {
   const area = () => state().metro.current;
-  const offset = () => offsetOf(area());
+  const [focus, setFocus] = createSignal({ i: props.initial ?? state().metro.center });
+  const jump = (i: number) => {
+    district.center(i);
+    setFocus({ i });
+  };
 
   const [selected, select] = createSignal<number | null>(props.initial);
   const firm = () => district.logistics.site(selected()!);
@@ -106,7 +111,7 @@ export function EconomyBody(props: { initial: number | null }) {
   const [planning, setPlanning] = createSignal(false);
   const draft = district.draft;
   const editing = () => planning() || draft().length > 0;
-  const blueprint = createMemo(() => new Map(draft().map(({ i, kind }) => [i - offset(), kind] as const)));
+  const blueprint = createMemo(() => new Map(draft().map(({ i, kind }) => [i, kind] as const)));
   const road = () => selected() !== null && state().roads.includes(selected()!);
   const [moving, move] = createSignal(false);
   const [confirm, setConfirm] = createSignal(false);
@@ -143,7 +148,11 @@ export function EconomyBody(props: { initial: number | null }) {
       return;
     }
     if (moving()) {
-      if (!district.isOpen(i) || blueprint().has(i - offset())) return;
+      if (!district.isOpen(i) || blueprint().has(i)) return;
+      if (!district.logistics.canRelocate(selected()!, i)) {
+        setInvalid(true);
+        return;
+      }
       district.move(selected()!, i);
       clear();
       select(i);
@@ -153,7 +162,7 @@ export function EconomyBody(props: { initial: number | null }) {
       apply(i, preview()!);
       return;
     }
-    if (blueprint().has(i - offset())) {
+    if (blueprint().has(i)) {
       district.unplan(i);
       setPlanning(true);
       return;
@@ -173,6 +182,8 @@ export function EconomyBody(props: { initial: number | null }) {
   const hint = () => {
     const kind = preview();
     const i = selected();
+    if (i !== null && !state().metro.open.includes(boroughOf(i)))
+      return t("borough.locked", { name: t(`borough.${boroughOf(i)}`) });
     if (kind === "road") return t("plan.road");
     if (kind) return t(`plan.${kind}`) + " " + t(editing() ? "plan.tap" : "plan.pick");
     if (i !== null) {
@@ -199,38 +210,39 @@ export function EconomyBody(props: { initial: number | null }) {
       <div class="map-frame">
         <CityMap
           network={state().network}
-          offset={offset()}
+          focus={focus()}
+          onCenter={district.center}
           progress={(time.time() % cycleMs) / cycleMs}
           publicWorks={district.company().wins}
           seed={settings.seed()}
-          roads={state()
-            .roads.filter((i) => i >= offset() && i < offset() + plotsPerBorough)
-            .map((i) => i - offset())}
+          roads={state().roads}
           blueprint={blueprint()}
           borough={area()}
           cycle={state().cycle}
           residents={state().metro.population[area()] + residents(state().neighbors, area())}
-          plots={district.local(area())}
-          stage={levelOf(state(), area())}
+          plots={state().plots}
+          stages={{ riverside: state().stage, ...state().metro.levels }}
+          open={state().metro.open}
           deliveries={state().deliveries}
           preview={preview()}
           paused={settings.isSimulationPaused()}
-          isOpen={(i) => district.isOpen(i + offset())}
-          status={(i) => production(i + offset())?.status ?? "running"}
-          onSelect={(i) => place(i + offset())}
-          selected={selected() === null ? null : selected()! - offset()}
+          isOpen={district.isOpen}
+          status={(i) => production(i)?.status ?? "running"}
+          onSelect={place}
+          selected={selected()}
         />
         <HiringHall
           area={area()}
           inspect={(i) => {
             clear();
+            jump(i);
             select(i);
           }}
         />
         <Directory
-          clear={() => {
-            clear();
-            setPlanning(false);
+          jump={(i) => {
+            if (!moving() && !picking()) select(null);
+            jump(i);
           }}
         />
         <Show when={state().contracts.length}>
@@ -251,7 +263,7 @@ export function EconomyBody(props: { initial: number | null }) {
                     <Hammer size={17} />
                     {selected() !== null
                       ? t("city.lot", {
-                          number: selected()! - offset() + 1,
+                          number: lotNumber(selected()!),
                           name: road() ? t("map.road") : t(`map.${district.land(selected()!)}`),
                         })
                       : t(editing() ? "plan.title" : "city.build")}
@@ -427,7 +439,14 @@ export function EconomyBody(props: { initial: number | null }) {
                   <Button size="sm" onClick={() => district.manage(selected()!, "pause")}>
                     {t(p().paused ? "city.resume" : "city.pause")}
                   </Button>
-                  <Button size="sm" active={moving()} onClick={() => move(!moving())}>
+                  <Button
+                    size="sm"
+                    active={moving()}
+                    onClick={() => {
+                      pick(false);
+                      move(!moving());
+                    }}
+                  >
                     <Move size={14} />
                     {t("city.move")}
                   </Button>
@@ -446,7 +465,7 @@ export function EconomyBody(props: { initial: number | null }) {
                   </Button>
                 </div>
                 <Show when={moving()}>
-                  <small>{t("city.swap")}</small>
+                  <small>{t(invalid() ? "industry.range" : "city.swap")}</small>
                 </Show>
               </>
             )}

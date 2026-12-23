@@ -1,10 +1,21 @@
-import { Check, ChevronDown, Factory, Landmark, MapPin, TrainFront, TreePine, X } from "lucide-solid";
+import { Check, ChevronDown, Factory, Landmark, LocateFixed, TrainFront, TreePine, X } from "lucide-solid";
 import { createSignal, For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { boroughs, canAnnex, concessions, levelOf, type Borough, type Expansion } from "../../economy/metropolis";
+import {
+  offsetOf,
+  boroughs,
+  canAnnex,
+  concessions,
+  levelOf,
+  type Borough,
+  type Expansion,
+} from "../../economy/metropolis";
 import { actor, district } from "../../routes/game/state";
 import { t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
+import { worldPosition, worldId, worldMin, worldMax } from "../../economy/world";
+import { Field } from "../../ui-kit/Field";
+import { TextInput } from "../../ui-kit/TextInput";
 import { Dialog } from "../../ui-kit/Dialog";
 import { formatMoney } from "./format";
 import { Stock } from "./EconomyBody";
@@ -12,35 +23,31 @@ import { Stock } from "./EconomyBody";
 const icons = { riverside: TrainFront, foundry: Factory, uptown: TreePine, heights: Landmark };
 const { state } = district;
 const metro = () => state().metro;
-export function Directory(props: { clear: () => void }) {
+export function Directory(props: { jump: (i: number) => void }) {
   const [open, setOpen] = createSignal(false);
   const permits = (area: Borough) => area !== "riverside" && !metro().open.includes(area) && canAnnex(state(), area);
-  const travel = (area: Borough) => {
-    props.clear();
-    if (metro().open.includes(area)) district.visit(area);
-    else if (area !== "riverside") district.annex(area);
+  const position = () => worldPosition(metro().center);
+  const locate = (i: number) => {
+    props.jump(i);
     setOpen(false);
+  };
+  const travel = (area: Borough) => {
+    if (!metro().open.includes(area) && area !== "riverside") district.annex(area);
+    locate(offsetOf(area) + 276);
   };
   return (
     <>
-      <Show
-        when={district.permits() >= 4}
-        fallback={
-          <div class="map-label">
-            <MapPin size={16} />
-            {t("borough.riverside")}
-          </div>
-        }
-      >
-        <Button size="sm" class="map-label travel" aria-label={t("borough.directory")} onClick={() => setOpen(true)}>
-          <Dynamic component={icons[metro().current]} size={16} />
-          {t(`borough.${metro().current}`)}
-          <Show when={boroughs.some(permits)}>
-            <b>{t("borough.next")}</b>
-          </Show>
-          <ChevronDown size={16} />
-        </Button>
-      </Show>
+      <Button size="sm" class="map-label travel" aria-label={t("borough.directory")} onClick={() => setOpen(true)}>
+        <Dynamic component={icons[metro().current]} size={16} />
+        {t(`borough.${metro().current}`)}
+        <span class="map-coordinates">
+          {position().x}, {position().y}
+        </span>
+        <Show when={boroughs.some(permits)}>
+          <b>{t("borough.next")}</b>
+        </Show>
+        <ChevronDown size={16} />
+      </Button>
       <Dialog open={open()} onOpenChange={setOpen} class="directory">
         <div class="line">
           <h2>{t("borough.directory")}</h2>
@@ -53,6 +60,34 @@ export function Directory(props: { clear: () => void }) {
           <b>{formatMoney(actor.inventory.resources().Money)}</b>
         </div>
         <p>{t("borough.guide")}</p>
+        <form
+          class="map-lookup"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const fields = new FormData(event.currentTarget);
+            locate(worldId(Number(fields.get("x")), Number(fields.get("y"))));
+          }}
+        >
+          <For each={["x", "y"] as const}>
+            {(axis) => (
+              <Field label={t(`map.${axis}`)}>
+                <TextInput
+                  name={axis}
+                  type="number"
+                  step={1}
+                  required
+                  min={worldMin}
+                  max={worldMax}
+                  value={position()[axis]}
+                />
+              </Field>
+            )}
+          </For>
+          <Button size="sm" type="submit">
+            <LocateFixed size={15} />
+            {t("map.locate")}
+          </Button>
+        </form>
         <For each={boroughs}>
           {(b) => {
             const owns = () => metro().open.includes(b);
@@ -88,13 +123,12 @@ export function Directory(props: { clear: () => void }) {
                   size="sm"
                   variant={owns() ? "secondary" : "primary"}
                   disabled={
-                    here() ||
-                    (!owns() && (!permits(b) || actor.inventory.resources().Money < concessions[b as Expansion].price))
+                    !owns() && (!permits(b) || actor.inventory.resources().Money < concessions[b as Expansion].price)
                   }
                   onClick={() => travel(b)}
                 >
                   {owns()
-                    ? t(here() ? "borough.here" : "borough.visit")
+                    ? t("borough.visit")
                     : t("borough.rights", { price: formatMoney(concessions[b as Expansion].price) })}
                 </Button>
               </article>
@@ -113,9 +147,14 @@ export function LocalWorks(props: { area: Expansion; output: number | undefined 
       <Show
         when={site()}
         fallback={
-          <strong class="met">
-            <Check size={16} /> {t("borough.complete")}
-          </strong>
+          <Show
+            when={metro().open.includes(props.area)}
+            fallback={<small>{t("borough.locked", { name: t(`borough.${props.area}`) })}</small>}
+          >
+            <strong class="met">
+              <Check size={16} /> {t("borough.complete")}
+            </strong>
+          </Show>
         }
       >
         {(project) => (
