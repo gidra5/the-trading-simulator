@@ -200,3 +200,22 @@ test.each(["labor", "mainStreet", "industry"] as const)(
     expect(council.canFund()).toBe(false);
   },
 );
+
+test("a defeated ward can trade its policies for state relief without touching personal accounts", () => {
+  qualify();
+  council.stand("industry");
+  council.bond();
+  hearing("wages", 1);
+  hearing("services", 1);
+  hearing("forum", 0);
+  district.restore({ ...district.state(), council: { ...current(), treasury: -100 } });
+  council.restructure();
+  expect(current().treasury).toBe(-100);
+  council.election();
+  expect(council.canRestructure()).toBe(true);
+  const money = actor.inventory.resources().Money;
+  council.restructure();
+  expect(current()).toMatchObject({ treasury: 12, bond: 0, code: { wages: 0, services: 0, tax: 1 } });
+  expect(actor.inventory.resources().Money).toBe(money);
+  expect(council.canRestructure()).toBe(false);
+});

@@ -14,6 +14,10 @@ export const government = {
   "council.title": "A seat on the council",
   "council.intro":
     "Your ward needs an acting councilor. Pick a group to represent, chair three hearings and win over half the vote to keep your seat.",
+  "council.aid": "State relief available · Treasury {{ amount }}",
+  "council.conditions":
+    "Clear municipal debt and reopen with $12 in the treasury. All city programs end and laws reset to their original terms with a 3% sales tax. Personal accounts stay intact.",
+  "council.accept": "Accept the settlement",
   "council.pick": "Whose pledge will you carry?",
   "council.join": "Stand with {{ bloc }}",
   "council.bloc.labor": "Workers",

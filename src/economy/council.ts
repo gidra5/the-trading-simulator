@@ -47,7 +47,6 @@ export const newCouncil = () => ({
   defeats: 0,
   bills: 0,
   last: null as Law | "forum" | null,
-  balance: 0,
 });
 type Council = ReturnType<typeof newCouncil>;
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
@@ -61,7 +60,6 @@ export const validCouncil = (c: Council) =>
   [c.favor, c.hearing, c.promised, c.due, c.wins, c.defeats, c.votes, c.bills, c.collected].every(count) &&
   [0, 33, 36, 39].includes(c.bond) &&
   Number.isSafeInteger(c.treasury) &&
-  Number.isSafeInteger(c.balance) &&
   c.hearing <= 3 &&
   c.promised <= 2 &&
   c.favor <= 3 &&
@@ -140,7 +138,7 @@ export function createCouncil(
     const pledge = promiseKept(draft) ? 7 : -9;
     const deficit = treasury < 0 ? Math.min(24, Math.ceil(-treasury / 3) + 4) : 0;
     const votes = Math.max(0, Math.min(100, Math.round(approval + pledge - deficit)));
-    return { votes, deficit, pledge };
+    return { votes, deficit };
   };
   const forecast = () => projected(code(), office().support, office().treasury);
   const preview = (issue: Law | "forum", level: Level) => {
@@ -153,7 +151,7 @@ export function createCouncil(
     const price = forum ? 0 : Math.max(0, 2 - allies.length) + obstruction;
     const { balance } = budget(draft);
     const { votes } = projected(draft, support, office().treasury + balance);
-    return { draft, delta, support, allies, price, balance, votes };
+    return { draft, support, allies, price, balance, votes };
   };
   const move = (issue: Law | "forum", level: Level) => {
     if (!ready()) return;
@@ -169,6 +167,14 @@ export function createCouncil(
       bills: office().bills + Number(issue !== "forum"),
     });
   };
+  // An insolvent ward can accept a state settlement after losing a ballot.
+  // Existing personal loans and savings bonds keep their original terms.
+  const canRestructure = () =>
+    enabled() && !office().ticket && office().defeats > 0 && office().votes <= 50 && office().treasury < 0;
+  const restructure = () => {
+    if (!canRestructure()) return;
+    change({ code: { ...base, tax: 1 }, treasury: 12, bond: 0, grant: null });
+  };
   const bondCost = () => 33 + code().credit * 3;
   const bond = () => {
     if (!ready()) return;
@@ -181,7 +187,6 @@ export function createCouncil(
     const { balance } = budget(code());
     change({
       treasury: office().treasury + balance,
-      balance,
       collected: Math.floor(state().finance.taxes),
       hearing: office().hearing + 1,
       due: 0,
@@ -214,6 +219,8 @@ export function createCouncil(
     forecast,
     preview,
     move,
+    canRestructure,
+    restructure,
     bondCost,
     bond,
     tick,

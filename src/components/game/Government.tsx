@@ -35,6 +35,17 @@ function Ballot() {
         }
         description={returns() ? t(won() ? "council.won" : "council.lost") : t("council.intro")}
       />
+      <Show when={council.canRestructure()}>
+        <div class="ward-deliberation">
+          <div>
+            <h2>{t("council.aid", { amount: formatMoney(office().treasury) })}</h2>
+            <p>{t("council.conditions")}</p>
+          </div>
+          <Button size="sm" onClick={council.restructure}>
+            {t("council.accept")}
+          </Button>
+        </div>
+      </Show>
       <div class="article-title">
         <h2>{t("council.pick")}</h2>
         <Show when={returns()}>
