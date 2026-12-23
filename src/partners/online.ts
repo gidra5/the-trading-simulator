@@ -122,8 +122,8 @@ async function send(message: Message | null) {
   if (!sync) working(true);
   const token = message?.op === "act" ? crypto.randomUUID() : undefined;
   try {
-    const request = () =>
-      fetch("/api/partners", {
+    const request = async () => {
+      const reply = await fetch("/api/partners", {
         method: message ? "POST" : "GET",
         mode: "same-origin",
         credentials: "same-origin",
@@ -137,24 +137,31 @@ async function send(message: Message | null) {
         keepalive: !!token,
         signal: AbortSignal.timeout(10000),
       });
-    let reply: Response;
-    try {
-      reply = await request();
-    } catch (failure) {
-      if (!token || gen !== epoch) throw failure;
+      if (gen !== epoch) return null;
+      if (reply.status >= 500) throw new Error("City unavailable");
+      if (!reply.ok) {
+        warn(
+          reply.status === 428
+            ? "cookies"
+            : reply.status === 429
+              ? "rates"
+              : reply.status === 413
+                ? "limit"
+                : "offline",
+        );
+        return null;
+      }
+      const result: Room & { city: WorldView | null; rooms?: Summary[]; error?: Failure } = await reply.json();
+      return result;
+    };
+    const data = await request().catch(async (failure) => {
+      // Lobby and resume are reads. Only replay mutations with a receipt
+      // token, including when a response was cut off after its headers.
+      if (gen !== epoch || (message && message.op !== "sync" && !token)) throw failure;
       await new Promise((resolve) => window.setTimeout(resolve, 350));
-      if (gen !== epoch) return;
-      reply = await request();
-    }
-    if (gen !== epoch) return;
-    if (!reply.ok) {
-      warn(
-        reply.status === 428 ? "cookies" : reply.status === 429 ? "rates" : reply.status === 413 ? "limit" : "offline",
-      );
-      return;
-    }
-    const data: Room & { city: WorldView | null; rooms?: Summary[]; error?: Failure } = await reply.json();
-    if (gen !== epoch) return;
+      return gen === epoch ? request() : null;
+    });
+    if (!data || gen !== epoch) return;
     batch(() => {
       link(true);
       if (data.error === "missing" || (data.rooms && current)) disconnect();

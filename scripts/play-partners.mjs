@@ -39,6 +39,14 @@ const players = await Promise.all(
       errors.push(e.message);
       console.error(e.stack?.slice(0, 440));
     });
+    page.on("response", (response) => {
+      if (!response.url().endsWith("/api/partners") || response.ok()) return;
+      console.error("World response", response.request().postDataJSON()?.op ?? "lobby", response.status());
+    });
+    page.on("requestfailed", (request) => {
+      if (request.url().endsWith("/api/partners"))
+        console.error("World request", request.postDataJSON()?.op ?? "lobby", request.failure()?.errorText);
+    });
     const button = (name) => page.getByRole("button", { name, exact: true });
     const tab = (name) => page.getByRole("radio", { name, exact: true }).click();
     const cell = (i) => page.locator('[data-cell="' + i + '"]');
@@ -178,8 +186,18 @@ try {
   await b.page.setViewportSize({ width: 1120, height: 900 });
   await b.page.reload();
   await b.button("Play together").click();
+  let interrupted = false;
+  if (local) {
+    await b.page.route("**/api/partners", async (route) => {
+      const request = route.request();
+      if (interrupted || request.postDataJSON()?.op !== "sync") return route.fallback();
+      interrupted = true;
+      await route.fulfill({ status: 503, json: {} });
+    });
+  }
   await b.page.getByRole("button", { name: /^Resume Arden/ }).click();
   await b.page.locator(".city-map").waitFor();
+  if (local) assert.ok(interrupted, "Resume recovered from a temporary service failure");
   assert.equal((await world(b)).player.district.plots[275].kind, "mill");
   await settings(a);
   await a.button("Return to solo").click();
