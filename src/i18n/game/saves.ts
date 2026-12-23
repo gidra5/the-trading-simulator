@@ -1,0 +1,15 @@
+export const saves = {
+  "saves.opening": "Opening your save…",
+  "saves.title": "Save game",
+  "saves.checkpoint": "Checkpoint",
+  "saves.checkpointHint": "Save a point to come back to. Autosave keeps your latest progress separately.",
+  "saves.imported": "Save imported.",
+  "saves.exported": "Download started.",
+  "saves.loadConfirm": "Replace your current progress with this save?",
+  "saves.invalid": "This file is damaged or from a different version of the game.",
+  "saves.failed": "Progress could not be saved. Export a copy in Settings before leaving.",
+  "saves.unavailable": "Browser storage is unavailable. Use Export in Settings before leaving.",
+  "saves.damaged": "Your local save could not be read. Autosave is paused. Open Settings to recover.",
+  "saves.resume": "Replace unreadable autosave",
+  "saves.replaceConfirm": "Overwrite the unreadable save with your current game?",
+} as const;

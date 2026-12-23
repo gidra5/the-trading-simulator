@@ -1,8 +1,9 @@
-import { createMemo, createRoot } from "solid-js";
+import { batch, createMemo, createRoot } from "solid-js";
 import { createMarketState, type MarketSnapshot } from "../../market";
 import { createTradingSimulationState, type TradingSimulationSnapshot } from "../../simulation";
 import { createSimulationTimeState, type SimulationTimeSnapshot } from "../../simulation/time";
 import { createSettings, type SettingsSnapshot } from "../../settings/settings";
+import { createDistrict, type DistrictSnapshot } from "../../economy/district";
 import { createActor, type ActorSnapshot } from "../../economy/actor";
 import { progressionGraph } from "../../progression/data";
 import { createOrchestrator, type SimulationOrchestratorSnapshot } from "../../simulation/orchestrator";
@@ -12,6 +13,7 @@ import type { Store } from "../../storage/interface";
 
 export type GameSnapshot = {
   actor: ActorSnapshot;
+  district: DistrictSnapshot;
   market: MarketSnapshot;
   orchestrator: SimulationOrchestratorSnapshot;
   rng: RngSnapshot;
@@ -20,10 +22,9 @@ export type GameSnapshot = {
   time: SimulationTimeSnapshot;
 };
 
-// todo: economic simulation
-// TODO: an simulation orchestrator (simulate initial interest)
 export const {
   actor,
+  district,
   distributions,
   market,
   resetProgress,
@@ -79,7 +80,9 @@ export const {
     },
   });
 
+  const district = createDistrict(actor.inventory, settings.seed, market.midPrice);
   const snapshot = (): GameSnapshot => ({
+    district: district.state(),
     actor: actor.snapshot(),
     market: market.snapshot(),
     orchestrator: orchestratorController.snapshot(),
@@ -89,15 +92,17 @@ export const {
     time: time.snapshot(),
   });
 
-  const restore = (snapshot: GameSnapshot): void => {
-    settings.restore(snapshot.settings);
-    currentRng().restore(snapshot.rng);
-    orchestratorController.restore(snapshot.orchestrator);
-    time.restore(snapshot.time);
-    market.restore(snapshot.market);
-    simulation.restore(snapshot.simulation);
-    actor.restore(snapshot.actor);
-  };
+  const restore = (snapshot: GameSnapshot): void =>
+    batch(() => {
+      settings.restore(snapshot.settings);
+      currentRng().restore(snapshot.rng);
+      orchestratorController.restore(snapshot.orchestrator);
+      time.restore(snapshot.time);
+      market.restore(snapshot.market);
+      simulation.restore(snapshot.simulation);
+      actor.restore(snapshot.actor);
+      district.restore(snapshot.district);
+    });
 
   const initialProgressSnapshot = structuredClone(snapshot());
 
@@ -124,5 +129,17 @@ export const {
     }
   };
 
-  return { actor, distributions, market, resetProgress, restore, saveSnapshot, settings, simulation, snapshot, time };
+  return {
+    actor,
+    district,
+    distributions,
+    market,
+    resetProgress,
+    restore,
+    saveSnapshot,
+    settings,
+    simulation,
+    snapshot,
+    time,
+  };
 });

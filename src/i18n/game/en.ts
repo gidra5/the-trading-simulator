@@ -1,4 +1,8 @@
+import { exchange } from "./exchange";
+import { saves } from "./saves";
 export const dict = {
+  ...exchange,
+  ...saves,
   "account.footer.account": "Account #{{ id }}",
   "account.footer.assetBalance": "{{ asset }} {{ value }}",
   "account.footer.balance": "Balance {{ value }}",
@@ -166,7 +170,11 @@ export const dict = {
   "progression.resource.Commodities": "Commodities {{ value }} / {{ total }}",
   "progression.resource.Food": "Food {{ value }} / {{ total }}",
   "progression.resource.Medicine": "Medicine {{ value }} / {{ total }}",
-  "resource.Commodities": "Commodities",
+  "resource.Commodities": "Timber",
+  "resource.Tools": "Tools",
+  "resource.Engines": "Engines",
+  "progression.resource.Tools": "Tools {{ value }} / {{ total }}",
+  "progression.resource.Engines": "Engines {{ value }} / {{ total }}",
   "resource.Food": "Food",
   "resource.Medicine": "Medicine",
   "resource.Money": "Money",

@@ -10,6 +10,8 @@ const createDefaultResourceQualities = (): ResourceQualities => ({
   [Resource.Commodities]: { mean: 1, stddev: 0.1 },
   [Resource.Food]: { mean: 1, stddev: 0.1 },
   [Resource.Medicine]: { mean: 1, stddev: 0.1 },
+  [Resource.Tools]: { mean: 1, stddev: 0.1 },
+  [Resource.Engines]: { mean: 1, stddev: 0.1 },
   [Resource.Money]: { mean: 1, stddev: 0.1 },
 });
 
