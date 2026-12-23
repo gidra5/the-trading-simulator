@@ -25,16 +25,18 @@ export function createMapCamera(surface: () => SVGSVGElement) {
   const view = () => [camera().x - width() / 2, camera().y - height() / 2, width(), height()].join(" ");
 
   // A small margin lets us pan several frames without touching the tile list.
-  const bucket = createMemo(() => Math.floor(camera().x / 200));
-  const row = createMemo(() => Math.floor(camera().y / 100));
-  const size = createMemo(() => Math.ceil(width() / 300) * 300);
-  const depth = createMemo(() => Math.ceil(height() / 150) * 150);
+  const bucket = createMemo(() => Math.round(camera().x / 100));
+  const row = createMemo(() => Math.round(camera().y / 50));
+  const size = createMemo(() => Math.ceil(width() / 100) * 100);
+  const depth = createMemo(() => Math.ceil(height() / 50) * 50);
   const visible = createMemo(() => {
-    const x = bucket() * 200 + 100,
-      y = row() * 100 + 50;
+    const x = bucket() * 100,
+      y = row() * 50;
     return order.filter(
-      ({ left, top }) =>
-        Math.abs(left - x) < size() / 2 + 225 && top > y - depth() / 2 - 120 && top < y + depth() / 2 + 335,
+      ({ left, top, i }) =>
+        Math.abs(left - x) < size() / 2 + 155 &&
+        top > y - depth() / 2 - 80 &&
+        top < y + depth() / 2 + (i === 7 * side + 11 ? 285 : 175),
     );
   });
 

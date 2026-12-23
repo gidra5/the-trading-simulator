@@ -334,6 +334,11 @@
   margin-right: 3px;
 }
 .city-view .map-weather-report {
+  position: absolute;
+  bottom: 100%;
+  margin-bottom: 8px;
+  box-sizing: border-box;
+  left: 0;
   background: #122935;
   color: #ecdcc1;
   padding: 12px 14px;
@@ -358,6 +363,8 @@
   color: #a8e7d4;
 }
 .city-view .camera-controls button {
+  background: transparent;
+  border: 0;
   width: 38px;
   height: 35px;
   color: #ffdea0;
@@ -479,5 +486,59 @@
   }
   .map-sky {
     transition: none;
+  }
+}
+
+.city-map.panning .construction {
+  animation: none;
+}
+.city-view button:not(:disabled) {
+  cursor: pointer;
+}
+.city-map .seasonal-ground {
+  transition: fill 2s;
+}
+.city-map[data-season="summer"] .seasonal-ground {
+  fill: #e2af3c24;
+}
+.city-map[data-season="fall"] .seasonal-ground {
+  fill: #d5803561;
+}
+.city-map[data-season="winter"] .seasonal-ground {
+  fill: #e3edf2a3;
+}
+.city-map[data-season="fall"] .canopy [fill="#67a448"] {
+  fill: #d37d34;
+}
+.city-map[data-season="fall"] .canopy [fill="#c0d75d"] {
+  fill: #ffd05c;
+}
+.city-map[data-season="fall"] .canopy [fill="#95be50"] {
+  fill: #f1a340;
+}
+.city-map[data-season="fall"] .canopy [fill="#296c54"] {
+  fill: #985433;
+}
+.city-map[data-season="winter"] .canopy [fill="#67a448"] {
+  fill: #9ebcb0;
+}
+.city-map[data-season="winter"] .canopy [fill="#c0d75d"] {
+  fill: #f9f9e9;
+}
+.city-map[data-season="winter"] .canopy [fill="#95be50"] {
+  fill: #d4ead9;
+}
+@container (max-width:480px) {
+  .city-view .map-weather-report {
+    padding: 7px 10px;
+    width: calc(100cqw - 16px);
+    font-size: 12px;
+    line-height: 1.28;
+  }
+  .city-view .map-weather-report p {
+    margin: 3px 0 5px;
+  }
+  .city-view .map-weather-report strong {
+    font-size: 13px;
   }
 }

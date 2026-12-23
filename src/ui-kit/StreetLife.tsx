@@ -60,6 +60,7 @@ export function StreetLife(props: {
   glow: string;
   roads: ReadonlySet<number>;
   station: number;
+  plans: ReadonlySet<number>;
 }) {
   const segments = createMemo(() => {
     const route: string[] = [];
@@ -77,6 +78,18 @@ export function StreetLife(props: {
     }
     return { path: route.join(""), traffic };
   });
+  const blueprints = createMemo(() => {
+    const route: string[] = [];
+    for (const i of props.plans) {
+      const { left, top } = positions[i];
+      route.push(`M${left} ${top * 2}h.1`);
+      for (const j of adjoining(i)) {
+        if (props.roads.has(j) || j === props.station || (props.plans.has(j) && j > i))
+          route.push(`M${left} ${top * 2}L${positions[j].left} ${positions[j].top * 2}`);
+      }
+    }
+    return route.join("");
+  });
   const count = () => Math.min(16, 2 + Math.floor(props.residents / 28));
   return (
     <g pointer-events="none" aria-hidden="true">
@@ -84,6 +97,9 @@ export function StreetLife(props: {
         <path d={segments().path} stroke="#d3c7ac" stroke-width="92" />
         <path d={segments().path} stroke="#495764" stroke-width="68" />
         <path d={segments().path} stroke="#fff1bc" stroke-width="3" stroke-dasharray="14 12" />
+        <path d={blueprints()} stroke="#bfeeee" stroke-width="84" />
+        <path d={blueprints()} stroke="#1b6472" stroke-width="67" />
+        <path d={blueprints()} stroke="#edffff" stroke-width="4" stroke-dasharray="12 9" />
       </g>
       <For each={segments().traffic}>
         {(lane, order) => {
