@@ -1,4 +1,12 @@
 export const city = {
+  "desk.panel": "City activities",
+  "desk.freight": "Freight",
+  "desk.works": "Landmarks",
+  "desk.wire": "City wire",
+  "desk.ready": "Ready for dispatch · {{ count }}",
+  "desk.build": "Construction materials ready",
+  "desk.here": "Only goods made in {{ name }} count toward this stage.",
+  "desk.output": "{{ count }} made here last cycle",
   "plan.title": "Site plan",
   "plan.draw": "Plan layout",
   "plan.lift": "Remove road",
@@ -148,7 +156,6 @@ export const city = {
   "city.sentiment": "CFX freight sentiment {{ value }}%",
   "city.influence":
     "Deliveries and public works attract buyers. Missed deadlines bring sellers. The effect fades each cycle.",
-  "city.board": "City wire",
   "city.charter": "Choose a specialty",
   "city.choice": "This license lasts until you start a new city.",
   "city.maker": "Manufacturer",
@@ -164,7 +171,6 @@ export const city = {
   "city.shipments": "deliveries",
   "city.goalHint": "Each floor adds 24 storage spaces per item.",
   "city.invest": "Build · {{ price }}",
-  "city.goal": "Build Exchange Tower",
   "city.won": "Exchange Tower is open",
   "city.celebrate":
     "Your district has its own seat on the exchange. Stay to host the World’s Fair or start a new city with a founding grant.",
@@ -172,7 +178,6 @@ export const city = {
   "city.new": "Start over with only the grant? This replaces your current autosave.",
   "city.stats": "{{ shipments }} deliveries · {{ units }} goods made · {{ revenue }} revenue",
   "city.continue": "Keep playing",
-  "city.project": "City project",
   "city.activity": "Shift log",
   "city.empty": "New transactions will appear here.",
   "city.ledger.build": "Construction",

@@ -17,6 +17,7 @@ import {
   Wrench,
   Cog,
   Wallet,
+  TrendingUp,
 } from "lucide-solid";
 import { buildings, plans, goods, cycleMs, type Plan, type Cargo } from "../../economy/district";
 import { t } from "../../i18n/game";
@@ -52,6 +53,8 @@ export function Stock(props: { cargo: Cargo }) {
 }
 
 export function StockBar() {
+  const market = () => state().contracts.length || district.engineer() || district.management();
+  const remaining = createMemo(() => Math.ceil((district.untilTide() * cycleMs - time.time()) / 1000));
   return (
     <div class="stock stockbar">
       <span class="money">
@@ -62,22 +65,26 @@ export function StockBar() {
         {(g) => {
           const Icon = icons[g];
           return (
-            <Show
-              when={
-                district.unlocked(g) &&
-                (district.state().contracts.length ||
-                  district.engineer() ||
-                  district.management() ||
-                  resources()[g] > 0)
-              }
-            >
-              <span title={t("city.storage", { count: district.capacity() })}>
+            <Show when={district.unlocked(g) && (market() || resources()[g] > 0)}>
+              <span
+                classList={{
+                  "in-demand": !!market() && district.event().good === g,
+                  "at-capacity": resources()[g] >= district.capacity(),
+                }}
+                title={t("city.storage", { count: district.capacity() })}
+              >
                 <Icon size={16} /> {t(`resource.${g}`)} <b>{Math.floor(resources()[g])}</b>
               </span>
             </Show>
           );
         }}
       </For>
+      <Show when={market()}>
+        <span class="stock-ticker" title={t(`city.news.${district.event().name}`)}>
+          <TrendingUp size={17} aria-hidden="true" />
+          {t("city.premium", { item: t(`resource.${district.event().good}`), seconds: remaining() })}
+        </span>
+      </Show>
     </div>
   );
 }

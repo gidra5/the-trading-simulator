@@ -239,15 +239,179 @@ button:focus-visible {
 .city-side {
   min-height: 100%;
 }
+.desk-tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #112231;
+  border-bottom: 1px solid #485b64;
+  box-shadow: 0 4px 8px #08162626;
+}
+.desk-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 8px;
+}
+.desk-switch button {
+  position: relative;
+  min-height: 53px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 3px;
+  color: #b6cbd3;
+  font-size: 12px;
+}
+.desk-switch button:hover {
+  background: #213b4d;
+}
+.desk-switch button[aria-pressed="true"] {
+  border-color: #9c7d4d;
+  background: linear-gradient(#3e413b, #303735);
+  color: #ffce78;
+}
+.desk-switch b {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  min-width: 17px;
+  height: 17px;
+  border-radius: 100%;
+  color: #102430;
+  background: #85deba;
+  font-size: 11px;
+}
+.desk-switch [data-desk-button="wire"] b {
+  background: var(--key);
+}
+.fair-link {
+  display: flex;
+  width: 100%;
+  background: #2e4440;
+  color: #fada8a;
+  border-top: 1px solid #766447;
+  min-height: 36px;
+  border-radius: 0;
+}
+.fair-link span {
+  margin-left: auto;
+}
+.city-side > .city-banner {
+  margin: 12px 12px 0;
+  flex-shrink: 0;
+}
+.city-side .works-heading {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 14px 20px;
+  background-color: #1d3848;
+  background-image:
+    linear-gradient(90deg, #9dd5db0a 1px, transparent 1px), linear-gradient(#9dd5db0a 1px, transparent 1px);
+  background-size: 14px 14px;
+  border-bottom: 1px solid #45606c;
+}
+.works-heading > svg {
+  width: 70px;
+  height: 88px;
+}
+.works-heading > div {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+}
+.city-side .works-heading h2 {
+  font:
+    bold 22px/1.1 Georgia,
+    serif;
+  color: #fff1ca;
+}
+.works-level {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #c1d0d5;
+  font-size: 12px;
+}
+.works-level i {
+  height: 5px;
+  max-width: 55px;
+  flex: 1;
+  background: #43616d;
+  border-radius: 2px;
+}
+.works-level i.finished {
+  background: var(--key);
+}
+.local-works small b {
+  display: block;
+  color: #a4d5ba;
+  margin-top: 5px;
+}
+.city-side .trust-bonus {
+  display: inline-block;
+  color: #8ed4b9;
+  margin-left: 6px;
+  font-size: 11px;
+}
+.city-side .wire-log .line {
+  font-size: 13px;
+}
+.wire-log span {
+  flex: 1;
+}
+.workspace > aside:has(.city-side) {
+  scroll-padding: 78px 0;
+}
+.city-side p.met,
+.stockbar .in-demand svg,
+.stockbar .stock-ticker {
+  color: #81e7ba;
+}
+.stockbar .at-capacity b {
+  color: #ffbf64;
+}
+.stockbar .stock-ticker {
+  margin-left: auto;
+  font-size: 12px;
+  gap: 7px;
+}
+.navigation {
+  overflow-x: auto;
+  min-width: 0;
+}
+@media (max-width: 1050px) {
+  .stockbar .stock-ticker {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .workspace:has(.desk-tools) {
+    scroll-padding-top: 80px;
+  }
+  .city-side .work {
+    position: static;
+    padding: 12px;
+  }
+  .desk-switch {
+    padding: 5px;
+  }
+  .desk-switch button {
+    min-height: 46px;
+    gap: 3px;
+    font-size: 12px;
+  }
+}
+
 .city-side section {
   padding: 20px;
   display: grid;
   gap: 12px;
   border-bottom: 1px solid var(--edge);
-}
-.city-side .intro {
-  background: linear-gradient(130deg, #243d4c, #1c303e);
-  padding-block: 26px;
 }
 .kicker {
   font-size: 11px;
@@ -465,9 +629,6 @@ button:focus-visible {
   }
   .map-label {
     left: 8px;
-  }
-  .city-side .intro {
-    padding-block: 16px;
   }
   .city-side h1 {
     font-size: 22px;
@@ -902,10 +1063,6 @@ button:focus-visible {
   }
 }
 @media (min-width: 801px) and (max-width: 1180px) {
-  .navigation {
-    min-width: 0;
-    overflow: auto;
-  }
   .topbar .brand span {
     display: none;
   }

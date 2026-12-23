@@ -33,9 +33,12 @@ try {
         return document.querySelector(`.lot[aria-label^="Lot ${index} ·"]`);
       };
       const choose = (index) => lot(index).dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      const goal = byText("aside button", /^Build ·/);
       if (document.querySelector("[role=dialog]")) return { finished: true, status: "City celebration" };
+      const desk = (name) => document.querySelector(`[data-desk-button=${name}]`)?.click();
+      desk("works");
+      const goal = byText("aside button", /^Build ·/);
       const target = !goal || goal.textContent.includes("140.00") ? 3 : goal.textContent.includes("480.00") ? 7 : 12;
+      desk("freight");
       const deliveries = () => parseInt(byText("aside small", / delivered$/).textContent);
       for (const action of document.querySelectorAll(".manifest button")) {
         if (deliveries() < target && action.isConnected && !action.disabled) action.click();
@@ -76,6 +79,7 @@ try {
         " deliveries · " +
         target +
         " needed";
+      desk("works");
       press("aside button", /^Build ·/);
       return { finished: !!document.querySelector("[role=dialog]"), status };
     });

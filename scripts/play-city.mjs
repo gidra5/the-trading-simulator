@@ -118,6 +118,9 @@ try {
   await click("Sleep · 60s");
   await page.getByRole("dialog").first().waitFor({ state: "hidden" });
   await tab("City");
+  await click("City wire");
+  await page.locator(".wire-log").waitFor();
+  await click("Landmarks");
   await click("Build · $1,400.00");
   await page.getByRole("dialog").getByText("Exchange Tower is open").waitFor();
   await screenshot("tower");
@@ -126,9 +129,13 @@ try {
   await tab("Goods");
   await button("Start exports").first().click();
   await tab("City");
+  await click("Landmarks");
   await click("Open the fair · 24 cycles");
   await page.getByText("0 / 180", { exact: true }).waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
+  await click("Freight");
+  await page.locator(".fair-link").click();
+  await page.getByText("0 / 180", { exact: true }).waitFor();
   await screenshot("phone");
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await click("Found a new city · $50.00 grant");
