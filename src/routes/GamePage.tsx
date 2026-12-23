@@ -1,3 +1,4 @@
+import { createRngSeed } from "../rng";
 import { useCitySound } from "./game/sound";
 import { Company } from "../components/game/Company";
 import {
@@ -193,7 +194,8 @@ export default function GamePage() {
   });
   const legacy = () => {
     if (!window.confirm(t("city.new"))) return;
-    const next = district.state().legacy + 1;
+    const next = district.nextLegacy();
+    settings.setSeed(createRngSeed());
     setWon(false);
     setActiveTab("economy");
     void saves.reset(() => district.inherit(next));
@@ -361,7 +363,9 @@ export default function GamePage() {
                 <AccountBody />
               </Match>
               <Match when={activeTab() === "economy"}>
-                <EconomyBody />
+                <Show keyed when={district.state().legacy + 1}>
+                  {(_legacy) => <EconomyBody />}
+                </Show>
               </Match>
               <Match when={activeTab() === "company"}>
                 <Company />
@@ -417,9 +421,7 @@ export default function GamePage() {
           <Button variant="primary" onClick={() => setWon(false)}>
             {t("city.continue")}
           </Button>
-          <Button onClick={legacy}>
-            {t("city.legacy", { price: formatMoney(50 * (district.state().legacy + 1)) })}
-          </Button>
+          <Button onClick={legacy}>{t("city.legacy", { price: formatMoney(50 * district.nextLegacy()) })}</Button>
         </div>
       </Dialog>
       <Dialog open={actor.needs.dead()} onOpenChange={() => {}} class="w-96">

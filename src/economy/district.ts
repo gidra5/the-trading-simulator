@@ -53,7 +53,9 @@ export const stages: { deliveries: number; cash: number; cargo: Cargo }[] = [
 export const cycleMs = 6000;
 const cyclesPerTide = 12;
 const plotOrder = [5, 6, 9, 10, 1, 2, 4, 7, 8, 11, 0, 3];
+const emptyRound = { deadline: 0, delivered: 0, produced: 0, exports: 0 };
 const initial = () => ({
+  league: { ...emptyRound, round: 0, misses: 0 },
   company: newCompany(),
   cycle: 0,
   deliveries: 0,
@@ -84,6 +86,31 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   const capacity = createMemo(
     () => 48 + 72 * count("depot") + state().stage * 24 + Math.min(state().company.wins.hospital, 10) * 10,
   );
+  const fair = () => state().league;
+  const fairTargets = createMemo(() => {
+    const tier = Math.min(fair().round, 8);
+    return { delivered: 4 + tier, produced: 180 + 45 * tier, exports: 24 + 12 * tier };
+  });
+  const startFair = () => {
+    if (state().stage < stages.length || fair().deadline || !count("depot") || !Object.keys(state().routes).length)
+      return;
+    set((s) => ({ ...s, league: { ...s.league, ...emptyRound, deadline: s.cycle + 24 } }));
+  };
+  const score = (metric: keyof ReturnType<typeof fairTargets>, units: number) => {
+    if (!fair().deadline) return;
+    const league = { ...fair(), [metric]: fair()[metric] + units };
+    const targets = fairTargets();
+    if (
+      league.delivered >= targets.delivered &&
+      league.produced >= targets.produced &&
+      league.exports >= targets.exports
+    ) {
+      league.round++;
+      league.deadline = 0;
+    }
+    set((s) => ({ ...s, league }));
+  };
+  const nextLegacy = () => state().legacy + 1 + fair().round;
   const has = (cargo: Cargo) => goods.every((g) => resources()[g] >= (cargo[g] ?? 0));
   const consume = (cargo: Cargo) => {
     for (const g of goods) if (cargo[g]) removeResource(g, cargo[g]!);
@@ -183,6 +210,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       if (!units || (buying && resources().Money < price)) return;
       addResource(g, buying ? units : -units);
       log(kind, buying ? -price : price);
+      if (kind === "route") score("exports", units);
       set((s) => ({
         ...s,
         pressure: { ...s.pressure, [g]: pressure },
@@ -219,6 +247,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
         lastDispatch: s.cycle,
         relationships: { ...s.relationships, [town]: s.relationships[town] + 1 },
       });
+      score("delivered", 1);
       shiftSentiment(0.2);
       log("order", Math.round(contract.reward * (1 + (streak - 1) * 0.1)));
       const contracts = towns
@@ -328,6 +357,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       produced += run.amount;
     }
     set((s) => ({ ...s, produced: s.produced + produced, contracts }));
+    score("produced", produced);
     if (hired("dispatcher") && state().cycle % 3 === 0) {
       const ready = contracts.filter((c) => has(c.cargo)).sort((a, b) => a.due - b.due)[0];
       if (ready) dispatch(ready);
@@ -345,6 +375,8 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
             "route",
           );
       }
+    if (fair().deadline && state().cycle >= fair().deadline)
+      set((s) => ({ ...s, league: { ...s.league, deadline: 0, misses: s.league.misses + 1 } }));
   };
   const advance = (now: number) =>
     batch(() => {
@@ -368,6 +400,9 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   };
   return {
     state,
+    startFair,
+    fairTargets,
+    nextLegacy,
     company,
     register,
     hire,

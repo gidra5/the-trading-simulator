@@ -226,3 +226,37 @@ test("freight results move market interest between buyers and sellers, then fade
   expect(freightActivity(base, port.state().sentiment)[1]).toBeGreaterThan(10);
   expect(base).toEqual([5, 10, 4, 6, 2, 2]);
 });
+
+test("the fair only counts new work, awards a larger founding grant and can be retried", () => {
+  const { port, inventory } = start();
+  port.startFair();
+  expect(port.state().league.deadline).toBe(0);
+  port.restore({ ...port.state(), stage: 3, deliveries: 12, produced: 5000 });
+  inventory.addResource(Resource.Money, 2000);
+  port.build(5, "farm");
+  port.build(6, "farm");
+  port.build(10, "farm");
+  port.build(9, "depot");
+  port.startFair();
+  expect(port.state().league.deadline).toBe(0);
+  port.setRoute(Resource.Food, { reserve: 0, floor: 0 });
+  port.startFair();
+  expect(port.state().league.produced).toBe(0);
+  port.advance(cycleMs * 24);
+  expect(port.state().league.misses).toBe(1);
+  expect(port.state().league.round).toBe(0);
+  port.startFair();
+  expect(port.state().league.exports).toBe(0);
+  // Four deliveries plus 180 units and 24 exports on the closing cycle.
+  port.restore({
+    ...port.state(),
+    league: { ...port.state().league, delivered: 4, produced: 171, exports: 20, deadline: 25 },
+  });
+  const firstGoal = port.fairTargets().delivered;
+  port.advance(cycleMs * 25);
+  expect(port.state().league.misses).toBe(1);
+  expect(port.state().league.round).toBe(1);
+  expect(port.state().league.deadline).toBe(0);
+  expect(port.nextLegacy()).toBe(2);
+  expect(port.fairTargets().delivered).toBeGreaterThan(firstGoal);
+});

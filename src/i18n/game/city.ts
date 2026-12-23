@@ -1,4 +1,15 @@
 export const city = {
+  "fair.title": "World’s Fair · {{ round }}",
+  "fair.rules":
+    "Meet all three targets in 24 production cycles. Each win adds $50 to your next founding grant. Retry for free.",
+  "fair.delivered": "Freight orders",
+  "fair.produced": "Goods made",
+  "fair.exports": "Units sent by depot",
+  "fair.join": "Open the fair · 24 cycles",
+  "fair.record": "{{ wins }} gold medals · {{ losses }} missed fairs",
+  "fair.depot": "Build a freight depot and start at least one export route in Goods.",
+  "fair.gold": "Gold medal! Your next founding grant grew by $50.",
+  "fair.miss": "The fair has closed. Adjust your routes and try again.",
   "tabs.company": "Company",
   "firm.start": "Start a company",
   "firm.name": "Company name",
@@ -122,7 +133,7 @@ export const city = {
   "city.goal": "Build Exchange Tower",
   "city.won": "Exchange Tower is open",
   "city.celebrate":
-    "Your district has its own seat on the exchange. Keep running the city or start again with a founding grant.",
+    "Your district has its own seat on the exchange. Stay to host the World’s Fair or start a new city with a founding grant.",
   "city.legacy": "Found a new city · {{ price }} grant",
   "city.new": "Start over with only the grant? This replaces your current autosave.",
   "city.stats": "{{ shipments }} deliveries · {{ units }} goods made · {{ revenue }} revenue",

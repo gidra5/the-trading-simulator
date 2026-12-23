@@ -1,5 +1,5 @@
 import { batch, createMemo, For, Show } from "solid-js";
-import { Award, Building2, CircleCheck, Newspaper, Truck, Flag, Zap, BriefcaseBusiness } from "lucide-solid";
+import { Trophy, Award, Building2, CircleCheck, Newspaper, Truck, Flag, Zap, BriefcaseBusiness } from "lucide-solid";
 import { charters, cycleMs, stages, type Charter } from "../../economy/district";
 import { Resource } from "../../economy/inventory";
 import { ProgressionNode } from "../../progression/data";
@@ -24,12 +24,50 @@ const specialize = (charter: Charter) =>
 
 export function EconomySidebar(props: { onWork: () => void; wage: number; onLegacy: () => void }) {
   const stage = () => stages[state().stage];
+  const fair = () => state().league;
+  const ready = () => district.depots() > 0 && Object.keys(state().routes).length > 0;
   const seconds = createMemo(() => Math.floor(time.time() / 1000));
   const until = (cycle: number) => Math.max(0, (cycle * cycleMs) / 1000 - seconds());
   const bonus = () =>
     state().lastDispatch >= 0 && until(state().lastDispatch + 7) > 0 ? Math.min(state().streak, 4) * 10 : 0;
   return (
     <div class="city-side">
+      <Show when={state().stage === stages.length}>
+        <section>
+          <div class="line">
+            <h2>
+              <Trophy size={18} />
+              {t("fair.title", { round: fair().round + 1 })}
+            </h2>
+            <Show when={fair().deadline}>
+              <b class="reward">{t("city.time", { seconds: until(fair().deadline) })}</b>
+            </Show>
+          </div>
+          <Show when={!fair().deadline}>
+            <p>{t("fair.rules")}</p>
+          </Show>
+          <For each={["delivered", "produced", "exports"] as const}>
+            {(key) => (
+              <div class="line" classList={{ met: !!fair().deadline && fair()[key] >= district.fairTargets()[key] }}>
+                <span>{t(`fair.${key}`)}</span>
+                <strong>
+                  {fair().deadline ? fair()[key] + " / " : ""}
+                  {district.fairTargets()[key]}
+                </strong>
+              </div>
+            )}
+          </For>
+          <Show when={!fair().deadline}>
+            <Show when={!ready()}>
+              <small>{t("fair.depot")}</small>
+            </Show>
+            <Button disabled={!ready()} onClick={district.startFair}>
+              {t("fair.join")}
+            </Button>
+          </Show>
+          <small>{t("fair.record", { wins: fair().round, losses: fair().misses })}</small>
+        </section>
+      </Show>
       <Show when={state().deliveries === 0}>
         <section class="intro">
           <div class="kicker">
@@ -140,7 +178,7 @@ export function EconomySidebar(props: { onWork: () => void; wage: number; onLega
                   })}
                 </p>
                 <Button size="sm" onClick={props.onLegacy}>
-                  {t("city.legacy", { price: formatMoney(50 * (state().legacy + 1)) })}
+                  {t("city.legacy", { price: formatMoney(50 * district.nextLegacy()) })}
                 </Button>
               </>
             }
