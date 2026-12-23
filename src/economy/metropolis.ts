@@ -1,11 +1,14 @@
-import { side } from "./terrain";
+import { side, worldPosition } from "./world";
 import type { Building, Cargo, DistrictSnapshot } from "./district";
 
 export const boroughs = ["riverside", "foundry", "uptown", "heights"] as const;
 export type Borough = (typeof boroughs)[number];
 export type Expansion = Exclude<Borough, "riverside">;
 export const plotsPerBorough = side * side;
-export const boroughOf = (index: number) => boroughs[Math.floor(index / plotsPerBorough)];
+export const boroughOf = (index: number) => {
+  const { x, y } = worldPosition(index);
+  return boroughs[Number(x >= side) + 2 * Number(y >= side)];
+};
 export const offsetOf = (borough: Borough) => boroughs.indexOf(borough) * plotsPerBorough;
 export const concessions = {
   foundry: { deliveries: 4, price: 350 },
