@@ -31,7 +31,7 @@ export {
 type TradingSimulationOptions = {
   market: MarketState;
   time: SimulationTimeState;
-  initialCapital: SimulationCapitalPair;
+  initialCapital: SimulationCapitalPair | Accessor<SimulationCapitalPair>;
   cancellation: {
     candidatesCount: Accessor<number>;
     sampleOrderIndex: (orderCount: number) => number;

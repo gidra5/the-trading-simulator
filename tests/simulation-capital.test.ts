@@ -1,12 +1,33 @@
-import { createRoot } from "solid-js";
+import { createRoot, createSignal } from "solid-js";
 import { expect, test } from "vitest";
 import { createMarketState } from "../src/market";
 import { createTradingSimulationState } from "../src/simulation";
+import { createSimulationCapitalState } from "../src/simulation/capital";
 import { createSimulationTimeState } from "../src/simulation/time";
 import type { SimulationEventType } from "../src/simulation/types";
 
 const eventIndex = (eventType: SimulationEventType): number =>
   ["market-buy", "market-sell", "order-buy", "order-sell", "cancel-buy", "cancel-sell"].indexOf(eventType);
+
+test("city market makers reserve externally funded stock and cash without issuing either asset", () =>
+  createRoot((dispose) => {
+    const [balances, settle] = createSignal({ Stock: 4, Money: 7 });
+    const capital = createSimulationCapitalState(balances);
+    const order = { id: 5, side: "sell", price: 2, size: 3, createdAt: 0 } as const;
+    capital.reserveLimitOrder(order);
+    expect(capital.limitOrderSize("sell", 2, 30)).toBe(1);
+    capital.addTotalCapital({ Stock: 50, Money: 50 });
+    capital.applyOwnedOrderChange({ kind: "remove", side: "sell", order });
+    capital.applySimulatedMarketFill("buy", 3, 6);
+    expect(capital.snapshot()).toEqual({ total: balances(), reserved: { Stock: 0, Money: 0 } });
+    const previous = capital.snapshot();
+    settle({ Stock: 1, Money: 13 });
+    capital.restore(previous);
+    expect(capital.limitOrderSize("buy", 2, 30)).toBe(6.5);
+    expect(capital.free.Stock()).toBe(1);
+    expect(capital.snapshot().total).toEqual({ Stock: 1, Money: 13 });
+    dispose();
+  }));
 
 const createTestMarket = (time: ReturnType<typeof createSimulationTimeState>) => {
   const market = createMarketState({

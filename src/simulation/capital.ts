@@ -1,4 +1,4 @@
-import { createMemo, createSignal } from "solid-js";
+import { createMemo, createSignal, type Accessor } from "solid-js";
 import type { OrderSide } from "../market";
 import type { OrderBookChange } from "../market/orderBook";
 import type { RestingOrder } from "./types";
@@ -49,12 +49,17 @@ const reserveAmount = (order: Pick<RestingOrder, "side" | "price" | "size">): Si
   Stock: order.side === "sell" ? order.size : 0,
 });
 
-export const createSimulationCapitalState = (initial: SimulationCapitalPair) => {
-  const total = createCapitalSignals(initial);
+export const createSimulationCapitalState = (initial: SimulationCapitalPair | Accessor<SimulationCapitalPair>) => {
+  // The standalone market owns its capital. In the city the exchange and the
+  // broker settle once, in the same ledger as wages and the player's wallet.
+  // Trades between the exchange's own orders only release reservations.
+  const internal = typeof initial === "function" ? null : createCapitalSignals(initial);
+  const balances = typeof initial === "function" ? initial : internal!.snapshot;
+  const total = internal?.value ?? { Money: () => balances().Money, Stock: () => balances().Stock };
   const reserved = createCapitalSignals({ Money: 0, Stock: 0 });
   const free = {
-    Money: createMemo(() => total.value.Money() - reserved.value.Money()),
-    Stock: createMemo(() => total.value.Stock() - reserved.value.Stock()),
+    Money: createMemo(() => Math.max(0, total.Money() - reserved.value.Money())),
+    Stock: createMemo(() => Math.max(0, total.Stock() - reserved.value.Stock())),
   };
 
   const addCapital = (signals: CapitalSignals, amount: SimulationCapitalPair): void => {
@@ -63,7 +68,7 @@ export const createSimulationCapitalState = (initial: SimulationCapitalPair) => 
   };
 
   const addTotalCapital = (amount: SimulationCapitalPair): void => {
-    addCapital(total, amount);
+    if (internal) addCapital(internal, amount);
   };
 
   const reserveLimitOrder = (order: RestingOrder): void => {
@@ -76,27 +81,15 @@ export const createSimulationCapitalState = (initial: SimulationCapitalPair) => 
   };
 
   const applyMakerFill = (side: OrderSide, size: number, cost: number): void => {
-    if (side === "buy") {
-      total.addMoney(-cost);
-      total.addStock(size);
-      reserved.addMoney(-cost);
-      return;
-    }
-
-    total.addMoney(cost);
-    total.addStock(-size);
-    reserved.addStock(-size);
+    applySimulatedMarketFill(side, size, cost);
+    if (side === "buy") reserved.addMoney(-cost);
+    else reserved.addStock(-size);
   };
 
   const applySimulatedMarketFill = (side: OrderSide, size: number, cost: number): void => {
-    if (side === "buy") {
-      total.addMoney(-cost);
-      total.addStock(size);
-      return;
-    }
-
-    total.addMoney(cost);
-    total.addStock(-size);
+    if (!internal) return;
+    internal.addMoney(side === "buy" ? -cost : cost);
+    internal.addStock(side === "buy" ? size : -size);
   };
 
   const applyOwnedOrderChange = (change: OrderBookChange): void => {
@@ -110,13 +103,13 @@ export const createSimulationCapitalState = (initial: SimulationCapitalPair) => 
   };
 
   const freeFraction = (side: OrderSide): number => {
-    if (side === "buy") return total.value.Money() <= 0 ? 0 : free.Money() / total.value.Money();
-    return total.value.Stock() <= 0 ? 0 : free.Stock() / total.value.Stock();
+    if (side === "buy") return total.Money() <= 0 ? 0 : free.Money() / total.Money();
+    return total.Stock() <= 0 ? 0 : free.Stock() / total.Stock();
   };
 
   const reservedFraction = (side: OrderSide): number => {
-    if (side === "buy") return total.value.Money() <= 0 ? 0 : reserved.value.Money() / total.value.Money();
-    return total.value.Stock() <= 0 ? 0 : reserved.value.Stock() / total.value.Stock();
+    if (side === "buy") return total.Money() <= 0 ? 0 : reserved.value.Money() / total.Money();
+    return total.Stock() <= 0 ? 0 : reserved.value.Stock() / total.Stock();
   };
 
   const limitOrderSize = (side: OrderSide, price: number, size: number): number => {
@@ -125,17 +118,17 @@ export const createSimulationCapitalState = (initial: SimulationCapitalPair) => 
   };
 
   const snapshot = (): SimulationCapitalSnapshot => ({
-    total: total.snapshot(),
+    total: balances(),
     reserved: reserved.snapshot(),
   });
 
   const restore = (snapshot: SimulationCapitalSnapshot): void => {
-    total.restore(snapshot.total);
+    internal?.restore(snapshot.total);
     reserved.restore(snapshot.reserved);
   };
 
   return {
-    total: total.value,
+    total,
     reserved: reserved.value,
     addTotalCapital,
     free,
