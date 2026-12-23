@@ -1,0 +1,65 @@
+dialog .find-actions {
+  width: min(530px, 96vw);
+  padding: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: #102231;
+  border: 1px solid #536775;
+  box-shadow: 0 12px 72px #020e1fa1;
+}
+.find-actions h2 {
+  display: flex;
+  align-items: center;
+  font:
+    bold 24px Georgia,
+    serif;
+  color: var(--key);
+  gap: 10px;
+}
+.find-actions p,
+.find-actions small {
+  font-size: 13px;
+  color: var(--light);
+}
+.find-results {
+  overflow: auto;
+  max-height: 46dvh;
+  margin: 12px -4px;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+.find-results button {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  min-height: 42px;
+  padding: 8px 10px;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.find-results button span {
+  flex: 1;
+}
+.find-results button small,
+.find-results button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.find-results button small {
+  max-width: 37%;
+  font-weight: 500;
+}
+.find-results button.chosen {
+  background: #294657;
+  color: var(--paper);
+  border-color: #526f83;
+}
+.find-results button.chosen svg {
+  color: var(--key);
+}
+.workspace button.found-action {
+  outline: 3px solid var(--key);
+  outline-offset: 2px;
+}

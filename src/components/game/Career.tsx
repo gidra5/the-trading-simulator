@@ -696,7 +696,7 @@ function Handcraft(props: CraftingProps) {
               <Show when={enabled(g)}>
                 <div class="hand-item">
                   <b>
-                    {label()} <span>{Math.floor(stock()[g] * 100) / 100}</span>
+                    {label()} <span>{Number(stock()[g].toFixed(2))}</span>
                   </b>
                   <Show when={Object.keys(recipes[g]).length} fallback={<small>{t("ops.emptyRecipe")}</small>}>
                     <div class="hand-inputs" aria-label={t("ops.recipe")}>

@@ -68,6 +68,8 @@ export const work = {
   "work.time": "One paid shift every six seconds while awake. You can still take extra shifts.",
 
   "work.timecard": "Time card",
+  "work.studyBrief": "Study",
+  "work.recordSingle": "{{ name }} · {{ shifts }} shift",
   "work.record": "{{ name }} · {{ shifts }} shifts",
   "work.paid": "Wages to date",
   "work.study": "Study points",

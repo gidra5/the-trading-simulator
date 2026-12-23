@@ -15,6 +15,14 @@ import { exchange } from "./exchange";
 import { saves } from "./saves";
 export const dict = {
   ...partners,
+  "find.title": "Find an action",
+  "find.shortcut": "Find an action  /",
+  "find.guide": "Open a tab or focus a control on this page. Time pauses while you look.",
+  "find.tab": "Tab",
+  "find.action": "On this page",
+  "find.prompt": "Search tabs and available actions",
+  "find.empty": "No match on this page. Try another tab.",
+  "find.keys": "↑ ↓ browse  ·  Enter select  ·  Esc close  ·  / search",
   ...feedback,
   ...government,
   ...industry,

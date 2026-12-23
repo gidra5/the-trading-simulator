@@ -1,3 +1,4 @@
+import { Changes } from "../ui-kit/Changes";
 import { boroughs } from "../economy/metropolis";
 import { CityPoster, Skyline } from "../ui-kit/CityPoster";
 import { NeighborhoodGallery } from "../components/game/Neighbors";
@@ -861,6 +862,15 @@ export default function UiKitPage() {
               </div>
             </div>
           </Dialog>
+
+          <Panel title="Action receipt">
+            <Changes
+              entries={[
+                { label: "+$5.20", positive: true },
+                { label: "−2 Timber", positive: false },
+              ]}
+            />
+          </Panel>
 
           <Panel title="Price history">
             <PriceTrace

@@ -167,7 +167,9 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
           <span>{t("work.timecard")}</span>
           <Clock3 size={20} />
         </header>
-        <strong>{t("work.record", { name: state().campaign.name, shifts: shifts() })}</strong>
+        <strong>
+          {t(shifts() === 1 ? "work.recordSingle" : "work.record", { name: state().campaign.name, shifts: shifts() })}
+        </strong>
         <Show when={!completed().length}>
           <div class="punches" aria-hidden="true">
             <For each={Array.from({ length: 10 }, (_, i) => i)}>

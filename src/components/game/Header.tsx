@@ -1,5 +1,5 @@
 import { Skyline } from "../../ui-kit/CityPoster";
-import { ChartColumn, FastForward, Gauge, Pause, Play, Settings } from "lucide-solid";
+import { ChartColumn, FastForward, Gauge, Search, Pause, Play, Settings } from "lucide-solid";
 import { createMemo, createSignal, For, Show, type Component } from "solid-js";
 import { t } from "../../i18n/game";
 import { parseSimulationDuration } from "../../simulation/time";
@@ -13,6 +13,7 @@ import "./header.css";
 
 type HeaderProps = {
   menu: () => void;
+  search: () => void;
   activeTab: Tab;
   isTimeSkipRunning: boolean;
   onTimeSkip: (durationMs: number) => void;
@@ -66,6 +67,15 @@ export const Header: Component<HeaderProps> = (props) => {
         <Radio options={tabs()} value={props.activeTab} onChange={props.onTabChange} />
       </nav>
       <div class="game-tools flex items-center justify-end gap-1">
+        <Button
+          variant="icon"
+          aria-label={t("find.title")}
+          aria-keyshortcuts="/"
+          title={t("find.shortcut")}
+          onClick={props.search}
+        >
+          <Search size={18} />
+        </Button>
         <Button
           variant="icon"
           aria-label={t(settings.isSimulationPaused() ? "header.resume" : "header.pause")}

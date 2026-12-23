@@ -1,0 +1,47 @@
+.changes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  max-width: min(360px, calc(100vw - 20px));
+  border: 1px solid #649190;
+  background: #0b1c2af7;
+  box-shadow: 0 6px 16px #08161f46;
+  border-radius: 8px;
+  padding: 6px 11px;
+  font:
+    650 13px/1.35 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #ffc297;
+}
+.changes .credit {
+  color: #81ecc0;
+}
+.action-receipt {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  transform: translateX(-50%);
+  width: max-content;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .action-receipt .changes {
+    animation: receipt-in 1.65s both;
+  }
+  @keyframes receipt-in {
+    0% {
+      opacity: 0;
+      transform: translateY(7px) scale(0.96);
+    }
+    12%,
+    78% {
+      opacity: 1;
+      transform: none;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-9px);
+    }
+  }
+}

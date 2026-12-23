@@ -1,0 +1,111 @@
+import { ArrowRight, CornerDownLeft, Search, X } from "lucide-solid";
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { t } from "../../i18n/game";
+import { Button } from "../../ui-kit/Button";
+import { Dialog } from "../../ui-kit/Dialog";
+import { TextInput } from "../../ui-kit/TextInput";
+import type { Tab } from "./Header";
+import "./find-actions.css";
+
+export function FindActions(props: {
+  tabs: readonly Tab[];
+  workspace: HTMLElement;
+  close: () => void;
+  go: (tab: Tab) => void;
+}) {
+  type Choice = { name: string; hint: string; choose: () => void };
+  const [query, type] = createSignal("");
+  const [active, point] = createSignal(0);
+  let rows!: HTMLDivElement;
+  const tabs: Tab[] = [...props.tabs, ...(props.tabs.includes("market") ? ["account" as const] : []), "settings"];
+  const choices: Choice[] = tabs.map((tab, i) => ({
+    name: t(`tabs.${tab}`),
+    hint: i < props.tabs.length && i < 10 ? String((i + 1) % 10) : t("find.tab"),
+    choose: () => props.go(tab),
+  }));
+  // Use only enabled controls already revealed on the current page. Focus
+  // lets the player review price and terms before committing to an action.
+  for (const control of props.workspace.querySelectorAll<HTMLButtonElement>("button:enabled")) {
+    if (!control.getClientRects().length || control.closest("[inert], [aria-hidden=true]")) continue;
+    const name = control.getAttribute("aria-label") || control.innerText.trim().replace(/\s+/g, " ") || control.title;
+    if (!name) continue;
+    const section = control.closest("article,section")?.querySelector("h2,h3,h4")?.textContent;
+    choices.push({
+      name,
+      hint: section || t("find.action"),
+      choose() {
+        control.focus({ preventScroll: true });
+        control.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+        control.classList.add("found-action");
+        control.addEventListener("blur", () => control.classList.remove("found-action"), { once: true });
+      },
+    });
+  }
+  const matches = createMemo(() => {
+    const words = query().trim().toLowerCase().split(/\s+/);
+    return choices.filter((c) => words.every((w) => (c.name + " " + c.hint).toLowerCase().includes(w)));
+  });
+  const choose = (result: Choice) => {
+    props.close();
+    queueMicrotask(result.choose);
+  };
+  const keys = (event: KeyboardEvent) => {
+    const n = matches().length;
+    if (!n || event.isComposing) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      choose(matches()[active()]);
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      point((active() + (event.key === "ArrowUp" ? -1 : 1) + n) % n);
+      rows.children[active()].scrollIntoView({ block: "nearest" });
+    }
+  };
+  return (
+    <Dialog open={true} onOpenChange={props.close} class="find-actions">
+      <div class="line">
+        <h2>
+          <Search size={20} />
+          {t("find.title")}
+        </h2>
+        <Button variant="icon" aria-label={t("city.cancel")} onClick={props.close}>
+          <X size={19} />
+        </Button>
+      </div>
+      <p>{t("find.guide")}</p>
+      <TextInput
+        autofocus
+        autocomplete="off"
+        placeholder={t("find.prompt")}
+        aria-label={t("find.title")}
+        aria-controls="find-results"
+        aria-activedescendant={matches().length ? "find-row-" + active() : undefined}
+        onInput={(e) => {
+          point(0);
+          type(e.currentTarget.value);
+          rows.scrollTop = 0;
+        }}
+        onKeyDown={keys}
+      />
+      <div ref={rows} id="find-results" class="find-results">
+        <For each={matches()} fallback={<p role="status">{t("find.empty")}</p>}>
+          {(result, i) => (
+            <Button
+              id={"find-row-" + i()}
+              variant="ghost"
+              classList={{ chosen: i() === active() }}
+              onClick={() => choose(result)}
+            >
+              <span>{result.name}</span>
+              <small>{result.hint}</small>
+              <Show when={i() === active()} fallback={<ArrowRight size={14} />}>
+                <CornerDownLeft size={14} />
+              </Show>
+            </Button>
+          )}
+        </For>
+      </div>
+      <small>{t("find.keys")}</small>
+    </Dialog>
+  );
+}

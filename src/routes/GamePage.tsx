@@ -1,3 +1,5 @@
+import { FindActions } from "../components/game/FindActions";
+import { ActionReceipt } from "../components/game/ActionReceipt";
 import { Work, TimeCard } from "../components/game/Work";
 import { Government } from "../components/game/Government";
 import { Finance } from "../components/game/Finance";
@@ -380,12 +382,25 @@ export default function GamePage() {
     if (saves.ready() && actor.sleep.sleeping() && !actor.needs.dead() && !isTimeSkipRunning())
       timeSkip(actor.sleep.wakeAt() - time.time());
   });
+  const [search, find] = createSignal(false);
   const blocked = () =>
-    feedback() || !saves.ready() || saves.away() > 0 || title() || succession() || won() || actor.needs.dead();
+    search() ||
+    feedback() ||
+    !saves.ready() ||
+    saves.away() > 0 ||
+    title() ||
+    succession() ||
+    won() ||
+    actor.needs.dead();
   onMount(() => {
     const keys = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || blocked() || isTimeSkipRunning()) return;
       if ((event.target as Element).closest("input,textarea,select,[contenteditable],[role=dialog]")) return;
+      if (event.key === "/" || event.key === "?") {
+        event.preventDefault();
+        find(true);
+        return;
+      }
       if (event.code === "Space" && !(event.target as Element).closest("button,[role=button]")) {
         event.preventDefault();
         settings.setIsSimulationPaused(!settings.isSimulationPaused());
@@ -442,6 +457,7 @@ export default function GamePage() {
       <div class="game-shell" inert={blocked() || isTimeSkipRunning() || actor.sleep.sleeping()}>
         <Header
           menu={() => openMenu(true)}
+          search={() => find(true)}
           activeTab={activeTab()}
           isTimeSkipRunning={isTimeSkipRunning()}
           tabs={mainTabs()}
@@ -449,6 +465,7 @@ export default function GamePage() {
           onTimeSkip={timeSkip}
         />
 
+        <ActionReceipt />
         <StockBar />
         <CityNews pay={economy.pay()} office={economy.office} />
         <Show when={saves.warning()}>
@@ -589,6 +606,9 @@ export default function GamePage() {
           </Button>
         </div>
       </Dialog>
+      <Show when={search()}>
+        <FindActions tabs={mainTabs()} workspace={workspace} close={() => find(false)} go={setActiveTab} />
+      </Show>
       <Show when={title()}>
         <Title resume={() => openMenu(false)} start={found} />
       </Show>
