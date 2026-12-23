@@ -6,6 +6,8 @@ Step off the train on First Avenue with empty pockets. Pick up a shift, choose a
 
 Open **Capital City.html** in a recent Chromium browser. For desktop play, extract the entire archive and launch **Capital City.exe** on Windows or **capital-city** on Linux. F11 toggles fullscreen. The unsigned x64 builds are release candidates.
 
+On Debian or Ubuntu, the **capital-city-amd64.deb** installer adds a Capital City shortcut to the applications menu. The portable Linux archive also works without installation. On desktops that restrict unprivileged user namespaces, the portable launcher opens the included game in the system browser. If a browser does not open automatically, open **resources/app/index.html** directly. Use Export and Import to move between browser and desktop profiles.
+
 - **First Avenue** starts with $0 and a newsstand job. After three shifts you can clock in and work automatically. Freight pays more and costs calm. The library opens at six shifts. At ten, open **Career**.
 - **Rail Rush** gives you a different shared seed each UTC day. Try to make 20 deliveries within 96 production cycles for a $2,500 prize. The city stays open after the race.
 - **Open City** starts with Entrepreneurship, all four neighborhoods, free construction and upgrades, and $100,000. The rest of the economy still runs.
@@ -78,6 +80,8 @@ The [market profile](docs/simulation-profiling.md) includes the command for repr
 
 `pnpm desktop` builds the web game and uses Python 3 to package the standalone HTML and both desktop archives in `release/`. The packaging script downloads the pinned Electron runtime archives and checks each SHA-256 digest. Set `CAPITAL_RUNTIME` to reuse a local directory containing those archives. The web build, release packages and test captures are ignored by Git.
 
+On Linux, build the archives first and then run `pnpm desktop:deb` as a regular user with `dpkg-deb` available. This creates a Debian package with menu integration and the pinned Chromium helper’s required permissions. The build does not install it or change the machine’s settings.
+
 The repository license is in [LICENSE](LICENSE). The build includes third-party notices. Desktop distribution outside this workspace, code signing and storefront submission are separate release steps.
 
-After extracting a desktop build, run `pnpm test:desktop /absolute/path/to/executable` from a graphical session. The test uses an isolated profile, quits immediately after construction, then relaunches twice to verify both exit saving and a manual checkpoint.
+After extracting a desktop build, run `pnpm test:desktop /absolute/path/to/executable` from a graphical session. For Linux desktop automation use the extracted `capital-city-bin` executable. The portable `capital-city` launcher may choose the browser. The test uses an isolated profile, quits immediately after construction, then relaunches twice to verify both exit saving and a manual checkpoint.

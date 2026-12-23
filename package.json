@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "desktop": "pnpm build && python3 scripts/package-desktop.py",
+    "desktop:deb": "python3 scripts/package-linux.py release/capital-city-linux-x64.zip desktop release/capital-city-amd64.deb",
     "test:city": "node scripts/play-city.mjs",
     "test:careers": "node scripts/play-careers.mjs",
     "test:planning": "node scripts/play-planning.mjs",

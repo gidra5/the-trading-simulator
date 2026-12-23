@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Capital City
+Comment=Build a career and shape a metropolis
+Exec=/opt/capital-city/capital-city
+Icon=capital-city
+Terminal=false
+Categories=Game;Simulation;
+StartupWMClass=capital-city

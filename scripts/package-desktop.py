@@ -42,7 +42,7 @@ def bundle(platform, digest):
     if sha256(runtime.read_bytes()).hexdigest() != digest:
         raise ValueError(f"Unexpected runtime checksum for {runtime}")
     binary = "electron.exe" if platform == "win32" else "electron"
-    title = "Capital City.exe" if platform == "win32" else "capital-city"
+    title = "Capital City.exe" if platform == "win32" else "capital-city-bin"
     output = OUT / f"capital-city-{platform}-x64.zip"
     with ZipFile(runtime) as src, ZipFile(output, "w", ZIP_DEFLATED, compresslevel=2) as dst:
         for info in src.infolist():
@@ -52,6 +52,8 @@ def bundle(platform, digest):
             if info.filename == binary:
                 info.filename = title
             dst.writestr(info, data, compresslevel=2)
+        if platform == "linux":
+            dst.write(ROOT / "desktop/launch-linux.sh", "capital-city")
         for file in ("main.cjs", "package.json", "icon.png"):
             dst.write(ROOT / "desktop" / file, "resources/app/" + file)
         dst.write(OUT / "Capital City.html", "resources/app/index.html")

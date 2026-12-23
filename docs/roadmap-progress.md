@@ -1,5 +1,12 @@
 # Capital City • Roadmap progress
 
+## 2026-12-23 · Release candidate 2 verification
+
+- The automated suite passed 171 tests in 29 files. Type checking and formatting checks passed. The full suite preceded the final change to hide family succession in Open City. The final game passed separate browser regressions for both creative and ordinary succession.
+- Each of the eight careers completed a first activity from a fresh profile in the standalone HTML. A full browser campaign reached Exchange Tower through game controls. A separate playthrough exercised save transfer, public works and trade controls, milestone construction and a fair. The neighborhood example built 63 buildings of 11 kinds plus 56 road segments. Twelve simulated cycles produced 1,537 goods and attracted 12 tenants. The exported example loaded successfully.
+- Linux desktop testing covered immediate quit, two restarts, relocation and a manual checkpoint under a virtual display with test-only launch flags. The host blocks unprivileged user namespaces. A separate restricted user test checked the portable launcher’s browser target. The family playthrough then passed against that exact file in Chromium. Both desktop archives passed integrity and content checks.
+- The Debian package metadata, paths, helper permissions and icon were inspected. Native Windows execution, a clean Debian installation, physical speakers and storefront validation remain unverified. The packages are unsigned. No game files have been uploaded to a storefront.
+
 ## 2026-12-23 · First Avenue and the eight careers
 
 This entry supersedes the earlier city-only checklist. It follows [Roadmap.md](../Roadmap.md). First Avenue starts with zero cash, no real estate, and one job. After ten shifts the player can choose any of the seven careers in section 2 or Entrepreneurship. The map only appears after Entrepreneurship. Open City is the explicit exception for creative play.

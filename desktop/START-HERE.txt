@@ -4,6 +4,9 @@ An American metropolis, one career at a time
 Extract the entire archive to a folder. Keep its files together.
 Open Capital City.exe on Windows or capital-city on Linux.
 Press F11 to enter or leave full screen.
+On Linux systems that restrict portable apps, the launcher opens the game
+in your browser. You can also open resources/app/index.html directly.
+Browser saves and desktop saves are separate. Use Export to move a game.
 
 FIRST AVENUE
 Take a newspaper shift. After three shifts you can clock in for steady work.
