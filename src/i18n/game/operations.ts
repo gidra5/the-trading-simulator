@@ -37,6 +37,13 @@ export const operations = {
   "ops.queue": "Queue",
   "ops.queued": "Queued #{{ n }}",
   "ops.leveraged": "Borrowed capital · {{ value }} / {{ total }}s",
+  "ops.track.licenses": "Licenses",
+  "ops.chooseLicense":
+    "Pick a trade to begin. You can learn every path, and queue your next license to buy it as soon as you earn enough.",
+  "ops.licenseCount": "{{ n }} of {{ total }} licensed",
+  "ops.licensed": "Licensed",
+  "ops.enroll": "Learn {{ title }} · {{ price }}",
+  "ops.planLicense": "Queue {{ title }}",
   "ops.track.skills": "Training",
   "ops.track.school": "Institute",
   "ops.newOffer": "An opportunity awaits at the institute",

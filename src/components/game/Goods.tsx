@@ -253,7 +253,8 @@ export function Goods() {
   const options = createMemo(() =>
     (["wholesale", "hall"] as const).map((value) => ({ value, label: t(`hall.view.${value}`) })),
   );
-  const hall = () => district.permits() >= 8 && view() === "hall";
+  const hasHall = () => district.permits() >= 8 || district.engineer();
+  const hall = () => hasHall() && view() === "hall";
   return (
     <div class="city-page operations wholesale">
       <CityBanner
@@ -262,7 +263,7 @@ export function Goods() {
         title={t(hall() ? "hall.view.hall" : "city.goods")}
         description={t(hall() ? "hall.hint" : "city.demand")}
       />
-      <Show when={district.permits() >= 8}>
+      <Show when={hasHall()}>
         <div class="course-picker">
           <Radio options={options()} value={view()} onChange={setView} />
           <Show when={district.state().auction.live}>

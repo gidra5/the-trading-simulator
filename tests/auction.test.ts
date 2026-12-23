@@ -1,3 +1,4 @@
+import { ProgressionNode } from "../src/progression/data";
 import { createRoot } from "solid-js";
 import { test, expect } from "vitest";
 import { auctionCycles, catalog, newAuction, validAuction } from "../src/economy/auction";
@@ -7,11 +8,13 @@ import { createInventory, Resource } from "../src/economy/inventory";
 const { Money, Food, Commodities, Tools, Engines, Medicine } = Resource;
 function setup(charter: Charter | null = null) {
   const inventory = createInventory();
+  const licenses = new Set<ProgressionNode>();
   const city = createRoot(() =>
     createDistrict(
       inventory,
       () => 6,
       () => 1,
+      (node) => licenses.has(node),
     ),
   );
   city.restore({ ...city.state(), deliveries: 8, stage: 2, charter });
@@ -23,7 +26,7 @@ function setup(charter: Charter | null = null) {
       expect(validAuction(state())).toBe(true);
     }
   };
-  return { room: city.auction, state, run, inventory, city };
+  return { room: city.auction, state, run, inventory, city, licenses };
 }
 
 test("eight deliveries unlock binding listings and barter. Short stock or ad funds cannot consume goods", () => {
@@ -159,4 +162,15 @@ test("the seller can take a standing bid halfway through a sale and free the flo
   expect(state().recent[0]).toMatchObject(standing);
   expect(city.state().earned).toEqual(standing.amount);
   expect(room.canList("radio", false)).toBe(true);
+});
+
+test("the engineering license opens every commodity and the Market Hall without requiring land", () => {
+  const { city, room, state, licenses } = setup();
+  city.restore({ ...city.state(), deliveries: 0, stage: 0 });
+  expect(room.canList("radio", false)).toBe(false);
+  licenses.add(ProgressionNode.Engineering);
+  expect(goods.every(city.unlocked)).toBe(true);
+  room.list("radio", false);
+  expect(state().live?.product).toBe("radio");
+  expect(room.quote(Commodities, Food, 1).status).toBe("full");
 });

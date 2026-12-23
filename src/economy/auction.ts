@@ -65,10 +65,11 @@ export function createAuction(
   log: (amount: number) => void,
   seed: () => number,
   capacity: () => number,
+  engineer: () => boolean,
 ) {
   const { resources, addResource, removeResource } = inventory;
   const current = () => read().auction;
-  const unlocked = () => read().deliveries >= 8 || read().campaign.mode === "builder";
+  const unlocked = () => read().deliveries >= 8 || read().campaign.mode === "builder" || engineer();
   const paperRate = () => (read().charter === "merchant" ? 40 : 60);
   const editions = () => (read().charter === "maker" ? 4 : 3);
   const nextShow = () => (Math.floor(read().cycle / 12) + 1) * 12;
@@ -164,7 +165,6 @@ export function createAuction(
     });
   return {
     tick,
-    unlocked,
     paperRate,
     editions,
     featured,

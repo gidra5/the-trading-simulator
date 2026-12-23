@@ -1,6 +1,12 @@
 import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import {
   Award,
+  Building2,
+  Cog,
+  FlaskConical,
+  Landmark,
+  Sprout,
+  UsersRound,
   Apple,
   BadgeCheck,
   BriefcaseBusiness,
@@ -23,7 +29,7 @@ import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
 import { Need } from "../../economy/needs";
 import { Resource } from "../../economy/inventory";
-import { ProgressionMetric, ProgressionNode } from "../../progression/data";
+import { careerPaths, ProgressionMetric, ProgressionNode } from "../../progression/data";
 import { Button } from "../../ui-kit/Button";
 import { CityBanner } from "../../ui-kit/CityBanner";
 import { Radio } from "../../ui-kit/Radio";
@@ -47,10 +53,16 @@ const {
   LiquidationJournaling,
 } = ProgressionNode;
 const tracks = {
-  craft: [Handwork, HandworkProficiency, Habits, Hardworking],
-  finance: [Trading, Journaling, TradingAdvanced, TradingLeverage, LiquidationJournaling],
+  craft: [HandworkProficiency, Habits, Hardworking],
+  finance: [Journaling, TradingAdvanced, TradingLeverage, LiquidationJournaling],
 };
 const symbols = {
+  Entrepreneur: Building2,
+  Management: UsersRound,
+  Investment: Landmark,
+  Engineering: Cog,
+  Science: FlaskConical,
+  PersonalDevelopment: Sprout,
   Handwork: Hammer,
   HandworkProficiency: Wrench,
   Habits: BriefcaseBusiness,
@@ -63,7 +75,8 @@ const symbols = {
 };
 const title = (node: ProgressionNode) => t(`progression.node.title.${node}`);
 
-function Course(props: { node: ProgressionNode }) {
+type Learn = (node: ProgressionNode) => void;
+function Course(props: { node: ProgressionNode; learn: Learn }) {
   const node = props.node;
   const course = graph[node];
   const cost = course.prices.Money ?? 0;
@@ -114,7 +127,7 @@ function Course(props: { node: ProgressionNode }) {
                     size="sm"
                     variant="primary"
                     disabled={status() !== "available"}
-                    onClick={() => progression.advanceFrontier(node)}
+                    onClick={() => props.learn(node)}
                   >
                     {t("city.learn")} {cost ? formatMoney(cost) : ""}
                   </Button>
@@ -162,7 +175,11 @@ function Course(props: { node: ProgressionNode }) {
   );
 }
 
-function Skills() {
+const tracksOpen = () => ({
+  craft: progression.isComplete(Handwork) || progression.metrics().Handwork >= graph.Hardworking.milestones.Handwork!,
+  finance: progression.isComplete(Trading),
+});
+function Skills(props: { learn: Learn }) {
   return (
     <>
       <Show when={district.state().charter}>
@@ -174,17 +191,8 @@ function Skills() {
           </div>
         )}
       </Show>
-      <Show when={scheduler.nodes().length}>
-        <ProgressionScheduleQueue
-          nodes={scheduler.nodes()}
-          onMoveNode={scheduler.move}
-          onScheduleFirst={scheduler.scheduleFirst}
-          onScheduleLast={scheduler.scheduleLast}
-          onRemoveNode={scheduler.toggle}
-        />
-      </Show>
       <div class="training">
-        <For each={["craft", "finance"] as const}>
+        <For each={(["craft", "finance"] as const).filter((key) => tracksOpen()[key])}>
           {(track) => {
             const list = tracks[track];
             const visible = createMemo(() =>
@@ -201,7 +209,7 @@ function Skills() {
                   </small>
                 </div>
                 <ol>
-                  <For each={visible()}>{(node) => <Course node={node} />}</For>
+                  <For each={visible()}>{(node) => <Course node={node} learn={props.learn} />}</For>
                 </ol>
                 <Show when={visible().length < list.length}>
                   <small>{t("ops.further", { count: list.length - visible().length })}</small>
@@ -215,32 +223,147 @@ function Skills() {
   );
 }
 
-export function Career() {
+function Licenses(props: { learn: Learn }) {
+  return (
+    <div class="license-list">
+      <For each={careerPaths}>
+        {(node) => {
+          const Icon = symbols[node];
+          const cost = graph[node].prices.Money!;
+          const status = createMemo(() => progression.getStatus(node));
+          const queued = () => scheduler.getNodeOrder(node);
+          const shortfall = () => cost - inventory.resources().Money;
+          return (
+            <article
+              class="career-license"
+              data-license={node}
+              classList={{ earned: status() === "complete", pending: status() === "accessible" }}
+            >
+              <div class="license-seal" aria-hidden="true">
+                <div>
+                  <Icon size={28} strokeWidth={1.8} />
+                </div>
+              </div>
+              <div class="license-copy">
+                <h3>{title(node)}</h3>
+                <p>{t(`progression.node.description.${node}`)}</p>
+                <div class="license-actions">
+                  <Show
+                    when={status() !== "complete"}
+                    fallback={
+                      <b class="met">
+                        <BadgeCheck size={16} aria-hidden="true" />
+                        {t("ops.licensed")}
+                      </b>
+                    }
+                  >
+                    <Button
+                      size="sm"
+                      disabled={status() !== "available"}
+                      aria-label={t("ops.enroll", { title: title(node), price: formatMoney(cost) })}
+                      onClick={() => props.learn(node)}
+                    >
+                      {t("city.learn")} {formatMoney(cost)}
+                    </Button>
+                    <Show when={shortfall() > 0 || queued()}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-pressed={!!queued()}
+                        aria-label={
+                          queued()
+                            ? t("progression.scheduleQueue.remove", { node: title(node) })
+                            : t("ops.planLicense", { title: title(node) })
+                        }
+                        onClick={() => scheduler.toggle(node)}
+                      >
+                        <Show
+                          when={queued()}
+                          fallback={
+                            <>
+                              <ListEnd size={15} aria-hidden="true" />
+                              {t("ops.queue")}
+                            </>
+                          }
+                        >
+                          <X size={14} aria-hidden="true" />
+                          {t("ops.queued", { n: queued()! })}
+                        </Show>
+                      </Button>
+                    </Show>
+                    <Show when={shortfall() > 0}>
+                      <small>{t("ops.shortfall", { amount: formatMoney(shortfall()) })}</small>
+                    </Show>
+                  </Show>
+                </div>
+              </div>
+            </article>
+          );
+        }}
+      </For>
+    </div>
+  );
+}
+
+export function Career(props: { onLearn: Learn }) {
   const hasSchool = () =>
-    district.offered().length > 0 || district.academy().perks.length > 0 || district.permits() >= 5;
-  const [view, setView] = createSignal<"skills" | "school">(hasSchool() ? "school" : "skills");
+    progression.isComplete(ProgressionNode.Science) ||
+    district.offered().length > 0 ||
+    district.academy().perks.length > 0 ||
+    district.permits() >= 5;
+  const [view, setView] = createSignal<"licenses" | "skills" | "school">("licenses");
   const school = () => hasSchool() && view() === "school";
   const choices = createMemo(() =>
-    (["skills", "school"] as const).map((value) => ({ value, label: t(`ops.track.${value}`) })),
+    (["licenses", "skills", "school"] as const)
+      .filter(
+        (key) => key === "licenses" || (key === "skills" ? Object.values(tracksOpen()).some(Boolean) : hasSchool()),
+      )
+      .map((value) => ({ value, label: t(`ops.track.${value}`) })),
   );
+  const learn: Learn = (node) => {
+    progression.advanceFrontier(node);
+    if (node === ProgressionNode.Science) setView("school");
+    props.onLearn(node);
+  };
   return (
     <div class="city-page operations career">
       <CityBanner
         scene="school"
         eyebrow={t("ops.school")}
         title={t("city.skills")}
-        description={school() ? t("ops.study") : t("city.skillsHint")}
+        description={school() ? t("ops.study") : view() === "skills" ? t("city.skillsHint") : t("ops.chooseLicense")}
       />
-      <Show when={hasSchool()}>
-        <div class="course-picker">
+      <div class="course-picker">
+        <Show when={choices().length > 1} fallback={<h2>{t("ops.track.licenses")}</h2>}>
           <Radio options={choices()} value={view()} onChange={setView} />
-          <Show when={district.offered().length && !school()}>
-            <small class="reward">{t("ops.newOffer")}</small>
-          </Show>
-        </div>
+        </Show>
+        <Show
+          when={district.offered().length && !school()}
+          fallback={
+            <small>
+              {t("ops.licenseCount", {
+                n: careerPaths.filter(progression.isComplete).length,
+                total: careerPaths.length,
+              })}
+            </small>
+          }
+        >
+          <small class="reward">{t("ops.newOffer")}</small>
+        </Show>
+      </div>
+      <Show when={scheduler.nodes().length}>
+        <ProgressionScheduleQueue
+          nodes={scheduler.nodes()}
+          onMoveNode={scheduler.move}
+          onScheduleFirst={scheduler.scheduleFirst}
+          onScheduleLast={scheduler.scheduleLast}
+          onRemoveNode={scheduler.toggle}
+        />
       </Show>
-      <Show when={school()} fallback={<Skills />}>
-        <Academy />
+      <Show when={!school()} fallback={<Academy />}>
+        <Show when={view() === "skills"} fallback={<Licenses learn={learn} />}>
+          <Skills learn={learn} />
+        </Show>
       </Show>
     </div>
   );
