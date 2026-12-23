@@ -1,7 +1,7 @@
 import { type Accessor } from "solid-js";
 import type { Distributions } from "../distributions";
 import { type MarketState, type OrderSide } from "../market/index";
-import { assert, binarySearchIndex, createCleanupScope } from "../utils";
+import { assert, binarySearchIndex } from "../utils";
 import {
   createSimulationCapitalState,
   type SimulationCapitalPair,
@@ -52,11 +52,11 @@ export type TradingSimulationSnapshot = {
   excitedInterest: number[];
 };
 
-export type OwnedOrders = { buy: RestingOrder[]; sell: RestingOrder[] };
-type SubscribeToOrder = (id: number, callback: (change: OrderBookChange) => void) => VoidFunction | void;
+type OwnedOrders = { buy: RestingOrder[]; sell: RestingOrder[] };
+type SubscribeToOrder = MarketState["subscribeToOrder"];
 type OwnedOrderChangeHandler = (change: OrderBookChange) => void;
 
-export type OwnedOrdersSnapshot = {
+type OwnedOrdersSnapshot = {
   orders: OwnedOrders;
 };
 
@@ -68,8 +68,7 @@ const cloneRestingOrders = (orders: OwnedOrders): OwnedOrders => ({
 
 const createOwnedOrders = (subscribeToOrder: SubscribeToOrder, onOwnedOrderChange: OwnedOrderChangeHandler) => {
   const _orders: OwnedOrders = { buy: [], sell: [] };
-  const subscriptionScope = createCleanupScope();
-  const subscribedOrderIds = new Set<number>();
+  const subscriptions = new Map<number, VoidFunction>();
 
   const remove = (side: OrderSide, order: { id: number; price: number }): boolean => {
     const orders = _orders[side];
@@ -80,7 +79,8 @@ const createOwnedOrders = (subscribeToOrder: SubscribeToOrder, onOwnedOrderChang
     if (idx >= orders.length || orders[idx]!.price !== order.price) return false;
 
     _orders[side].splice(idx, 1);
-    subscribedOrderIds.delete(order.id);
+    subscriptions.get(order.id)?.();
+    subscriptions.delete(order.id);
     return true;
   };
 
@@ -98,33 +98,29 @@ const createOwnedOrders = (subscribeToOrder: SubscribeToOrder, onOwnedOrderChang
 
   const add = (order: RestingOrder): void => {
     const orders = _orders[order.side];
-    const idx = binarySearchIndex(orders, (candidate) => candidate.price - order.price);
+    const idx = binarySearchIndex(orders, (candidate) => candidate.price - order.price || order.id - candidate.id);
     orders.splice(idx, 0, cloneRestingOrder(order));
 
-    if (subscribedOrderIds.has(order.id)) return;
+    const unsubscribe = subscribeToOrder(order.id, (change) => {
+      if (change.kind === "partial-fill") {
+        if (update(change.side, change.order)) onOwnedOrderChange(change);
+        return;
+      }
 
-    subscribedOrderIds.add(order.id);
-    subscriptionScope.run(() =>
-      subscribeToOrder(order.id, (change) => {
-        if (change.kind === "partial-fill") {
-          if (update(change.side, change.order)) onOwnedOrderChange(change);
-          return;
-        }
-
-        if (remove(change.side, change.order)) onOwnedOrderChange(change);
-      }),
-    );
+      if (remove(change.side, change.order)) onOwnedOrderChange(change);
+    });
+    subscriptions.set(order.id, unsubscribe);
   };
 
-  const orders = () => cloneRestingOrders(_orders);
+  const orders = () => _orders;
 
   const snapshot = (): OwnedOrdersSnapshot => ({
     orders: cloneRestingOrders(_orders),
   });
 
   const restore = (snapshot: OwnedOrdersSnapshot): void => {
-    subscriptionScope.reset();
-    subscribedOrderIds.clear();
+    for (const unsubscribe of subscriptions.values()) unsubscribe();
+    subscriptions.clear();
     _orders.buy = [];
     _orders.sell = [];
 
@@ -140,6 +136,9 @@ const createOwnedOrders = (subscribeToOrder: SubscribeToOrder, onOwnedOrderChang
     snapshot,
   };
 };
+
+// Separate capacity on each side prevents one-sided volume from blocking new offers.
+const maxMakerOrdersPerSide = 1024;
 
 // TODO: Preference to place orders in the direction of the movement
 // todo: Preference to place orders closer to spread?
@@ -177,6 +176,7 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
   });
 
   const simulateLimitOrderEvent = (side: OrderSide): void => {
+    if (ownedOrders.orders()[side].length >= maxMakerOrdersPerSide) return;
     const restingOrder = orderPlacement.simulateLimitOrderEvent(side);
     if (!restingOrder) return;
 
@@ -238,7 +238,6 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
   // TODO: Trading at certain times of the day
   // TODO: Trading character defined by what parameters and features a particular actor uses
   // TODO: external factors like news, events, reports, etc. All infer a "sentiment" of the market
-  // TODO: add saturation of order book, so that once we hit that only cancels or market orders happen
   // TODO: macro laws?
   // https://chatgpt.com/c/69e01063-a9c8-8390-a2db-4f314b4d59f1
   const tick = (dt: number): void => {
@@ -246,11 +245,15 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
 
     let elapsed = 0;
 
-    // todo: return elapsed instead of tracking it manually
+    const decay = options.eventStream.excitementDecay();
+    for (let i = 0; i < decay.length; i++) {
+      if (decay[i] === 0) excitedInterest[i] = 0;
+    }
+
     options.eventStream.distributions.sampleMultivariateHawkesProcessEventTypes(
       options.eventStream.baselineActivity(),
       options.eventStream.excitationMatrix(),
-      options.eventStream.excitementDecay(),
+      decay,
       dt,
       excitedInterest,
       (index, dt) => {
@@ -277,7 +280,7 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
     ownedOrders.restore(snapshot.ownedOrders);
   };
 
-  return { capital, ownedOrders: ownedOrders.orders, restore, snapshot, tick };
+  return { capital, ownedOrders: () => cloneRestingOrders(ownedOrders.orders()), restore, snapshot, tick };
 };
 
 export type TradingSimulation = ReturnType<typeof createTradingSimulationState>;

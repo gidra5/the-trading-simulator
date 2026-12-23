@@ -733,9 +733,16 @@ export const createOrchestrator = (
     const effects = marketParameterEffects();
     const effectMatrix = eventExcitationMatrix(effects.excitationMatrix);
 
-    return eventExcitationMatrix(parameters.excitationMatrix).map((row, sourceIndex) =>
-      row.map((excitation, targetIndex) => Math.max(0, excitation + effectMatrix[sourceIndex]![targetIndex]!)),
-    );
+    const decay = excitementDecay();
+    // Bound the expected follow-up count per event across overlapping news shocks.
+    // Zero half-life disables the corresponding aftershock.
+    return eventExcitationMatrix(parameters.excitationMatrix).map((row, source) => {
+      const rates = row.map((rate, target) =>
+        decay[target] === 0 ? 0 : Math.max(0, rate + effectMatrix[source][target]),
+      );
+      const count = rates.reduce((total, rate, target) => total + (rate === 0 ? 0 : rate / decay[target]), 0);
+      return count > 0.8 ? rates.map((rate) => (rate * 0.8) / count) : rates;
+    });
   });
 
   const baselineActivity = createMemo((): number[] => {

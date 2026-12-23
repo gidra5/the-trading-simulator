@@ -1,3 +1,29 @@
+# Long-session market profile · 2026-12-23
+
+After 30 simulated minutes the market and its simulated traders used 3.54 MB of JSON, down from 27.82 MB in the original build. After eight hours the same run held 6,731 of 649,803 revisions. Restoring that save and continuing for another second preserved the relationship between resting orders and reserved capital.
+
+| Measured on the VPS | Original at 30 min | Updated at 30 min | Updated at 8 h |
+| --- | ---: | ---: | ---: |
+| Retained order-book deltas | 53,543 | 5,650 | 6,731 |
+| Market and simulation JSON in bytes | 27,823,737 | 3,535,763 | 4,213,445 |
+| Snapshot and pretty-print in ms | 408 | 35–61 | 68–71 |
+| Wall time spent in simulation ticks, in seconds | 13.49 | 3.30–7.49 | 41.19–70.59 |
+| One trailing-minute depth query in ms | 1,041 | 14–50 | 21–46 |
+
+The table shows one baseline run and the range from two eight-hour runs on a shared VPS. The second run also included a wider histogram range after the first ended at $0.016, well below the original cutoff. Both followed the same price path and produced the same save sizes. Timings vary with other workloads. The test uses Node 26.3.1, seed 42, default market settings, and 15-second ticks. It measures the market model alone, excluding the district, player, browser rendering and disk access. The opening quote and available maker capacity changed, so the two builds followed different price paths. Both used the same 720 × 450 request over a linear price range from 0 to 1.3. The updated heatmap samples depth at each column boundary and caps its texture at 384 × 216. During development the incremental sampler alone took 47 ms at 30 minutes at the original resolution.
+
+Every 4,096 revisions, the book folds the older half of its 8,192-entry window into a checkpoint. Only that checkpoint and recent changes go into a save. Individual orders survive the cutoff until they fill or cancel. The model limits simulated makers to 1,024 resting orders per side. It also caps the expected number of follow-up events per market event at 0.8, including overlapping news effects.
+
+Reproduce the extended run with the following commands. The ordinary test suite uses one simulated minute.
+
+```sh
+source ~/.nvm/nvm.sh
+nvm use 26
+MARKET_PROFILE_MINUTES=480 pnpm exec vitest run tests/market-lifetime.test.ts --reporter=verbose
+```
+
+---
+
 # Simulation Profiling Report
 
 Date: 2026-04-30

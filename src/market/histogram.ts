@@ -58,7 +58,8 @@ const createHistogramAccelerationStructure = (options: HistogramAccelerationStru
     value: [],
   });
 
-  const makeTree = () => makeLeaf(-2, 2);
+  // Long runs can trade well outside the opening price band. Children are allocated on demand.
+  const makeTree = () => makeLeaf(-40, 40);
 
   const getChildIndex = (state: TreeState, logPrice: number): number => {
     const childCount = state.kind === "node" ? state.children.length : options.fanout();

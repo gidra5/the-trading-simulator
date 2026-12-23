@@ -10,19 +10,19 @@ export type OrderBook = {
   sell: RestingOrder[];
 };
 
-export type OrderBookAddChange = {
+type OrderBookAddChange = {
   kind: "add";
   side: OrderSide;
   order: RestingOrder;
 };
 
-export type OrderBookRemoveChange = {
+type OrderBookRemoveChange = {
   kind: "remove";
   side: OrderSide;
   order: RestingOrder;
 };
 
-export type OrderBookPartialFillChange = {
+type OrderBookPartialFillChange = {
   kind: "partial-fill";
   side: OrderSide;
   prevSize: number;
@@ -30,7 +30,7 @@ export type OrderBookPartialFillChange = {
 };
 
 export type OrderBookChange = OrderBookAddChange | OrderBookRemoveChange | OrderBookPartialFillChange;
-export type OrderBookChangeset = OrderBookChange[];
+type OrderBookChangeset = OrderBookChange[];
 type OrderBookChangesetMap = Map<number, OrderBookChange>;
 
 type OrderBookSnapshotEntry = {
@@ -40,7 +40,7 @@ type OrderBookSnapshotEntry = {
   orderBook: OrderBook;
 };
 
-type OrderBookDeltaEntry = {
+export type OrderBookHistoryEntry = {
   kind: "delta";
   revision: number;
   timestamp: number;
@@ -56,7 +56,6 @@ type OrderBookDeltaSnapshotEntry = {
   compactedChanges: OrderBookChangesetMap;
 };
 
-export type OrderBookHistoryEntry = OrderBookDeltaEntry;
 type OrderBookMapEntry = OrderBookSnapshotEntry | OrderBookDeltaSnapshotEntry;
 type OrderBookHistory = OrderBookHistoryEntry[];
 type OrderBookMap = OrderBookMapEntry[];
@@ -88,7 +87,7 @@ export type PriceSpread = {
   buy: number;
   sell: number;
 };
-export type PriceHistoryEntry = {
+type PriceHistoryEntry = {
   revision: number;
   timestamp: number;
   spread: PriceSpread;
@@ -124,7 +123,7 @@ export type OrderBookHistogramSeries = {
   sizes: number[];
 };
 
-export const cloneOrderBookFrom = (source: OrderBook): OrderBook => {
+const cloneOrderBookFrom = (source: OrderBook): OrderBook => {
   return {
     buy: source.buy.map(cloneOrder),
     sell: source.sell.map(cloneOrder),
@@ -146,7 +145,7 @@ const applyChange = (target: OrderBook, change: OrderBookChange): void => {
   if (change.kind === "partial-fill") orders[index] = change.order;
 };
 
-export const applyChangeset = (target: OrderBook, changes: OrderBookChangeset): void => {
+const applyChangeset = (target: OrderBook, changes: OrderBookChangeset): void => {
   for (const change of changes) applyChange(target, change);
 };
 
@@ -222,6 +221,7 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
       const last = entries[checkpointStride - 1];
       checkpoint.revision = last.revision;
       checkpoint.timestamp = last.timestamp;
+      historyIndex = null;
       return entries.slice(checkpointStride);
     });
 
@@ -324,88 +324,77 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
     return level;
   };
 
-  // todo: optimize for powers of two fanout and use the same trick as for candles
-  const acceleratedOrderBookMapState = createMemo<AcceleratedOrderBookMapState>(
-    (previousState) => {
-      const sourceEntries = orderBookHistory();
-      const interval = deltaSnapshotInterval();
-      const fanoutValue = fanout();
-      const levelCount = levels();
+  // Most players never open a history inspector. Index revisions only when queried.
+  let historyIndex: AcceleratedOrderBookMapState | null = null;
+  const orderBookMap = () => {
+    const previousState = historyIndex;
+    const sourceEntries = orderBookHistory();
+    const interval = deltaSnapshotInterval();
+    const fanoutValue = fanout();
+    const levelCount = levels();
 
-      const canAppend =
-        previousState.sourceEntries === sourceEntries &&
-        previousState.deltaSnapshotInterval === interval &&
-        previousState.fanout === fanoutValue &&
-        previousState.levels === levelCount &&
-        previousState.processedEntries <= sourceEntries.length;
+    const canAppend =
+      previousState !== null &&
+      previousState.sourceEntries === sourceEntries &&
+      previousState.deltaSnapshotInterval === interval &&
+      previousState.fanout === fanoutValue &&
+      previousState.levels === levelCount &&
+      previousState.processedEntries <= sourceEntries.length;
 
-      const nextState: AcceleratedOrderBookMapState = canAppend
-        ? previousState
-        : {
-            entries: [],
-            orderBook: cloneOrderBookFrom(checkpoint.orderBook),
-            pendingChangesByLevel: [],
-            processedEntries: 0,
-            sourceEntries,
-            deltaSnapshotInterval: interval,
-            fanout: fanoutValue,
-            levels: levelCount,
-          };
+    const nextState: AcceleratedOrderBookMapState = canAppend
+      ? previousState
+      : {
+          entries: [],
+          orderBook: cloneOrderBookFrom(checkpoint.orderBook),
+          pendingChangesByLevel: [],
+          processedEntries: 0,
+          sourceEntries,
+          deltaSnapshotInterval: interval,
+          fanout: fanoutValue,
+          levels: levelCount,
+        };
 
-      for (let index = nextState.processedEntries; index < sourceEntries.length; index += 1) {
-        const entry = sourceEntries[index]!;
-        applyChangeset(nextState.orderBook, entry.changes);
+    for (let index = nextState.processedEntries; index < sourceEntries.length; index += 1) {
+      const entry = sourceEntries[index]!;
+      applyChangeset(nextState.orderBook, entry.changes);
 
-        if (entry.revision % snapshotInterval() === 0) {
-          nextState.entries.push({
-            kind: "snapshot",
-            revision: entry.revision,
-            timestamp: entry.timestamp,
-            orderBook: cloneOrderBookFrom(nextState.orderBook),
-          });
-          nextState.pendingChangesByLevel = [];
-          continue;
-        }
-
-        const deltaSnapshotLevel = revisionDeltaLevel(entry.revision);
-        const prevChanged = nextState.pendingChangesByLevel[deltaSnapshotLevel - 1] ?? new Map();
-
+      if (entry.revision % snapshotInterval() === 0) {
         nextState.entries.push({
-          kind: "delta-snapshot",
-          level: deltaSnapshotLevel,
+          kind: "snapshot",
           revision: entry.revision,
           timestamp: entry.timestamp,
-          changes: entry.changes,
-          compactedChanges: deltaSnapshotLevel > 0 ? mergeIntoChangesetMap(prevChanged, entry.changes) : new Map(),
+          orderBook: cloneOrderBookFrom(nextState.orderBook),
         });
-
-        for (let level = 1; level <= levelCount; level += 1) {
-          if (level <= deltaSnapshotLevel) {
-            nextState.pendingChangesByLevel[level - 1] = new Map();
-          } else {
-            const pendingChanges = nextState.pendingChangesByLevel[level - 1] ?? new Map();
-            nextState.pendingChangesByLevel[level - 1] = mergeIntoChangesetMap(pendingChanges, entry.changes);
-          }
-        }
+        nextState.pendingChangesByLevel = [];
+        continue;
       }
 
-      nextState.processedEntries = sourceEntries.length;
-      return nextState;
-    },
-    {
-      entries: [],
-      orderBook: cloneOrderBookFrom(checkpoint.orderBook),
-      pendingChangesByLevel: [],
-      processedEntries: 0,
-      sourceEntries: [],
-      deltaSnapshotInterval: Number.NaN,
-      fanout: Number.NaN,
-      levels: Number.NaN,
-    },
-    { equals: false },
-  );
+      const deltaSnapshotLevel = revisionDeltaLevel(entry.revision);
+      const prevChanged = nextState.pendingChangesByLevel[deltaSnapshotLevel - 1] ?? new Map();
 
-  const orderBookMap = () => acceleratedOrderBookMapState().entries;
+      nextState.entries.push({
+        kind: "delta-snapshot",
+        level: deltaSnapshotLevel,
+        revision: entry.revision,
+        timestamp: entry.timestamp,
+        changes: entry.changes,
+        compactedChanges: deltaSnapshotLevel > 0 ? mergeIntoChangesetMap(prevChanged, entry.changes) : new Map(),
+      });
+
+      for (let level = 1; level <= levelCount; level += 1) {
+        if (level <= deltaSnapshotLevel) {
+          nextState.pendingChangesByLevel[level - 1] = new Map();
+        } else {
+          const pendingChanges = nextState.pendingChangesByLevel[level - 1] ?? new Map();
+          nextState.pendingChangesByLevel[level - 1] = mergeIntoChangesetMap(pendingChanges, entry.changes);
+        }
+      }
+    }
+
+    nextState.processedEntries = sourceEntries.length;
+    historyIndex = nextState;
+    return nextState.entries;
+  };
 
   const appendChange = (changes: OrderBookChangeset): void => {
     if (changes.length === 0) return;
@@ -423,6 +412,7 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
   });
 
   const restore = (snapshot: OrderBookSnapshot): void => {
+    historyIndex = null;
     checkpoint = { ...snapshot.checkpoint, orderBook: cloneOrderBookFrom(snapshot.checkpoint.orderBook) };
     setOrderBookHistory(cloneOrderBookHistory(snapshot.history));
   };
@@ -488,10 +478,12 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
     const entries = orderBookHistory();
     const first = binarySearchIndex(entries, (entry) => (entry.timestamp <= start ? -1 : 1));
     const last = binarySearchIndex(entries, (entry) => (entry.timestamp <= end ? -1 : 1));
+    const initial = cloneOrderBookFrom(checkpoint.orderBook);
+    for (let i = 0; i < first; i++) applyChangeset(initial, entries[i].changes);
     return {
       start: Math.max(start, checkpoint.timestamp),
       end: Math.min(end, time()),
-      initial: reconstructAt(first - 1),
+      initial,
       deltas: entries.slice(first, last),
     };
   };

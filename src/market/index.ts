@@ -133,7 +133,9 @@ export const createMarketState = (options: MarketStateOptions) => {
   };
 
   const getOrderBookRegion = (region: OrderBookHeatmapRegion): OrderBookHeatmapEntry[] => {
-    const [columns, rows] = region.resolution;
+    // The texture stretches over the chart. Bound samples independently of device pixel density.
+    const columns = Math.min(384, region.resolution[0]);
+    const rows = Math.min(216, region.resolution[1]);
     const [start, end] = region.timestamp;
     const columnWidth = (end - start) / columns;
     const history = orderBookState.regionHistory(start, end);

@@ -33,17 +33,11 @@ export const createOrderPlacementState = (options: SimulationOrderPlacementOptio
       const distance = options.distributions.sampleTruncatedExponential(mean, spreadSize);
 
       if (side === "buy") return spread.sell + distance;
-      if (!Number.isFinite(spread.buy)) return spread.sell + distance;
       return spread.buy - distance;
     }
 
     const distance = 1 + options.sampleOrderDistance();
-    const price = (() => {
-      if (side === "buy") return spread.sell / distance;
-      return spread.buy * distance;
-    })();
-
-    return price;
+    return side === "buy" ? spread.sell / distance : spread.buy * distance;
   };
 
   const simulateLimitOrderEvent = (side: OrderSide): RestingOrder | null => {
