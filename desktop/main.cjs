@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, session } = require("electron");
+const { app, BrowserWindow, dialog, Menu, session } = require("electron");
 const path = require("node:path");
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -23,6 +23,30 @@ else {
     });
     game.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     game.webContents.on("will-navigate", (e) => e.preventDefault());
+    // The final renderer disappears before a pagehide write can commit on quit.
+    let closing = false;
+    game.on("close", async (event) => {
+      if (game.webContents.isCrashed()) return;
+      event.preventDefault();
+      if (closing) return;
+      closing = true;
+      const saved = await game.webContents.executeJavaScript("window.capitalCitySaveOnExit?.()").catch(() => false);
+      if (saved === false) {
+        const { response } = await dialog.showMessageBox(game, {
+          type: "warning",
+          message: "Your last changes could not be saved.",
+          detail: "Return to Settings to export a copy, or quit without saving.",
+          buttons: ["Keep playing", "Quit without saving"],
+          cancelId: 0,
+          defaultId: 0,
+        });
+        if (response === 0) {
+          closing = false;
+          return;
+        }
+      }
+      game.destroy();
+    });
     game.webContents.on("before-input-event", (event, input) => {
       if (input.type !== "keyDown" || input.isAutoRepeat) return;
       if (input.key === "F11") {

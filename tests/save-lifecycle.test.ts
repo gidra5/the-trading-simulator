@@ -63,6 +63,7 @@ test("a damaged resume is preserved until explicit replacement", async () => {
   files.set("resume", broken);
   const control = await startGame();
   expect(control.warning()).toContain("could not be read");
+  expect(await window.capitalCitySaveOnExit!()).toBe(false);
   actor.inventory.addResource(Resource.Money, 20);
   window.dispatchEvent(new Event("pagehide"));
   expect(files.get("resume")).toEqual(broken);
@@ -76,10 +77,21 @@ test("turning off autosave keeps the last explicit save intact", async () => {
   gameSaves.toggle(false);
   await saves.save();
   actor.inventory.addResource(Resource.Money, 50);
+  expect(await window.capitalCitySaveOnExit!()).toBe(true);
   window.dispatchEvent(new Event("pagehide"));
   expect(files.get("resume")!.actor.inventory.resources.Money).toBe(0);
   expect(files.get("resume")!.settings.autosaveEnabled).toBe(false);
   settings.setAutosaveEnabled(true);
+});
+
+test("the desktop can await an exit save immediately after construction", async () => {
+  await startGame();
+  district.build(5, "farm");
+  expect(await window.capitalCitySaveOnExit!()).toBe(true);
+  expect(files.get("resume")!.district.plots[5]?.kind).toBe("farm");
+  expect(files.has("checkpoint")).toBe(false);
+  dispose();
+  expect(window.capitalCitySaveOnExit).toBeUndefined();
 });
 
 test("a broken checkpoint cannot replace a live district", async () => {

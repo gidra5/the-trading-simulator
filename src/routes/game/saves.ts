@@ -9,6 +9,12 @@ import { assert } from "../../utils";
 import { market, resetProgress, restore, saveSnapshot, settings, snapshot } from "./state";
 import { validSave, versionedStore, type SaveFile } from "./saveFormat";
 
+declare global {
+  interface Window {
+    capitalCitySaveOnExit?: () => Promise<boolean>;
+  }
+}
+
 const [ready, setReady] = createSignal(false);
 const [warning, setWarning] = createSignal("");
 const [damaged, setDamaged] = createSignal(false);
@@ -64,9 +70,7 @@ const saveResume = async () => {
   }
 };
 
-const autosave = () => {
-  if (settings.autosaveEnabled()) void saveResume();
-};
+const autosave = async () => !ready() || !settings.autosaveEnabled() || saveResume();
 
 const reset = async (initialize: () => void = () => {}) => {
   batch(() => {
@@ -188,10 +192,13 @@ export const useGameSaves = () => {
     const hidden = () => {
       if (document.visibilityState === "hidden") autosave();
     };
+    // The desktop process can wait for the storage transaction before exiting.
+    window.capitalCitySaveOnExit = autosave;
     window.addEventListener("pagehide", autosave);
     document.addEventListener("visibilitychange", hidden);
     onCleanup(() => {
       closed = true;
+      delete window.capitalCitySaveOnExit;
       window.removeEventListener("pagehide", autosave);
       document.removeEventListener("visibilitychange", hidden);
       close();
