@@ -26,7 +26,7 @@ const addSellLiquidity = (market: MarketState, size = 1): void => {
   market.makeOrder("sell", { price: 1, size });
 };
 
-const createTestAccount = (options?: { completedNodes?: ProgressionNode[] }) => {
+const createTestAccount = (options?: { completedNodes?: ProgressionNode[]; feeRate?: number }) => {
   return createRoot(() => {
     const time = createSimulationTimeState();
     const market = createTestMarket(time);
@@ -36,7 +36,7 @@ const createTestAccount = (options?: { completedNodes?: ProgressionNode[] }) => 
       market,
       time,
       debtCapitalizationRate: () => 0,
-      feeRate: () => 0,
+      feeRate: () => options?.feeRate ?? 0,
       maintenanceMargin: () => 0.05,
     });
 
@@ -171,7 +171,7 @@ test("account only tracks liquidation history after liquidation journaling is en
   const { account, market, setNodeComplete, time } = createTestAccount({
     completedNodes: [ProgressionNode.TradingLeverage],
   });
-  addBuyLiquidity(market, 2);
+  market.makeOrder("buy", { price: 0.8, size: 2 });
   addSellLiquidity(market, 2);
   account.addMoney(0.5);
   account.placeMarketOrder("buy", 1);
@@ -180,7 +180,7 @@ test("account only tracks liquidation history after liquidation journaling is en
 
   expect(account.orderHistory().filter((entry) => entry.kind === "liquidation")).toHaveLength(0);
 
-  account.addMoney(0.5);
+  account.addMoney(0.2);
   setNodeComplete(ProgressionNode.TradingLeverage, true);
   account.placeMarketOrder("buy", 1);
   setNodeComplete(ProgressionNode.LiquidationJournaling, true);
@@ -188,4 +188,91 @@ test("account only tracks liquidation history after liquidation journaling is en
   time.advance(1);
 
   expect(account.orderHistory().filter((entry) => entry.kind === "liquidation")).toHaveLength(1);
+});
+
+test("cash and shares reserved by resting orders cannot be spent twice or withdrawn", () => {
+  const { account, market } = createTestAccount({ completedNodes: [ProgressionNode.TradingAdvanced], feeRate: 0.01 });
+  account.addMoney(10.1);
+  account.placeLimitOrder("buy", 1, 10);
+  expect(account.withdrawable()).toBeCloseTo(0);
+  expect(account.addMoney(-1)).toBe(false);
+  expect(account.quote("buy", 1, 1).issue).toBe("cash");
+  market.takeOrder("sell", 4);
+  expect(account.portfolio().Stock).toBe(4);
+  expect(account.activeOrders()[0].size).toBe(6);
+  expect(account.withdrawable()).toBeCloseTo(0);
+  expect(account.placeMarketOrder("sell", 2)).toBeNull();
+  account.cancelActiveOrder(account.activeOrders()[0]);
+  expect(account.withdrawable()).toBeCloseTo(6.06);
+  account.placeLimitOrder("sell", 1, 4);
+  expect(account.quote("sell", 1, 1).issue).toBe("shares");
+  market.takeOrder("buy", 4);
+  expect(account.fees()).toBeCloseTo(0.08);
+  expect(account.portfolio().Stock).toBe(0);
+  expect(account.profit()).toBeCloseTo(-0.08);
+  expect(account.addMoney(-account.withdrawable())).toBe(true);
+  expect(account.profit()).toBeCloseTo(-0.08);
+});
+
+test("fee-inclusive previews reject unaffordable purchases and quote partial liquidity", () => {
+  const { account, market } = createTestAccount({ feeRate: 0.01 });
+  addSellLiquidity(market, 2);
+  market.makeOrder("sell", { price: 2, size: 1 });
+  account.addMoney(4);
+  expect(account.quote("buy", 4, null)).toMatchObject({ size: 3, total: 4.04, fee: 0.04, issue: "cash" });
+  expect(account.placeMarketOrder("buy", 3)).toBeNull();
+  account.addMoney(1);
+  expect(account.placeMarketOrder("buy", 4)?.fulfilled).toBe(3);
+  expect(account.portfolio().Money).toBeCloseTo(0.96);
+  expect(account.quote("buy", 4, null).issue).toBe("empty");
+});
+
+test("restoring an open order restores its single subscription, P&L and reservations", () => {
+  const { account, market } = createTestAccount({ completedNodes: [ProgressionNode.TradingAdvanced] });
+  account.addMoney(4);
+  account.placeLimitOrder("buy", 1, 3);
+  const a = account.snapshot();
+  const m = market.snapshot();
+  market.takeOrder("sell", 2);
+  market.restore(m);
+  account.restore(a);
+  expect(account.withdrawable()).toBe(1);
+  market.takeOrder("sell", 3);
+  expect(account.portfolio()).toEqual({ Stock: 3, Money: 1 });
+  expect(account.activeOrders()).toEqual([]);
+  expect(account.netDeposits()).toBe(4);
+});
+test("margin needs collateral and short-sale proceeds stay locked until covered", () => {
+  const { account, market, time, progression } = createTestAccount({
+    completedNodes: [ProgressionNode.TradingLeverage],
+  });
+  addBuyLiquidity(market, 20);
+  market.makeOrder("sell", { price: 0.51, size: 20 });
+  expect(account.placeMarketOrder("sell", 1)).toBeNull();
+  account.addMoney(1);
+  expect(account.placeMarketOrder("sell", 5)).toBeNull();
+  expect(account.placeMarketOrder("sell", 3)?.fulfilled).toBe(3);
+  expect(account.withdrawable()).toBe(0);
+  expect(account.addMoney(-1)).toBe(false);
+  time.advance(5);
+  account.addMoney(1);
+  time.advance(10);
+  expect(progression.metrics().LeveragedTime).toBe(15);
+  account.placeMarketOrder("buy", 3);
+  expect(account.withdrawable()).toBeCloseTo(1.97);
+});
+
+test("a falling bid liquidates a leveraged long before the ask moves", () => {
+  const { account, market } = createTestAccount({
+    completedNodes: [ProgressionNode.TradingLeverage, ProgressionNode.LiquidationJournaling],
+  });
+  addSellLiquidity(market, 2);
+  addBuyLiquidity(market, 2);
+  const best = market.makeOrder("buy", { price: 0.99, size: 2 });
+  account.addMoney(0.5);
+  account.placeMarketOrder("buy", 1);
+  expect(account.portfolio().Stock).toBe(1);
+  market.cancelOrder(best.order.id);
+  expect(account.portfolio()).toEqual({ Stock: 0, Money: 0 });
+  expect(account.orderHistory()[0].kind).toBe("liquidation");
 });
