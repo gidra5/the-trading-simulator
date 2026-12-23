@@ -390,8 +390,12 @@ button:focus-visible {
   }
 }
 @media (max-width: 800px) {
-  .workspace:has(.desk-tools) {
-    scroll-padding-top: 80px;
+  .workspace > aside:has(.desk-tools) {
+    display: grid;
+    min-height: 100%;
+  }
+  .city-side section button {
+    scroll-margin-top: 90px;
   }
   .city-side .work {
     position: static;
@@ -709,6 +713,19 @@ button:focus-visible {
   .license,
   .save-status span {
     display: none;
+  }
+}
+@media (max-width: 360px) {
+  .stockbar {
+    font-size: 12px;
+    gap: 4px 10px;
+  }
+  .stockbar > span {
+    gap: 5px;
+  }
+  .stockbar b,
+  .stockbar .money {
+    font-size: 14px;
   }
 }
 @media (max-width: 385px) {
@@ -1060,6 +1077,19 @@ button:focus-visible {
   .layout-options button {
     font-size: 11px;
     padding: 4px 7px;
+  }
+}
+@container (max-width: 350px) {
+  .blueprints .plan,
+  .blueprints:has(> :nth-child(5)) .plan {
+    flex-direction: column;
+    text-align: center;
+    gap: 0;
+  }
+  .blueprints .plan svg,
+  .blueprints:has(> :nth-child(5)) .plan:not(.plan-road) svg {
+    height: 25px;
+    width: 28px;
   }
 }
 @media (min-width: 801px) and (max-width: 1180px) {

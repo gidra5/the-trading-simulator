@@ -1,5 +1,5 @@
 import { Check, ChevronDown, Factory, Landmark, MapPin, TrainFront, TreePine, X } from "lucide-solid";
-import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { boroughs, canAnnex, concessions, levelOf, type Borough, type Expansion } from "../../economy/metropolis";
 import { actor, district } from "../../routes/game/state";
@@ -106,19 +106,8 @@ export function Directory(props: { clear: () => void }) {
   );
 }
 
-export function LocalWorks(props: { area: Expansion }) {
+export function LocalWorks(props: { area: Expansion; output: number | undefined }) {
   const site = () => district.site(props.area);
-  const [output, setOutput] = createSignal<number>();
-  createEffect(
-    on(
-      createMemo(() => state().cycle),
-      (cycle, lastCycle, previous: number | undefined) => {
-        const units = metro().production[props.area];
-        setOutput(previous === undefined || cycle !== lastCycle! + 1 ? undefined : units - previous);
-        return units;
-      },
-    ),
-  );
   return (
     <section class="local-works">
       <Show
@@ -141,8 +130,8 @@ export function LocalWorks(props: { area: Expansion }) {
               <Show when={project().plan.source === "production"}>
                 <small>
                   {t("desk.here", { name: t(`borough.${props.area}`) })}
-                  <Show when={output() !== undefined}>
-                    <b>{t("desk.output", { count: output()! })}</b>
+                  <Show when={props.output !== undefined}>
+                    <b>{t("desk.output", { count: props.output! })}</b>
                   </Show>
                 </small>
               </Show>

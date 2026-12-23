@@ -60,11 +60,26 @@ export function EconomySidebar(props: {
   let panel!: HTMLDivElement;
   const open = (next: Desk) => {
     select(next);
-    panel.parentElement!.scrollTop = 0;
-    if (panel.getBoundingClientRect().top < panel.closest(".workspace")!.getBoundingClientRect().top)
-      panel.scrollIntoView({ block: "start" });
+    panel.scrollIntoView({ block: "start" });
   };
-  createEffect(on(area, () => open("works"), { defer: true }));
+  createEffect(
+    on(
+      area,
+      () => {
+        select("works");
+        panel.parentElement!.scrollTop = 0;
+      },
+      { defer: true },
+    ),
+  );
+  const [output, setOutput] = createSignal<number>();
+  createEffect(
+    on([area, createMemo(() => state().cycle)], ([borough, cycle], last, previous: number | undefined) => {
+      const units = state().metro.production[borough];
+      setOutput(last && last[0] === borough && last[1] + 1 === cycle ? units - previous! : undefined);
+      return units;
+    }),
+  );
   const shipments = createMemo(() => state().contracts.filter(canDispatch).length);
   const towerReady = () => {
     const next = stage();
@@ -257,7 +272,7 @@ export function EconomySidebar(props: {
           </div>
         </header>
         <Show when={expansion()} keyed>
-          {(b) => <LocalWorks area={b} />}
+          {(b) => <LocalWorks area={b} output={output()} />}
         </Show>
         <Show when={state().stage === stages.length}>
           <section>
