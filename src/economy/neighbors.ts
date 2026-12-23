@@ -1,0 +1,234 @@
+import { batch } from "solid-js";
+import { createRng } from "../rng";
+import { Resource, type InventoryState } from "./inventory";
+import { basePrice, type Charter, type Good } from "./district";
+import { boroughs, type Borough } from "./metropolis";
+
+const { Food, Commodities, Medicine, Tools, Engines } = Resource;
+export const neighborsByBorough = {
+  riverside: { request: Food, input: Food, output: Medicine, recipe: 2, yield: 1, crew: 11 },
+  foundry: { request: Tools, input: Commodities, output: Tools, recipe: 2, yield: 1, crew: 16 },
+  uptown: { request: Medicine, input: Commodities, output: Food, recipe: 1, yield: 3, crew: 24 },
+  heights: { request: Engines, input: Tools, output: Engines, recipe: 2, yield: 1, crew: 18 },
+} as const satisfies Record<
+  Borough,
+  { request: Good; input: Good; output: Good; recipe: number; yield: number; crew: number }
+>;
+const actions = ["waiting", "buying", "working", "selling", "holding", "growing"] as const;
+const decisions = ["supply", "give", "pass", "late"] as const;
+type Decision = (typeof decisions)[number];
+type Invitation = { borough: Borough; closes: number; units: number; bid: number; requested: number };
+const firm = () => ({
+  active: false,
+  level: 1,
+  cash: 300,
+  raw: 0,
+  stock: 0,
+  made: 0,
+  sold: 0,
+  action: "waiting" as (typeof actions)[number],
+  quantity: 0,
+  trust: 0,
+  deals: 0,
+  gifts: 0,
+  festival: 0,
+});
+export const newNeighbors = () => ({
+  firms: { riverside: firm(), foundry: firm(), uptown: firm(), heights: firm() },
+  offer: null as Invitation | null,
+  last: null as { borough: Borough; decision: Decision; amount: number } | null,
+  visits: 0,
+  cooldown: 0,
+  flow: { Food: 0, Commodities: 0, Medicine: 0, Tools: 0, Engines: 0 },
+});
+type Neighbors = ReturnType<typeof newNeighbors>;
+type Context = {
+  cycle: number;
+  deliveries: number;
+  charter: Charter | null;
+  boroughs: readonly Borough[];
+  pressure: Record<Good, number>;
+  seed: number;
+};
+
+export function residents(state: Neighbors, borough: Borough) {
+  const block = state.firms[borough];
+  return block.active
+    ? 36 + block.level * neighborsByBorough[borough].crew + block.trust * 24 + (block.festival ? 40 : 0)
+    : 0;
+}
+
+export function neighborPrice(state: Neighbors, good: Good) {
+  const goodwill = boroughs.reduce((sum, id) => {
+    const { trust, festival } = state.firms[id];
+    return neighborsByBorough[id].request === good ? sum + trust * 0.03 + (festival ? 0.25 : 0) : sum;
+  }, 0);
+  return 1 + state.flow[good] + goodwill;
+}
+
+export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
+  if (context.deliveries < 3) return state;
+  const { cycle, seed } = context;
+  const next = { ...state, firms: { ...state.firms }, flow: { ...state.flow } };
+  for (const key of Object.keys(next.flow) as Good[]) next.flow[key] *= 0.78;
+  if (state.offer && state.offer.closes <= cycle) {
+    next.last = { borough: state.offer.borough, decision: "late", amount: 0 };
+    next.offer = null;
+    next.cooldown = 4;
+  }
+  for (const id of context.boroughs) {
+    const current = state.firms[id];
+    if (!current.active) {
+      next.firms[id] = { ...current, active: true };
+      continue;
+    }
+    const block = { ...current, festival: Math.max(0, current.festival - 1) };
+    const plan = neighborsByBorough[id];
+    const { input, output } = plan;
+    // A firm posts a binding quote. It can trade or reinvest only the rest of its cash.
+    const reserve = next.offer?.borough === id ? next.offer.bid : 0;
+    const spendable = block.cash - reserve;
+    const batches = block.level + Number(context.charter === "maker");
+    const buyQuote = Math.max(
+      1,
+      Math.round(basePrice[input] * (1 + context.pressure[input]) * neighborPrice(state, input)),
+    );
+    const sellQuote = Math.max(
+      1,
+      Math.round(basePrice[output] * (1 + context.pressure[output]) * neighborPrice(state, output)),
+    );
+    // Stagger the shifts. Purchases and sales push the next local quote in opposite directions.
+    const stage = (cycle + boroughs.indexOf(id) + seed) % 4;
+    const upgrade = 120 * block.level;
+    const discount = context.charter === "merchant" ? 0.06 : 0.16;
+    block.quantity = 0;
+    if (stage === 0 && block.level < 5 && block.sold >= 10 * block.level ** 2 && spendable >= upgrade + 150) {
+      block.cash -= upgrade;
+      block.level++;
+      block.action = "growing";
+    } else if (stage === 1 && block.raw >= plan.recipe) {
+      const runs = Math.min(batches, Math.floor(block.raw / plan.recipe));
+      block.raw -= runs * plan.recipe;
+      block.quantity = runs * plan.yield;
+      block.stock += block.quantity;
+      block.made += block.quantity;
+      block.action = "working";
+    } else if (block.stock && (stage === 2 || block.stock >= 3 * batches * plan.yield)) {
+      if (context.pressure[output] < -discount && block.stock < 3 * batches * plan.yield) {
+        block.action = "holding";
+      } else {
+        block.quantity = block.stock;
+        block.sold += block.stock;
+        block.cash += block.stock * sellQuote;
+        block.stock = 0;
+        block.action = "selling";
+        next.flow[output] = Math.max(-0.15, next.flow[output] - 0.016 * block.quantity);
+      }
+    } else if (block.raw < batches * plan.recipe && (stage === 0 || !block.raw)) {
+      const extra = context.charter === "broker" && context.pressure[input] < 0 ? 1 : 0;
+      const units = Math.min((batches + extra) * plan.recipe - block.raw, Math.floor(spendable / buyQuote));
+      if (units > 0 && (context.pressure[input] <= discount || !block.raw)) {
+        block.cash -= units * buyQuote;
+        block.raw += units;
+        block.quantity = units;
+        block.action = "buying";
+        next.flow[input] = Math.min(0.15, next.flow[input] + 0.012 * units);
+      } else block.action = "holding";
+    } else block.action = "waiting";
+    next.firms[id] = block;
+  }
+  if (next.offer) return next;
+  if (next.cooldown) {
+    next.cooldown--;
+    return next;
+  }
+  const borough = context.boroughs[(seed + next.visits) % context.boroughs.length];
+  const contact = next.firms[borough];
+  const plan = neighborsByBorough[borough];
+  const random = createRng(seed + next.visits * 381);
+  const units = Math.max(
+    plan.recipe,
+    Math.ceil((20 + contact.level * 10 + random.sample() * 12) / basePrice[plan.input]),
+  );
+  const bid = Math.min(
+    contact.cash,
+    Math.ceil(units * basePrice[plan.input] * (1.4 + Math.min(5, contact.deals) * 0.08)),
+  );
+  const budget = contact.trust === 4 ? 35 : 32 + 28 * contact.trust;
+  const requested = Math.ceil((budget + random.sample() * 10) / basePrice[plan.request]);
+  next.offer = { borough, closes: cycle + 18, units, bid, requested };
+  next.visits++;
+  return next;
+}
+
+export function createResponse(
+  read: () => Neighbors,
+  write: (state: Neighbors) => void,
+  inventory: InventoryState,
+  pay: (amount: number) => void,
+) {
+  return (offer: Invitation, decision: Exclude<Decision, "late">) =>
+    batch(() => {
+      const state = read();
+      if (state.offer !== offer) return;
+      const id = offer.borough;
+      const block = { ...state.firms[id] };
+      const plan = neighborsByBorough[id];
+      if (decision === "supply") {
+        if (offer.bid <= 0 || inventory.resources()[plan.input] < offer.units) return;
+        inventory.removeResource(plan.input, offer.units);
+        pay(offer.bid);
+        block.cash -= offer.bid;
+        block.raw += offer.units;
+        block.deals++;
+      } else if (decision === "give") {
+        if (inventory.resources()[plan.request] < offer.requested) return;
+        inventory.removeResource(plan.request, offer.requested);
+        block.trust = Math.min(block.trust + 1, 4);
+        block.gifts++;
+        if (block.trust === 4) block.festival = 24;
+      }
+      write({
+        ...state,
+        firms: { ...state.firms, [id]: block },
+        offer: null,
+        cooldown: 5,
+        last: { borough: id, decision, amount: decision === "supply" ? offer.bid : 0 },
+      });
+    });
+}
+
+export function validNeighbors(state: Neighbors) {
+  const count = (value: number) => Number.isSafeInteger(value) && value >= 0;
+  const { offer, last } = state;
+  return (
+    count(state.visits) &&
+    count(state.cooldown) &&
+    state.cooldown <= 5 &&
+    boroughs.every((id) => {
+      const f = state.firms[id];
+      return (
+        actions.includes(f.action) &&
+        f.level <= 5 &&
+        f.level >= 1 &&
+        f.trust === Math.min(f.gifts, 4) &&
+        count(f.festival) &&
+        f.festival <= 24 &&
+        [f.cash, f.raw, f.stock, f.made, f.sold, f.quantity, f.level, f.trust, f.deals, f.gifts].every(count) &&
+        f.sold + f.stock === f.made
+      );
+    }) &&
+    Object.values(state.flow).every((n) => Math.abs(n) <= 0.15) &&
+    (offer === null ||
+      (boroughs.includes(offer.borough) &&
+        state.firms[offer.borough].active &&
+        count(offer.units) &&
+        offer.units > 0 &&
+        count(offer.requested) &&
+        offer.requested > 0 &&
+        count(offer.closes) &&
+        count(offer.bid) &&
+        offer.bid <= state.firms[offer.borough].cash)) &&
+    (last === null || (boroughs.includes(last.borough) && decisions.includes(last.decision) && count(last.amount)))
+  );
+}
