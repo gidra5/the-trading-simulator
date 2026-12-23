@@ -1,0 +1,23 @@
+# Career playtests
+
+## 2026-12-23 · First Avenue through inheritance
+
+[The lifetime playtest](../scripts/play-lifetimes.mjs) starts each career with a blank Chromium profile, works ten shifts, buys a single license, answers the career letter, collects the honor, makes a checkpoint and reloads it. Each successful run then verifies that Rose begins generation two with ten shifts credited, the chosen license, $50 and a record of the founder’s honor. All seven paths below reached that point. These runs used the browser controls and the game’s time skip. No starting funds, progress or stock were injected.
+
+| Career | Activity completed | Founder’s wallet at collection |
+|---|---|---:|
+| Trading | Two immediate losing round trips, fee partnership, Journaling, eight profitable exits | $1.50 |
+| Investment | Certificate, sales note, call, put, repeated interest payments, redemption, share purchase and sale | $178.90 |
+| Management | All three contract types, two additional crews, 24 completed jobs, one payroll cycle and termination | $1,126.50 |
+| Science | Five published handbooks and a $70 royalty payment | $91.65 |
+| Personal development | Park, library, meals, crafting, sleep and 96 healthy waking cycles | $0.50 |
+| Engineering | Twelve auctions across all three products, three limited editions, advertising and early acceptance | $5,571.50 |
+| Handwork | Three occupations, union partnership, all three courses and 200 paid shifts | $761.06 |
+
+The amounts are observed wallet balances. Investments and broker accounts can hold additional funds. Timing, prices and yields can change the totals between runs.
+
+The playthroughs exposed several issues. An opening quote can take time to appear after the protected start. A flat round trip could advance the Trading honor despite losing money. The bank omitted share-sale profits from settled income. The institute quoted the wrong study rate after a bonus. A fractional food batch could leave the meal action disabled without an explanation. The fixes add guidance at the relevant controls, calculate net gains and show the actual requirements.
+
+Runs were split across development builds. On an intermediate build, a requested skip occasionally ended a fraction of a millisecond before a cycle boundary. That left a crew, auction or option waiting for the next cycle. The clock correction was applied in `1ec072b`. This entry records the seven successful runs and does not certify a packaged release. Futures were added after the initial Investment playthrough.
+
+Run `node scripts/play-lifetimes.mjs http://127.0.0.1:4182/game` against a running preview. Append one or more career names to focus a run. Browser captures are written under `test-results/capital-city/lifetimes/`.

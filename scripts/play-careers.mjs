@@ -48,10 +48,12 @@ const careers = {
     await click("End contract");
   },
 
-  async Trading({ page, click, tab, cash }) {
+  async Trading({ page, click, tab, cash, skip }) {
     await click("Deposit");
     assert.equal(await cash(), 0);
     await page.getByLabel("Size", { exact: true }).fill("0.05");
+    // Pausing before licensing can leave the exchange on its opening tick.
+    await skip(6);
     await click("Place Order");
     await page.getByText(/^Bought 0\.05 at /).waitFor();
     await tab("Sell");
@@ -128,27 +130,7 @@ const careers = {
     assert.equal(await cash(), before + 66);
   },
 
-  async Engineering({ page, click, meter, tab, cash, skip }) {
-    // Batch quality varies. Use the actual stock counters to decide when
-    // to gather more materials, instead of assuming a fixed yield.
-    const stock = async (item) =>
-      Number(await page.locator(".stockbar span").filter({ hasText: item }).locator("b").innerText());
-    const make = async (item, target) => {
-      for (let attempt = 0; (await stock(item)) < target; attempt++) {
-        assert.ok(attempt < 10, "No progress making " + item);
-        if (item === "Medicine") await make("Food", 10);
-        if (item === "Tools") await make("Timber", 10);
-        if (item === "Engines") {
-          await make("Tools", 2);
-          await make("Medicine", 1);
-        }
-        if ((await meter("Calm")) < 50) {
-          await click("Take a break");
-          await page.locator("dialog[aria-modal=true]").waitFor({ state: "hidden" });
-        }
-        await click(item === "Engines" ? "Build an engine" : "Craft up to five batches of " + item);
-      }
-    };
+  async Engineering({ page, click, make, tab, cash, skip }) {
     await make("Engines", 1);
     const before = await cash();
     await page.getByRole("button", { name: /^Sell one unit of Engines / }).click();

@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 export function controls(page) {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const click = (name) => button(name).click();
@@ -18,5 +20,25 @@ export function controls(page) {
     const shift = page.locator(`[data-job="${job}"]`).getByRole("button", { name: /Take a shift/ });
     for (let i = 0; i < count; i++) await shift.click();
   };
-  return { page, button, click, tab, cash, meter, skip, shifts };
+  // Batch quality varies. Use the actual stock counters to decide when
+  // to gather more materials, instead of assuming a fixed yield.
+  const stock = async (item) =>
+    Number(await page.locator(".stockbar span").filter({ hasText: item }).locator("b").innerText());
+  const make = async (item, target) => {
+    for (let attempt = 0; (await stock(item)) < target; attempt++) {
+      assert.ok(attempt < 10, "No progress making " + item);
+      if (item === "Medicine") await make("Food", 10);
+      if (item === "Tools") await make("Timber", 10);
+      if (item === "Engines") {
+        await make("Tools", 2);
+        await make("Medicine", 1);
+      }
+      if ((await meter("Calm")) < 50) {
+        await click("Take a break");
+        await page.locator("dialog[aria-modal=true]").waitFor({ state: "hidden" });
+      }
+      await click(item === "Engines" ? "Build an engine" : "Craft up to five batches of " + item);
+    }
+  };
+  return { page, button, click, tab, cash, meter, skip, shifts, make };
 }
