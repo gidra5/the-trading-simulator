@@ -229,3 +229,50 @@ test("ten paper shifts fund a first investment and a saved crew returns alongsid
     resetProgress();
   }
 });
+
+test("renewals remit only the interest until the saver releases the principal", () => {
+  const { bank, cash, advance, finance, city } = career(Investment, 50);
+  bank.renew(true);
+  expect(finance().renewSavings).toBe(false);
+  bank.save(50);
+  bank.renew(true);
+  advance(24);
+  expect(cash()).toBe(20);
+  expect(bank.netWorth()).toBe(70);
+  expect(finance()).toMatchObject({ savings: 50, savingsDue: 36, income: 20 });
+  expect(validInvestment(finance())).toBe(true);
+  const saved = structuredClone(city.state());
+  bank.renew(false);
+  advance(12);
+  expect(cash()).toBe(80);
+  expect(finance()).toMatchObject({ savings: 0, savingsDue: 0, income: 30 });
+  expect(validInvestment({ ...finance(), renewSavings: true })).toBe(false);
+  expect(saved.finance.renewSavings).toBe(true);
+});
+
+test("settled share gains include both sides of the spread and use average purchase cost", () => {
+  const { bank, cash, advance, finance } = career(Investment, 1000);
+  advance(1);
+  const first = bank.stockPrice("riverside").ask;
+  bank.shares("riverside", "buy");
+  expect(bank.profit()).toBe(-6);
+  expect(finance().income).toBe(0);
+  bank.shares("riverside", "sell");
+  expect(finance().income).toBe(-6);
+  bank.shares("riverside", "buy");
+  advance(25);
+  const second = bank.stockPrice("riverside").ask;
+  bank.shares("riverside", "buy");
+  const average = (first + second) / 2;
+  expect(bank.averageCost("riverside")).toBe(average);
+  const realized = finance().income;
+  const bid = bank.stockPrice("riverside").bid;
+  bank.shares("riverside", "sell");
+  expect(finance().income).toBe(realized + bid - average);
+  expect(finance().shareCost.riverside).toBe(average);
+  expect(validInvestment(finance())).toBe(true);
+  bank.shares("riverside", "sell");
+  expect(finance().shareCost.riverside).toBe(0);
+  expect(finance().income).toBeCloseTo(cash() - 1000);
+  expect(bank.profit()).toBeCloseTo(finance().income);
+});

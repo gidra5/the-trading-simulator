@@ -2,6 +2,7 @@ import { batch } from "solid-js";
 import { type CareerPath, ProgressionMetric, ProgressionNode } from "../progression/data";
 import type { createActor } from "./actor";
 import { tradingTarget } from "./account";
+import { investmentTarget } from "./finance";
 import type { createDistrict } from "./district";
 import { Resource } from "./inventory";
 import { Need } from "./needs";
@@ -79,7 +80,7 @@ export function createJobs(
     PersonalDevelopment: 96,
     Science: 5,
     Engineering: 12,
-    Investment: 100,
+    Investment: investmentTarget,
     Management: 24,
   };
   const earned = {
@@ -90,7 +91,7 @@ export function createJobs(
     PersonalDevelopment: () => work().healthyCycles,
     Science: () => district.academy().books.length,
     Engineering: () => Object.values(district.state().auction.sold).reduce((a, b) => a + b, 0),
-    Investment: () => Math.floor(district.state().finance.income),
+    Investment: () => Math.max(0, Math.floor(district.state().finance.income)),
     Management: district.crew.completed,
   };
   const invited = (path: CareerPath) =>

@@ -27,6 +27,7 @@ type Option = {
   close: number | null;
 };
 export const principals = [0.5, 5, 25, 50] as const;
+export const investmentTarget = 100;
 type Principal = (typeof principals)[number];
 export const newFinance = () => ({
   debt: 0,
@@ -34,11 +35,12 @@ export const newFinance = () => ({
   bondPayout: 0,
   savingsDue: 0,
   savings: 0,
+  renewSavings: false,
   listed: false,
   shareholderPayments: 0,
   taxes: 0,
   income: 0,
-  equityFlow: 0,
+  shareCost: emptyHoldings(),
   venture: null as Venture | null,
   option: null as Option | null,
   policy: "standard" as Policy,
@@ -49,8 +51,21 @@ export const newFinance = () => ({
 type Balance = ReturnType<typeof newFinance>;
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const validPrice = (price: number) => count(price) && price >= 100 && price <= 540;
-export const validInvestment = ({ savings, savingsDue, venture, option, bondDue, bondPayout }: Balance) =>
+export const validInvestment = ({
+  savings,
+  savingsDue,
+  renewSavings,
+  venture,
+  option,
+  bondDue,
+  bondPayout,
+  holdings,
+  shareCost,
+}: Balance) =>
   (bondDue ? [560, 580, 600].includes(bondPayout) : bondPayout === 0) &&
+  boroughs.every((b) => (holdings[b] ? shareCost[b] > 0 && shareCost[b] <= holdings[b] * 543 : shareCost[b] === 0)) &&
+  typeof renewSavings === "boolean" &&
+  (!renewSavings || savings > 0) &&
   count(savings * 2) &&
   savings <= 50 &&
   count(savingsDue) &&
@@ -100,6 +115,9 @@ export function createFinance(
   const save = (amount: Principal) => {
     if (investor() && principals.includes(amount) && balance().savings + amount <= 50)
       apply("bond", -amount, { savingsDue: state().cycle + 12, savings: balance().savings + amount });
+  };
+  const renew = (enabled: boolean) => {
+    if (investor() && balance().savings) update({ renewSavings: enabled });
   };
   // A sales note pays out against real units sold by the selected rival.
   // Lock the target and starting count now, including across a firm's expansion.
@@ -158,16 +176,22 @@ export function createFinance(
     const option = balance().option;
     return option?.close === null ? optionValue(option) : null;
   };
+  const averageCost = (b: Borough) => balance().shareCost[b] / balance().holdings[b];
   const shares = (b: Borough, action: "buy" | "sell") => {
     const current = balance().holdings[b];
     const buy = action === "buy";
     if (!state().neighbors.firms[b].active || (buy ? current >= 10 : current === 0)) return;
     const { bid, ask } = stockPrice(b);
     const amount = buy ? -ask : bid;
+    // Allocate the average purchase price to each sale. Rounding the remaining
+    // basis to cents makes the last share absorb any fractional cents.
+    const cost = balance().shareCost[b];
+    const remaining = buy ? cost + ask : Math.round((cost - averageCost(b)) * 100) / 100;
     const change: Partial<Balance> = {
       holdings: { ...balance().holdings, [b]: current + (buy ? 1 : -1) },
-      equityFlow: balance().equityFlow + amount,
+      shareCost: { ...balance().shareCost, [b]: remaining },
     };
+    if (!buy) change.income = incomeAfter(bid - (cost - remaining));
     if (buy && !current) change.sales = { ...balance().sales, [b]: state().neighbors.firms[b].sold };
     apply("equity", amount, change);
   };
@@ -177,7 +201,11 @@ export function createFinance(
     return savings + (bondDue ? 500 : 0) + (venture?.sold === null ? venture.stake : 0);
   };
   const netWorth = () => cash() + invested() + stockValue() + (openValue()?.payout ?? 0) - balance().debt;
-  const profit = () => balance().income + balance().equityFlow + stockValue() + (openValue()?.net ?? 0);
+  const profit = () =>
+    balance().income +
+    stockValue() -
+    boroughs.reduce((sum, b) => sum + balance().shareCost[b], 0) +
+    (openValue()?.net ?? 0);
   const rate = () =>
     0.03 * state().council.code.tax +
     (balance().policy === "housing" ? 0.06 : balance().policy === "freight" ? 0.04 : 0);
@@ -207,11 +235,12 @@ export function createFinance(
       apply("maturity", payout, { venture: { ...note, sold }, income: incomeAfter(payout - note.stake) });
     }
     if (balance().savingsDue && cycle >= balance().savingsDue) {
-      const payout = redemption(balance().savings);
-      apply("maturity", payout, {
-        savingsDue: 0,
-        savings: 0,
-        income: incomeAfter(payout - balance().savings),
+      const { savings, renewSavings } = balance();
+      const interest = Math.round((redemption(savings) - savings) * 100) / 100;
+      apply("maturity", renewSavings ? interest : redemption(savings), {
+        savingsDue: renewSavings ? cycle + 12 : 0,
+        savings: renewSavings ? savings : 0,
+        income: incomeAfter(interest),
       });
     }
     if (balance().debt > 0) {
@@ -237,6 +266,8 @@ export function createFinance(
   };
   return {
     save,
+    renew,
+    averageCost,
     savingsRate,
     redemption,
     back,

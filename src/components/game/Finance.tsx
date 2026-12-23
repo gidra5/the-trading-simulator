@@ -1,10 +1,12 @@
 import { Banknote, Landmark, Scale, Ticket, TrendingDown, TrendingUp } from "lucide-solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { optionCycles, optionKinds, policies, principals } from "../../economy/finance";
+import { investmentTarget, optionCycles, optionKinds, policies, principals } from "../../economy/finance";
 import { neighborsByBorough } from "../../economy/neighbors";
 import { actor, district } from "../../routes/game/state";
 import { t } from "../../i18n/game";
+import { ProgressionNode } from "../../progression/data";
 import { Button } from "../../ui-kit/Button";
+import { Checkbox } from "../../ui-kit/Checkbox";
 import { CityBanner } from "../../ui-kit/CityBanner";
 import { Collapse } from "../../ui-kit/Collapse";
 import { formatMoney } from "./format";
@@ -122,6 +124,14 @@ function InvestmentDesk() {
           <b class={bank.profit() < 0 ? "text-warning" : "met"}>{formatMoney(bank.profit())}</b>
         </div>
       </div>
+      <Show when={transactions().length || finance().income}>
+        <div class="line flex-wrap">
+          <strong>{t("bank.paid", { amount: formatMoney(finance().income) })}</strong>
+          <Show when={finance().income < investmentTarget && !state().work.honors.includes(ProgressionNode.Investment)}>
+            <small>{t("bank.toHonor", { amount: formatMoney(investmentTarget - finance().income) })}</small>
+          </Show>
+        </div>
+      </Show>
       <div class="bank-stake">
         <h2>{t("bank.amount")}</h2>
         <div class="actions">
@@ -140,7 +150,7 @@ function InvestmentDesk() {
         </div>
         <b class="reward">{t("bank.cash", { amount: formatMoney(money()) })}</b>
       </div>
-      <Show when={money() < stake()}>
+      <Show when={money() < stake() && !finance().savings && !active()}>
         <small class="bank-short">{t("bank.short", { amount: formatMoney(stake() - money()) })}</small>
       </Show>
       <div class="bank-instruments">
@@ -152,16 +162,30 @@ function InvestmentDesk() {
             <small>{t("bank.fixed")}</small>
             <h3>{t("bank.passbook")}</h3>
           </div>
-          <p>{t("bank.fixedTerms", { amount: formatMoney(bank.redemption(stake())) })}</p>
+          <Show when={!finance().savings}>
+            <p>{t("bank.fixedTerms", { amount: formatMoney(bank.redemption(stake())) })}</p>
+          </Show>
           <Show when={finance().savings}>
             <div class="bank-running">
               <b>
-                {t("bank.redeem", {
-                  amount: formatMoney(bank.redemption(finance().savings)),
+                {t(finance().renewSavings ? "bank.nextInterest" : "bank.redeem", {
+                  amount: formatMoney(
+                    bank.redemption(finance().savings) - (finance().renewSavings ? finance().savings : 0),
+                  ),
                   left: finance().savingsDue - state().cycle,
                 })}
               </b>
               <progress aria-label={t("bank.passbook")} max="12" value={12 + state().cycle - finance().savingsDue} />
+              <label class="bank-renew">
+                <Checkbox checked={finance().renewSavings} onChange={(e) => bank.renew(e.currentTarget.checked)} />
+                <span>{t("bank.renew", { amount: formatMoney(finance().savings) })}</span>
+              </label>
+              <Show when={finance().renewSavings}>
+                <span>{t("bank.stopRenew")}</span>
+              </Show>
+              <Show when={finance().savings + stake() <= 50}>
+                <span>{t("bank.topUp", { amount: formatMoney(bank.redemption(finance().savings + stake())) })}</span>
+              </Show>
             </div>
           </Show>
           <Show when={finance().savings + stake() > 50}>
@@ -270,133 +294,155 @@ function InvestmentDesk() {
   );
 }
 export function Finance() {
-  const [confirm, setConfirm] = createSignal(false);
   return (
     <>
       <Show when={district.investor()}>
         <InvestmentDesk />
       </Show>
-      <div class="academy city-finance">
-        <h2>
-          <Landmark size={21} />
-          {district.investor() ? t("bank.bonds") : t("bank.title")}
-        </h2>
-        <div class="tech-lines">
-          <Show when={district.company().name}>
-            <article>
-              <strong>{t("bank.company")}</strong>
-              <p>{t("bank.hint", { amount: formatMoney(bank.loanTotal()) })}</p>
-              <Button size="sm" disabled={finance().debt > 0} onClick={bank.borrow}>
-                {finance().debt ? t("bank.due", { amount: formatMoney(finance().debt) }) : t("bank.loan")}
-              </Button>
-            </article>
-          </Show>
+      <Show when={district.investor() && !district.company().name} fallback={<Markets />}>
+        <Collapse
+          class="bank-statement"
+          title={t("bank.more")}
+          open={!!(finance().option || finance().bondDue || bank.stockValue())}
+        >
+          <Markets />
+        </Collapse>
+      </Show>
+    </>
+  );
+}
+
+function Markets() {
+  const [confirm, setConfirm] = createSignal(false);
+  return (
+    <div class="academy city-finance">
+      <h2>
+        <Landmark size={21} />
+        {district.investor() ? t("bank.bonds") : t("bank.title")}
+      </h2>
+      <div class="tech-lines">
+        <Show when={district.company().name}>
           <article>
-            <p>{t("bank.bond", { amount: formatMoney(finance().bondPayout || bank.bondTerms()) })}</p>
-            <Button size="sm" disabled={!!finance().bondDue || money() < 500} onClick={bank.buyBond}>
-              {finance().bondDue
-                ? t("bank.maturity", {
-                    amount: formatMoney(finance().bondPayout),
-                    cycles: finance().bondDue - state().cycle,
-                  })
-                : t("bank.buyBond")}
+            <strong>{t("bank.company")}</strong>
+            <p>{t("bank.hint", { amount: formatMoney(bank.loanTotal()) })}</p>
+            <Button size="sm" disabled={finance().debt > 0} onClick={bank.borrow}>
+              {finance().debt ? t("bank.due", { amount: formatMoney(finance().debt) }) : t("bank.loan")}
             </Button>
           </article>
-        </div>
-        <Show when={listed().length && (district.investor() || state().deliveries >= 6)}>
-          <h2>
-            <TrendingUp size={21} />
-            {t("bank.shares")}
-          </h2>
-          <p>{t("bank.sharesHint")}</p>
-          <For each={state().metro.open}>
-            {(b) => (
-              <Show when={state().neighbors.firms[b].active}>
-                <div class="line flex-wrap">
-                  <div>
-                    <strong>{t(`neighbor.${b}.firm`)}</strong>
-                    <small>{t("bank.sharesHeld", { count: finance().holdings[b] })}</small>
-                  </div>
-                  <div class="actions">
-                    <Button
-                      size="sm"
-                      disabled={money() < bank.stockPrice(b).ask || finance().holdings[b] === 10}
-                      onClick={() => bank.shares(b, "buy")}
-                    >
-                      {t("bank.buy", { amount: formatMoney(bank.stockPrice(b).ask) })}
-                    </Button>
-                    <Button size="sm" disabled={!finance().holdings[b]} onClick={() => bank.shares(b, "sell")}>
-                      {t("bank.sell", { amount: formatMoney(bank.stockPrice(b).bid) })}
-                    </Button>
-                  </div>
+        </Show>
+        <article>
+          <p>{t("bank.bond", { amount: formatMoney(finance().bondPayout || bank.bondTerms()) })}</p>
+          <Button size="sm" disabled={!!finance().bondDue || money() < 500} onClick={bank.buyBond}>
+            {finance().bondDue
+              ? t("bank.maturity", {
+                  amount: formatMoney(finance().bondPayout),
+                  cycles: finance().bondDue - state().cycle,
+                })
+              : t("bank.buyBond")}
+          </Button>
+        </article>
+      </div>
+      <Show when={listed().length && (district.investor() || state().deliveries >= 6)}>
+        <h2>
+          <TrendingUp size={21} />
+          {t("bank.shares")}
+        </h2>
+        <p>{t("bank.sharesHint")}</p>
+        <For each={state().metro.open}>
+          {(b) => (
+            <Show when={state().neighbors.firms[b].active}>
+              <div class="line flex-wrap">
+                <div>
+                  <strong>{t(`neighbor.${b}.firm`)}</strong>
+                  <small>{t("bank.sharesHeld", { count: finance().holdings[b] })}</small>
+                  <Show when={finance().holdings[b]}>
+                    <small class="block">
+                      {t("bank.shareBasis", {
+                        cost: formatMoney(bank.averageCost(b)),
+                        gain: formatMoney(bank.stockPrice(b).bid - bank.averageCost(b)),
+                      })}
+                    </small>
+                  </Show>
                 </div>
-              </Show>
-            )}
-          </For>
+                <div class="actions">
+                  <Button
+                    size="sm"
+                    disabled={money() < bank.stockPrice(b).ask || finance().holdings[b] === 10}
+                    onClick={() => bank.shares(b, "buy")}
+                  >
+                    {t("bank.buy", { amount: formatMoney(bank.stockPrice(b).ask) })}
+                  </Button>
+                  <Button size="sm" disabled={!finance().holdings[b]} onClick={() => bank.shares(b, "sell")}>
+                    {t("bank.sell", { amount: formatMoney(bank.stockPrice(b).bid) })}
+                  </Button>
+                </div>
+              </div>
+            </Show>
+          )}
+        </For>
+        <Show when={!district.investor()}>
           <small>{t("bank.paid", { amount: formatMoney(finance().income) })}</small>
-          <Show when={district.investor()}>
-            <OptionDesk />
-          </Show>
         </Show>
-        <Show when={district.company().name && state().stage >= 2}>
-          <h2>
-            <Banknote size={21} />
-            {t("bank.public")}
-          </h2>
-          <Show
-            when={!finance().listed}
-            fallback={
-              <strong class="met">{t("bank.listed", { amount: formatMoney(finance().shareholderPayments) })}</strong>
-            }
-          >
-            <p>{t("bank.private")}</p>
-            <div class="actions">
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={!!finance().debt || state().stage < 3}
-                onClick={() => (confirm() ? bank.list() : setConfirm(true))}
-              >
-                {confirm() ? t("bank.confirm") : t("bank.list", { amount: formatMoney(bank.offering()) })}
+        <Show when={district.investor()}>
+          <OptionDesk />
+        </Show>
+      </Show>
+      <Show when={district.company().name && state().stage >= 2}>
+        <h2>
+          <Banknote size={21} />
+          {t("bank.public")}
+        </h2>
+        <Show
+          when={!finance().listed}
+          fallback={
+            <strong class="met">{t("bank.listed", { amount: formatMoney(finance().shareholderPayments) })}</strong>
+          }
+        >
+          <p>{t("bank.private")}</p>
+          <div class="actions">
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!!finance().debt || state().stage < 3}
+              onClick={() => (confirm() ? bank.list() : setConfirm(true))}
+            >
+              {confirm() ? t("bank.confirm") : t("bank.list", { amount: formatMoney(bank.offering()) })}
+            </Button>
+            <Show when={confirm()}>
+              <Button size="sm" onClick={() => setConfirm(false)}>
+                {t("city.cancel")}
               </Button>
-              <Show when={confirm()}>
-                <Button size="sm" onClick={() => setConfirm(false)}>
-                  {t("city.cancel")}
-                </Button>
-              </Show>
-            </div>
-          </Show>
-        </Show>
-        <Show when={district.company().name && state().metro.open.length > 1}>
-          <h2>
-            <Scale size={21} />
-            {t("bank.ballot")}
-          </h2>
-          <p>{t("bank.vote")}</p>
-          <div class="opportunities">
-            <For each={policies}>
-              {(policy) => (
-                <Button
-                  active={finance().policy === policy}
-                  disabled={state().cycle < finance().nextBallot}
-                  onClick={() => bank.vote(policy)}
-                >
-                  <strong>{t(`bank.policy.${policy}`)}</strong>
-                  <span>{t(`bank.effect.${policy}`)}</span>
-                </Button>
-              )}
-            </For>
-          </div>
-          <div class="line">
-            <small>
-              {t("bank.tax", { rate: Math.round(bank.rate() * 100), amount: formatMoney(finance().taxes) })}
-            </small>
-            <Show when={state().cycle < finance().nextBallot}>
-              <small>{t("bank.lock", { count: finance().nextBallot - state().cycle })}</small>
             </Show>
           </div>
         </Show>
-      </div>
-    </>
+      </Show>
+      <Show when={district.company().name && state().metro.open.length > 1}>
+        <h2>
+          <Scale size={21} />
+          {t("bank.ballot")}
+        </h2>
+        <p>{t("bank.vote")}</p>
+        <div class="opportunities">
+          <For each={policies}>
+            {(policy) => (
+              <Button
+                active={finance().policy === policy}
+                disabled={state().cycle < finance().nextBallot}
+                onClick={() => bank.vote(policy)}
+              >
+                <strong>{t(`bank.policy.${policy}`)}</strong>
+                <span>{t(`bank.effect.${policy}`)}</span>
+              </Button>
+            )}
+          </For>
+        </div>
+        <div class="line">
+          <small>{t("bank.tax", { rate: Math.round(bank.rate() * 100), amount: formatMoney(finance().taxes) })}</small>
+          <Show when={state().cycle < finance().nextBallot}>
+            <small>{t("bank.lock", { count: finance().nextBallot - state().cycle })}</small>
+          </Show>
+        </div>
+      </Show>
+    </div>
   );
 }

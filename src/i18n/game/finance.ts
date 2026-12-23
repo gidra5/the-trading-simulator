@@ -23,6 +23,13 @@ export const finance = {
   "bank.fixed": "Fixed interest",
   "bank.deposit": "Deposit {{ amount }}",
   "bank.redeem": "{{ amount }} due in {{ left }} cycles",
+  "bank.nextInterest": "{{ amount }} interest in {{ left }} cycles",
+  "bank.renew": "Renew {{ amount }} every 12 cycles and pay me the interest",
+  "bank.stopRenew": "Uncheck to collect your deposit at the next maturity.",
+  "bank.topUp": "Adding this stake restarts the 12 cycles. Total at maturity · {{ amount }}.",
+  "bank.more": "Bonds, shares & options",
+  "bank.shareBasis": "Average cost {{ cost }} · Net per share if sold now {{ gain }}",
+  "bank.toHonor": "{{ amount }} more in settled returns to earn the Investment honor.",
   "bank.fixedTerms":
     "Get {{ amount }} back in 12 cycles (72s). Deposit up to $50. Each top-up starts a new 12-cycle term for the whole certificate.",
   "bank.cap": "You can add up to {{ amount }} more.",
@@ -58,7 +65,7 @@ export const finance = {
   "bank.shares": "Local investments",
   "bank.sharesHint":
     "Own up to ten shares per firm. Cash, trust and industrial growth move the price. Each share pays up to $12 every 12 cycles based on goods sold.",
-  "bank.paid": "Investment income · {{ amount }}",
+  "bank.paid": "Settled returns · {{ amount }}",
   "bank.sharesHeld": "{{ count }} shares",
   "bank.buy": "Buy · {{ amount }}",
   "bank.sell": "Sell · {{ amount }}",
