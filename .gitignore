@@ -34,3 +34,4 @@ test-results
 Thumbs.db
 
 /release/
+/.partners-build/
