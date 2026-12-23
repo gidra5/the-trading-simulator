@@ -114,3 +114,54 @@ test("One visitor exhausting their limit cannot exhaust everyone else's quota", 
   }
   assert.equal((await call("POST", example, { "X-Game-Address": "127.0.0.2" })).status, 201);
 });
+
+test("Review pages stay complete when staff classify and answer tickets mid-review", async (t) => {
+  const { call, db } = await setup(t);
+  const cookie = (await call("GET")).headers.get("set-cookie").split(";")[0];
+  for (let i = 0; i < 52; i++) {
+    const response = await call(
+      "POST",
+      { kind: "other", message: "A train stopped. Reference note " + i },
+      {
+        cookie,
+        "X-Game-Address": "192.0.2." + (1 + Math.floor(i / 8)),
+      },
+    );
+    assert.equal(response.status, 201);
+    await response.json();
+  }
+  const seen = [];
+  for (const size of [25, 25, 2]) {
+    const page = review(db, ["queue", "new", String(seen.at(-1) ?? 0)]);
+    assert.equal(page.length, size);
+    for (const entry of page) {
+      assert.deepEqual(Object.keys(entry), ["id", "kind", "topics", "signals"]);
+      assert.ok(entry.topics.includes("logistics"));
+      assert.ok(!JSON.stringify(entry).includes("Reference"));
+      seen.push(entry.id);
+      review(db, ["reply", String(entry.id), "bug", "reviewing", "We are checking freight delays."]);
+    }
+  }
+  assert.deepEqual(
+    seen,
+    Array.from({ length: 52 }, (_, i) => i + 1),
+  );
+  assert.deepEqual(review(db, ["queue"]), []);
+  const latest = String(seen.at(-1));
+  review(db, ["reply", latest, "bug", "resolved", "The train has arrived."]);
+  const { items } = await (await call("GET", undefined, { cookie })).json();
+  assert.equal(items.length, 50);
+  assert.equal(items.at(-1).id, 3);
+  assert.equal(items[0].kind, "bug");
+  assert.equal(items[0].status, "resolved");
+  assert.equal(items[0].answer, "The train has arrived.");
+  assert.equal(review(db, ["queue", "resolved"])[0].id, 52);
+  assert.throws(() => review(db, ["queue", "new", "invalid"]));
+});
+
+test("An oversized request never creates a ticket", async (t) => {
+  const { call, db } = await setup(t);
+  const response = await call("POST", { kind: "bug", message: "x".repeat(13000) });
+  assert.equal(response.status, 400);
+  assert.deepEqual(review(db, ["queue"]), []);
+});
