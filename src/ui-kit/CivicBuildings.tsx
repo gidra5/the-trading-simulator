@@ -144,8 +144,8 @@ export function Office() {
       <path d="M-31-65V-79L0-94 30-79V-65L0-50Z" fill="#477c84" />
       <path d="M-31-79L0-94 30-79 0-64Z" fill="#97d3bf" stroke="#ffedb6" stroke-width="3" />
       <path d="M-19-62L-9-69 0-56 14-74 19-69" stroke="#ffd053" stroke-width="4" fill="none" />
-      <path d="M0-92V-109" stroke="#b48b55" stroke-width="3" />
-      <circle cy="-110" r="3" fill="#ff6643" />
+      <path pointer-events="none" d="M0-92V-109" stroke="#b48b55" stroke-width="3" />
+      <circle pointer-events="none" cy="-110" r="3" fill="#ff6643" />
     </g>
   );
 }

@@ -42,12 +42,13 @@
 }
 .smoke {
   opacity: 0;
+  pointer-events: none;
 }
 .working .smoke {
   animation: smoke 2.5s ease-out infinite;
 }
-.city-map .car {
-  animation: traffic 13s linear infinite;
+.city-map .traffic {
+  animation: traffic 17s linear infinite;
 }
 .city-map .rail {
   animation: rail 26s ease-in-out -13s infinite;
@@ -78,10 +79,10 @@
 }
 @keyframes traffic {
   from {
-    transform: translate(-80px, 74px);
+    transform: translate(-80px, -38px);
   }
   to {
-    transform: translate(1150px, 689px);
+    transform: translate(1150px, 577px);
   }
 }
 @keyframes rail {
@@ -157,5 +158,87 @@
 @keyframes water-jet {
   50% {
     transform: scaleY(0.8);
+  }
+}
+.city-map .inbound {
+  animation-direction: reverse;
+}
+.city-map .pedestrian {
+  animation: sidewalk linear alternate infinite;
+}
+@keyframes sidewalk {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(72px, 36px);
+  }
+}
+.city-map .light-wash {
+  fill: var(--sky, transparent);
+  transition: fill 2s;
+}
+.city-map .foreground-wash {
+  opacity: 0.43;
+}
+.city-map[data-time="sunset"] {
+  --sky: #da503331;
+  --glass: #ffdd90;
+  --lamps: 0.6;
+}
+.city-map[data-time="night"] {
+  --sky: #16296761;
+  --glass: #ffdc7f;
+  --lamps: 1;
+}
+.city-map[data-time="dawn"] {
+  --sky: #784b9930;
+  --glass: #ffebac;
+  --lamps: 0.6;
+}
+.city-map .headlights,
+.city-map .lamp-halo {
+  opacity: var(--lamps, 0);
+  transition: opacity 1s;
+}
+.city-map .headlights {
+  fill-opacity: 0.38;
+}
+.lot.linked .lot-outline {
+  stroke: #87ffc0;
+  stroke-width: 6;
+  stroke-dasharray: 10 5;
+}
+.lot.preview-site .lot-outline {
+  stroke: #ffed90;
+  stroke-width: 5;
+}
+.lot.preview-site:is(:hover, :focus-visible) .lot-outline {
+  stroke: #91ffd3;
+}
+.lot .workshop {
+  transition: translate 0.15s ease;
+}
+.lot:is(:hover, :focus-visible) .workshop {
+  translate: 0 -4px;
+}
+.cycle-dot[data-tick="0"] {
+  animation: cycle-light 1.4s ease-out;
+}
+.cycle-dot[data-tick="1"] {
+  animation: cycle-light-next 1.4s ease-out;
+}
+@keyframes cycle-light {
+  0%,
+  20% {
+    r: 6;
+    fill: #ffdfa3;
+  }
+}
+@keyframes cycle-light-next {
+  0%,
+  20% {
+    r: 6;
+    fill: #ffdfa3;
   }
 }

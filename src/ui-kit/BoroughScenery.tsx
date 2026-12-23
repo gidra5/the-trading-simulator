@@ -110,7 +110,7 @@ export function BoroughBlock(props: { borough: Borough; tree: string; variant: n
 function RailYard() {
   return (
     <g>
-      <path d="M-600 0H1600V800H-600Z" fill="#826d5e" />
+      <path d="M-3500 0H4500V3500H-3500Z" fill="#826d5e" />
       <For each={[10, 51, 92, 133, 174, 215, 256, 297, 338, 379, 420]}>
         {(y) => (
           <g transform={`translate(0 ${y})`}>
@@ -164,7 +164,7 @@ function RailYard() {
 function ElevatedLine(props: { tree: string }) {
   return (
     <g>
-      <path d="M-600 0H1600V800H-600Z" fill="#74a059" />
+      <path d="M-3500 0H4500V3500H-3500Z" fill="#74a059" />
       <path d="M-600 30H1600M-600 178H1600M-600 281H1600" stroke="#e1c383" stroke-width="25" />
       <path d="M-600 109H1600" stroke="#324650" opacity=".6" stroke-width="72" />
       <For each={Array.from({ length: 18 }, (_, i) => i * 66 - 210)}>
@@ -214,7 +214,7 @@ function ElevatedLine(props: { tree: string }) {
 function CivicSquare(props: { tree: string }) {
   return (
     <g>
-      <path d="M-600 0H1600V800H-600Z" fill="#d2bd98" />
+      <path d="M-3500 0H4500V3500H-3500Z" fill="#d2bd98" />
       <path d="M-600 18H1600M-600 179H1600M-600 300H1600" stroke="#84766a" stroke-width="6" />
       <path d="M-600 40H1600M-600 157H1600" stroke="#627848" stroke-width="26" />
       <path d="M-600 74H1600M-600 123H1600" stroke="#ead5a3" stroke-width="2" />
