@@ -1,3 +1,4 @@
+import type { Storefront } from "../economy/residents";
 import { batch, createRoot } from "solid-js";
 import { accounts } from "../economy/circulation";
 import { cycleMs, goods } from "../economy/district";
@@ -162,7 +163,7 @@ export function joinWorld(w: World, s: Seat, name: string) {
   return true;
 }
 export function removeFounder(w: World, s: Seat) {
-  activate(w, s, false, false, (g) => {
+  activate(w, s, false, null, (g) => {
     for (const order of g.actor.account.activeOrders()) g.actor.account.cancelActiveOrder(order);
     return true;
   });
@@ -187,7 +188,7 @@ export function removeFounder(w: World, s: Seat) {
   publish(w, "red");
 }
 
-function activate(w: World, s: Seat, publicShift: boolean, residents: boolean, work: (g: Game) => boolean) {
+function activate(w: World, s: Seat, publicShift: boolean, stores: Storefront[] | null, work: (g: Game) => boolean) {
   const view = viewWorld(w, s);
   return withGame((game) => {
     batch(() => {
@@ -200,7 +201,7 @@ function activate(w: World, s: Seat, publicShift: boolean, residents: boolean, w
     game.district.share({
       ...neighborhood(s, view.peers, view.player, w.contracts),
       publicShift,
-      residents,
+      stores,
       government: (w.chair ?? "red") === s,
     });
     if (!work(game)) return false;
@@ -218,23 +219,28 @@ function advance(w: World, ms: number, connected: Seat[]) {
   const now = host.time.time + ms;
   const cycle = Math.floor((now + 1e-6) / cycleMs);
   const stepped = cycle > host.district.cycle;
-  const first = cycle % all.length;
+  // Households shop once after production. They compare live prices for
+  // each unit, moving on when one seller reaches their stock reserve.
+  const first = Math.floor(cycle / 4) % all.length;
   const order = [...all.slice(first), ...all.slice(0, first)];
-  // Rotate ties so equal-price businesses get a fair turn serving households.
-  const offer = (seat: Seat) => {
-    const {
-      resources,
-      circulation: { stand },
-    } = active(w, seat).actor.inventory;
-    return Math.min(
-      ...(["Food", "Medicine"] as const).map((g) =>
-        stand[g] && resources[g] >= stand.reserve + 1 ? stand[g] : Infinity,
-      ),
-    );
-  };
-  const seller = order.reduce((a, b) => (offer(b) < offer(a) ? b : a));
+  const receipts: { seller: Seat; good: Parameters<Storefront["offer"]>[0]; amount: number }[] = [];
+  const stores = (): Storefront[] =>
+    order.slice(0, -1).map((seller) => {
+      const {
+        resources,
+        circulation: { stand },
+      } = active(w, seller).actor.inventory;
+      const available = { ...resources };
+      return {
+        offer: (g) => (stand[g] && available[g] >= stand.reserve + 1 ? stand[g] : Infinity),
+        reserve: (good, amount) => {
+          available[good]--;
+          receipts.push({ seller, good, amount });
+        },
+      };
+    });
   for (const seat of order) {
-    const ok = activate(w, seat, seat === order[0], seat === seller, (g) => {
+    const ok = activate(w, seat, seat === order[0], stepped && seat === order.at(-1) ? stores() : null, (g) => {
       const { actor, district, economy } = g;
       const resting = w.breaks[seat];
       const awake = !resting && !actor.sleep.sleeping() && !actor.needs.dead();
@@ -259,6 +265,12 @@ function advance(w: World, ms: number, connected: Seat[]) {
     });
     if (!ok) throw new Error("Invalid founder state");
   }
+  for (const seat of new Set(receipts.map((r) => r.seller))) {
+    activate(w, seat, false, null, (g) => {
+      for (const row of receipts) if (row.seller === seat) g.district.residents.fulfillSale(row.good, row.amount);
+      return true;
+    });
+  }
   if (stepped) tickDeals(w.contracts, w.players, cycle);
   if (!balanced(w)) throw new Error("World accounts did not reconcile");
 }
@@ -273,7 +285,7 @@ function action(w: World, s: Seat, a: WorldAction) {
       p.actor.needs.needs.Health > 0 &&
       deal(w.contracts, w.players, s, a.action, p.district.cycle)
     );
-  return activate(w, s, false, false, (g) => {
+  return activate(w, s, false, null, (g) => {
     const { inventory, needs, sleep } = g.actor;
     if (a.kind === "recover" && needs.dead()) {
       sleep.interrupt();

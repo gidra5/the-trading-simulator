@@ -1,4 +1,4 @@
-import { createResidents } from "./residents";
+import { createResidents, type Storefront } from "./residents";
 import type { Sector } from "./circulation";
 import { createFabrication, newFabrication } from "./fabrication";
 import { createLogistics, newNetwork, warehouseLimit } from "./logistics";
@@ -170,7 +170,7 @@ type SharedDistrict = {
   labor: Record<Borough, number>;
   employed: boolean;
   publicShift: boolean;
-  residents: boolean;
+  stores: Storefront[] | null;
   government: boolean;
   marketOpen: Borough[];
   deliveries: number;
@@ -992,7 +992,7 @@ export const createDistrict = (
     fabrication.tick();
     bank.tick();
     if (shared()?.government !== false) council.tick();
-    if (shared()?.residents !== false) residents.tick();
+    residents.tick(shared() ? shared()!.stores : []);
     if (settling() && hasCareer()) set((s) => ({ ...s, orientation: s.orientation + 1 }));
     auction.tick();
     score("produced", produced);

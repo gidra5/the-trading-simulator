@@ -41,7 +41,7 @@ export function neighborhood(seat: Seat, peers: Peer[], player: GameSnapshot, bo
     labor,
     employed: isEmployed(book, seat),
     publicShift: true,
-    residents: true,
+    stores: null,
     government: true,
     marketOpen: [...new Set([...player.district.metro.open, ...peers.flatMap((p) => p.open)])],
     deliveries: Math.max(player.district.deliveries, ...peers.map((p) => p.deliveries)),

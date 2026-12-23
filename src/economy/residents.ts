@@ -9,6 +9,10 @@ const { Food, Commodities, Medicine } = Resource;
 type Essential = typeof Food | typeof Medicine;
 export const staples = [Food, Medicine] as const;
 const skilledPrice = 2;
+export type Storefront = {
+  offer: (item: Essential) => number;
+  reserve: (item: Essential, amount: number) => void;
+};
 
 // Deliveries to the three yards become supplies for the region. Merchants only
 // commission new production when short. Raw materials grow back on actual plots.
@@ -111,7 +115,13 @@ export function createResidents(
     const [at] = pickets[(cycle / 12) % pickets.length];
     c.update({ strike: +at, influence: Math.min(12, power + 1) });
   };
-  const tick = () => {
+  const fulfillSale = (item: Essential, amount: number) => {
+    inventory.removeResource(item, 1);
+    revenue(amount);
+    const stand = c.state().stand;
+    c.update({ stand: { ...stand, sales: stand.sales + 1, revenue: stand.revenue + amount } });
+  };
+  const tick = (competitors: Storefront[] | null) => {
     const { cycle, council: office } = read();
     const struck = c.strike();
     if (struck !== null) {
@@ -127,10 +137,11 @@ export function createResidents(
       else if (worker?.wageBand > office.code.wages) council.relate("labor", 1);
     }
     if (cycle % 4) return;
+    if (!competitors) return organize();
     const s = c.state(),
       consumed = { ...s.consumed },
       shortage = { ...s.shortage },
-      stand = { ...s.stand };
+      stand = s.stand;
     const residents = s.residents.map((h) => ({ ...h }));
     for (const g of goods) shortage[g] = 0;
     const dividend = Math.min(8, Math.floor(s.payday / 3));
@@ -174,11 +185,18 @@ export function createResidents(
         } else receive("employers", h.skilled ? 8 : 5);
       } else receive("industry", read().produced ? 12 : 7);
       const buy = (g: Essential) => {
-        const local = stand[g],
-          ask = price(g);
-        const direct =
-          local > 0 && inventory.resources()[g] >= stand.reserve + 1 && (local <= ask || c.available(g) === 0);
-        const bill = direct ? local : ask;
+        const ask = price(g);
+        let seller: Storefront | null = null;
+        let lowest = stand[g] && inventory.resources()[g] >= stand.reserve + 1 ? stand[g] : Infinity;
+        for (const shop of competitors) {
+          const price = shop.offer(g);
+          if (price < lowest) {
+            lowest = price;
+            seller = shop;
+          }
+        }
+        const direct = lowest < Infinity && (lowest <= ask || !c.available(g));
+        const bill = direct ? lowest : ask;
         if (h.cash < bill || (!direct && !c.available(g))) {
           shortage[g]++;
           return;
@@ -186,12 +204,10 @@ export function createResidents(
         h.cash -= bill;
         h.spent += bill;
         if (direct) {
-          inventory.removeResource(g, 1);
           c.note("wallet", id, g, 1);
           c.external("households", id, bill);
-          revenue(bill);
-          stand.sales++;
-          stand.revenue += bill;
+          if (seller) seller.reserve(g, bill);
+          else fulfillSale(g, bill);
         } else {
           c.external("wholesale", id, bill);
           c.move(g, -1, id);
@@ -224,9 +240,9 @@ export function createResidents(
       h.prosperity = clamp(h.prosperity + (missed ? -9 : needsCare ? 3 : 1), 0, 100);
       if (missed && cycle >= 24) council.relate(bloc, -1);
     }
-    c.update({ residents, stand, consumed, shortage, payday: 0 });
+    c.update({ residents, consumed, shortage, payday: 0 });
     restock(c);
     organize();
   };
-  return { post, price, relief, bargain, negotiated, tick };
+  return { post, price, relief, bargain, negotiated, tick, fulfillSale };
 }

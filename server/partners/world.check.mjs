@@ -56,3 +56,49 @@ test("online founders earn their own choices, compete for the same parcel, and s
   assert.equal(sync("b").error, "missing");
   assert.equal(act("a", shift).error, null);
 });
+
+test("the same households compare both founders' stores and respect each reserve", (t) => {
+  const { act, step, sync } = city(t);
+  const list = (price, reserve) =>
+    [
+      ["Food", price],
+      ["reserve", reserve],
+    ].map((args) => ({ group: "residents", method: "post", args }));
+  for (const [who, i, price] of [
+    ["a", 276, 2],
+    ["b", 275, 1],
+  ]) {
+    assert.equal(
+      act(who, ...Array(12).fill(shift), license, { ...build, args: [i, "farm"] }, ...list(price, 0)).error,
+      null,
+    );
+  }
+  for (let i = 0; i < 4; i++) step();
+  const a = sync("a").city.player,
+    b = sync("b").city.player;
+  const register = (p) => p.actor.inventory.circulation.stand;
+  assert.equal(register(b).sales, 3);
+  assert.equal(register(a).sales, 0);
+  assert.equal(register(b).revenue, 3);
+  assert.equal(act("b", ...list(1, 100)).error, null);
+  for (let i = 0; i < 4; i++) step();
+  assert.equal(register(sync("b").city.player).sales, 3);
+  assert.ok(register(sync("a").city.player).sales > 0);
+});
+test("private saves, scenarios and client controls cannot overwrite a joined founder", (t) => {
+  const { call, id, sync, act } = city(t);
+  const original = sync("a").city.player;
+  const snapshot = { ...original, format: "capital-city/4" };
+  for (const mode of ["builder", "rush"]) {
+    snapshot.district.campaign.mode = mode;
+    assert.equal(call("a", { op: "open", name: "Test", snapshot }).error, "invalid");
+  }
+  snapshot.district.campaign.mode = "classic";
+  snapshot.actor.inventory.resources.Money = 1e9;
+  assert.equal(call("a", { op: "open", name: "Test", snapshot }).error, "invalid");
+  for (const group of ["time", "settings", "story", "campaign", "inventory", "desk"]) {
+    assert.equal(act("b", { group, method: "restore", args: [snapshot] }).error, "refused");
+  }
+  assert.equal(call("b", { op: "kick", seat: "red", id }).error, "forbidden");
+  assert.equal(sync("a").city.player.actor.inventory.resources.Money, 0);
+});
