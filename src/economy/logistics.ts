@@ -214,15 +214,31 @@ export function createLogistics(o: Options) {
     write({ ...network(), lines: rest });
     return true;
   };
-  const canRelocate = (a: number, b: number) => {
-    const address = (i: number) => (i === a ? b : i === b ? a : i);
-    return railEnabled(read()) || lines().every((l) => distance(address(l.from), address(l.to)) <= range);
-  };
-  // Cargo belongs to its manifest until unloaded. Redirect existing deliveries
-  // on relocation and recover the bins before demolishing a workshop.
-  const relocate = (a: number, b: number | null) => {
+  // Check both sides of a swap before moving any jobs, cargo or lines.
+  type MoveIssue = { reason: "workers"; area: Borough } | { reason: "range" | "inTransit" };
+  const relocate = (a: number, b: number | null): MoveIssue | null => {
     const n = network();
     const address = (i: number) => (i === a ? b : i === b ? a : i);
+    if (b !== null) {
+      const staffed = (i: number) => !!n.shops[i] && signed(n.shops[i]);
+      if (boroughOf(a) !== boroughOf(b) && staffed(a) !== staffed(b)) {
+        const area = boroughOf(staffed(a) ? b : a);
+        if (!available(area)) return { reason: "workers", area };
+      }
+      if (!railEnabled(read())) {
+        if (n.lines.some((l) => distance(address(l.from)!, address(l.to)!) > range)) return { reason: "range" };
+        // A disconnected supply line can still have freight on the road.
+        if (
+          n.trips.some(
+            (t) =>
+              t.good &&
+              (t.destination === a || t.destination === b) &&
+              distance(t.path.at(-1)!, address(t.destination)!) > range,
+          )
+        )
+          return { reason: "inTransit" };
+      }
+    }
     const shops = { ...n.shops };
     delete shops[a];
     if (b !== null) delete shops[b];
@@ -244,6 +260,7 @@ export function createLogistics(o: Options) {
       return t.good ? [{ ...t, destination: address(t.destination) }] : [];
     });
     write({ ...n, shops, lines, trips });
+    return null;
   };
   const settle = () => {
     const d = read(),
@@ -375,6 +392,13 @@ export function createLogistics(o: Options) {
         else n.trips.push({ ...t, kind: "rail", path: [a, b], start: now, due: now + trainTime(a, b) });
         continue;
       }
+      // Finish the current leg at its real stop before forwarding a load
+      // to a relocated customer. Long diversions must also use the train.
+      const stop = t.path.at(-1)!;
+      if (i !== null && stop !== i) {
+        go(stop, i, t.kind, i, good, units);
+        continue;
+      }
       if (i === null || d.plots[i]?.kind === "depot") {
         const space = Math.max(0, Math.floor(o.capacity() - inventory.resources()[good]));
         const landed = Math.min(space, units);
@@ -431,7 +455,7 @@ export function createLogistics(o: Options) {
       block.sold += qty;
       block.cash += qty * cost;
       n.purchases += qty;
-      go(from, to, "contract", n.shops[to] ? to : null, good, qty);
+      go(from, to, "contract", to, good, qty);
     }
     for (const [key, s] of Object.entries(n.shops)) {
       const i = +key;
@@ -500,7 +524,7 @@ export function createLogistics(o: Options) {
         if (s.shift === "owner" && !route) {
           inventory.addResource(output, qty);
           n.hauled += qty;
-        } else go(i, to, "freight", n.shops[to] ? to : null, output, qty);
+        } else go(i, to, "freight", d.plots[to] ? to : null, output, qty);
         s.output -= qty;
       }
     }
@@ -525,7 +549,6 @@ export function createLogistics(o: Options) {
     canAutomate: o.automation,
     reason,
     relocate,
-    canRelocate,
     transit,
     railway: () => railEnabled(read()),
     targets: (from: number) =>

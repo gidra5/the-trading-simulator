@@ -38,7 +38,15 @@ export const industry = {
   "industry.railNow": "{{ units }} aboard · {{ count }} trains",
   "industry.cartTime": "By cart · {{ cycles }} cycles",
   "industry.cartOne": "By cart · 1 cycle",
-  "industry.range": "This move would exceed the 192-block range. Disconnect the supply line first.",
+  "industry.move.forwarding":
+    "Pick another lot to move or swap. Incoming freight will continue from its original stop to the new site.",
+  "industry.move.range":
+    "This move would stretch a supply line beyond 192 blocks. Disconnect it or research Rail signals.",
+  "industry.move.inTransit":
+    "A delivery is still on its way. Wait for it to arrive or research Rail signals to forward it.",
+  "industry.move.workers":
+    "No workers are available in {{ name }}. Add homes there, end employment, or swap two staffed workplaces.",
+  "industry.move.site": "Choose open land or one of your buildings. Remove roads or planned sites first.",
   "industry.invalid": "This site cannot use that product. Choose one of the marked destinations below.",
   "industry.send": "To {{ name }} · lot {{ number }}",
   "industry.storage": "To local storage",

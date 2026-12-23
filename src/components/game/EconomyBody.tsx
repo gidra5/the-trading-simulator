@@ -103,9 +103,23 @@ export function EconomyBody(props: { initial: number | null }) {
   const firm = () => district.logistics.site(selected()!);
   const [picking, setPicking] = createSignal(false);
   const [invalid, setInvalid] = createSignal(false);
+  const [moving, move] = createSignal(false);
+  const [moveIssue, setMoveIssue] = createSignal<ReturnType<typeof district.move>>(null);
+  const moveHint = () => {
+    const issue = moveIssue();
+    if (!issue) {
+      const cargo = state().network.trips.some((t) => t.good && t.destination === selected());
+      return cargo ? t("industry.move.forwarding") : t("city.swap");
+    }
+    return issue.reason === "workers"
+      ? t(`industry.move.${issue.reason}`, { name: t(`borough.${issue.area}`) })
+      : t(`industry.move.${issue.reason}`);
+  };
   const pick = (value: boolean) => {
     setPicking(value);
     setInvalid(false);
+    setMoveIssue(null);
+    if (value) move(false);
   };
   const [preview, setPreview] = createSignal<Plan | null>(null);
   const [planning, setPlanning] = createSignal(false);
@@ -113,7 +127,6 @@ export function EconomyBody(props: { initial: number | null }) {
   const editing = () => planning() || draft().length > 0;
   const blueprint = createMemo(() => new Map(draft().map(({ i, kind }) => [i, kind] as const)));
   const road = () => selected() !== null && state().roads.includes(selected()!);
-  const [moving, move] = createSignal(false);
   const [confirm, setConfirm] = createSignal(false);
   const plot = () => state().plots[selected()!];
   const run = () => production(selected()!);
@@ -148,12 +161,11 @@ export function EconomyBody(props: { initial: number | null }) {
       return;
     }
     if (moving()) {
-      if (!district.isOpen(i) || blueprint().has(i)) return;
-      if (!district.logistics.canRelocate(selected()!, i)) {
-        setInvalid(true);
+      const issue = district.move(selected()!, i);
+      if (issue) {
+        setMoveIssue(issue);
         return;
       }
-      district.move(selected()!, i);
       clear();
       select(i);
       return;
@@ -465,7 +477,9 @@ export function EconomyBody(props: { initial: number | null }) {
                   </Button>
                 </div>
                 <Show when={moving()}>
-                  <small>{t(invalid() ? "industry.range" : "city.swap")}</small>
+                  <small aria-live="polite" classList={{ "text-warning": !!moveIssue() }}>
+                    {moveHint()}
+                  </small>
                 </Show>
               </>
             )}

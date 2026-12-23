@@ -595,12 +595,14 @@ export const createDistrict = (
     });
   const move = (from: number, to: number) =>
     batch(() => {
-      if (!isOpen(to) || !state().plots[from] || draft().some((x) => x.i === to)) return;
-      if (from === to || !logistics.canRelocate(from, to)) return;
-      logistics.relocate(from, to);
+      if (!isOpen(to) || !state().plots[from] || draft().some((x) => x.i === to)) return { reason: "site" } as const;
+      if (from === to) return null;
+      const issue = logistics.relocate(from, to);
+      if (issue) return issue;
       const a = state().plots[from];
       changePlot(from, state().plots[to]);
       changePlot(to, a);
+      return null;
     });
   const recipe = (i: number) => {
     const p = state().plots[i];
