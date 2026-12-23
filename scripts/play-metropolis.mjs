@@ -118,32 +118,35 @@ const playBlock = async (area) =>
     { region: area, layout: blocks[area], order: area ? [...blocks[area].keys()] : priority },
   );
 
-const trade = async () =>
-  page.evaluate(() => {
-    const reserves = [66, 62, 46, 54, 24];
-    const panels = [...document.querySelectorAll(".commodity")];
-    const change = (input, value) => {
-      input.value = String(value);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    };
-    panels.forEach((panel, index) => {
-      const line = panel.querySelector(".freight-rule");
-      if (line) {
-        if (line.classList.contains("shipping")) return;
-        change(line.querySelector("input"), reserves[index]);
-        line.querySelector("button").click();
-      } else {
-        const sell = panel.querySelectorAll("button.sale")[1];
-        for (
-          let n = 0;
-          n < 12 && sell && !sell.disabled && parseInt(panel.querySelector("strong").textContent) >= 36;
-          n++
-        )
-          sell.click();
-      }
-    });
-    return panels.length;
-  });
+const trade = async (area) =>
+  page.evaluate(
+    (reserves) => {
+      const panels = [...document.querySelectorAll(".commodity")];
+      const change = (input, value) => {
+        input.value = String(value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      panels.forEach((panel, index) => {
+        const line = panel.querySelector(".freight-rule");
+        if (line) {
+          const reserve = line.querySelector("input");
+          if (line.classList.contains("shipping") && reserve.valueAsNumber === reserves[index]) return;
+          change(reserve, reserves[index]);
+          line.querySelector("button").click();
+        } else {
+          const sell = panel.querySelectorAll("button.sale")[1];
+          for (
+            let n = 0;
+            n < 12 && sell && !sell.disabled && parseInt(panel.querySelector("strong").textContent) >= 36;
+            n++
+          )
+            sell.click();
+        }
+      });
+    },
+    // Keep bulk materials for Empire Spire after buying development rights.
+    area === 3 ? [900, 420, 550, 720, 680] : [66, 62, 46, 54, 24],
+  );
 
 const travel = async (area) => {
   if (!(await button("City directory").count())) return false;
@@ -158,7 +161,7 @@ const travel = async (area) => {
     return true;
   }
   await page.locator(".directory").getByRole("button", { name: "Close" }).click();
-  return name === "You are here";
+  return false;
 };
 
 const company = async (tower, deliveries) => {
@@ -293,7 +296,7 @@ try {
     if (deliveries >= 5 && (research < 8 || turn % 8 === 0)) research = await study();
     if (deliveries > 0) {
       await tab("Goods");
-      await trade();
+      await trade(area);
     }
     await tab("City");
     if (tower && block.sites === 12) {

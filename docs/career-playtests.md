@@ -1,5 +1,13 @@
 # Career playtests
 
+## 2026-12-23 · Four landmarks through family succession
+
+A fresh Chromium profile completed [the metropolis playthrough](../scripts/play-metropolis.mjs). Alex Ellis worked from $0, learned Entrepreneurship, staffed 48 sites across four districts, completed civic projects, funded all 12 landmark floors and won three World’s Fair gold medals. The family album records 406 deliveries, four landmarks, three golds and $411.40 in wages. Rose’s Work screen showed ten shifts and the Entrepreneurship license. The new wallet held $350.
+
+Two additional decisions used ordinary player controls during the live run. I increased export reserves in Goods to accumulate supplies for Empire Spire and selected Work to check the heir’s license. Both actions are now included in the script. The run started on the four-district development build before the continuous map and the new crafting tabs. The script now uses global lot numbers for that map. The full founder-to-heir campaign has not been repeated on it.
+
+On a separate build with the new tabs, [the opening playthrough](../scripts/play-first-shift.mjs) reached a meal and recovered from low calm at zero wages. The [workshop test](../scripts/play-workshop.mjs) turned purchased grain into flour and eight loaves, specialized in baking, sold the lot and inspected a locked rail recipe. Personal development and Engineering both reached Rose again, with $0.50 and $5,645.50 respectively at collection.
+
 ## 2026-12-23 · Clock and futures replays
 
 Fresh Chromium runs repeated the careers affected by the time skip boundary. Management finished 24 jobs and passed on $50 with $1,126.50 in the founder’s wallet. Engineering sold all 12 inventions, including early settlements, and reached Rose with a founder balance of $5,335.50. Trading and Science both repeated their previous results.
