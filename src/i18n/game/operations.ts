@@ -94,7 +94,9 @@ export const operations = {
   "ops.craft": "Each batch costs {{ cost }} calm. Use ×5 to make up to five batches.",
   "ops.tired": "Low calm cuts your yield. Take a break to recover.",
   "ops.recipe": "Materials for one batch",
-  "ops.emptyRecipe": "No materials needed",
+  "common.harvest": "Allotment · {{ amount }} ripe",
+  "common.forest": "Woodlot · {{ amount }} standing",
+  "city.ledger.retail": "Neighborhood grocer",
   "ops.engineering": "Your workshop",
   "ops.auctionHint":
     "Market Hall is open in Goods. Sell here for cash or save materials to auction a signature product.",
@@ -161,6 +163,7 @@ export const operations = {
   "hall.swap": "Trade goods",
   "hall.swapSummary": "{{ give }} ×{{ count }} for {{ take }} ×{{ units }}",
   "hall.status.ready": "Ready to trade",
+  "hall.status.empty": "The wholesale yard cannot supply this lot.",
   "hall.status.short": "You need more {{ item }}",
   "hall.status.full": "No room for this delivery",
   "hall.status.closed": "Counter reopens in {{ seconds }}s",

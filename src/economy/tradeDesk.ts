@@ -139,13 +139,16 @@ export function createTradeDesk(
     const paid = offer?.cost ?? (give === Money && take !== Money ? market.quote(take, units, "purchase") : units);
     const received = take === Money && give !== Money ? market.quote(give, units, "sale") : units;
     const status =
-      offer?.status === "closed"
-        ? "cooldown"
-        : stock()[give] < paid
-          ? "short"
-          : take !== Money && stock()[take] + received > capacity()
-            ? "full"
-            : "ready";
+      (take !== Money && inventory.circulation.available(take) < units) ||
+      (take === Money && inventory.circulation.balance("wholesale") < received)
+        ? "empty"
+        : offer?.status === "closed"
+          ? "cooldown"
+          : stock()[give] < paid
+            ? "short"
+            : take !== Money && stock()[take] + received > capacity()
+              ? "full"
+              : "ready";
     return { paid, received, status } as const;
   };
   const close = (): Close => ({

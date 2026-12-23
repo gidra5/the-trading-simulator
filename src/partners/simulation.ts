@@ -1,3 +1,5 @@
+import { openBooks } from "../economy/opening";
+import type { CirculationSnapshot } from "../economy/circulation";
 import { createRoot } from "solid-js";
 import { ProgressionNode } from "../progression/data";
 import {
@@ -53,6 +55,7 @@ export type City = {
   seed: number;
   district: DistrictSnapshot;
   stock: Inventory;
+  circulation: CirculationSnapshot;
   speed: number;
   team: Record<Seat, ReturnType<typeof member>>;
   log: Entry[];
@@ -78,6 +81,7 @@ export function startCity(seed: number): City {
       seed,
       district: d.state(),
       stock: inv.resources(),
+      circulation: inv.circulation.state(),
       speed: 2,
       team: { red: member(), blue: member(), gold: member(), green: member() },
       log: [],
@@ -168,10 +172,11 @@ function apply(office: ReturnType<typeof createOffice>, city: City, seat: Seat, 
     case "shift": {
       if (!jobs.includes(a.job) || player.lastShift >= before.cycle) return false;
       if (a.job === "library") d.study(6);
-      else if (a.job === "papers") inv.addResource(Resource.Money, 8);
-      else {
+      else if (a.job === "papers") {
+        if (!inv.transferCash("employers", 8)) return false;
+      } else {
         const g = Resource.Commodities;
-        if (stock[g] + 2 > d.capacity()) return false;
+        if (stock[g] + 2 > d.capacity() || !inv.circulation.move(g, -2, "wallet")) return false;
         inv.addResource(g, 2);
       }
       player.shifts++;
@@ -240,14 +245,16 @@ export function simulate(city: City, cycles: number, seat: Seat, action: Action 
       // optional businesses that arrived after the first shared cities.
       city.district.work.household ??= d.state().work.household;
       city.district.fabrication.brand ??= d.state().fabrication.brand;
+      city.circulation ??= openBooks(city.district, city.stock.Money, 0);
       d.restore(city.district);
-      inv.restore({ resources: city.stock });
+      inv.restore({ resources: city.stock, circulation: city.circulation });
       if (cycles) d.advance((d.state().cycle + cycles) * cycleMs);
       const accepted =
         action !== null && typeof action === "object" && !Array.isArray(action) && apply(office, city, seat, action);
       if (!d.company().name && d.permits() >= 4) d.register("Union Company");
       city.district = d.state();
       city.stock = inv.resources();
+      city.circulation = inv.circulation.state();
       return accepted;
     } finally {
       dispose();

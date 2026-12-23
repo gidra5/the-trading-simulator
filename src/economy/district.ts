@@ -1,3 +1,5 @@
+import { createResidents } from "./residents";
+import type { Sector } from "./circulation";
 import { createFabrication, newFabrication } from "./fabrication";
 import { createLogistics, newNetwork } from "./logistics";
 import { newWork } from "./jobs";
@@ -75,6 +77,14 @@ export const plans: Record<Building, Recipe> = {
   office: { unlock: 9, cost: 1350, inputs: {}, output: null, units: 0 },
   works: { unlock: 7, cost: 480, inputs: { Tools: 2, Medicine: 1 }, output: Engines, units: 1 },
 };
+export const handRecipes = {
+  Food: plans.farm.inputs,
+  Commodities: plans.mill.inputs,
+  Medicine: plans.clinic.inputs,
+  Tools: plans.forge.inputs,
+  Engines: plans.works.inputs,
+};
+
 export const charters = ["maker", "merchant", "broker"] as const;
 export type Charter = (typeof charters)[number];
 export const basePrice = { Food: 3, Commodities: 5, Medicine: 12, Tools: 18, Engines: 80 };
@@ -90,6 +100,7 @@ type Ledger = {
     | FinanceEntry
     | "auction"
     | "street"
+    | "retail"
     | "rent"
     | "annex"
     | "tuition"
@@ -160,7 +171,7 @@ export const createDistrict = (
   trained: (node: ProgressionNode) => boolean,
 ) => {
   const [state, set] = createSignal(initial());
-  const { resources, addResource, removeResource } = inventory;
+  const { resources, addResource, removeResource, circulation } = inventory;
   const plots = createMemo(() => state().plots);
   const developed = createMemo(() => {
     const active: number[] = [];
@@ -176,7 +187,7 @@ export const createDistrict = (
   const metro = () => state().metro;
   const builder = () => state().campaign.mode === "builder";
   const government = () => trained(ProgressionNode.Government);
-  const council = createCouncil(state, (council) => set((s) => ({ ...s, council })), seed, government);
+  const council = createCouncil(state, (council) => set((s) => ({ ...s, council })), seed, government, circulation);
   const hasCareer = () => careerPaths.some(trained);
   const waiting = () => !builder() && !rush() && !hasCareer() && !state().work.duty;
   const settling = () => !builder() && !rush() && state().orientation < 20;
@@ -251,13 +262,45 @@ export const createDistrict = (
   const consume = (cargo: Cargo) => {
     for (const g of goods) if (cargo[g]) removeResource(g, cargo[g]!);
   };
+  const payers: Record<Ledger["kind"], Sector | "neighbors"> = {
+    loan: "bank",
+    repayment: "bank",
+    bond: "bank",
+    maturity: "bank",
+    dividend: "bank",
+    equity: "bank",
+    listing: "bank",
+    tax: "bank",
+    auction: "auction",
+    street: "industry",
+    retail: "households",
+    rent: "households",
+    annex: "industry",
+    tuition: "employers",
+    neighbor: "neighbors",
+    royalties: "employers",
+    wages: "households",
+    bid: "freight",
+    award: "freight",
+    refund: "freight",
+    order: "freight",
+    sale: "wholesale",
+    route: "wholesale",
+    purchase: "wholesale",
+    advert: "employers",
+    build: "industry",
+    salvage: "industry",
+    project: "industry",
+  };
   const record = (kind: Ledger["kind"], amount: number, earned: number) => {
-    addResource(Money, amount);
+    if (!inventory.transferCash(payers[kind], amount)) return false;
+    if (kind === "wages") circulation.wage(-amount);
     set((s) => ({
       ...s,
       earned: s.earned + earned,
       ledger: [{ cycle: s.cycle, amount, kind }, ...s.ledger.slice(0, 29)],
     }));
+    return true;
   };
   const bank = createFinance(
     state,
@@ -269,9 +312,11 @@ export const createDistrict = (
   );
   const log = (kind: Ledger["kind"], amount: number) => {
     const revenue = Math.max(0, kind === "salvage" || kind === "refund" ? 0 : amount);
-    record(kind, amount, revenue);
+    if (!record(kind, amount, revenue)) return false;
     if (revenue) bank.settle(revenue);
+    return true;
   };
+  const residents = createResidents(inventory, state, council, (amount) => log("retail", amount));
   const auction = createAuction(
     state,
     (auction) => set((s) => ({ ...s, auction })),
@@ -393,7 +438,7 @@ export const createDistrict = (
     const staff = company().staff;
     updateCompany({ staff: hired(role) ? staff.filter((r) => r !== role) : [...staff, role] });
   };
-  const payroll = () =>
+  const salaries = () =>
     (academy().mastery.Management === "specialist" ? 0.8 : 1) *
     council.wageFactor() *
     company().staff.reduce((sum, r) => sum + wages[r] + (perk("union") ? 3 : 0), 0);
@@ -440,6 +485,7 @@ export const createDistrict = (
     const buying = kind === "purchase";
     const index = state().charter === "broker" ? clamp(quote(), 0.85, 1.3) * 1.12 : 1;
     const base =
+      circulation.factor(g) *
       council.tradeFactor(buying) *
       basePrice[g] *
       nightLineDemand(state().work.story, g) *
@@ -470,7 +516,14 @@ export const createDistrict = (
       )
         return;
       const { units, price, pressure } = quoteTrade(g, amount, kind);
-      if (!units || (buying && resources().Money < price)) return;
+      if (
+        !units ||
+        (buying
+          ? resources().Money < price || circulation.available(g) < units
+          : circulation.balance("wholesale") < price)
+      )
+        return;
+      circulation.move(g, buying ? -units : units, "wallet");
       addResource(g, buying ? units : -units);
       log(kind, buying ? -price : price);
       if (kind === "route") {
@@ -520,14 +573,29 @@ export const createDistrict = (
         Math.floor(rng.sample() * 10),
     };
   };
-  const canDispatch = (contract: Contract) => state().trucks[contract.town] <= state().cycle && has(contract.cargo);
+  const nextStreak = () =>
+    state().lastDispatch >= 0 && state().cycle - state().lastDispatch <= 6 ? Math.min(state().streak + 1, 5) : 1;
+  const reward = (contract: Contract, streak: number) =>
+    Math.round(contract.reward * (1 + (streak - 1) * 0.1) * freightRate());
+  const canDispatch = (contract: Contract) =>
+    circulation.balance("freight") >= reward(contract, nextStreak()) &&
+    state().trucks[contract.town] <= state().cycle &&
+    has(contract.cargo);
   const dispatch = (contract: Contract) =>
     batch(() => {
       if (!state().contracts.includes(contract) || !canDispatch(contract)) return;
       consume(contract.cargo);
+      const delivery = { ...circulation.state().delivery };
+      for (const g of goods)
+        if (contract.cargo[g]) {
+          delivery[g] += contract.cargo[g]!;
+          circulation.note("wallet", "freight", g, contract.cargo[g]!);
+        }
+      circulation.update({ delivery });
       const { town } = contract;
       const s = state();
-      const streak = s.lastDispatch >= 0 && s.cycle - s.lastDispatch <= 6 ? Math.min(s.streak + 1, 5) : 1;
+      const streak = nextStreak();
+      log("order", reward(contract, streak));
       set({
         ...s,
         deliveries: s.deliveries + 1,
@@ -542,7 +610,6 @@ export const createDistrict = (
       }
       score("delivered", 1);
       shiftSentiment(0.2);
-      log("order", Math.round(contract.reward * (1 + (streak - 1) * 0.1) * freightRate()));
       const contracts = towns
         .slice(0, Math.min(3, permits() + 1))
         .map((t) => state().contracts.find((c) => c !== contract && c.town === t) ?? makeContract(t));
@@ -569,6 +636,12 @@ export const createDistrict = (
     post: log,
     firms: (firms) => set((s) => ({ ...s, neighbors: { ...s.neighbors, firms } })),
   });
+  // Budget for every contracted crew. Actual workshop wages only settle on completed batches.
+  const payroll = () =>
+    Object.keys(state().network.shops).reduce(
+      (total, key) => total + (plots()[+key]?.paused ? 0 : logistics.rate(+key)),
+      salaries(),
+    );
   const fabrication = createFabrication(
     state,
     (fabrication) => set((s) => ({ ...s, fabrication })),
@@ -830,6 +903,7 @@ export const createDistrict = (
     set((s) => ({
       ...s,
       neighbors: stepNeighbors(s.neighbors, {
+        circulation,
         cycle,
         deliveries: investor() || management() || builder() ? Math.max(3, s.deliveries) : s.deliveries,
         charter: s.charter,
@@ -848,7 +922,10 @@ export const createDistrict = (
         const prospective = Math.min(population[b] + arrivals(), housing(b));
         const needed = Math.ceil(prospective / (learned("dietary") ? 10 : 8));
         if (needed <= resources().Food) {
-          if (needed) removeResource(Food, needed);
+          if (needed) {
+            removeResource(Food, needed);
+            circulation.note("wallet", "table", Food, needed);
+          }
           population[b] = prospective;
         } else population[b] = Math.max(0, prospective - 10);
         const occupied = local(b).filter((p) => p && !p.paused);
@@ -857,7 +934,7 @@ export const createDistrict = (
         rent += Math.floor(population[b] * (multiplier + officers * clamp(quote(), 0.5, 1.8) * 0.45));
       }
       updateMetro({ population });
-      if (rent) log("rent", rent);
+      if (rent) log("rent", Math.min(rent, circulation.balance("households")));
       const royalties = academy().books.length * royaltyRate();
       if (royalties) log("royalties", royalties);
     }
@@ -868,6 +945,7 @@ export const createDistrict = (
         const expired = spoilage(g)?.units ?? 0;
         if (expired) {
           removeResource(g, expired);
+          circulation.note("wallet", "spoilage", g, expired);
           lost += expired;
         }
       }
@@ -878,13 +956,14 @@ export const createDistrict = (
     const pressure = { ...state().pressure };
     for (const g of goods) pressure[g] *= 0.9;
     set((s) => ({ ...s, cycle: s.cycle + 1, pressure, sentiment: s.sentiment * 0.75 }));
+    circulation.update({ cycle: state().cycle });
     const c = company();
     if (c.project && c.deadline <= state().cycle) {
       updateCompany({ project: null, failed: c.failed + 1, remaining: {} });
       shiftSentiment(-0.25);
     }
     crew.tick();
-    const pay = payroll();
+    const pay = salaries();
     if (pay > 0) {
       if (resources().Money >= pay) log("wages", -pay);
       else updateCompany({ staff: [], strikes: c.strikes + 1 });
@@ -903,6 +982,7 @@ export const createDistrict = (
     fabrication.tick();
     bank.tick();
     council.tick();
+    residents.tick();
     if (settling() && hasCareer()) set((s) => ({ ...s, orientation: s.orientation + 1 }));
     auction.tick();
     score("produced", produced);
@@ -968,6 +1048,7 @@ export const createDistrict = (
     fabrication,
     council,
     government,
+    residents,
     waiting,
     settling,
     crew,

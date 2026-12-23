@@ -32,7 +32,7 @@ import {
 } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
-import { goods, plans, type Good } from "../../economy/district";
+import { goods, handRecipes as recipes, type Good } from "../../economy/district";
 import { Stock } from "./EconomyBody";
 import { Need } from "../../economy/needs";
 import { Resource } from "../../economy/inventory";
@@ -582,15 +582,7 @@ function Routines() {
   );
 }
 
-const recipes = {
-  Food: plans.farm.inputs,
-  Commodities: plans.mill.inputs,
-  Medicine: plans.clinic.inputs,
-  Tools: plans.forge.inputs,
-  Engines: plans.works.inputs,
-};
-
-type CraftingProps = { make: (g: Resource) => void; afterHours: () => void };
+type CraftingProps = { make: (g: Good) => void; afterHours: () => void };
 export function Crafting(props: CraftingProps) {
   const [view, pick] = createSignal<"hand" | "bench">("hand");
   const workshop = () => district.fabrication.unlocked() && view() === "bench";
@@ -638,7 +630,10 @@ function Handcraft(props: CraftingProps) {
   const cost = () => (personal() ? 2 : 3);
   const calm = () => Math.floor(needs.needs().Stress);
   const canCraft = (g: Good) =>
-    stock()[g] < district.capacity() && needs.needs().Stress >= cost() && district.has(recipes[g]);
+    ((g !== Resource.Food && g !== Resource.Commodities) || inventory.circulation.state().plots[g] > 0) &&
+    stock()[g] < district.capacity() &&
+    needs.needs().Stress >= cost() &&
+    district.has(recipes[g]);
   const make = (g: Good, quantity: number) => {
     const start = stock()[g];
     batch(() => {
@@ -699,7 +694,20 @@ function Handcraft(props: CraftingProps) {
                   <b>
                     {label()} <span>{Number(stock()[g].toFixed(2))}</span>
                   </b>
-                  <Show when={Object.keys(recipes[g]).length} fallback={<small>{t("ops.emptyRecipe")}</small>}>
+                  <Show
+                    when={Object.keys(recipes[g]).length}
+                    fallback={
+                      <small>
+                        {t(g === Resource.Food ? "common.harvest" : "common.forest", {
+                          amount: Math.floor(
+                            inventory.circulation.state().plots[
+                              g === Resource.Food ? Resource.Food : Resource.Commodities
+                            ],
+                          ),
+                        })}
+                      </small>
+                    }
+                  >
                     <div class="hand-inputs" aria-label={t("ops.recipe")}>
                       <Stock cargo={recipes[g]} />
                     </div>

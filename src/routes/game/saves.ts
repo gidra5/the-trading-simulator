@@ -1,3 +1,4 @@
+import { openBooks } from "../../economy/opening";
 import { newHousehold } from "../../economy/household";
 import { newStory } from "../../economy/story";
 import { newAuction } from "../../economy/auction";
@@ -102,6 +103,12 @@ const applySave = (data: SaveFile, ask: boolean) => {
   if (data.district?.auction) data.district.auction.book ??= newAuction().book;
   if (data.district?.finance) data.district.finance.bulletin ??= null;
   if (data.district?.neighbors) data.district.neighbors.invoice ??= null;
+  if (data.actor?.inventory && data.district?.network && data.district.council)
+    data.actor.inventory.circulation ??= openBooks(
+      data.district,
+      data.actor.inventory.resources.Money,
+      data.actor.account.portfolio.Money,
+    );
   if (!validSave(data, shape)) throw new Error(t("saves.invalid"));
   if (ask && !window.confirm(t("saves.loadConfirm"))) return false;
   const previous = snapshot();

@@ -1,3 +1,4 @@
+import { validCirculation } from "../../economy/circulation";
 import { validFabrication } from "../../economy/fabrication";
 import { validNetwork } from "../../economy/logistics";
 import { validCouncil } from "../../economy/council";
@@ -8,7 +9,7 @@ import { validCell } from "../../economy/world";
 import { landAt, developable } from "../../economy/terrain";
 import { validCampaign } from "../../economy/campaign";
 import { validAuction } from "../../economy/auction";
-import { orderCapacity, validRecurring } from "../../economy/account";
+import { orderCapacity, validRecurring, validBrokerage } from "../../economy/account";
 import { policies, validInvestment } from "../../economy/finance";
 import { validNeighbors } from "../../economy/neighbors";
 import { opportunities, techs, tracks, program } from "../../economy/knowledge";
@@ -60,6 +61,7 @@ const ledgerKinds = [
   "street",
   "auction",
   "rent",
+  "retail",
   "tuition",
   "royalties",
   "wages",
@@ -322,6 +324,14 @@ export const validSave = (data: SaveFile, shape: GameSnapshot): boolean => {
     time.time <= Number.MAX_SAFE_INTEGER &&
     actor.sleep.wakeAt - time.time <= 120_000 &&
     validDistrict(data, shape) &&
+    goods.every((g) => actor.inventory.resources[g] >= 0) &&
+    validBrokerage(actor.account, actor.inventory.circulation.balances.exchange, data.simulation) &&
+    validCirculation(
+      actor.inventory.circulation,
+      data.district,
+      actor.inventory.resources.Money,
+      actor.account.portfolio.Money,
+    ) &&
     validProgression(actor.progression) &&
     validActivity(data, shape) &&
     validMarket(data)

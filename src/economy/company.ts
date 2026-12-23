@@ -59,7 +59,7 @@ export function createCrew(
   state: () => DistrictSnapshot,
   update: (change: Partial<ReturnType<typeof newCompany>>) => void,
   cash: () => number,
-  log: (kind: "wages" | "award", amount: number) => void,
+  log: (kind: "wages" | "award", amount: number) => boolean,
   management: () => boolean,
 ) {
   const crew = () => state().company.crew;
@@ -99,7 +99,7 @@ export function createCrew(
       const current = crew();
       const booking = current.bookings[role];
       if (!booking || state().cycle < booking.due) continue;
-      log("award", booking.payment);
+      if (!log("award", booking.payment)) continue;
       update({
         crew: {
           bookings: { ...current.bookings, [role]: null },

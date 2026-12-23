@@ -55,6 +55,7 @@ export const newNeighbors = () => ({
 });
 type Neighbors = ReturnType<typeof newNeighbors>;
 type Context = {
+  circulation: InventoryState["circulation"];
   cycle: number;
   deliveries: number;
   charter: Charter | null;
@@ -135,7 +136,7 @@ function stepInvoice(state: Neighbors, context: Context) {
 
 export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
   if (context.deliveries < 3) return state;
-  const { cycle, seed } = context;
+  const { cycle, seed, circulation } = context;
   const next = { ...state, firms: { ...state.firms }, flow: { ...state.flow } };
   for (const key of Object.keys(next.flow) as Good[]) next.flow[key] *= 0.78;
   if (state.offer && state.offer.closes <= cycle) {
@@ -174,12 +175,18 @@ export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
     const discount = context.charter === "merchant" ? 0.06 : 0.16;
     block.quantity = 0;
     if (stage === 0 && block.level < 5 && block.sold >= 10 * block.level ** 2 && spendable >= upgrade + 150) {
+      circulation.external("industry", "neighbors", upgrade);
       block.cash -= upgrade;
       block.level++;
       block.action = "growing";
     } else if (stage === 1 && block.raw >= plan.recipe && spendable >= context.wage) {
       const runs = Math.min(batches, Math.floor(block.raw / plan.recipe), Math.floor(spendable / context.wage));
-      block.cash -= Math.ceil(runs * context.wage);
+      const payroll = Math.ceil(runs * context.wage);
+      block.cash -= payroll;
+      circulation.external("households", "neighbors", payroll);
+      circulation.wage(payroll);
+      circulation.note("neighbors", "factory", input, runs * plan.recipe);
+      circulation.note("factory", "neighbors", output, runs * plan.yield);
       block.raw -= runs * plan.recipe;
       block.quantity = runs * plan.yield;
       block.stock += block.quantity;
@@ -189,17 +196,25 @@ export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
       if (context.pressure[output] < -discount && block.stock < 3 * batches * plan.yield) {
         block.action = "holding";
       } else {
-        block.quantity = block.stock;
-        block.sold += block.stock;
-        block.cash += block.stock * sellQuote;
-        block.stock = 0;
-        block.action = "selling";
+        block.quantity = Math.min(block.stock, Math.floor(circulation.balance("wholesale") / sellQuote));
+        circulation.external("wholesale", "neighbors", -block.quantity * sellQuote);
+        circulation.move(output, block.quantity, "neighbors");
+        block.sold += block.quantity;
+        block.cash += block.quantity * sellQuote;
+        block.stock -= block.quantity;
+        block.action = block.quantity ? "selling" : "holding";
         next.flow[output] = Math.max(-0.15, next.flow[output] - 0.016 * block.quantity);
       }
     } else if (block.raw < batches * plan.recipe && (stage === 0 || !block.raw)) {
       const extra = context.charter === "broker" && context.pressure[input] < 0 ? 1 : 0;
-      const units = Math.min((batches + extra) * plan.recipe - block.raw, Math.floor(spendable / buyQuote));
+      const units = Math.min(
+        circulation.available(input),
+        (batches + extra) * plan.recipe - block.raw,
+        Math.floor(spendable / buyQuote),
+      );
       if (units > 0 && (context.pressure[input] <= discount || !block.raw)) {
+        circulation.move(input, -units, "neighbors");
+        circulation.external("wholesale", "neighbors", units * buyQuote);
         block.cash -= units * buyQuote;
         block.raw += units;
         block.quantity = units;
@@ -261,11 +276,13 @@ export function createResponse(
           if (invoice && invoice.standing[id] < 0)
             invoice = { ...invoice, standing: { ...invoice.standing, [id]: invoice.standing[id] + 1 } };
         }
+        inventory.circulation.note("wallet", "neighbors", plan.input, offer.units);
         inventory.removeResource(plan.input, offer.units);
         block.raw += offer.units;
         block.deals++;
       } else if (decision === "give") {
         if (inventory.resources()[plan.request] < offer.requested) return;
+        inventory.circulation.note("wallet", "table", plan.request, offer.requested);
         inventory.removeResource(plan.request, offer.requested);
         block.trust = Math.min(block.trust + 1, 4);
         block.gifts++;

@@ -17,6 +17,7 @@ const pressures = () => ({ Food: 0, Commodities: 0, Medicine: 0, Tools: 0, Engin
 const setup = (open: readonly Borough[], charter: Charter | null) => {
   const inventory = createInventory();
   const context = {
+    circulation: inventory.circulation,
     cycle: 0,
     deliveries: 3,
     seed: 4,
@@ -31,7 +32,7 @@ const setup = (open: readonly Borough[], charter: Charter | null) => {
     () => s,
     (next) => (s = next),
     inventory,
-    (cash) => inventory.addResource(Resource.Money, cash),
+    (cash) => inventory.transferCash("neighbors", cash),
   );
   const run = (n: number) => {
     for (let i = 0; i < n; i++) {
@@ -107,8 +108,12 @@ test("factories grow, react to the player's charter and survive long-running shi
   const plain = setup(boroughs, null);
   const maker = setup(boroughs, "maker");
   expect(maker.run(30).firms.foundry.made).toBeGreaterThan(plain.run(30).firms.foundry.made);
+  // This long-run firm test supplies the yards up front. The full city replenishes from land.
+  for (const g of [Resource.Food, Resource.Commodities] as const) maker.inventory.circulation.move(g, 100000, "land");
+  const opening = maker.inventory.snapshot();
   const snapshot = structuredClone(maker.state());
   const final = maker.run(4800);
+  maker.inventory.restore(opening);
   let replay = snapshot;
   for (let cycle = 31; cycle <= 4830; cycle++) replay = stepNeighbors(replay, { ...maker.context, cycle });
   expect(replay).toEqual(final);

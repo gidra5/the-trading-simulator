@@ -112,7 +112,10 @@ export function createHousehold(actor: ReturnType<typeof createActor>, district:
     if (outfit === "boots") actor.needs.fulfillNeed(Need.Health, 2);
     if (h.improvement === "garden" && shifts % 4 === 0) {
       const amount = Math.max(0, Math.min(1, district.capacity() - resources().Food));
-      if (amount) addResource(Resource.Food, amount);
+      if (amount && actor.inventory.circulation.harvest(Resource.Food, amount, "garden")) {
+        actor.inventory.circulation.note("garden", "wallet", Resource.Food, amount);
+        addResource(Resource.Food, amount);
+      }
     }
     write({ shifts, water, wear: h.wear - 1 });
   };

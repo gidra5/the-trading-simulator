@@ -1,3 +1,4 @@
+import { accounts } from "../src/economy/circulation";
 import { createRoot } from "solid-js";
 import { expect, test } from "vitest";
 import {
@@ -204,6 +205,9 @@ function play(seed: number, charter: Charter, expand: boolean) {
       if (state().metro.levels.heights === 1) moments.firstHeights ??= cycle;
       if (state().metro.levels.heights === 2) moments.secondHeights ??= cycle;
       for (const b of boroughs) if (levelOf(state(), b) === 3) moments[b] ??= cycle;
+      const totals = accounts(inventory.circulation.state(), state(), stock().Money, 0);
+      if (Math.abs(totals.held - totals.issued) > 0.00001)
+        throw new Error("Unbalanced cash at cycle " + cycle + ": " + JSON.stringify(totals));
       if (!(stock().Money >= 0 && goods.every((g) => stock()[g] >= 0 && stock()[g] <= d.capacity()))) {
         throw new Error("Invalid inventory at cycle " + cycle + ": " + JSON.stringify(stock()));
       }

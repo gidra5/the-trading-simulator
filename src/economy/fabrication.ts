@@ -468,6 +468,7 @@ export function createFabrication(
       const qty = lot(i).units;
       if (!qty) return;
       const amount = qty * price(i);
+      if (amount > inventory.circulation.balance("wholesale")) return;
       take(i, qty);
       recordSale(qty, amount);
     });
@@ -475,6 +476,7 @@ export function createFabrication(
   const request = (): Ingredients => commission().asks;
   const deliver = () =>
     batch(() => {
+      if (commission().pay > inventory.circulation.balance("wholesale")) return;
       const quantities = request();
       if (!unlocked() || items.some((i) => lot(i).units < (quantities[i] ?? 0))) return;
       let total = 0;
@@ -529,7 +531,7 @@ export function createFabrication(
   const speed = () => 1 + Number(installed("dynamo")) + Number(installed("robot"));
   const tick = () => {
     const result = visit(brand(), read().cycle, brand().current?.item === demand());
-    if (result) {
+    if (result && result.amount <= inventory.circulation.balance("wholesale")) {
       change({ brand: result.brand });
       if (result.units) recordSale(result.units, result.amount);
     }

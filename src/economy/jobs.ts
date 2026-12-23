@@ -62,11 +62,15 @@ export function createJobs(
         (district.academy().mastery.Handwork === "specialist" ? 1.35 : 1) *
         (work().story.finished[0] === "express" ? 1.2 : 1) *
         district.council.wageFactor() *
+        (district.residents.negotiated() ? 1.15 : 1) *
         { papers: 1, freight: 1.55, library: 0.85 }[job] *
         (premium() === job ? 1.2 : 1) +
         (household.active() === "coat" ? 35 : 0),
     ) / 100;
-  const canWork = (job: Job) => progress() >= requiredShifts[job] && (job !== "freight" || needs.needs().Stress >= 5);
+  const canWork = (job: Job) =>
+    inventory.circulation.balance("employers") >= pay(job) &&
+    progress() >= requiredShifts[job] &&
+    (job !== "freight" || needs.needs().Stress >= 5);
   const clock = (job: Job | null) => {
     if (job && (progress() < 3 || !canWork(job))) return;
     district.setWork({ ...work(), duty: job });
@@ -76,7 +80,7 @@ export function createJobs(
       if (!canWork(job)) return;
       const earned = pay(job);
       const count = work().shifts[job] + 1;
-      inventory.addResource(Resource.Money, earned);
+      inventory.transferCash("employers", earned);
       progression.addMetric(ProgressionMetric.Handwork, 1);
       district.study(shiftStudy(job, district));
       if (job === "freight")
@@ -85,7 +89,11 @@ export function createJobs(
       const item = job === "freight" ? Resource.Commodities : Resource.Food;
       if (job !== "library" && count % 4 === 0) {
         const units = job === "freight" && work().story.finished[1] === "express" ? 2 : 1;
-        inventory.addResource(item, Math.max(0, Math.min(units, district.capacity() - inventory.resources()[item])));
+        const amount = Math.max(
+          0,
+          Math.min(units, district.capacity() - inventory.resources()[item], inventory.circulation.available(item)),
+        );
+        if (inventory.circulation.move(item, -amount, "wallet")) inventory.addResource(item, amount);
       }
       if (work().story.finished[0] === "local" && progress() % 4 === 0) needs.fulfillNeed(Need.Food, 6);
       household.afterShift();
@@ -121,8 +129,9 @@ export function createJobs(
     batch(() => {
       if (!invited(path)) return;
       const bonus = choice === "cash" ? invitations[path].check : 0;
+      if (bonus > inventory.circulation.balance("employers")) return;
       district.setWork({ ...work(), income: work().income + bonus, deals: { ...work().deals, [path]: choice } });
-      if (bonus) inventory.addResource(Resource.Money, bonus);
+      if (bonus) inventory.transferCash("employers", bonus);
     });
   const award = (path: CareerPath) => {
     if (!progression.isComplete(path) || work().honors.includes(path) || earned[path]() < targets[path]) return;
@@ -132,19 +141,18 @@ export function createJobs(
     const { code, due, grant } = district.state().council;
     const charter = work().story.finished[2];
     if (charter && district.state().cycle % 8 === 0) {
-      if (charter === "express") inventory.addResource(Resource.Money, 8);
+      if (charter === "express") inventory.transferCash("employers", 8);
       else {
         needs.fulfillNeed(Need.Stress, 6);
         needs.fulfillNeed(Need.Health, 2);
       }
     }
-    if (due) {
-      inventory.addResource(Resource.Money, 2);
+    if (due && inventory.transferCash("employers", 2)) {
       district.setWork({ ...work(), income: work().income + 2 });
     }
     // The last meal is paid when the final funded cycle closes.
     if (grant?.recipient === "labor" && grant.until >= district.state().cycle) needs.fulfillNeed(Need.Food, 1);
-    if (code.services) {
+    if (code.services && district.council.clinicsFunded()) {
       needs.fulfillNeed(Need.Health, code.services * 0.5);
       needs.fulfillNeed(Need.Stress, code.services);
     }

@@ -83,6 +83,7 @@ export function createAuction(
   const canList = (product: Product, promoted: boolean) =>
     unlocked() &&
     !current().live &&
+    inventory.circulation.balance("auction") >= opening(product) &&
     (product !== "express" || current().sold.express < editions()) &&
     (!promoted || resources().Money >= paperRate()) &&
     goods.every((g) => resources()[g] >= (catalog[product].cargo[g] ?? 0));
@@ -144,6 +145,7 @@ export function createAuction(
     if (!favorite && bidder !== "york" && rng.sample() < 0.3) return;
     const premium = bidder === "york" ? 0.18 : favorite ? 0.12 : 0.07;
     const amount = leader.amount + Math.round(bids[0].amount * (premium + rng.sample() * 0.05));
+    if (amount > inventory.circulation.balance("auction")) return;
     write({ ...current(), live: { ...live, bids: [...bids, { bidder, amount }] } });
   };
 
@@ -152,12 +154,19 @@ export function createAuction(
   const swapCycles = () => (read().academy.mastery.Trading === "specialist" ? 2 : 4);
   const fee = () => (read().charter === "broker" ? 10 : 11);
   const value = (g: Good) =>
-    Math.round(100 * basePrice[g] * (1 + read().pressure[g]) * neighborPrice(read().neighbors, g));
+    Math.round(
+      100 *
+        inventory.circulation.factor(g) *
+        basePrice[g] *
+        (1 + read().pressure[g]) *
+        neighborPrice(read().neighbors, g),
+    );
   const quote = (give: Good, take: Good, units: number) => {
     const cost = Math.ceil((units * value(take) * fee()) / (10 * value(give)));
     if (!deskOpen() || read().cycle < current().nextSwap) return { cost, status: "closed" } as const;
     if (give === take) return { cost, status: "same" } as const;
     if (!Number.isInteger(units) || units < 1 || units > 10) return { cost, status: "invalid" } as const;
+    if (inventory.circulation.available(take) < units) return { cost, status: "empty" } as const;
     if (resources()[give] < cost) return { cost, status: "short" } as const;
     if (resources()[take] + units > capacity()) return { cost, status: "full" } as const;
     return { cost, status: "ready" } as const;
@@ -166,6 +175,8 @@ export function createAuction(
     batch(() => {
       const { cost, status } = quote(give, take, units);
       if (status !== "ready") return;
+      inventory.circulation.move(give, cost, "wallet");
+      inventory.circulation.move(take, -units, "wallet");
       removeResource(give, cost);
       addResource(take, units);
       write({ ...current(), nextSwap: read().cycle + swapCycles(), swaps: current().swaps + 1 });

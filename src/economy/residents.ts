@@ -1,0 +1,231 @@
+import { batch } from "solid-js";
+import { classes, families, type Circulation, type Sector } from "./circulation";
+import type { createCouncil } from "./council";
+import { basePrice, goods, plans, type DistrictSnapshot, type Good } from "./district";
+import { Resource, type InventoryState } from "./inventory";
+import { clamp } from "../utils";
+
+const { Food, Commodities, Medicine } = Resource;
+type Essential = typeof Food | typeof Medicine;
+export const staples = [Food, Medicine] as const;
+const skilledPrice = 2;
+
+// Deliveries to the three yards become supplies for the region. Merchants only
+// commission new production when short. Raw materials grow back on actual plots.
+function restock(c: Circulation) {
+  const { plots, delivery } = c.state();
+  c.update({ plots: { Food: Math.min(600, plots.Food + 38), Commodities: Math.min(480, plots.Commodities + 26) } });
+  const outgoing = { ...delivery };
+  for (const g of goods) {
+    const units = Math.min(outgoing[g], 8, Math.max(0, c.target(g) - c.available(g)));
+    if (units && c.transfer("wholesale", "freight", basePrice[g] * units)) {
+      outgoing[g] -= units;
+      c.move(g, units, "freight");
+    }
+    const used = Math.min(outgoing[g], 2);
+    if (used) {
+      outgoing[g] -= used;
+      c.note("freight", "orders", g, used);
+    }
+  }
+  c.update({ delivery: outgoing });
+  for (const g of [Food, Commodities] as const) {
+    const units = Math.min(32, Math.floor(c.state().plots[g]), Math.max(0, c.target(g) - c.available(g)));
+    if (!units || !c.transfer("wholesale", "industry", units * basePrice[g])) continue;
+    c.harvest(g, units, "industry");
+    c.move(g, units, "industry");
+    c.transfer("industry", "employers", units);
+  }
+  const supplied = { ...c.state().supplied };
+  for (const building of ["clinic", "forge", "works"] as const) {
+    const { inputs, output } = plans[building];
+    if (!output) continue;
+    let runs = Math.min(4, c.target(output) - c.available(output));
+    let bill = 0;
+    for (const g of goods)
+      if (inputs[g]) {
+        runs = Math.min(runs, Math.floor(c.available(g) / inputs[g]!));
+        bill += inputs[g]! * basePrice[g];
+      }
+    const gross = runs * basePrice[output];
+    if (runs <= 0 || c.balance("industry") < runs * (bill + 1) || c.balance("wholesale") < gross) continue;
+    c.transfer("industry", "wholesale", bill * runs);
+    for (const g of goods) if (inputs[g]) c.move(g, -inputs[g]! * runs, "factory");
+    c.transfer("industry", "employers", runs);
+    c.move(output, runs, "factory");
+    supplied[output] += runs;
+    c.transfer("wholesale", "industry", gross);
+  }
+  c.update({ supplied });
+}
+
+export function createResidents(
+  inventory: InventoryState,
+  read: () => DistrictSnapshot,
+  council: ReturnType<typeof createCouncil>,
+  revenue: (cash: number) => void,
+) {
+  const c = inventory.circulation;
+  const price = (g: Essential) => Math.ceil(basePrice[g] * c.factor(g) * (1 + read().pressure[g]) * 1.15);
+  const post = (field: Essential | "reserve", value: number) => {
+    const limit = field === "reserve" ? 100 : field === Food ? 20 : 50;
+    if (!Number.isInteger(value) || value < 0 || value > limit) return;
+    c.update({ stand: { ...c.state().stand, [field]: value } });
+  };
+  const relief = () =>
+    batch(() => {
+      const cycle = read().cycle;
+      if (c.state().relief > cycle || inventory.resources().Food < families.length) return;
+      inventory.removeResource(Food, families.length);
+      const residents = c.state().residents.map((r, i) => {
+        c.note("wallet", families[i], Food, 1);
+        return { ...r, food: r.food + 1, prosperity: Math.min(100, r.prosperity + 4) };
+      });
+      c.update({ residents, relief: cycle + 12 });
+      council.relate("labor", 2);
+      council.relate("mainStreet", 1);
+    });
+  const negotiated = () => read().cycle < c.state().bargaining;
+  const bargain = () => {
+    if (c.state().influence < 4 || negotiated()) return;
+    c.update({ bargaining: read().cycle + 24, influence: c.state().influence - 4, strike: null });
+    council.relate("labor", 2);
+    council.relate("industry", -1);
+  };
+  const organize = () => {
+    const { network, plots, cycle, work, council: office } = read();
+    const floor = office.code.wages;
+    const hired = Object.entries(network.shops).filter(
+      ([id, s]) => !plots[+id]?.paused && !["owner", "vacant", "machine"].includes(s.shift),
+    );
+    const { residents, influence } = c.state();
+    const qualified = hired.length >= 4 || work.shifts.papers + work.shifts.freight + work.shifts.library >= 30;
+    const weak = residents.slice(0, 3).some((h) => h.short || h.prosperity < 35);
+    const periodic = cycle % 12 === 0;
+    const power = clamp(influence + Number(periodic && qualified), 0, 12);
+    const pickets = hired.filter(([, s]) => s.shift === "working" && s.until > cycle + 1 && s.wageBand <= floor);
+    if (!periodic || cycle < 24 || floor === 2 || !weak || negotiated() || hired.length < 4 || !pickets.length) {
+      c.update({ influence: power });
+      return;
+    }
+    const [at] = pickets[(cycle / 12) % pickets.length];
+    c.update({ strike: +at, influence: Math.min(12, power + 1) });
+  };
+  const tick = () => {
+    const { cycle, council: office } = read();
+    const struck = c.strike();
+    if (struck !== null) {
+      const worker = read().network.shops[struck];
+      const missed =
+        worker?.shift === "working" &&
+        worker.wageBand <= office.code.wages &&
+        office.code.wages < 2 &&
+        !read().plots[struck]?.paused;
+      c.update({ strike: null, walkouts: c.state().walkouts + Number(missed) });
+      if (missed) council.relate("labor", -1);
+      else if (worker?.wageBand > office.code.wages) council.relate("labor", 1);
+    }
+    if (cycle % 4) return;
+    const s = c.state(),
+      consumed = { ...s.consumed },
+      shortage = { ...s.shortage },
+      stand = { ...s.stand };
+    const residents = s.residents.map((h) => ({ ...h }));
+    for (const g of goods) shortage[g] = 0;
+    const dividend = Math.min(8, Math.floor(s.payday / 3));
+    // Rotate the queue each payday so a shortage never falls on the same family by array order.
+    for (let n = 0; n < families.length; n++) {
+      const i = (n + cycle / 4) % families.length,
+        id = families[i],
+        bloc = classes[i],
+        h = residents[i];
+      const receive = (source: Sector, wages: number) => {
+        if (wages && c.external(source, id, -wages)) {
+          h.cash += wages;
+          h.income += wages;
+        }
+      };
+      if (council.served(bloc, "education")) h.skilled = true;
+      if (bloc === "labor") {
+        receive(
+          "employers",
+          Math.ceil((3 + (i === 2 ? 1 : 0)) * council.wageFactor()) +
+            (negotiated() ? 2 : 0) +
+            (h.skilled ? skilledPrice : 0),
+        );
+        receive("households", dividend);
+      } else if (bloc === "mainStreet") {
+        // Owner-operators must purchase their own timber before a tool sale.
+        const cost = basePrice.Commodities * 2,
+          offer = basePrice.Tools;
+        if (
+          h.cash >= cost &&
+          c.available(Commodities) >= 2 &&
+          c.balance("wholesale") >= offer &&
+          c.available(Resource.Tools) < c.target(Resource.Tools)
+        ) {
+          c.move(Commodities, -2, id);
+          c.external("wholesale", id, cost);
+          h.cash -= cost;
+          h.spent += cost;
+          c.move(Resource.Tools, 1, id);
+          receive("wholesale", offer);
+        } else receive("employers", h.skilled ? 8 : 5);
+      } else receive("industry", read().produced ? 12 : 7);
+      const buy = (g: Essential) => {
+        const local = stand[g],
+          ask = price(g);
+        const direct =
+          local > 0 && inventory.resources()[g] >= stand.reserve + 1 && (local <= ask || c.available(g) === 0);
+        const bill = direct ? local : ask;
+        if (h.cash < bill || (!direct && !c.available(g))) {
+          shortage[g]++;
+          return;
+        }
+        h.cash -= bill;
+        h.spent += bill;
+        if (direct) {
+          inventory.removeResource(g, 1);
+          c.note("wallet", id, g, 1);
+          c.external("households", id, bill);
+          revenue(bill);
+          stand.sales++;
+          stand.revenue += bill;
+        } else {
+          c.external("wholesale", id, bill);
+          c.move(g, -1, id);
+        }
+        if (g === Food) h.food++;
+        else h.medicine++;
+      };
+      if (h.food < 2) buy(Food);
+      const ate = h.food > 0;
+      if (ate) {
+        h.food--;
+        h.meals++;
+        consumed.Food++;
+        c.note(id, "table", Food, 1);
+      }
+      const needsCare = (cycle / 4 + i) % 5 === 0;
+      const clinic = needsCare && council.served(bloc, "health");
+      if (needsCare && !clinic && !h.medicine) buy(Medicine);
+      const treated = clinic || h.medicine > 0;
+      if (needsCare && treated) {
+        if (!clinic) {
+          h.medicine--;
+          consumed.Medicine++;
+          c.note(id, "table", Medicine, 1);
+        }
+        h.visits++;
+      }
+      const missed = !ate || (needsCare && !treated);
+      h.short = missed ? h.short + 1 : 0;
+      h.prosperity = clamp(h.prosperity + (missed ? -9 : needsCare ? 3 : 1), 0, 100);
+      if (missed && cycle >= 24) council.relate(bloc, -1);
+    }
+    c.update({ residents, stand, consumed, shortage, payday: 0 });
+    restock(c);
+    organize();
+  };
+  return { post, price, relief, bargain, negotiated, tick };
+}

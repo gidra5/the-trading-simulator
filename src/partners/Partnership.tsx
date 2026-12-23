@@ -70,7 +70,7 @@ export function Partnership(props: { session: ReturnType<typeof connectCity> }) 
     if (c)
       batch(() => {
         d.restore(c.district);
-        inv.restore({ resources: c.stock });
+        inv.restore({ resources: c.stock, circulation: c.circulation });
       });
   });
   createRenderEffect(() => {

@@ -116,7 +116,7 @@ export function createFinance(
   state: () => DistrictSnapshot,
   update: (change: Partial<Balance>) => void,
   cash: () => number,
-  log: (kind: FinanceEntry, amount: number) => void,
+  log: (kind: FinanceEntry, amount: number) => boolean,
   investor: () => boolean,
   seed: () => number,
 ) {
@@ -125,8 +125,7 @@ export function createFinance(
   const apply = (kind: FinanceEntry, amount: number, change: Partial<Balance>) =>
     batch(() => {
       if ((!firm() && !investor()) || cash() + amount < 0) return;
-      log(kind, amount);
-      update(change);
+      if (log(kind, amount)) update(change);
     });
   const disclosures = createDisclosures(
     state,
@@ -355,7 +354,7 @@ export function createFinance(
     }
     if (state().academy.tech.includes("dividends")) dividends = Math.floor(dividends * 1.5);
     if (state().academy.mastery.Investment === "mentor") dividends = Math.floor(dividends * 1.5);
-    if (dividends > 0) log("dividend", dividends);
+    if (dividends > 0 && !log("dividend", dividends)) return;
     update({ sales, income: balance().income + dividends });
   };
   return {

@@ -1,4 +1,5 @@
-import { createSignal } from "solid-js";
+import { createCirculation, type CirculationSnapshot, type Sector } from "./circulation";
+import { batch, createSignal } from "solid-js";
 
 export enum Resource {
   Commodities = "Commodities",
@@ -13,6 +14,7 @@ export const resourceValues = Object.values(Resource) as Resource[];
 export type Inventory = Record<Resource, number>;
 export type InventorySnapshot = {
   resources: Inventory;
+  circulation: CirculationSnapshot;
 };
 
 const createEmptyInventory = (): Inventory => ({
@@ -28,29 +30,46 @@ export type InventoryState = ReturnType<typeof createInventory>;
 export const createInventory = () => {
   const [resources, setResources] = createSignal<Inventory>(createEmptyInventory());
 
-  const addResource = (resource: Resource, value: number, quality = 1) => {
-    setResources((current) => {
-      const next = current[resource] + value * quality;
-      // Preserve sub-cent trading proceeds while making exact cent amounts spendable.
+  const circulation = createCirculation();
+  const transferCash = (other: Sector | "broker" | "neighbors", value: number) =>
+    batch(() => {
+      if (!value) return true;
+      const next = resources().Money + value;
+      if (next < -1e-9) return false;
+      if (other === "neighbors" || other === "broker") {
+        circulation.note(value > 0 ? other : "wallet", value > 0 ? "wallet" : other, "Money", Math.abs(value));
+      } else if (!circulation.external(other, "wallet", -value)) return false;
       const cents = Math.round(next * 100) / 100;
-      return { ...current, [resource]: resource === Resource.Money && Math.abs(next - cents) < 1e-10 ? cents : next };
+      setResources((current) => ({ ...current, Money: Math.abs(next - cents) < 1e-10 ? cents : Math.max(0, next) }));
+      return true;
     });
+  const addResource = (resource: Resource, value: number) => {
+    if (resource === Resource.Money) return transferCash("bank", value);
+    const next = resources()[resource] + value;
+    if (next < -1e-9) return false;
+    setResources((current) => ({ ...current, [resource]: Math.max(0, next) }));
+    return true;
   };
-
   const removeResource = (resource: Resource, value: number) => {
     addResource(resource, -value);
   };
 
   const snapshot = (): InventorySnapshot => ({
     resources: resources(),
+    circulation: circulation.state(),
   });
 
   const restore = (snapshot: InventorySnapshot): void => {
-    setResources(snapshot.resources);
+    batch(() => {
+      setResources(snapshot.resources);
+      circulation.restore(snapshot.circulation);
+    });
   };
 
   return {
     resources,
+    circulation,
+    transferCash,
     addResource,
     removeResource,
     restore,

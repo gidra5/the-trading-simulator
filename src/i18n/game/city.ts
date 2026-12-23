@@ -55,8 +55,9 @@ export const city = {
     "Register a business to hire specialists and compete for public works. You can run it on your own or put a team on payroll.",
   "firm.register": "Register for free",
   "firm.team": "Staff",
-  "firm.pay": "{{ amount }} every 6s",
-  "firm.payHint": "Wages come out of city cash before production. If you miss payroll, your team resigns.",
+  "firm.pay": "Up to {{ amount }} every 6s",
+  "firm.payHint":
+    "Includes specialists and all hired crews. Workshops pay per batch. If a specialist misses payday, your team resigns.",
   "firm.quit": "Your team left after a missed payroll. Hire again when cash is available.",
   "firm.role.engineer": "Evelyn • Engineer",
   "firm.role.agent": "Luis • Buyer",

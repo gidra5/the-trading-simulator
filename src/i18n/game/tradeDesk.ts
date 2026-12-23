@@ -100,6 +100,7 @@ export const tradingDesk = {
   "desk.event.expire": "Expired #{{ id }}",
   "desk.status.ready": "Ready",
   "desk.status.invalid": "Use two different assets and check the ticket ranges.",
+  "desk.status.empty": "Waiting for a supplier with enough stock or cash",
   "desk.status.short": "Insufficient {{ item }}",
   "desk.status.cooldown": "Barter reopens in {{ seconds }}s",
   "desk.status.full": "Storage full",

@@ -44,7 +44,7 @@ import { Resource } from "../economy/inventory";
 import { Need } from "../economy/needs";
 import { t } from "../i18n/game";
 import { type CareerPath, ProgressionMetric, ProgressionNode } from "../progression/data";
-import { stages } from "../economy/district";
+import { stages, handRecipes, goods, type Good } from "../economy/district";
 import { useGameSaves } from "./game/saves";
 import { Goods } from "../components/game/Goods";
 import { Career, Crafting, Life } from "../components/game/Career";
@@ -146,25 +146,37 @@ const createEconomyGameState = (remember: () => void) => {
       100,
   );
   const office = createJobs(actor, district, clickValue);
-  const makeResource = (resource: Resource) =>
+  const makeResource = (resource: Good) =>
     batch(() => {
+      const { circulation, resources, removeResource, addResource } = actor.inventory;
+      const inputs = handRecipes[resource];
+      const raw = resource === Resource.Food || resource === Resource.Commodities;
+      const room = district.capacity() - resources()[resource];
+      if (
+        room <= 0 ||
+        !district.has(inputs) ||
+        (raw && !circulation.state().plots[resource]) ||
+        actor.needs.needs().Stress < (wellness() ? 2 : 3)
+      )
+        return;
       district.study(district.learned("apprentices") ? 2 : 1);
       const quality =
         (pay() / 100) *
         (district.state().work.deals.Engineering === "partner" ? 1.5 : 1) *
         actor.crafting.craftResource(resource) *
         (skill(ProgressionNode.HandworkProficiency) ? 1.5 : 1);
-      if (resource === Resource.Medicine) actor.inventory.removeResource(Resource.Food, 2);
-      if (resource === Resource.Tools) actor.inventory.removeResource(Resource.Commodities, 2);
-      if (resource === Resource.Engines) {
-        actor.inventory.removeResource(Resource.Tools, 2);
-        actor.inventory.removeResource(Resource.Medicine, 1);
+      const units = Math.min(room, Math.max(0, quality), raw ? circulation.state().plots[resource] : Infinity);
+      if (raw) circulation.harvest(resource, units, "wallet");
+      else {
+        for (const g of goods)
+          if (inputs[g]) {
+            removeResource(g, inputs[g]!);
+            circulation.note("wallet", "workbench", g, inputs[g]!);
+          }
+        circulation.note("workbench", "wallet", resource, units);
       }
       actor.needs.consumeNeed(Need.Stress, wellness() ? 2 : 3);
-      actor.inventory.addResource(
-        resource,
-        Math.min(quality, district.capacity() - actor.inventory.resources()[resource]),
-      );
+      addResource(resource, units);
     });
   const eatFood = (): void => {
     const amount = 1;
