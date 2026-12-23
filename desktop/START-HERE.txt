@@ -34,12 +34,18 @@ Use Map layers beside zoom to compare terrain, find a vacant workshop
 or trace deliveries between your suppliers and factories.
 
 PLAY TOGETHER
-Choose Play together at the title to open City Partners in your browser.
-Go to Team to invite up to three friends. Each partner can take one shift
-per cycle and can spend the shared treasury. Select a lot to send a signal.
-The host manages invitations and the clock. Return in the same browser to
-keep your seat. Clearing cookies loses access. Shared cities expire after
-30 inactive days. Your solo city stays separate.
+Choose Play together to open the browser game. In Settings, open a fresh
+world or bring a First Avenue career online. The host can copy the private
+code for up to three friends. To bring a desktop city online, export it,
+import it in the browser game and choose Open this world in Settings.
+
+Each guest starts with $0. Work and choose your own career. Open Neighbors
+to post jobs, bid for work and arrange shipments. A workshop contract puts
+trucks on the map. Shops compete for the same households and labor pool.
+
+Use Return to solo to keep your seat. Resume in the same browser profile.
+Clearing site cookies loses access. Worlds expire after 30 inactive days.
+Time runs while anyone plays. Scenarios and family stories stay in solo.
 
 CITY HALL
 Learn Government official to set policy. Choose a group, chair three

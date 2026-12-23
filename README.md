@@ -1,6 +1,6 @@
 # Capital City
 
-Step off the train on First Avenue with empty pockets. Pick up a shift, choose a career and decide what to leave your family. Play your own career offline or start an online company with up to three friends. Solo cities, the stock exchange and your family history stay on your device.
+Step off the train on First Avenue with empty pockets. Pick up a shift, choose a career and decide what to leave your family. Play your own career offline or share your city with up to three friends. Solo saves stay on your device.
 
 ## Start playing
 
@@ -16,11 +16,15 @@ On Debian or Ubuntu, the **capital-city-amd64.deb** installer adds a Capital Cit
 
 ### Play together
 
-Choose **Play together** on the title screen or open [City Partners](https://vmi3395973.contaboserver.net/partners). Desktop and offline copies open the hosted game in your browser. The host starts a city and shares the code from **Team** privately. Enter it under **Join** in another browser profile.
+In the [browser game](https://vmi3395973.contaboserver.net/game), open **Settings → Multiplayer → Open this world**. This brings a copy of your First Avenue career, company and map online. Your local save stays separate. You can also choose [Play together](https://vmi3395973.contaboserver.net/partners) from the title. Rail Rush, Open City, scripted storylines, succession and programmable wholesale orders stay in solo. Desktop and offline versions open the online game in the browser. Use Export and Import first to carry a desktop city across.
 
-Your company starts with $180. Build a free garden or sawmill, then hire a worker for the next shop. Each partner can take one shift per cycle. Save study points for research after five shipments. Send a signal from a lot to ask for a worker or supplies. A teammate can select the signal to find the lot. Complete four landmarks together or keep building after the last one.
+Share your private code with up to three people you trust. Guests enter it under **Join world** and start with $0. The footer shows who is online. Click it to manage invitations, rotate the code, remove a participant or return to solo.
 
-Only invite people you trust. Everyone can spend cash, change routes and remove buildings. The host sets the clock, locks invitations, replaces codes, removes players and can delete the city. Return with the same browser profile and cookies to keep your seat. The city rests when nobody is playing and expires after 30 inactive days. The shared company has room for 160 buildings and 240 road tiles. It has its own save on the server.
+- **Work → Career** lets each person choose their own path. Choose Entrepreneurship to build. A founder owns the lots they develop. Everyone can use the roads and inspect neighboring businesses.
+- **Neighbors → Post an offer** lets you hire another founder for a vacant workshop, bid on a job, buy stock or sell a product. For a live supply line, pick a workshop at either end. Price and capacity matter. Payment happens when goods leave, so a paid load still arrives if you end the contract.
+- Shops compete for the same households, land and labor. Founders trade on one stock exchange. City Hall sets a single wage floor and tax policy. Each career, brokerage account, loan, warehouse and company belongs to its founder.
+
+Time advances at normal speed while someone plays. Return with the same browser profile and cookies to resume. Worlds expire after 30 inactive days. **Return to solo** preserves the online seat. **Give up seat** permanently retires the guest. The host can delete the entire online world.
 
 ### Explore a finished block
 
@@ -114,7 +118,7 @@ Run these in a second terminal against the preview server. Browser scripts accep
 - `pnpm test:planning` covers the camera, planning, sharing, saves and time controls. `node scripts/play-world.mjs` tests cross-district routes, pins and rail. `pnpm test:neighborhood` creates and reloads `test-results/capital-city/Riverside.json`.
 - `node scripts/play-workshop.mjs http://127.0.0.1:4182/game` checks household supplies. See the [feedback service guide](server/feedback/README.md) for private inbox tests.
 
-Additional playtests cover the trade desk, merchant defaults, story chapters, training, home improvements, editions and search. Run `pnpm test:rooms` to check the private service and two four-founder campaigns. After a production build, `pnpm test:partners` uses a local in-memory service and two browser profiles. See [running City Partners](server/partners/README.md) for deployment.
+Additional playtests cover the trade desk, merchant defaults, story chapters, training, home improvements, editions and search. Run `pnpm test:rooms` to check the private service and two four-founder campaigns. After a production build, `pnpm test:partners` uses a local in-memory service and two browser profiles. Run `node scripts/play-contracts.mjs` for vacancy, counteroffer and shipping checks. See [running shared worlds](server/partners/README.md) for deployment.
 
 The [market profile](docs/simulation-profiling.md) includes the command for reproducing the eight-hour model test.
 
