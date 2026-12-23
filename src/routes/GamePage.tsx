@@ -1,3 +1,5 @@
+import { metropolisComplete } from "../economy/metropolis";
+import { Neighbors } from "../components/game/Neighbors";
 import { createRngSeed } from "../rng";
 import { useCitySound } from "./game/sound";
 import { CityNews } from "../components/game/CityNews";
@@ -120,7 +122,10 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
 
 const createEconomyGameState = () => {
   const skill = actor.progression.isComplete;
-  const pay = createMemo(() => (Math.min(...Object.values(actor.needs.needs())) < 35 ? 50 : 100));
+  const pay = createMemo(() => {
+    const weakest = Math.min(...Object.values(actor.needs.needs()));
+    return weakest < 35 ? 50 : weakest < 70 ? 80 : weakest < 90 ? 100 : 110;
+  });
   const clickValue = createMemo(
     () =>
       (((skill(ProgressionNode.Handwork) ? 1 : 0.5) * (skill(ProgressionNode.HandworkProficiency) ? 2 : 1) +
@@ -132,10 +137,13 @@ const createEconomyGameState = () => {
     batch(() => {
       actor.inventory.addResource(Resource.Money, clickValue() * clicks);
       actor.progression.addMetric(ProgressionMetric.Handwork, clicks);
+      district.study(clicks * (district.learned("apprentices") ? 2 : 1));
     });
   const makeResource = (resource: Resource) =>
     batch(() => {
-      const quality = actor.crafting.craftResource(resource) * (skill(ProgressionNode.HandworkProficiency) ? 1.5 : 1);
+      district.study(district.learned("apprentices") ? 2 : 1);
+      const quality =
+        (pay() / 100) * actor.crafting.craftResource(resource) * (skill(ProgressionNode.HandworkProficiency) ? 1.5 : 1);
       if (resource === Resource.Medicine) actor.inventory.removeResource(Resource.Food, 2);
       actor.needs.consumeNeed(Need.Stress, 3);
       actor.inventory.addResource(
@@ -188,9 +196,12 @@ export default function GamePage() {
   useCitySound();
   const [won, setWon] = createSignal(false);
   let previousStage = 0;
+  let previousComplete = false;
   createEffect(() => {
     const stage = district.state().stage;
     if (stage === stages.length && previousStage === stage - 1) setWon(true);
+    if (!previousComplete && metropolisComplete(district.state()) && previousStage === stages.length) setWon(true);
+    previousComplete = metropolisComplete(district.state());
     previousStage = stage;
   });
   const legacy = () => {
@@ -206,6 +217,7 @@ export default function GamePage() {
       const tabs: Tab[] = ["economy"];
       if (district.state().contracts.length) tabs.push("goods");
       if (district.state().contracts.length || actor.progression.metrics().Handwork > 0) tabs.push("skills");
+      if (district.state().deliveries >= 3) tabs.push("neighbors");
       if (district.state().deliveries >= 4) tabs.push("company");
       if (gates.market()) tabs.push("market");
       return tabs;
@@ -226,7 +238,7 @@ export default function GamePage() {
   const marketState = createMarketGameState({ market, time: time.time, active: () => activeTab() === "market" });
   const economy = createEconomyGameState();
 
-  const timeSkip = (durationMs: number): void => {
+  const timeSkip = (durationMs: number, rest: "none" | "break" | "comfort" = "none"): void => {
     if (isTimeSkipRunning()) return;
     const runId = timeSkipRunId + 1;
     timeSkipRunId = runId;
@@ -240,6 +252,11 @@ export default function GamePage() {
         while (!actor.needs.dead() && elapsed < durationMs && runId === timeSkipRunId) {
           const dt = Math.min(timeSkipChunkMs, durationMs - elapsed);
           economy.tick(dt);
+          if (rest !== "none") {
+            const ratio = ((elapsed + dt) ** 2 - elapsed ** 2) / durationMs ** 2;
+            actor.needs.fulfillNeed(Need.Stress, ratio * (rest === "comfort" ? 55 : 30));
+            if (rest === "comfort") actor.needs.fulfillNeed(Need.Health, ratio * 5);
+          }
           elapsed += dt;
           await promiseYield();
         }
@@ -369,6 +386,9 @@ export default function GamePage() {
                   {(_legacy) => <EconomyBody />}
                 </Show>
               </Match>
+              <Match when={activeTab() === "neighbors"}>
+                <Neighbors />
+              </Match>
               <Match when={activeTab() === "company"}>
                 <Company />
               </Match>
@@ -381,9 +401,9 @@ export default function GamePage() {
               <Match when={activeTab() === "life"}>
                 <Life
                   sleep={() => sleep(60_000)}
-                  rest={() => {
-                    actor.needs.fulfillNeed(Need.Stress, 30);
-                    timeSkip(12000);
+                  rest={(timber: boolean) => {
+                    if (timber) actor.inventory.removeResource(Resource.Commodities, 1);
+                    timeSkip(12000, timber ? "comfort" : "break");
                   }}
                   pay={economy.pay()}
                   eat={economy.eatFood}
@@ -404,8 +424,13 @@ export default function GamePage() {
               <Match when={activeTab() === "account"}>
                 <AccountSidebar liquidations={accountState.liquidations()} orderHistory={accountState.orderHistory()} />
               </Match>
-              <Match when={["economy", "goods", "life", "skills", "company"].includes(activeTab())}>
-                <EconomySidebar wage={economy.clickValue()} onWork={economy.earnMoney} onLegacy={legacy} />
+              <Match when={["economy", "goods", "life", "skills", "company", "neighbors"].includes(activeTab())}>
+                <EconomySidebar
+                  onNeighbors={() => setActiveTab("neighbors")}
+                  wage={economy.clickValue()}
+                  onWork={economy.earnMoney}
+                  onLegacy={legacy}
+                />
               </Match>
               <Match when={activeTab() === "settings"}>
                 <SettingsSidebar />
@@ -417,8 +442,24 @@ export default function GamePage() {
         <Footer onLife={() => setActiveTab("life")} onSettings={() => setActiveTab("settings")} />
       </div>
       <Dialog open={won()} onOpenChange={setWon} class="w-96">
-        <h2>{t("city.won")}</h2>
-        <p>{t("city.celebrate")}</p>
+        <Show
+          when={metropolisComplete(district.state())}
+          fallback={
+            <>
+              <h2>{t("city.won")}</h2>
+              <p>{t("borough.towerText")}</p>
+            </>
+          }
+        >
+          <h2>{t("borough.win")}</h2>
+          <p>
+            {t("borough.ending", {
+              residents: Object.values(district.state().metro.population).reduce((a, b) => a + b, 0),
+              shipments: district.state().deliveries,
+              fairs: district.state().league.round,
+            })}
+          </p>
+        </Show>
         <div class="grid gap-3">
           <Button variant="primary" onClick={() => setWon(false)}>
             {t("city.continue")}

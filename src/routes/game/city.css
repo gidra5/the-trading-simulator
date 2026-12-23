@@ -607,3 +607,158 @@ button:focus-visible {
     top: 44px;
   }
 }
+.map-frame .travel {
+  z-index: 1;
+  pointer-events: auto;
+  max-width: 62%;
+  border-color: #fae4a5a8;
+  color: var(--paper);
+  background: #10212ef5;
+}
+.travel b {
+  color: var(--key);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.directory {
+  width: min(660px, 96vw);
+  background: #132836;
+  border: 1px solid #b4955b;
+  padding: clamp(14px, 3vw, 25px);
+}
+.directory h2 {
+  font:
+    bold 28px Georgia,
+    serif;
+  color: var(--key);
+  margin: 0 0 8px;
+}
+.directory article {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid #47606b;
+  padding: 14px 6px;
+}
+.directory article.here {
+  background: #1c3948;
+}
+.directory article h3 {
+  font-size: 17px;
+  margin: 0;
+}
+.directory article svg,
+.directory strong {
+  color: var(--key);
+}
+.directory article small {
+  color: #9cdbc4;
+  font-size: 12px;
+}
+.directory p {
+  font-size: 14px;
+  color: #c2d4d7;
+}
+.directory article p {
+  margin: 4px 0;
+}
+.directory article button {
+  min-height: 36px;
+  border-radius: 6px;
+}
+.local-works {
+  background: linear-gradient(145deg, #263f49, #162932);
+}
+@media (max-width: 560px) {
+  .directory article {
+    grid-template-columns: 26px 1fr;
+    gap: 6px;
+  }
+  .directory article button {
+    grid-column: 2;
+  }
+  .travel b {
+    display: none;
+  }
+  .map-frame .travel {
+    padding: 5px 8px;
+    max-width: 54%;
+    gap: 4px;
+  }
+}
+.academy {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid #977545;
+}
+.academy h2,
+.academy small,
+.academy strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.academy h2 {
+  font:
+    bold 22px Georgia,
+    serif;
+  color: var(--key);
+}
+.academy small {
+  color: #aac0cd;
+  font-size: 12px;
+}
+.opportunities,
+.tech-lines {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.opportunities button {
+  display: grid;
+  text-align: left;
+  align-content: start;
+  justify-items: start;
+  padding: 14px;
+  background: linear-gradient(145deg, #2c484d, #1e3036);
+  border: 1px solid #9a8058;
+  border-radius: 8px;
+}
+.opportunities button:hover {
+  border-color: var(--key);
+}
+.opportunities button strong {
+  color: var(--key);
+  font:
+    bold 17px Georgia,
+    serif;
+}
+.opportunities button span {
+  font: 13px/1.5 system-ui;
+  color: #d9e2e4;
+}
+.tech-lines article {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: start;
+  gap: 10px;
+  padding: 12px;
+  border-left: 2px solid #638699;
+  background: #1a3041;
+}
+.tech-lines .known {
+  border-color: #79cb9f;
+  background: #15373c;
+}
+.tech-lines .known strong {
+  color: #90efb6;
+}
+.tech-lines article p {
+  margin-top: 5px;
+  font-size: 13px;
+}

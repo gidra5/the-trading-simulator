@@ -1,3 +1,5 @@
+import { NeighborhoodGallery } from "../components/game/Neighbors";
+import { CityBanner } from "../ui-kit/CityBanner";
 import { Notice } from "../ui-kit/Notice";
 import { CityMap } from "../ui-kit/CityMap";
 import { buildings } from "../economy/district";
@@ -497,6 +499,9 @@ export default function UiKitPage() {
         <Panel title="City map and workshops" bodyClass="overflow-hidden">
           <div class="mx-auto max-w-[820px]">
             <CityMap
+              borough="riverside"
+              cycle={12}
+              residents={80}
               plots={Array.from({ length: 12 }, (_, i) =>
                 buildings[i] ? { kind: buildings[i], level: 1, paused: false, paid: 0 } : null,
               )}
@@ -511,6 +516,16 @@ export default function UiKitPage() {
               status={() => "running"}
             />
           </div>
+        </Panel>
+        <Panel title="Street portraits">
+          <NeighborhoodGallery />
+        </Panel>
+        <Panel title="Illustrated scenes" bodyClass="grid gap-3">
+          <For each={["market", "school", "office", "diner"] as const}>
+            {(scene) => (
+              <CityBanner scene={scene} eyebrow="Capital City" title={scene} description="Watch the city grow." />
+            )}
+          </For>
         </Panel>
         <Panel title="Live updates">
           <Notice message="Freight delivered · +$55.00" />

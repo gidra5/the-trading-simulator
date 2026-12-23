@@ -1,7 +1,15 @@
+import { knowledge } from "./knowledge";
+import { neighbors } from "./neighbors";
+import { operations } from "./operations";
+import { metropolis } from "./metropolis";
 import { city } from "./city";
 import { exchange } from "./exchange";
 import { saves } from "./saves";
 export const dict = {
+  ...knowledge,
+  ...neighbors,
+  ...operations,
+  ...metropolis,
   ...city,
   ...exchange,
   ...saves,

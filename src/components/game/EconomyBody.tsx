@@ -1,5 +1,8 @@
+import { Directory } from "./Directory";
+import { levelOf, offsetOf } from "../../economy/metropolis";
+import { residents } from "../../economy/neighbors";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { Hammer, MapPin, X, Clock3, Move, ArrowUp, TreePine, Wheat, Pill, Wrench, Cog, Wallet } from "lucide-solid";
+import { Hammer, X, Clock3, Move, ArrowUp, TreePine, Wheat, Pill, Wrench, Cog, Wallet } from "lucide-solid";
 import { buildings, plans, goods, cycleMs, type Building, type Cargo } from "../../economy/district";
 import { t } from "../../i18n/game";
 import { actor, district, settings, time } from "../../routes/game/state";
@@ -57,6 +60,9 @@ export function StockBar() {
 }
 
 export function EconomyBody() {
+  const area = () => state().metro.current;
+  const offset = () => offsetOf(area());
+
   const [selected, select] = createSignal<number | null>(null);
   const [preview, setPreview] = createSignal<Building | null>(null);
   const [moving, move] = createSignal(false);
@@ -111,20 +117,20 @@ export function EconomyBody() {
       <div class="map-frame">
         <CityMap
           publicWorks={district.company().wins}
-          plots={state().plots}
-          stage={state().stage}
+          borough={area()}
+          cycle={state().cycle}
+          residents={state().metro.population[area()] + residents(state().neighbors, area())}
+          plots={district.local(area())}
+          stage={levelOf(state(), area())}
           deliveries={state().deliveries}
           preview={preview()}
           paused={settings.isSimulationPaused()}
-          isOpen={district.isOpen}
-          status={(i) => production(i)?.status ?? "running"}
-          onSelect={place}
-          selected={selected()}
+          isOpen={(i) => district.isOpen(i + offset())}
+          status={(i) => production(i + offset())?.status ?? "running"}
+          onSelect={(i) => place(i + offset())}
+          selected={selected() === null ? null : selected()! - offset()}
         />
-        <div class="map-label">
-          <MapPin size={16} />
-          {district.company().name || t("city.district")}
-        </div>
+        <Directory clear={clear} />
         <Show when={state().contracts.length}>
           <div class="map-clock">
             <Clock3 size={15} />
@@ -141,7 +147,7 @@ export function EconomyBody() {
                 <strong>
                   <Hammer size={17} />
                   {selected() !== null && district.isOpen(selected()!)
-                    ? t("city.lot", { number: selected()! + 1, name: t("city.free") })
+                    ? t("city.lot", { number: selected()! - offset() + 1, name: t("city.free") })
                     : t("city.build")}
                 </strong>
                 <Show
@@ -170,7 +176,7 @@ export function EconomyBody() {
                         onClick={() => choose(kind)}
                       >
                         <svg viewBox="-88 -116 176 164" aria-hidden="true">
-                          <Workshop kind={kind} active={false} />
+                          <Workshop level={1} kind={kind} active={false} />
                         </svg>
                         <span>
                           {t(`building.${kind}`)}
@@ -212,6 +218,9 @@ export function EconomyBody() {
                       <span>→ {t("city.recipe", { amount: r().amount, item: t(`resource.${r().output}`) })}</span>
                       <Show when={r().connected}>
                         <b class="met">+1 {t("city.connected")}</b>
+                      </Show>
+                      <Show when={r().regional}>
+                        <b class="met">+1 {t("borough.local")}</b>
                       </Show>
                       <Show when={r().power}>
                         <b class="met">+1 {t("building.turbine")}</b>

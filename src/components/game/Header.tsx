@@ -19,7 +19,7 @@ type HeaderProps = {
 
 const simulationSpeedOptions = [1, 2, 4, 8] as const;
 
-export type Tab = "company" | "market" | "account" | "goods" | "skills" | "life" | "economy" | "settings";
+export type Tab = "neighbors" | "company" | "market" | "account" | "goods" | "skills" | "life" | "economy" | "settings";
 
 export const Header: Component<HeaderProps> = (props) => {
   const [isSpeedOpen, setIsSpeedOpen] = createSignal(false);

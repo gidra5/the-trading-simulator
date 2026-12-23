@@ -1,3 +1,6 @@
+import { LocalWorks } from "./Directory";
+import { type Expansion } from "../../economy/metropolis";
+import { NeighborNote } from "./Neighbors";
 import { batch, createMemo, For, Show } from "solid-js";
 import { Trophy, Award, Building2, CircleCheck, Newspaper, Truck, Flag, Zap, BriefcaseBusiness } from "lucide-solid";
 import { charters, cycleMs, stages, type Charter } from "../../economy/district";
@@ -22,7 +25,14 @@ const specialize = (charter: Charter) =>
     }
   });
 
-export function EconomySidebar(props: { onWork: () => void; wage: number; onLegacy: () => void }) {
+export function EconomySidebar(props: {
+  onNeighbors: () => void;
+  onWork: () => void;
+  wage: number;
+  onLegacy: () => void;
+}) {
+  const area = () => state().metro.current;
+  const expansion = () => (area() === "riverside" ? null : (area() as Expansion));
   const stage = () => stages[state().stage];
   const fair = () => state().league;
   const ready = () => district.depots() > 0 && Object.keys(state().routes).length > 0;
@@ -32,7 +42,24 @@ export function EconomySidebar(props: { onWork: () => void; wage: number; onLega
     state().lastDispatch >= 0 && until(state().lastDispatch + 7) > 0 ? Math.min(state().streak, 4) * 10 : 0;
   return (
     <div class="city-side">
-      <Show when={state().stage === stages.length}>
+      <Show when={expansion()} keyed>
+        {(b) => <LocalWorks area={b} />}
+      </Show>
+      <Show when={district.housing(area())}>
+        <section>
+          <strong>
+            {t("borough.tenants", { count: state().metro.population[area()], capacity: district.housing(area()) })}
+          </strong>
+          <small>
+            {t("borough.homes", {
+              count: state().metro.population[area()],
+              amount: Math.ceil(Math.min(district.housing(area()), state().metro.population[area()] + 4) / 8),
+              cycles: 4 - (state().cycle % 4),
+            })}
+          </small>
+        </section>
+      </Show>
+      <Show when={state().stage === stages.length && (fair().deadline || !expansion())}>
         <section>
           <div class="line">
             <h2>
@@ -138,7 +165,7 @@ export function EconomySidebar(props: { onWork: () => void; wage: number; onLega
                 <strong title={t("city.reputation", { count: state().relationships[c.town] })}>
                   {t(`city.town.${c.town}`)}
                 </strong>
-                <b class="reward">{formatMoney(Math.round(c.reward * (1 + bonus() / 100)))}</b>
+                <b class="reward">{formatMoney(Math.round(c.reward * (1 + bonus() / 100) * district.freightRate()))}</b>
                 <Stock cargo={c.cargo} />
                 <small classList={{ "text-warning": !!c.due && until(c.due) < 18 }}>
                   {c.due ? t("city.time", { seconds: until(c.due) }) : t("city.untimed")}
@@ -156,7 +183,10 @@ export function EconomySidebar(props: { onWork: () => void; wage: number; onLega
           </For>
         </section>
       </Show>
-      <Show when={state().deliveries >= 2}>
+      <Show when={state().deliveries >= 3}>
+        <NeighborNote onOpen={props.onNeighbors} />
+      </Show>
+      <Show when={state().deliveries >= 2 && !expansion()}>
         <section>
           <div class="kicker">
             <Building2 size={16} />
@@ -197,6 +227,9 @@ export function EconomySidebar(props: { onWork: () => void; wage: number; onLega
                   {t("city.invest", { price: formatMoney(s().cash) })}
                 </Button>
                 <small>{t("city.goalHint")}</small>
+                <Show when={state().deliveries >= 4}>
+                  <small>{t("borough.hint")}</small>
+                </Show>
               </>
             )}
           </Show>

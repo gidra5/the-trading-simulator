@@ -1,3 +1,5 @@
+import { thresholds } from "../../economy/knowledge";
+import { boroughs, levelOf } from "../../economy/metropolis";
 import { createEffect, createSignal, on, onCleanup } from "solid-js";
 import { buildings, plans, stages } from "../../economy/district";
 import { t } from "../../i18n/game";
@@ -20,7 +22,7 @@ export function CityNews(props: { pay: number }) {
     on(
       () => props.pay,
       (pay) => {
-        if (pay < 100) announce(t("city.halfPay"));
+        if (pay === 50) announce(t("city.halfPay"));
       },
       { defer: true },
     ),
@@ -36,6 +38,12 @@ export function CityNews(props: { pay: number }) {
         return announce(
           t("firm.built", { name: t(`firm.job.${prev.company.project}`), amount: formatMoney(s.company.payment) }),
         );
+      if (s.metro.open.length > prev.metro.open.length)
+        return announce(t("borough.welcome", { name: t(`borough.${s.metro.current}`) }));
+      const advanced = boroughs.find((b) => b !== "riverside" && levelOf(s, b) > levelOf(prev, b));
+      if (advanced)
+        return announce(t("borough.project", { name: t(`borough.landmark.${advanced}`), stage: levelOf(s, advanced) }));
+      if (thresholds.some((amount) => s.earned >= amount && prev.earned < amount)) return announce(t("school.notice"));
       if (s.stage > prev.stage && s.stage < stages.length) return announce(t("city.floorBuilt"));
       if (s.deliveries > prev.deliveries) {
         const plan = buildings.find((kind) => plans[kind].unlock === s.deliveries);
