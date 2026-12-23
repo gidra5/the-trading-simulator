@@ -8,8 +8,8 @@
 	header {
 		-Server
 		X-Content-Type-Options nosniff
-		Referrer-Policy no-referrer
-		Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
+		Referrer-Policy same-origin
+		Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
 		Cache-Control "no-cache"
 	}
 	redir / /game 302
@@ -20,8 +20,23 @@
 }
 
 {$GAME_HOST} {
-	import game
+	handle /api/feedback {
+		request_body {
+			max_size 12KB
+		}
+		reverse_proxy unix//run/capital-feedback/public.sock {
+			header_up X-Game-Address {remote_host}
+			header_up -Authorization
+			header_down -Server
+		}
+	}
+	handle /api/* {
+		respond 404
+	}
+	handle {
+		import game
+	}
 }
 http://{$GAME_IP} {
-	import game
+	redir https://{$GAME_HOST}{uri} 308
 }

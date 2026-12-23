@@ -8,6 +8,7 @@ EnvironmentFile=/etc/capital-city/address
 Environment=XDG_DATA_HOME=/var/lib/capital-city XDG_CONFIG_HOME=/var/lib/capital-city
 ExecStart=/opt/capital-city/caddy run --config /etc/capital-city/Caddyfile
 DynamicUser=yes
+SupplementaryGroups=capital-ingress
 StateDirectory=capital-city
 ProtectSystem=strict
 ProtectHome=yes
