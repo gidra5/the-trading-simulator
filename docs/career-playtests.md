@@ -1,5 +1,11 @@
 # Career playtests
 
+## 2026-12-23 · Solo succession on the RC4 preview
+
+The [lifetime tests](../scripts/play-lifetimes.mjs) used fresh Chromium profiles on the static 1.0.0-rc.4 preview (`index-BbA4YQXY.js`). All seven founders earned their honors, saved, reloaded and passed their license and $50 to Rose. Wallets at collection were Trading $1.50, Investment $190.90, Management $1,126.50, Science $91.65, Personal development $0.50, Engineering $5,747.50 and Handwork $762.56. Science first stopped on an outdated label. The corrected test verified +4, +8 and +16 study points per library shift, five published handbooks and $70 in royalties.
+
+The [government test](../scripts/play-government.mjs) recovered from a defeat, won three elections, completed two labor agreements, settled debt and restored both a hearing and a signed agreement. Rose inherited the government license and $50. City Hall remained playable without opening the city builder.
+
 ## 2026-12-23 · A founder’s railway, studies and home
 
 In a fresh profile, the [Night Line playthrough](../scripts/play-story.mjs) reached the end of orientation before its first assignment appeared. The founder missed a railroad deadline while crafting, took a $5 relief grant and finished a neighborhood job. A checkpoint restored the next contract at four of sixteen shifts. Automatic work finished it from After hours. On a 390-pixel screen the last local shipment opened the midnight market and the family album recorded the ending.
