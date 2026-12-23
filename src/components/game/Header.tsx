@@ -24,6 +24,7 @@ const simulationSpeedOptions = [1, 2, 4, 8] as const;
 
 export type Tab =
   | "work"
+  | "government"
   | "invest"
   | "neighbors"
   | "company"

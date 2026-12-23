@@ -109,7 +109,7 @@ test.each(careerPaths)("ten shifts let a new worker choose %s first and keep all
   progression.advanceFrontier(choice);
   expect(inventory.resources().Money).toBe(5 - price);
   expect(careerPaths.filter(progression.isComplete)).toEqual([choice]);
-  inventory.addResource(Resource.Money, 954);
+  inventory.addResource(Resource.Money, 1914);
   for (const next of careerPaths) {
     if (next === choice) continue;
     expect(progression.getStatus(next)).toBe("available");

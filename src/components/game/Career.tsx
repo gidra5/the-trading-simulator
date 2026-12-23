@@ -64,6 +64,7 @@ const tracks = {
 };
 const symbols = {
   Entrepreneur: Building2,
+  Government: Gavel,
   Management: UsersRound,
   Investment: Landmark,
   Engineering: Cog,

@@ -1,3 +1,4 @@
+import { government } from "./government";
 import { work } from "./work";
 import { campaign } from "./campaign";
 import { finance } from "./finance";
@@ -9,6 +10,7 @@ import { city } from "./city";
 import { exchange } from "./exchange";
 import { saves } from "./saves";
 export const dict = {
+  ...government,
   ...work,
   ...campaign,
   ...finance,

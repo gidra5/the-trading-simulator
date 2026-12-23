@@ -4,6 +4,11 @@ export const work = {
   "mail.cash": "Take {{ amount }}",
   "mail.partner": "Become a partner",
   "mail.paid": "Check cashed · {{ amount }}",
+  "mail.from.Government": "League of Neighborhoods",
+  "mail.story.Government":
+    "You won the ward. We can bring one more committee chair to the table each term if you give us a seat.",
+  "mail.effect.Government": "Start each council term with three favors instead of two.",
+  "work.honor.Government": "Win three city council elections.",
   "mail.from.Entrepreneur": "Riverside Freight Co.",
   "mail.from.Science": "Dr. Mae Bell",
   "mail.from.Trading": "The Exchange Club",

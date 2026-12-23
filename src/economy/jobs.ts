@@ -10,6 +10,7 @@ export type Job = (typeof jobs)[number];
 export const requiredShifts = { papers: 0, freight: 3, library: 6 };
 // A branch sends its one-time invitation after the player has used its central mechanic.
 export const invitations = {
+  Government: { threshold: 1, check: 30 },
   Entrepreneur: { threshold: 1, check: 180 },
   Handwork: { threshold: 30, check: 25 },
   Trading: { threshold: 4, check: 18 },
@@ -42,6 +43,7 @@ export function createJobs(
     Math.round(
       (work().deals.Handwork === "partner" ? 125 : 100) *
         wage() *
+        district.council.wageFactor() *
         { papers: 1, freight: 1.55, library: 0.85 }[job] *
         (premium() === job ? 1.2 : 1),
     ) / 100;
@@ -69,6 +71,7 @@ export function createJobs(
       district.setWork({ ...work(), income: work().income + earned, shifts: { ...work().shifts, [job]: count } });
     });
   const targets = {
+    Government: 3,
     Entrepreneur: 3,
     Handwork: 200,
     Trading: 50,
@@ -79,6 +82,7 @@ export function createJobs(
     Management: 24,
   };
   const earned = {
+    Government: () => district.state().council.wins,
     Entrepreneur: () => district.state().stage,
     Handwork: progress,
     Trading: () => progression.metrics().Trades,
@@ -102,6 +106,15 @@ export function createJobs(
     district.setWork({ ...work(), honors: [...work().honors, path] });
   };
   const tick = () => {
+    const { code, due } = district.state().council;
+    if (due) {
+      inventory.addResource(Resource.Money, 2);
+      district.setWork({ ...work(), income: work().income + 2 });
+    }
+    if (code.services) {
+      needs.fulfillNeed(Need.Health, code.services * 0.5);
+      needs.fulfillNeed(Need.Stress, code.services);
+    }
     if (work().deals.PersonalDevelopment === "partner" && needs.needs().Food < 65 && inventory.resources().Food >= 1) {
       inventory.removeResource(Resource.Food, 1);
       needs.fulfillNeed(Need.Food, 40);

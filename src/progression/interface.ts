@@ -118,7 +118,7 @@ export const createProgression = (graph: ProgressionGraph, inventory: InventoryS
   const isComplete = (node: ProgressionFrontierNode) => compareWithFrontier(node) < 0;
 
   const specialties = careerPaths.filter((node) => node !== ProgressionNode.Handwork);
-  const fees = [5, 12, 30, 65, 125, 240, 480];
+  const fees = [5, 12, 30, 65, 125, 240, 480, 960];
   const price = (node: ProgressionNode) => {
     if (!specialties.some((key) => key === node) || isComplete(node)) return graph[node].prices;
     const earned = specialties.filter(isComplete).length;

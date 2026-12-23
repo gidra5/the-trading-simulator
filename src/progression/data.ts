@@ -6,6 +6,7 @@ export enum ProgressionNode {
   Hardworking = "Hardworking",
   Habits = "Habits",
 
+  Government = "Government",
   Entrepreneur = "Entrepreneur",
   Investment = "Investment",
   Management = "Management",
@@ -45,6 +46,7 @@ export const careerPaths = [
   ProgressionNode.Investment,
   ProgressionNode.Science,
   ProgressionNode.PersonalDevelopment,
+  ProgressionNode.Government,
 ] as const;
 
 export type CareerPath = (typeof careerPaths)[number];
@@ -62,6 +64,7 @@ export const progressionGraph: ProgressionGraph = {
   [ProgressionNode.Science]: license(),
   [ProgressionNode.Engineering]: license(),
   [ProgressionNode.PersonalDevelopment]: license(),
+  [ProgressionNode.Government]: license(),
   [ProgressionNode.Trading]: license(),
 
   [ProgressionNode.Handwork]: {
