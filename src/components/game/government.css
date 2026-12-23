@@ -32,6 +32,9 @@
 .city-hall svg {
   flex-shrink: 0;
 }
+.ward-guide span {
+  overflow-wrap: anywhere;
+}
 .city-hall .city-banner h1 {
   font-size: clamp(25px, 3.8cqw, 39px);
 }

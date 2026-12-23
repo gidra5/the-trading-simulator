@@ -1,4 +1,6 @@
 export const tradingDesk = {
+  "desk.shared": "Buy, sell or swap supplies from the wholesale yard. All founders draw from the same stock.",
+  "desk.loadSpot": "Choose a lot to set the size of your trade.",
   "hall.view.desk": "Trade desk",
   "desk.hint": "Trade one good for another, buy with cash or sell. Leave standing orders to act while you work.",
   "desk.inspectBid": "View {{ item }} sale prices · {{ move }} since the first close shown",

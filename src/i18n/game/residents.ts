@@ -1,4 +1,7 @@
 export const residents = {
+  "people.otherFounders": "Other founders · cash and brokerage",
+  "people.shared.wallet": "Founder wallets",
+  "people.shared.broker": "Founder trading accounts",
   "hall.view.people": "Residents",
   "people.intro":
     "Follow a paycheck home. Every fourth cycle, six families collect earnings, shop and sit down to eat.",

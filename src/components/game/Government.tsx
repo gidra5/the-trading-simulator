@@ -3,6 +3,7 @@ import { createMemo, For, Match, Show, Switch } from "solid-js";
 import { blocs, grantCost, issues, laws, payees, pledges, services } from "../../economy/council";
 import { ProgressionNode } from "../../progression/data";
 import { t } from "../../i18n/game";
+import { online } from "../../partners/online";
 import { actor, district, settings } from "../../routes/game/state";
 import { Need } from "../../economy/needs";
 import { Panel } from "../../ui-kit/Panel";
@@ -14,6 +15,7 @@ import "./government.css";
 
 const { council } = district;
 const office = () => district.state().council;
+const observing = () => !!online.seat() && !!online.chair() && online.seat() !== online.chair();
 const code = () => office().code;
 const icons = { labor: HardHat, mainStreet: Store, industry: Factory };
 type Bloc = (typeof blocs)[number];
@@ -37,6 +39,12 @@ function Ballot() {
         }
         description={returns() ? t(won() ? "council.won" : "council.lost") : t("council.intro")}
       />
+      <Show when={online.seat()}>
+        <p class="ward-guide">
+          <Gavel size={17} />
+          {t("council.shared.open")}
+        </p>
+      </Show>
       <Show when={office().laborMarket}>
         <PactResult />
       </Show>
@@ -465,18 +473,20 @@ function CityAccounts() {
           <b>{formatMoney(ledger().balance)}</b>
         </div>
       </div>
-      <p>{t("council.ledger")}</p>
-      <div class="line flex-wrap">
-        <Button size="sm" disabled={!council.canBond()} onClick={council.bond}>
-          <Banknote size={18} />
-          {debt() ? t("council.redeem", { amount: formatMoney(debt()) }) : t("council.issue")}
-        </Button>
-        <Show when={!debt()}>
-          <small>{t("council.face", { amount: formatMoney(council.bondCost()) })}</small>
+      <p>{t(observing() ? "council.shared.budget" : "council.ledger")}</p>
+      <Show when={!observing()}>
+        <div class="line flex-wrap">
+          <Button size="sm" disabled={!council.canBond()} onClick={council.bond}>
+            <Banknote size={18} />
+            {debt() ? t("council.redeem", { amount: formatMoney(debt()) }) : t("council.issue")}
+          </Button>
+          <Show when={!debt()}>
+            <small>{t("council.face", { amount: formatMoney(council.bondCost()) })}</small>
+          </Show>
+        </div>
+        <Show when={!debt() && !council.canBond()}>
+          <small class="text-warning">{t("council.creditDry")}</small>
         </Show>
-      </div>
-      <Show when={!debt() && !council.canBond()}>
-        <small class="text-warning">{t("council.creditDry")}</small>
       </Show>
       <Show when={council.unpaid()}>
         <small class="text-warning">{t("council.unpaid", { amount: formatMoney(council.unpaid()) })}</small>
@@ -592,10 +602,10 @@ function Deliberation() {
       <BadgeCheck size={32} />
       <div>
         <h2>{last() === "forum" ? t("council.delay") : t("council.passed", { law: name(last() as Law) })}</h2>
-        <p>{t("council.wait", { cycles: left() })}</p>
+        <p>{t(observing() ? "council.shared.wait" : "council.wait", { cycles: left() })}</p>
         <progress value={3 - left()} max={3} aria-label={t("council.reading", { n: office().hearing + 1 })} />
       </div>
-      <Show when={settings.isSimulationPaused()}>
+      <Show when={!online.seat() && settings.isSimulationPaused()}>
         <Button size="sm" onClick={() => settings.setIsSimulationPaused(false)}>
           {t("council.resume")}
         </Button>
@@ -629,11 +639,25 @@ function Chamber(props: { ticket: Bloc }) {
           </div>
         </div>
       </div>
+      <Show when={online.chair()} keyed>
+        {(seat) => (
+          <p class="ward-guide" role="status">
+            <Gavel size={17} />
+            <span>
+              {observing()
+                ? t("council.shared.gallery", {
+                    name: online.peers().find((p) => p.seat === seat)?.name ?? t(`partners.seat.${seat}`),
+                  })
+                : t("council.shared.chair")}
+            </span>
+          </p>
+        )}
+      </Show>
       <Show when={poll().deficit}>
         <strong class="text-warning">{t("council.deficit", { points: poll().deficit })}</strong>
       </Show>
       <div class="ward-pledge" classList={{ "ward-kept": kept() }}>
-        <b>{t("council.pledge")}</b>
+        <b>{t(observing() ? "council.shared.pledge" : "council.pledge")}</b>
         <span>{effect(pledges[props.ticket], office().promised)}</span>
         <strong>
           <Show when={kept()}>
@@ -646,30 +670,49 @@ function Chamber(props: { ticket: Bloc }) {
       <Show when={office().wins || poll().standing}>
         <small>{t("council.standing", { points: poll().standing })}</small>
       </Show>
-      <Show when={office().laborMarket}>
-        <LaborBoard impact={poll().pact} />
+      <Show
+        when={!observing()}
+        fallback={
+          <>
+            <Show
+              when={council.working()}
+              fallback={
+                <h3>
+                  {office().hearing < 3 ? t("council.reading", { n: office().hearing + 1 }) : t("council.election")}
+                </h3>
+              }
+            >
+              <Deliberation />
+            </Show>
+            <CityAccounts />
+          </>
+        }
+      >
+        <Show when={office().laborMarket}>
+          <LaborBoard impact={poll().pact} />
+        </Show>
+        <Switch>
+          <Match when={council.working()}>
+            <Deliberation />
+          </Match>
+          <Match when={office().hearing < 3}>
+            <Hearing pact={poll().pact} />
+          </Match>
+          <Match when={office().hearing === 3}>
+            <CityBanner
+              scene="hall"
+              eyebrow={record()}
+              title={t("council.election")}
+              description={t("council.electionText")}
+            />
+            <p>{t("council.turnout")}</p>
+            <Button class="ward-count" variant="primary" onClick={council.election}>
+              <Vote size={18} />
+              {t("council.count")}
+            </Button>
+          </Match>
+        </Switch>
       </Show>
-      <Switch>
-        <Match when={council.working()}>
-          <Deliberation />
-        </Match>
-        <Match when={office().hearing < 3}>
-          <Hearing pact={poll().pact} />
-        </Match>
-        <Match when={office().hearing === 3}>
-          <CityBanner
-            scene="hall"
-            eyebrow={record()}
-            title={t("council.election")}
-            description={t("council.electionText")}
-          />
-          <p>{t("council.turnout")}</p>
-          <Button class="ward-count" variant="primary" onClick={council.election}>
-            <Vote size={18} />
-            {t("council.count")}
-          </Button>
-        </Match>
-      </Switch>
       <Statutes />
     </>
   );

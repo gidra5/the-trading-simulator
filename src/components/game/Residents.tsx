@@ -4,6 +4,7 @@ import { accounts, classes, families, sectors } from "../../economy/circulation"
 import { goods } from "../../economy/district";
 import { staples } from "../../economy/residents";
 import { t } from "../../i18n/game";
+import { online } from "../../partners/online";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Metric } from "../../ui-kit/Metric";
@@ -158,7 +159,9 @@ function Union(props: { inspect: (i: number) => void }) {
   );
 }
 function Holdings() {
-  const totals = createMemo(() => accounts(c.state(), district.state(), resources().Money, broker()));
+  const totals = createMemo(() =>
+    accounts(c.state(), district.state(), resources().Money + online.otherMoney(), broker()),
+  );
   const firms = () =>
     Object.values(district.state().neighbors.firms).reduce(
       (a, b) => a + b.cash,
@@ -201,6 +204,12 @@ function Holdings() {
             {t("people.owner.broker")}
             <b>{formatMoney(broker())}</b>
           </div>
+          <Show when={online.seat()}>
+            <div>
+              {t("people.otherFounders")}
+              <b>{formatMoney(online.otherMoney())}</b>
+            </div>
+          </Show>
           <For each={families}>
             {(id, index) => (
               <div>
@@ -244,6 +253,8 @@ export function Residents(props: { inspect: (i: number) => void }) {
     filter(id);
     pick("ledgerBook");
   };
+  const owner = (id: ReturnType<typeof c.state>["history"][number]["from"]) =>
+    online.seat() && (id === "wallet" || id === "broker") ? t(`people.shared.${id}`) : t(`people.owner.${id}`);
   const visible = createMemo(() => c.state().history.filter((e) => !focus() || focus() === e.to || focus() === e.from));
   return (
     <div class="residents">
@@ -267,7 +278,7 @@ export function Residents(props: { inspect: (i: number) => void }) {
               { label: t("people.all"), value: "" },
               ...(
                 [...families, ...sectors, "wallet", "broker", "neighbors", "treasury", "land", "factory"] as const
-              ).map((value) => ({ value, label: t(`people.owner.${value}`) })),
+              ).map((value) => ({ value, label: owner(value) })),
             ]}
           />
         </div>
@@ -276,9 +287,9 @@ export function Residents(props: { inspect: (i: number) => void }) {
             {(e) => (
               <div>
                 <small>#{e.cycle}</small>
-                <span>{t(`people.owner.${e.from}`)}</span>
+                <span>{owner(e.from)}</span>
                 <ArrowRight size={14} />
-                <span>{t(`people.owner.${e.to}`)}</span>
+                <span>{owner(e.to)}</span>
                 <b classList={{ reward: e.item === "Money" }}>
                   {e.item === "Money" ? formatMoney(e.amount) : formatAmount(e.amount) + " " + t(`resource.${e.item}`)}
                 </b>

@@ -1,4 +1,10 @@
 export const government = {
+  "council.shared.open": "The first founder to make a pledge chairs the city council for this term.",
+  "council.shared.gallery": "{{ name }} chairs this term. Follow the hearings here and stand after the election.",
+  "council.shared.chair": "You chair this term. Your decisions affect every founder in the city.",
+  "council.shared.pledge": "Campaign pledge",
+  "council.shared.wait": "The chair can call the next vote in {{ cycles }} cycles.",
+  "council.shared.budget": "Residents, businesses and sales taxes fund the budget. Unpaid bills cost votes and trust.",
   "tabs.government": "City Hall",
   "progression.node.title.Government": "Government official",
   "progression.node.description.Government":

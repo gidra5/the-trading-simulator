@@ -17,6 +17,7 @@ import {
 import { cycleMs, goods, type Good } from "../../economy/district";
 import { Resource } from "../../economy/inventory";
 import { t } from "../../i18n/game";
+import { online } from "../../partners/online";
 import { actor, district, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { CityBanner } from "../../ui-kit/CityBanner";
@@ -348,7 +349,9 @@ export function Goods(props: { inspect: (i: number) => void }) {
           people()
             ? "people.intro"
             : desk()
-              ? "desk.hint"
+              ? online.seat()
+                ? "desk.shared"
+                : "desk.hint"
               : network()
                 ? "industry.overview"
                 : hall()
@@ -372,7 +375,7 @@ export function Goods(props: { inspect: (i: number) => void }) {
               {t("desk.fleet", { units: freight(), jobs: vacancies() })}
             </Button>
           </Show>
-          <Show when={outstanding() && !desk()}>
+          <Show when={!online.seat() && outstanding() && !desk()}>
             <Button size="sm" variant="ghost" onClick={() => setView("desk")}>
               {t("desk.summary", { count: outstanding() })}
             </Button>

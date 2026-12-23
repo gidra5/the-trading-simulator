@@ -4,6 +4,7 @@ import { cycleMs, goods, type Good } from "../../economy/district";
 import { Resource } from "../../economy/inventory";
 import { type Instruction, orderLimit, signals } from "../../economy/tradeDesk";
 import { t } from "../../i18n/game";
+import { online } from "../../partners/online";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Field } from "../../ui-kit/Field";
@@ -88,7 +89,7 @@ function PairMarket(props: { rule: Instruction; useLot: (units: number) => void 
       </div>
       <Show when={expanded()}>
         <div class="desk-depth">
-          <small>{t("desk.load")}</small>
+          <small>{t(online.seat() ? "desk.loadSpot" : "desk.load")}</small>
           <div>
             <span>{asset(unit())}</span>
             <span>{t("desk.average")}</span>
@@ -121,70 +122,72 @@ function PairMarket(props: { rule: Instruction; useLot: (units: number) => void 
 function OrderQueue(props: { edit: (o: Order) => void; sample: () => void }) {
   return (
     <section class="desk-column">
-      <div class="article-title">
-        <h2>
-          <ClipboardList size={19} />
-          {t("desk.queue")}
-        </h2>
-        <b>
-          {book().orders.length} / {orderLimit}
-        </b>
-      </div>
-      <Show
-        when={book().orders.length}
-        fallback={
-          <div class="desk-empty">
-            <p>{t("desk.empty")}</p>
-            <Button size="sm" onClick={props.sample}>
-              {t("desk.sample")}
-            </Button>
-          </div>
-        }
-      >
-        <small>{t("desk.help")}</small>
-        <For each={book().orders}>
-          {(r, index) => {
-            const state = createMemo(() => desk.state(r));
-            return (
-              <article class="desk-order" data-order={r.id} classList={{ "desk-paused": !r.active }}>
-                <div class="line">
-                  <strong>#{r.id}</strong>
-                  <b classList={{ met: state() === "ready" }}>{status(r, state())}</b>
-                </div>
-                <strong>{summary(r)}</strong>
-                <span>{trigger(r)}</span>
-                <small>{t("desk.after", { reserve: quantities(r.give, r.reserve), left: r.left })}</small>
-                <small>
-                  {t("desk.duration", {
-                    interval: (r.interval * cycleMs) / 1000,
-                    left: ((r.expires - district.state().cycle) * cycleMs) / 1000,
-                  })}
-                </small>
-                <div class="desk-actions">
-                  <Show when={index() > 0}>
-                    <Button
-                      variant="icon"
-                      aria-label={t("desk.first")}
-                      title={t("desk.first")}
-                      onClick={() => desk.first(r.id)}
-                    >
-                      <ArrowUpToLine size={17} />
+      <Show when={!online.seat()}>
+        <div class="article-title">
+          <h2>
+            <ClipboardList size={19} />
+            {t("desk.queue")}
+          </h2>
+          <b>
+            {book().orders.length} / {orderLimit}
+          </b>
+        </div>
+        <Show
+          when={book().orders.length}
+          fallback={
+            <div class="desk-empty">
+              <p>{t("desk.empty")}</p>
+              <Button size="sm" onClick={props.sample}>
+                {t("desk.sample")}
+              </Button>
+            </div>
+          }
+        >
+          <small>{t("desk.help")}</small>
+          <For each={book().orders}>
+            {(r, index) => {
+              const state = createMemo(() => desk.state(r));
+              return (
+                <article class="desk-order" data-order={r.id} classList={{ "desk-paused": !r.active }}>
+                  <div class="line">
+                    <strong>#{r.id}</strong>
+                    <b classList={{ met: state() === "ready" }}>{status(r, state())}</b>
+                  </div>
+                  <strong>{summary(r)}</strong>
+                  <span>{trigger(r)}</span>
+                  <small>{t("desk.after", { reserve: quantities(r.give, r.reserve), left: r.left })}</small>
+                  <small>
+                    {t("desk.duration", {
+                      interval: (r.interval * cycleMs) / 1000,
+                      left: ((r.expires - district.state().cycle) * cycleMs) / 1000,
+                    })}
+                  </small>
+                  <div class="desk-actions">
+                    <Show when={index() > 0}>
+                      <Button
+                        variant="icon"
+                        aria-label={t("desk.first")}
+                        title={t("desk.first")}
+                        onClick={() => desk.first(r.id)}
+                      >
+                        <ArrowUpToLine size={17} />
+                      </Button>
+                    </Show>
+                    <Button size="sm" onClick={() => desk.toggle(r.id)}>
+                      {t(r.active ? "desk.pause" : "desk.resume")}
                     </Button>
-                  </Show>
-                  <Button size="sm" onClick={() => desk.toggle(r.id)}>
-                    {t(r.active ? "desk.pause" : "desk.resume")}
-                  </Button>
-                  <Button size="sm" onClick={() => props.edit(r)}>
-                    {t("desk.edit")}
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => desk.cancel(r.id)}>
-                    {t("desk.cancel")}
-                  </Button>
-                </div>
-              </article>
-            );
-          }}
-        </For>
+                    <Button size="sm" onClick={() => props.edit(r)}>
+                      {t("desk.edit")}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => desk.cancel(r.id)}>
+                      {t("desk.cancel")}
+                    </Button>
+                  </div>
+                </article>
+              );
+            }}
+          </For>
+        </Show>
       </Show>
       <Show when={book().history.length}>
         <div class="article-title">
@@ -222,13 +225,13 @@ export function TradeDesk(props: { sell: Good | null }) {
   const names = createMemo(() => [Money, ...goods].map((value) => ({ value, label: asset(value) })));
   const watches = createMemo(() => names().slice(1));
   const options = createMemo(() => signals.map((value) => ({ value, label: t(`desk.signal.${value}`) })));
-  const standing = () => mode() === "rule";
+  const standing = () => !online.seat() && mode() === "rule";
   const quote = createMemo(() => desk.quote(rule()));
   const limit = () => (rule().take === Money ? quote().received : quote().paid);
   const selling = () => rule().take === Money;
   const barter = () => rule().give !== Money && !selling();
   const shown = () => (standing() ? desk.status(rule()) : quote().status);
-  const stale = () => editing() !== null && !book().orders.some((r) => r.id === editing());
+  const stale = () => standing() && editing() !== null && !book().orders.some((r) => r.id === editing());
   const full = () => editing() === null && book().orders.length >= orderLimit;
   const canSubmit = () => (standing() ? !full() && !stale() && shown() !== "invalid" : shown() === "ready");
   let ticket!: HTMLFormElement;
@@ -323,23 +326,25 @@ export function TradeDesk(props: { sell: Good | null }) {
     <div class="trade-desk">
       <form class="desk-column" ref={ticket} onSubmit={submit}>
         <div class="article-title">
-          <h2>{editing() === null ? t("desk.new") : t("desk.editing", { id: editing()! })}</h2>
-          <Show
-            when={editing() === null}
-            fallback={
-              <Button type="button" size="sm" onClick={start}>
-                {t("desk.back")}
-              </Button>
-            }
-          >
-            <Radio<"spot" | "rule">
-              options={(["spot", "rule"] as const).map((value) => ({ value, label: t(`desk.mode.${value}`) }))}
-              value={mode()}
-              onChange={(v) => {
-                setNote("");
-                setMode(v);
-              }}
-            />
+          <h2>{editing() === null || online.seat() ? t("desk.new") : t("desk.editing", { id: editing()! })}</h2>
+          <Show when={!online.seat()}>
+            <Show
+              when={editing() === null}
+              fallback={
+                <Button type="button" size="sm" onClick={start}>
+                  {t("desk.back")}
+                </Button>
+              }
+            >
+              <Radio<"spot" | "rule">
+                options={(["spot", "rule"] as const).map((value) => ({ value, label: t(`desk.mode.${value}`) }))}
+                value={mode()}
+                onChange={(v) => {
+                  setNote("");
+                  setMode(v);
+                }}
+              />
+            </Show>
           </Show>
         </div>
         <div class="desk-pair">
