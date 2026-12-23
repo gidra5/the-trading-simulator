@@ -1,27 +1,22 @@
 import type { Component } from "solid-js";
-import { locale, t } from "../../i18n/game";
-import { settings } from "../../routes/game/state";
+import { t } from "../../i18n/game";
+import { district, settings } from "../../routes/game/state";
 import { Panel } from "../../ui-kit/Panel";
+import { formatAmount, formatMoney } from "./format";
 
-export const SettingsSidebar: Component = () => {
-  const status = (enabled: boolean): string => (enabled ? t("common.on") : t("common.off"));
-
-  // todo: show useful metrics maybe?
-  return (
-    <div class="grid gap-3 p-3">
-      <Panel title={t("settings.panels.runtime")}>
-        <div class="grid gap-2">
-          <SideValue label={t("settings.display.heatmap")} value={status(settings.isHeatmapEnabled())} />
-          <SideValue label={t("settings.display.histogram")} value={status(settings.isHistogramEnabled())} />
-          <SideValue label={t("settings.performance.fps")} value={status(settings.showFrameRate())} />
-          <SideValue label={t("settings.language.label")} value={t(`settings.language.${locale()}`)} />
-          <SideValue label={t("settings.features.advancedOrders")} value={status(settings.advancedOrdersEnabled())} />
-          <SideValue label={t("settings.features.newsEvents")} value={status(settings.newsEventsEnabled())} />
-        </div>
-      </Panel>
-    </div>
-  );
-};
+export const SettingsSidebar: Component = () => (
+  <div class="grid gap-3 p-3">
+    <Panel title={t("saves.district")}>
+      <div class="grid gap-2">
+        <SideValue label={t("saves.earned")} value={formatMoney(district.state().earned)} />
+        <SideValue label={t("saves.delivered")} value={formatAmount(district.state().deliveries)} />
+        <SideValue label={t("saves.built")} value={formatAmount(district.state().plots.filter(Boolean).length)} />
+        <SideValue label={t("saves.cycle")} value={formatAmount(district.state().cycle)} />
+        <SideValue label={t("saves.worldSeed")} value={String(settings.seed())} />
+      </div>
+    </Panel>
+  </div>
+);
 
 const SideValue: Component<{ label: string; value: string }> = (props) => (
   <div class="flex items-center justify-between border-b border-border py-2 last:border-b-0">

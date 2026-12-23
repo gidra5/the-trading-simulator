@@ -8,6 +8,7 @@ type Options<Target> = {
 };
 
 type WritableFile = {
+  abort(): Promise<void>;
   close(): Promise<void>;
   write(data: BlobPart): Promise<void>;
 };
@@ -54,9 +55,11 @@ export const createWebFileSystemStore = <T, Target extends BlobPart>(options: Op
 
       try {
         await writable.write(serializer.serialize(data));
-      } finally {
-        await writable.close();
+      } catch (error) {
+        await writable.abort().catch(() => {});
+        throw error;
       }
+      await writable.close();
     },
     async load(): Promise<T | null> {
       let handle: FileHandle;

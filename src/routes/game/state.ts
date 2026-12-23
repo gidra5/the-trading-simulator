@@ -35,7 +35,7 @@ export const {
   snapshot,
   time,
 } = createRoot(() => {
-  const settings = createSettings<GameSnapshot>();
+  const settings = createSettings();
   const currentRng = createMemo(() => createRng(settings.seed()));
   const rng = (): number => currentRng().sample();
   const distributions = createDistributions(rng);
@@ -122,7 +122,6 @@ export const {
 
     try {
       await store.save(snapshot());
-      await settings.refreshAutosaveStorageUsage();
     } catch (error) {
       settings.setLastSaveAt(previousLastSaveAt);
       throw error;
