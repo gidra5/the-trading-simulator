@@ -1,5 +1,6 @@
 import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import {
+  ArrowRight,
   Award,
   BookOpen,
   Footprints,
@@ -228,7 +229,7 @@ function Skills(props: { learn: Learn }) {
   );
 }
 
-function Licenses(props: { learn: Learn }) {
+function Licenses(props: { learn: Learn; visit: Learn }) {
   return (
     <div class="license-list">
       <For each={careerPaths}>
@@ -256,10 +257,16 @@ function Licenses(props: { learn: Learn }) {
                   <Show
                     when={status() !== "complete"}
                     fallback={
-                      <b class="met">
+                      <Button
+                        size="sm"
+                        title={t("ops.licensed")}
+                        aria-label={t("ops.visit", { place: t(`ops.visit.${node}`) })}
+                        onClick={() => props.visit(node)}
+                      >
                         <BadgeCheck size={16} aria-hidden="true" />
-                        {t("ops.licensed")}
-                      </b>
+                        {t(`ops.visit.${node}`)}
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </Button>
                     }
                   >
                     <Button
@@ -325,10 +332,13 @@ export function Career(props: { onLearn: Learn }) {
       )
       .map((value) => ({ value, label: t(`ops.track.${value}`) })),
   );
-  const learn: Learn = (node) => {
-    progression.advanceFrontier(node);
+  const visit: Learn = (node) => {
     if (node === ProgressionNode.Science) setView("school");
     props.onLearn(node);
+  };
+  const learn: Learn = (node) => {
+    progression.advanceFrontier(node);
+    visit(node);
   };
   return (
     <div class="city-page operations career">
@@ -366,7 +376,7 @@ export function Career(props: { onLearn: Learn }) {
         />
       </Show>
       <Show when={!school()} fallback={<Academy />}>
-        <Show when={view() === "skills"} fallback={<Licenses learn={learn} />}>
+        <Show when={view() === "skills"} fallback={<Licenses learn={learn} visit={visit} />}>
           <Skills learn={learn} />
         </Show>
       </Show>

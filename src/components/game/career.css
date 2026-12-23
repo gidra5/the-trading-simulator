@@ -412,14 +412,11 @@
 .license-copy p {
   font-size: 13px;
 }
-.license-actions,
-.license-actions b {
+.license-actions {
   display: flex;
   align-items: center;
   gap: 4px 8px;
   flex-wrap: wrap;
-}
-.license-actions {
   margin-top: 3px;
   min-height: 34px;
   font-size: 13px;
@@ -436,6 +433,17 @@
   background: #71542d;
   color: #fff1cf;
   border-color: #f5c46e;
+}
+.career-license.earned .license-actions button:enabled {
+  background: #193e3a;
+  border-color: #407969;
+  color: #a9edcf;
+  gap: 5px;
+  padding-inline: 8px;
+}
+.career-license.earned .license-actions button:enabled:hover {
+  background: #23594e;
+  border-color: #86c5a5;
 }
 .license-actions [aria-pressed="true"] {
   color: var(--key);
