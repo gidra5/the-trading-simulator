@@ -1,5 +1,11 @@
 # Career playtests
 
+## 2026-12-23 · Household supplies
+
+The [workshop playtest](../scripts/play-workshop.mjs) ran in Chromium against the integrated development server. Open City started with no household shelf. After baking eight loaves, I specialized in baking, took library shifts and researched refrigeration, sanitation and chemistry. Four rounds of handcrafting and two minutes of city time lowered the founder’s needs. I opened a jar of preserves, ate one loaf, washed up and used a first aid kit. Each action raised the expected meter and removed one item. The shelf fit a 390-pixel phone screen, and I sold the seven remaining loaves.
+
+The fabrication and needs suites passed all 17 tests, including quality scaling, recovery limits and protection against using or selling a finished item twice.
+
 ## 2026-12-23 · Four landmarks through family succession
 
 A fresh Chromium profile completed [the metropolis playthrough](../scripts/play-metropolis.mjs). Alex Ellis worked from $0, learned Entrepreneurship, staffed 48 sites across four districts, completed civic projects, funded all 12 landmark floors and won three World’s Fair gold medals. The family album records 406 deliveries, four landmarks, three golds and $411.40 in wages. Rose’s Work screen showed ten shifts and the Entrepreneurship license. The new wallet held $350.

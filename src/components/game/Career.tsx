@@ -1,6 +1,7 @@
 import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import {
   ArrowRight,
+  HeartHandshake,
   Award,
   BookOpen,
   Footprints,
@@ -485,6 +486,14 @@ type CraftingProps = { make: (g: Resource) => void; afterHours: () => void };
 export function Crafting(props: CraftingProps) {
   const [view, pick] = createSignal<"hand" | "bench">("hand");
   const workshop = () => district.fabrication.unlocked() && view() === "bench";
+  const openSupplies = () => {
+    props.afterHours();
+    queueMicrotask(() => {
+      const title = document.getElementById("household-supplies");
+      title?.focus({ preventScroll: true });
+      title?.scrollIntoView({ block: "start" });
+    });
+  };
   const choices = (["hand", "bench"] as const).map((value) => ({ value, label: t(`craft.view.${value}`) }));
   return (
     <div class="city-page operations crafting">
@@ -497,6 +506,15 @@ export function Crafting(props: CraftingProps) {
       <Show when={district.fabrication.unlocked()}>
         <div class="course-picker">
           <Radio options={choices} value={view()} onChange={pick} />
+        </div>
+      </Show>
+      <Show when={workshop() && district.fabrication.supplies().length}>
+        <div class="supplies-link">
+          <small>{t("bench.personal")}</small>
+          <Button size="sm" onClick={openSupplies}>
+            {t("craft.recover")}
+            <ArrowRight size={15} aria-hidden="true" />
+          </Button>
         </div>
       </Show>
       <Show when={workshop()} fallback={<Handcraft {...props} />}>
@@ -611,6 +629,57 @@ function Handcraft(props: CraftingProps) {
     </div>
   );
 }
+
+function Supplies() {
+  const { fabrication } = district;
+  const [receipt, announce] = createSignal("");
+  const describe = (effects: ReturnType<typeof fabrication.benefits>) =>
+    effects
+      .filter(({ amount }) => amount > 0)
+      .map(({ need, amount }) => `+${amount} ${t(`needs.need.${need}`)}`)
+      .join(" · ");
+  return (
+    <Show when={fabrication.supplies().length || receipt()}>
+      <div class="home-supplies">
+        <div class="article-title">
+          <h2 id="household-supplies" tabIndex={-1}>
+            {t("bench.home")}
+          </h2>
+          <output class="met">{receipt()}</output>
+        </div>
+        <div class="supply-shelf">
+          <For each={fabrication.supplies()}>
+            {(item) => {
+              const lot = () => fabrication.lot(item);
+              const effects = () => fabrication.benefits(item);
+              const restorable = () => effects().some(({ need }) => needs.underflowedNeeds().includes(need));
+              const use = () => {
+                const restored = fabrication.use(item, needs);
+                if (restored) announce(t("bench.used", { name: t(`bench.${item}`), amount: describe(restored) }));
+              };
+              return (
+                <div class="supply-pack">
+                  <div class="line flex-wrap">
+                    <strong>
+                      {t(`bench.${item}`)} ×{lot().units}
+                    </strong>
+                    <small>{t("bench.grade", { percent: lot().grade })}</small>
+                  </div>
+                  <span>{t("bench.restores", { amount: describe(effects()) })}</span>
+                  <Button size="sm" disabled={!restorable()} onClick={use}>
+                    <HeartHandshake size={16} aria-hidden="true" />
+                    {t(`bench.use.${item}`)}
+                  </Button>
+                </div>
+              );
+            }}
+          </For>
+        </div>
+      </div>
+    </Show>
+  );
+}
+
 export function Life(props: {
   sleep: () => void;
   rest: (timber: boolean) => void;
@@ -621,6 +690,8 @@ export function Life(props: {
 }) {
   let room!: HTMLDivElement;
   const stock = inventory.resources;
+  const noMeal = () =>
+    stock().Food < 1 && !district.fabrication.supplies().some((i) => i === "bread" || i === "preserves");
   const actions = {
     Food: props.eat,
     Health: props.heal,
@@ -689,7 +760,7 @@ export function Life(props: {
                 </div>
                 <small>
                   {effects(n)}
-                  <Show when={n === Need.Food && stock().Food < 1}>
+                  <Show when={n === Need.Food && noMeal()}>
                     <span class="block text-warning">
                       {t("ops.moreFood", { count: formatAmount(Math.ceil((1 - stock().Food) * 100) / 100) })}
                     </span>
@@ -702,7 +773,7 @@ export function Life(props: {
             );
           }}
         </For>
-        <Show when={stock().Food < 1}>
+        <Show when={noMeal()}>
           <div class="kitchen-shortfall">
             <small>{t("craft.meal")}</small>
             <Button size="sm" onClick={props.crafting}>
@@ -718,6 +789,7 @@ export function Life(props: {
           </Button>
         </div>
       </div>
+      <Supplies />
       <Show when={personal()}>
         <Routines />
       </Show>

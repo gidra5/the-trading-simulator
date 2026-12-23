@@ -2,6 +2,7 @@ import { batch } from "solid-js";
 import { goods, type Cargo, type DistrictSnapshot } from "./district";
 import { Resource, type InventoryState } from "./inventory";
 import type { Technology } from "./knowledge";
+import { Need, type createNeeds } from "./needs";
 export const trades = ["bakery", "laboratory", "railshop"] as const;
 type Trade = (typeof trades)[number];
 export const items = [
@@ -74,6 +75,26 @@ export const recipes: Record<Item, Recipe> = {
     price: 1290,
     tech: "assembly",
   },
+};
+const provisions = ["bread", "preserves", "soap", "remedy"] as const;
+type Provision = (typeof provisions)[number];
+const recovery: Record<Provision, [Need, number][]> = {
+  bread: [
+    [Need.Food, 42],
+    [Need.Stress, 6],
+  ],
+  preserves: [
+    [Need.Food, 32],
+    [Need.Health, 12],
+  ],
+  soap: [
+    [Need.Stress, 30],
+    [Need.Health, 6],
+  ],
+  remedy: [
+    [Need.Health, 65],
+    [Need.Stress, 12],
+  ],
 };
 type Lot = { units: number; grade: number; made: number };
 export const newFabrication = () => ({
@@ -166,6 +187,19 @@ export function createFabrication(
   const price = (i: Item) => Math.round(((recipes[i].price * lot(i).grade) / 100) * (demand() === i ? 1.35 : 1));
   const take = (i: Item, units: number) =>
     change({ lots: { ...bench().lots, [i]: { ...lot(i), units: lot(i).units - units } } });
+  const supplies = () => provisions.filter((i) => lot(i).units > 0);
+  const benefits = (i: Provision) =>
+    recovery[i].map(([need, base]) => ({ need, amount: Math.round((base * lot(i).grade) / 100) }));
+  const use = (i: Provision, person: ReturnType<typeof createNeeds>) =>
+    batch(() => {
+      if (!lot(i).units || person.dead()) return;
+      const effects = benefits(i).filter(({ need }) => person.underflowedNeeds().includes(need));
+      if (!effects.length) return;
+      take(i, 1);
+      const before = person.needs();
+      for (const { need, amount } of effects) person.fulfillNeed(need, amount);
+      return effects.map(({ need }) => ({ need, amount: Math.floor(person.needs()[need]) - Math.floor(before[need]) }));
+    });
   const sell = (i: Item) =>
     batch(() => {
       const qty = lot(i).units;
@@ -213,6 +247,9 @@ export function createFabrication(
     craft: (i: Item) => make(i, false),
     demand,
     price,
+    supplies,
+    benefits,
+    use,
     sell,
     tune,
     specialize,

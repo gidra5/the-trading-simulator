@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { createDistrict, cycleMs, goods } from "../src/economy/district";
 import { createInventory, Resource } from "../src/economy/inventory";
 import { items, validFabrication } from "../src/economy/fabrication";
+import { createNeeds, Need } from "../src/economy/needs";
 import { techs } from "../src/economy/knowledge";
 const start = () =>
   createRoot(() => {
@@ -69,5 +70,81 @@ test("an engineer runs exactly one real operation per cycle and stops on dismiss
   inv.removeResource(Resource.Engines, inv.resources().Engines);
   d.advance(50 * cycleMs);
   expect(b.lot("tram").units).toBe(previous);
+  expect(validFabrication(b.bench())).toBe(true);
+});
+
+const resident = () =>
+  createRoot(() =>
+    createNeeds({
+      base: () => ({ Food: 100, Health: 100, Sleep: 100, Stress: 100 }),
+      recovery: () => null,
+      decayRates: () => ({ Food: 0, Health: 0, Sleep: 0, Stress: 0 }),
+      dt: () => 0,
+      thresholds: () => ({
+        Food: [0.35, 0.7, 0.9, 1.5],
+        Health: [0.35, 0.7, 0.9, 1.5],
+        Sleep: [0.35, 0.7, 0.9, 1.5],
+        Stress: [0.35, 0.7, 0.9, 1.5],
+      }),
+    }),
+  );
+
+test("one loaf restores food and calm at the batch grade and can't be sold afterwards", () => {
+  const { b, d } = start();
+  const person = resident();
+  b.craft("flour");
+  expect(b.supplies()).toEqual([]);
+  b.craft("bread");
+  expect(b.supplies()).toEqual(["bread"]);
+  expect(b.use("bread", person)).toBeUndefined();
+  expect(b.lot("bread").units).toBe(2);
+  person.consumeNeed(Need.Food, 50);
+  person.consumeNeed(Need.Stress, 2);
+  expect(b.use("bread", person)).toEqual([
+    { need: Need.Food, amount: 33 },
+    { need: Need.Stress, amount: 2 },
+  ]);
+  expect(b.lot("bread").units).toBe(1);
+  expect(b.use("bread", person)).toEqual([{ need: Need.Food, amount: 17 }]);
+  expect(b.supplies()).toEqual([]);
+  person.consumeNeed(Need.Food, 50);
+  expect(b.use("bread", person)).toBeUndefined();
+  b.sell("bread");
+  expect(d.state().earned).toBe(0);
+  expect(b.bench().sold).toBe(0);
+  for (let i = 0; i < 6; i++) b.craft("flour");
+  b.specialize("bakery");
+  b.tune();
+  b.craft("bread");
+  expect(b.benefits("bread")[0].amount).toBeGreaterThan(33);
+  expect(validFabrication(b.bench())).toBe(true);
+});
+
+test("jars, soap and first aid restore their advertised needs without spending raw goods twice", () => {
+  const { b, d, inv } = start();
+  const person = resident();
+  d.study(5000);
+  for (const tech of techs) d.learn(tech);
+  for (const item of ["flour", "preserves", "herbs", "herbs", "solvent", "solvent", "soap", "remedy"] as const)
+    b.craft(item);
+  expect(b.supplies()).toEqual(["preserves", "soap", "remedy"]);
+  const targets = {
+    preserves: [Need.Food, Need.Health],
+    soap: [Need.Stress, Need.Health],
+    remedy: [Need.Health, Need.Stress],
+  };
+  const stock = inv.resources();
+  for (const item of ["preserves", "soap", "remedy"] as const) {
+    person.restore({ needs: { Food: 1, Health: 1, Sleep: 1, Stress: 1 } });
+    const count = b.lot(item).units;
+    const benefits = b.benefits(item);
+    expect(benefits.map((effect) => effect.need)).toEqual(targets[item]);
+    expect(b.use(item, person)).toEqual(benefits);
+    expect(b.lot(item).units).toBe(count - 1);
+    expect(inv.resources()).toEqual(stock);
+  }
+  person.consumeNeed(Need.Health, 100);
+  expect(b.use("remedy", person)).toBeUndefined();
+  expect(b.lot("remedy").units).toBe(1);
   expect(validFabrication(b.bench())).toBe(true);
 });
