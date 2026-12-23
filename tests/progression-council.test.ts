@@ -195,7 +195,13 @@ test.each(["labor", "mainStreet", "industry"] as const)(
     const hunger = actor.needs.needs().Food;
     advance(1);
     expect(actor.needs.needs().Food - hunger).toBeCloseTo(group === "labor" ? 1 : 0);
-    advance(11);
+    advance(10);
+    actor.needs.consumeNeed(Need.Food, 10);
+    time.advance(cycleMs);
+    district.advance(time.time());
+    const beforeLunch = actor.needs.needs().Food;
+    office.tick();
+    expect(actor.needs.needs().Food - beforeLunch).toBeCloseTo(group === "labor" ? 1 : 0);
     expect(council.program()).toBeNull();
     expect(council.canFund()).toBe(false);
   },

@@ -111,12 +111,13 @@ export function createJobs(
     district.setWork({ ...work(), honors: [...work().honors, path] });
   };
   const tick = () => {
-    const { code, due } = district.state().council;
+    const { code, due, grant } = district.state().council;
     if (due) {
       inventory.addResource(Resource.Money, 2);
       district.setWork({ ...work(), income: work().income + 2 });
     }
-    if (district.council.program() === "labor") needs.fulfillNeed(Need.Food, 1);
+    // The last meal is paid when the final funded cycle closes.
+    if (grant?.recipient === "labor" && grant.until >= district.state().cycle) needs.fulfillNeed(Need.Food, 1);
     if (code.services) {
       needs.fulfillNeed(Need.Health, code.services * 0.5);
       needs.fulfillNeed(Need.Stress, code.services);
