@@ -33,6 +33,7 @@ import { Metric } from "../ui-kit/Metric";
 import { Panel } from "../ui-kit/Panel";
 import { Popover } from "../ui-kit/Popover";
 import { Range } from "../ui-kit/Range";
+import { PriceTrace } from "../ui-kit/PriceTrace";
 import { Radio } from "../ui-kit/Radio";
 import { Select } from "../ui-kit/Select";
 import { TextInput } from "../ui-kit/TextInput";
@@ -860,6 +861,17 @@ export default function UiKitPage() {
               </div>
             </div>
           </Dialog>
+
+          <Panel title="Price history">
+            <PriceTrace
+              label="Timber unit price"
+              points={[4.52, 4.36, 4.71, 4.43, 4.26, 4.39, 4.59, 4.72, 4.83, 4.8].map((value, cycle) => ({
+                value,
+                cycle,
+              }))}
+              describe={({ cycle, value }) => "Cycle " + cycle + " · $" + value.toFixed(2)}
+            />
+          </Panel>
 
           <Panel title="Metrics">
             <div class="grid gap-3">

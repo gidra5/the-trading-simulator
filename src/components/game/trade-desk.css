@@ -195,3 +195,75 @@
     font-size: 13px;
   }
 }
+
+.desk-market {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+  padding: 12px 14px;
+  background: linear-gradient(160deg, #203f50, #172f40);
+  border: 1px solid #426072;
+  border-radius: 7px;
+}
+.desk-market .line,
+.desk-indicator,
+.desk-rate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+.desk-rate strong {
+  color: var(--key);
+  font-size: 17px;
+}
+.desk-rate span {
+  color: #90e7c7;
+  font-size: 13px;
+}
+.desk-rate .desk-fell {
+  color: #ffb59a;
+}
+.desk-indicator {
+  border-top: 1px solid #416074;
+  font-size: 13px;
+}
+.desk-indicator button {
+  color: var(--key);
+  padding: 4px;
+}
+.desk-indicator button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.desk-depth {
+  display: grid;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.desk-depth > div,
+.desk-depth button {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) repeat(2, minmax(0, 1.3fr));
+  justify-items: end;
+  align-items: center;
+  font-size: 13px;
+  gap: 6px;
+  padding: 5px 8px;
+  min-width: 0;
+}
+.desk-depth > div {
+  color: var(--light);
+  font-size: 12px;
+}
+.desk-depth :is(div, button) > :first-child {
+  justify-self: start;
+}
+.desk-depth :is(b, span) {
+  text-align: right;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.desk-depth b {
+  color: var(--key);
+}

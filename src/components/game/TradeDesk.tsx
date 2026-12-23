@@ -1,4 +1,4 @@
-import { ArrowDownUp, ArrowRight, ArrowUpToLine, ClipboardList, Clock3, ScrollText } from "lucide-solid";
+import { ArrowDownUp, ArrowRight, ArrowUpToLine, ChevronDown, ClipboardList, Clock3, ScrollText } from "lucide-solid";
 import { batch, createMemo, createSignal, For, Show } from "solid-js";
 import { cycleMs, goods, type Good } from "../../economy/district";
 import { Resource } from "../../economy/inventory";
@@ -7,6 +7,7 @@ import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Field } from "../../ui-kit/Field";
+import { PriceTrace } from "../../ui-kit/PriceTrace";
 import { Radio } from "../../ui-kit/Radio";
 import { Select } from "../../ui-kit/Select";
 import { TextInput } from "../../ui-kit/TextInput";
@@ -47,6 +48,74 @@ const initial = (): Instruction => ({
   interval: 1,
   lifetime: 20,
 });
+
+function PairMarket(props: { rule: Instruction; useLot: (units: number) => void }) {
+  const market = createMemo(() => desk.tape(props.rule));
+  const [expanded, setExpanded] = createSignal(false);
+  const selling = () => props.rule.take === Money;
+  const unit = () => (selling() ? props.rule.give : props.rule.take);
+  const price = (value: number) => quantities(limitAsset(props.rule), value);
+  const title = () =>
+    t(selling() ? "desk.bid" : props.rule.give === Money ? "desk.ask" : "desk.swap", { item: asset(unit()) });
+  const direction = () => market().change;
+  const percent = () => (direction() > 0 ? "+" : "") + (direction() * 100).toFixed(1) + "%";
+  const points = () => market().points;
+  return (
+    <section class="desk-market" aria-label={title()}>
+      <div class="line">
+        <b>{title()}</b>
+        <span class="desk-rate">
+          <strong>{price(market().current)}</strong>
+          <Show when={points().length > 1}>
+            <span classList={{ "desk-fell": direction() < 0 }}>{percent()}</span>
+          </Show>
+        </span>
+      </div>
+      <Show when={points().length > 1} fallback={<small>{t("desk.noHistory")}</small>}>
+        <PriceTrace
+          label={t("desk.trace", { name: title() })}
+          points={points()}
+          describe={({ cycle, value }) => t("desk.observation", { cycle, price: price(value) })}
+        />
+      </Show>
+      <div class="desk-indicator">
+        <span>{t(`desk.trend.${market().trend}`)}</span>
+        <Button size="sm" variant="ghost" aria-expanded={expanded()} onClick={() => setExpanded(!expanded())}>
+          {t(expanded() ? "desk.hide" : "desk.depth")}
+          <ChevronDown size={16} aria-hidden="true" />
+        </Button>
+      </div>
+      <Show when={expanded()}>
+        <div class="desk-depth">
+          <small>{t("desk.load")}</small>
+          <div>
+            <span>{asset(unit())}</span>
+            <span>{t("desk.average")}</span>
+            <span>{t(selling() ? "desk.gross" : "desk.total")}</span>
+          </div>
+          <For each={[1, 3, 5, 10]}>
+            {(size) => {
+              const quote = createMemo(() => desk.quote({ ...props.rule, units: size }));
+              const total = () => (selling() ? quote().received : quote().paid);
+              return (
+                <Button
+                  active={props.rule.units === size}
+                  size="sm"
+                  aria-label={t("desk.loadSize", { count: size, item: asset(unit()), total: price(total()) })}
+                  onClick={() => props.useLot(size)}
+                >
+                  <span>{size}</span>
+                  <span>{price(total() / size)}</span>
+                  <b>{price(total())}</b>
+                </Button>
+              );
+            }}
+          </For>
+        </div>
+      </Show>
+    </section>
+  );
+}
 
 function OrderQueue(props: { edit: (o: Order) => void; sample: () => void }) {
   return (
@@ -172,6 +241,14 @@ export function TradeDesk() {
       change({ limit: limit() });
     });
   const flip = () => pair(rule().take, rule().give);
+  const useLot = (units: number) =>
+    batch(() => {
+      change({ units });
+      change({ limit: limit() });
+      const field = ticket.querySelector<HTMLInputElement>("input[name=units]")!;
+      field.focus({ preventScroll: true });
+      field.scrollIntoView({ block: "nearest" });
+    });
   const selectSignal = (signal: Instruction["signal"]) =>
     batch(() => {
       change({ signal });
@@ -398,7 +475,10 @@ export function TradeDesk() {
           </output>
         </Show>
       </form>
-      <OrderQueue edit={edit} sample={sample} />
+      <div class="desk-column">
+        <PairMarket rule={rule()} useLot={useLot} />
+        <OrderQueue edit={edit} sample={sample} />
+      </div>
     </div>
   );
 }
