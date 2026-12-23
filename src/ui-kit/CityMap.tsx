@@ -1,14 +1,16 @@
 import { Crosshair, Minus, Plus } from "lucide-solid";
 import { For, Show, createMemo, createSignal, createUniqueId, createEffect, on } from "solid-js";
 import { plans, type DistrictSnapshot, type Building, type Plan } from "../economy/district";
-import type { Borough } from "../economy/metropolis";
-import { adjoining, developable, side, terrainFor } from "../economy/terrain";
+import { lotNumber } from "../components/game/location";
+import { boroughOf, type Borough } from "../economy/metropolis";
+import { adjoining, developable, landAt } from "../economy/terrain";
+import { validCell, worldId, worldPosition } from "../economy/world";
 import { forecast } from "../economy/weather";
 import { t } from "../i18n/game";
 import { Button } from "./Button";
 import { Atmosphere, Forecast } from "./CityWeather";
-import { Landscape, Scenery, drawSurvey } from "./CityLandscape";
-import { createMapCamera, homeCell, positions } from "./mapCamera";
+import { Landscape, Scenery, drawSurvey, overviewTerrain } from "./CityLandscape";
+import { createMapCamera, homeCell } from "./mapCamera";
 import { StreetLife, TripTraffic } from "./StreetLife";
 import { Workshop } from "./Workshop";
 import "./city-map.css";
@@ -38,12 +40,14 @@ type CityMapProps = {
   cycle: number;
   progress: number;
   network: DistrictSnapshot["network"];
-  offset: number;
+  focus: { i: number };
+  onCenter: (i: number) => void;
   residents: number;
   plots: DistrictSnapshot["plots"];
   roads: readonly number[];
   blueprint: ReadonlyMap<number, Plan>;
-  stage: number;
+  stages: Record<Borough, number>;
+  open: readonly Borough[];
   publicWorks: DistrictSnapshot["company"]["wins"];
   deliveries: number;
   isOpen: (i: number) => boolean;
@@ -54,20 +58,19 @@ type CityMapProps = {
   status: (i: number) => "running" | "paused" | "waiting" | "full";
 };
 
+const address = (i: number) => t("industry.lot", { number: lotNumber(i) });
+
 export function CityMap(props: CityMapProps) {
   const id = createUniqueId();
   let map!: SVGSVGElement;
   const camera = createMapCamera(() => map);
   const seed = createMemo(() => props.seed);
-  const borough = createMemo(() => props.borough);
   const selected = createMemo(() => props.selected);
-  const land = createMemo(() => terrainFor(seed(), borough()));
-  const survey = createMemo(() => drawSurvey(land(), seed()));
+  const land = (i: number) => landAt(seed(), i);
+  const survey = createMemo(() => drawSurvey(camera, land, seed(), props.open));
+  const overview = createMemo(() => overviewTerrain(camera.origin(), land));
   const weather = createMemo(() => forecast(props.seed, props.cycle));
-  // District ticks replace the containing snapshot, even when no sites changed.
-  const plots = createMemo(() => props.plots, [] as DistrictSnapshot["plots"], {
-    equals: (a, b) => a.length === b.length && a.every((value, i) => value === b[i]),
-  });
+  const plots = createMemo(() => props.plots);
   const roads = createMemo(() => new Set(props.roads), new Set<number>(), {
     equals: (a, b) => a.size === b.size && [...a].every((i) => b.has(i)),
   });
@@ -77,29 +80,22 @@ export function CityMap(props: CityMapProps) {
   const [cursor, setCursor] = createSignal(homeCell);
   const [hovered, hover] = createSignal<number | null>(null);
   const [focused, focus] = createSignal<number | null>(null);
-  const target = () => (camera.dragging() ? null : (hovered() ?? focused()));
-  const local = (i: number) => i >= props.offset && i < props.offset + positions.length;
+  const target = () => {
+    const i = hovered() ?? focused();
+    return i !== null && !camera.dragging() && camera.inView().has(i) ? i : null;
+  };
   const firms = createMemo(() => props.network.sites);
-  const sites = createMemo(
-    () =>
-      new Map(
-        firms()
-          .filter((s) => local(s.i))
-          .map((s) => [s.i - props.offset, s]),
-      ),
-  );
+  const sites = createMemo(() => new Map(firms().map((s) => [s.i, s])));
   const tripList = createMemo(() => props.network.trips);
-  const trips = createMemo(() => tripList().filter((trip) => local(trip.path[0])));
+  const trips = createMemo(() => tripList().filter((trip) => trip.path.some((i) => camera.inView().has(i))));
   const inspect = () => props.selected ?? target();
   const kind = (i: number) =>
     plots()[i]?.kind ?? sites().get(i)?.kind ?? blueprint().get(i) ?? (roads().has(i) ? "road" : null);
   const connections = createMemo(() => {
     const source = inspect();
     if (source === null || props.preview) return [];
-    const key = source + props.offset;
-    return props.network.lines.flatMap(({ from, to }) =>
-      from === key ? [to - props.offset] : to === key ? [from - props.offset] : [],
-    );
+
+    return props.network.lines.flatMap(({ from, to }) => (from === source ? [to] : to === source ? [from] : []));
   });
   const linked = createMemo(() => {
     const active = props.preview ? target() : props.selected;
@@ -111,27 +107,25 @@ export function CityMap(props: CityMapProps) {
       return neighbor && !plots()[i]?.paused && (supplies(neighbor, key) || supplies(key, neighbor));
     });
   });
-  const hotkey = createMemo(() => {
-    const list = camera.visible();
-    if (list.includes(positions[cursor()])) return cursor();
-    return list[Math.floor(list.length / 2)]?.i;
-  });
+  const hotkey = createMemo(() => (camera.inView().has(cursor()) ? cursor() : camera.center()));
+  const request = createMemo(() => props.focus);
   createEffect(
-    on([borough, seed], () => {
-      camera.reset();
-      setCursor(homeCell);
+    on(request, ({ i }) => {
+      camera.focus(i);
+      setCursor(i);
       hover(null);
       focus(null);
     }),
   );
+  createEffect(on(camera.center, (i) => props.onCenter(i)));
   createEffect(
     on(selected, (i) => {
-      if (i !== null && positions[i]) {
-        if (!camera.visible().includes(positions[i])) {
+      if (i !== null && validCell(i)) {
+        if (!camera.inView().has(i)) {
           hover(null);
           focus(null);
+          camera.reveal(i);
         }
-        camera.reveal(i);
         setCursor(i);
       }
     }),
@@ -144,25 +138,26 @@ export function CityMap(props: CityMapProps) {
     return null;
   }
   function jumpTo(i: number) {
+    if (!validCell(i)) return;
     camera.reveal(i);
     setCursor(i);
     hover(null);
     queueMicrotask(() => map.querySelector<SVGElement>(`[data-cell="${i}"]`)?.focus({ preventScroll: true }));
   }
   function key(e: KeyboardEvent, i: number) {
-    const { x, y } = positions[i];
+    const { x, y } = worldPosition(i);
     switch (e.key) {
       case "ArrowRight":
-        if (x < side - 1) jumpTo(i + 1);
+        jumpTo(worldId(x + 1, y));
         break;
       case "ArrowLeft":
-        if (x > 0) jumpTo(i - 1);
+        jumpTo(worldId(x - 1, y));
         break;
       case "ArrowDown":
-        if (y < side - 1) jumpTo(i + side);
+        jumpTo(worldId(x, y + 1));
         break;
       case "ArrowUp":
-        if (y > 0) jumpTo(i - side);
+        jumpTo(worldId(x, y - 1));
         break;
       case "Enter":
       case " ":
@@ -185,7 +180,7 @@ export function CityMap(props: CityMapProps) {
     e.stopPropagation();
     e.preventDefault();
   }
-  const station = () => land().indexOf("station");
+  const stations = createMemo(() => camera.visible().filter((i) => land(i) === "station"));
   const roadPlans = createMemo(() => {
     const indices = new Set<number>();
     for (const [index, kind] of blueprint()) if (kind === "road") indices.add(index);
@@ -193,31 +188,42 @@ export function CityMap(props: CityMapProps) {
     if (i !== null && !kind(i) && props.isOpen(i)) indices.add(i);
     return indices;
   });
-  const variant = (i: number) => (seed() + i * 7919 + (i % side) * i) % 97;
+  const variant = (i: number) => Math.abs((Math.imul(i, 7919) ^ seed()) % 97);
   // Empty ground is already in the terrain layer. Only create a drawing for
   // lots with scenery, while keeping every visible cell selectable.
   const scenery = createMemo(() =>
-    camera.visible().filter(({ i }) => {
+    camera.visible().filter((i) => {
       if (blueprint().has(i) || plots()[i] || sites().has(i)) return true;
       if (roads().has(i) || roadPlans().has(i)) return false;
-      return land()[i] !== "water" && (land()[i] !== "grass" || variant(i) % 8 === 0);
+      return land(i) !== "water" && (land(i) !== "grass" || variant(i) % 8 === 0);
     }),
   );
   const zoom = () => camera.camera().zoom;
   const overviewPoints = createMemo(() =>
-    positions.filter(({ i }) => kind(i) || land()[i] === "station" || land()[i] === "landmark"),
+    [
+      ...new Set([
+        ...Object.keys(plots()).map(Number),
+        ...sites().keys(),
+        ...roads(),
+        ...blueprint().keys(),
+        ...camera.visible().filter((i) => land(i) === "station" || land(i) === "landmark"),
+      ]),
+    ].filter((i) => {
+      const { left, top } = camera.position(i);
+      return Math.abs(left) < 4100 && Math.abs(top) < 2100;
+    }),
   );
   // A reused symbol keeps even a mature industrial district inexpensive to pan.
   const buildings = createMemo(() => {
     const used = new Set<string>();
-    for (const plot of plots()) if (plot) used.add(plot.kind + plot.level);
+    for (const plot of Object.values(plots())) used.add(plot.kind + plot.level);
     for (const site of sites().values()) used.add(site.kind + 1);
     for (const plan of blueprint().values()) if (plan !== "road") used.add(plan + 1);
     if (props.preview && props.preview !== "road") used.add(props.preview + 1);
     return [...used];
   });
   const status = (i: number) => (plots()[i]?.paused ? "paused" : props.status(i));
-  const shift = (i: number) => props.network.shops[i + props.offset]?.shift;
+  const shift = (i: number) => props.network.shops[i]?.shift;
   function marker(i: number) {
     const mode = shift(i);
     if (plots()[i]?.paused) return "paused";
@@ -229,7 +235,7 @@ export function CityMap(props: CityMapProps) {
     const p = plots()[i];
     const site = sites().get(i);
     if (site) return t(`neighbor.${site.firm}.firm`);
-    if (!p) return t(`map.${land()[i]}`);
+    if (!p) return t(`map.${land(i)}`);
     const labels = [t("city.level", { level: p.level })];
     const mode = shift(i);
     if (!p.paused && mode) labels.push(t(`industry.${mode}`));
@@ -248,16 +254,17 @@ export function CityMap(props: CityMapProps) {
     if (plot) return name(plot.kind) + " · " + description(i);
     const site = sites().get(i);
     if (site) return description(i) + " · " + name(site.kind);
-    const trip = trips().find((trip) => trip.path.includes(i + props.offset));
+    const trip = trips().find((trip) => trip.path.includes(i));
     if (trip) {
       const heading = t(`map.trip.${trip.kind}`);
       const cargo = trip.good ? " · " + trip.units + " " + t(`resource.${trip.good}`) : "";
-      return heading + cargo + " → " + t("industry.lot", { number: trip.path.at(-1)! - props.offset + 1 });
+      return heading + cargo + " → " + address(trip.path.at(-1)!);
     }
     const plan = blueprint().get(i);
     if (plan) return t("map.plan", { name: name(plan) });
     if (roads().has(i)) return t("map.road");
-    if (land()[i] !== "grass" || props.preview) return t(`map.${land()[i]}`);
+    if (!props.open.includes(boroughOf(i))) return t("borough.locked", { name: t(`borough.${boroughOf(i)}`) });
+    if (land(i) !== "grass" || props.preview) return t(`map.${land(i)}`);
     return "";
   });
 
@@ -323,30 +330,23 @@ export function CityMap(props: CityMapProps) {
           </g>
         </defs>
         <g pointer-events="none" aria-hidden="true">
-          <Landscape
-            inView={camera.inView}
-            id={id}
-            land={land()}
-            survey={survey()}
-            borough={props.borough}
-            deliveries={props.deliveries}
-            bridge={props.publicWorks.bridge > 0}
-          />
+          <Landscape camera={camera} id={id} land={land} survey={survey()} bridge={props.publicWorks.bridge > 0} />
           <StreetLife
             residents={props.residents}
             glow={`url(#light${id})`}
             roads={roads()}
-            station={station()}
+            stations={stations()}
+            camera={camera}
             plans={roadPlans()}
           />
           <use href={"#paths" + id} />
           <For each={scenery()}>
-            {({ i, at }) => {
+            {(i) => {
               const plot = createMemo(() => plots()[i]);
               const plan = () => blueprint().get(i);
               const activity = createMemo(() => (plot() ? marker(i) : "running"));
               return (
-                <g transform={at}>
+                <g transform={camera.position(i).at}>
                   <Show
                     when={plot()}
                     keyed
@@ -361,10 +361,10 @@ export function CityMap(props: CityMapProps) {
                             fallback={
                               <Scenery
                                 id={id}
-                                terrain={land()[i]}
+                                terrain={land(i)}
                                 variant={variant(i)}
-                                borough={props.borough}
-                                stage={props.stage}
+                                borough={boroughOf(i)}
+                                stage={props.stages[boroughOf(i)]}
                                 metro={props.publicWorks.metro > 0}
                                 hospital={props.publicWorks.hospital > 0}
                               />
@@ -448,31 +448,31 @@ export function CityMap(props: CityMapProps) {
             trips={trips()}
             cycle={props.cycle}
             progress={props.progress}
-            offset={props.offset}
+            origin={camera.origin()}
             inspect={inspect()}
-            land={land()}
+            land={land}
             roads={roads()}
-            occupied={(i) => !!plots()[i] || sites().has(i) || land()[i] === "station" || land()[i] === "landmark"}
+            occupied={(i) => !!plots()[i] || sites().has(i) || land(i) === "station" || land(i) === "landmark"}
           />
         </g>
+        <path d={survey().locked} pointer-events="none" fill="#192c4940" />
         <path class="light-wash" d="M-7500-5000H7500V5000H-7500Z" pointer-events="none" />
         <For each={camera.visible()}>
-          {({ i, at }) => {
-            const terrain = () => land()[i];
+          {(i) => {
+            const terrain = () => land(i);
             const vacant = () => !kind(i);
-            const label = () =>
-              t("city.lot", {
-                number: i + 1,
-                name: sites().has(i)
-                  ? t(`neighbor.${sites().get(i)!.firm}.firm`)
-                  : blueprint().has(i)
-                    ? t("map.plan", { name: name(blueprint().get(i)!) })
-                    : kind(i)
-                      ? name(kind(i)!)
-                      : developable(terrain())
-                        ? t("city.free")
-                        : t(`map.${terrain()}`),
-              });
+            const label = () => {
+              const lotName = sites().has(i)
+                ? t(`neighbor.${sites().get(i)!.firm}.firm`)
+                : blueprint().has(i)
+                  ? t("map.plan", { name: name(blueprint().get(i)!) })
+                  : kind(i)
+                    ? name(kind(i)!)
+                    : developable(terrain())
+                      ? t("city.free")
+                      : t(`map.${terrain()}`);
+              return address(i) + " · " + lotName;
+            };
             const resource = () =>
               props.preview === "farm"
                 ? "loam"
@@ -490,7 +490,7 @@ export function CityMap(props: CityMapProps) {
                 aria-pressed={props.selected === i}
                 data-cell={i}
                 data-terrain={terrain()}
-                transform={at}
+                transform={camera.position(i).at}
                 tabindex={hotkey() === i ? 0 : -1}
                 classList={{
                   structural: !!plots()[i] || sites().has(i),
@@ -517,7 +517,7 @@ export function CityMap(props: CityMapProps) {
           }}
         </For>
         <Show when={target() !== null && props.preview && !kind(target()!) && props.isOpen(target()!)}>
-          <g transform={positions[target()!].at} pointer-events="none">
+          <g transform={camera.position(target()!).at} pointer-events="none">
             <path d={diamond} fill="#ffffff" opacity=".23" />
             <Show when={props.preview !== "road"}>
               <use href={"#" + id + props.preview + "1idle"} opacity=".84" />
@@ -542,17 +542,16 @@ export function CityMap(props: CityMapProps) {
             if (e.detail === 0) return camera.reset();
             const svg = e.currentTarget.querySelector("svg")!;
             const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
-            camera.move(x, y, Math.max(1, zoom()));
+            camera.navigate(x, y);
           }}
         >
-          <svg viewBox="-2450 -1260 4900 2520" aria-hidden="true">
-            <path d="M0-1200L2400 0 0 1200-2400 0Z" fill="#9ebc64" stroke="#f7dfa3" stroke-width="28" />
-            <For each={survey().paths}>{([fill, d]) => <path d={d} fill={fill} stroke={fill} stroke-width="8" />}</For>
+          <svg viewBox={`${camera.pixel().left - 2450} ${camera.pixel().top - 1260} 4900 2520`} aria-hidden="true">
+            <For each={overview()}>{([fill, d]) => <path d={d} fill={fill} stroke={fill} stroke-width="8" />}</For>
             <For each={overviewPoints()}>
-              {({ i, left, top }) => (
+              {(i) => (
                 <circle
-                  cx={left}
-                  cy={top}
+                  cx={camera.position(i).left}
+                  cy={camera.position(i).top}
                   r={roads().has(i) ? 39 : 58}
                   fill={
                     sites().has(i) ? "#02ffda" : plots()[i] ? "#f05425" : blueprint().has(i) ? "#abeaff" : "#244655"
@@ -561,8 +560,8 @@ export function CityMap(props: CityMapProps) {
               )}
             </For>
             <rect
-              x={camera.camera().x - camera.width() / 2}
-              y={camera.camera().y - camera.height() / 2}
+              x={camera.pixel().left - camera.width() / 2}
+              y={camera.pixel().top - camera.height() / 2}
               width={camera.width()}
               height={camera.height()}
               fill="#fff5cd25"

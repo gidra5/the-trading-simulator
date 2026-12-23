@@ -1,72 +1,96 @@
 import { batch, createMemo, createSignal, onCleanup, onMount } from "solid-js";
-import { side } from "../economy/terrain";
+import { worldId, worldMax, worldMin, worldPosition } from "../economy/world";
 import { clamp } from "../utils";
 
-const center = (side - 1) / 2;
-export const homeCell = Math.floor(center) * side + Math.ceil(center);
-export const positions = Array.from({ length: side * side }, (_, i) => {
-  const x = i % side,
-    y = Math.floor(i / side);
-  const left = (x - y) * 100;
-  const top = (x + y - side + 1) * 50;
-  return { i, x, y, left, top, at: `translate(${left} ${top})` };
-});
-const order = positions.toSorted((a, b) => a.top - b.top);
-const home = { x: 0, y: 0, zoom: 1 };
+export const homeCell = worldId(12, 11);
+const home = { ...worldPosition(homeCell), zoom: 1 };
+type Point = { x: number; y: number };
+
+export function project(x: number, y: number, origin: Point) {
+  return { left: (x - origin.x - (y - origin.y)) * 100, top: (x - origin.x + (y - origin.y)) * 50 };
+}
+
+// Traverse the visible diamond in painter's order. World addresses are sparse,
+// so neither work nor storage depends on the distance from the city center.
+function windowCells(column: number, row: number, width: number, depth: number) {
+  const tiles: number[] = [];
+  for (let sum = row - depth - 2; sum <= row + depth + 6; sum++) {
+    for (let diff = column - width - 2; diff <= column + width + 2; diff++) {
+      if ((sum + diff) % 2) continue;
+      const i = worldId((sum + diff) / 2, (sum - diff) / 2);
+      if (i !== -1) tiles.push(i);
+    }
+  }
+  return tiles;
+}
 
 export function createMapCamera(surface: () => SVGSVGElement) {
   const [aspect, setAspect] = createSignal(1.62);
   const [camera, setCamera] = createSignal(home);
   const [dragging, setDragging] = createSignal(false);
   const widthAtHome = () => Math.max(1120, 940 * aspect());
-  const minZoom = () => widthAtHome() / Math.max(5000, 2620 * aspect());
+  const minZoom = () => Math.min(0.76, widthAtHome() / Math.sqrt(6000000 * aspect()));
   const width = () => widthAtHome() / camera().zoom;
   const height = () => width() / aspect();
-  const view = () => [camera().x - width() / 2, camera().y - height() / 2, width(), height()].join(" ");
-
-  // A small margin lets us pan several frames without touching the tile list.
-  const bucket = createMemo(() => Math.round(camera().x / 100));
-  const row = createMemo(() => Math.round(camera().y / 50));
-  const size = createMemo(() => Math.ceil(width() / 100) * 100);
-  const depth = createMemo(() => Math.ceil(height() / 50) * 50);
-  const inView = (left: number, top: number, height: number) =>
-    Math.abs(left - bucket() * 100) < size() / 2 + 155 &&
-    top > row() * 50 - depth() / 2 - 80 &&
-    top < row() * 50 + depth() / 2 + height;
-  const visible = createMemo(() =>
-    order.filter(({ left, top, i }) => inView(left, top, i === 7 * side + 11 ? 285 : 175)),
+  const center = createMemo(() => worldId(Math.round(camera().x), Math.round(camera().y)));
+  // SVG transforms are single precision. Keep them close to zero all the
+  // way out to the world limit, moving the origin in whole-cell increments.
+  const origin = createMemo(
+    () => ({
+      x: Math.round(camera().x / 16) * 16,
+      y: Math.round(camera().y / 16) * 16,
+    }),
+    { x: 0, y: 0 },
+    { equals: (a, b) => a.x === b.x && a.y === b.y },
   );
+  const position = (i: number) => {
+    const { x, y } = worldPosition(i);
+    const { left, top } = project(x, y, origin());
+    return { left, top, at: `translate(${left} ${top})` };
+  };
+  const pixel = () => project(camera().x, camera().y, origin());
+  const view = () => [pixel().left - width() / 2, pixel().top - height() / 2, width(), height()].join(" ");
+
+  const column = createMemo(() => Math.round(camera().x - camera().y));
+  const row = createMemo(() => Math.round(camera().x + camera().y));
+  const size = createMemo(() => Math.ceil(width() / 200));
+  const depth = createMemo(() => Math.ceil(height() / 100));
+  const visible = createMemo(() => windowCells(column(), row(), size(), depth()));
+  const inView = createMemo(() => new Set(visible()));
 
   function move(x: number, y: number, zoom = camera().zoom) {
-    const limit = center * Math.min(1, (zoom - minZoom()) * 3);
-    const a = clamp(x / 200 + y / 100, -limit, limit),
-      b = clamp(y / 100 - x / 200, -limit, limit);
-    setCamera({ x: (a - b) * 100, y: (a + b) * 50, zoom });
+    setCamera({ x: clamp(x, worldMin, worldMax), y: clamp(y, worldMin, worldMax), zoom });
+  }
+  function pan(dx: number, dy: number, zoom = camera().zoom) {
+    move(camera().x + dx / 200 + dy / 100, camera().y - dx / 200 + dy / 100, zoom);
   }
   function zoomBy(factor: number, u = 0, v = 0) {
-    const { x, y, zoom } = camera();
+    const zoom = camera().zoom;
     const target = clamp(zoom * factor, minZoom(), 3.6);
-    move(x + u * width() * (1 - zoom / target), y + v * height() * (1 - zoom / target), target);
+    pan(u * width() * (1 - zoom / target), v * height() * (1 - zoom / target), target);
   }
   const reset = () => setCamera(home);
+  function focus(i: number) {
+    const { x, y } = worldPosition(i);
+    move(x, y);
+  }
   function reveal(i: number) {
-    const point = positions[i];
-    const half = width() * 0.37,
-      tall = height() * 0.31;
-    const { x, y } = camera();
-    if (Math.abs(x - point.left) > half || Math.abs(y - point.top) > tall)
-      move(point.left, point.top - 28, Math.max(camera().zoom, 1));
+    const point = position(i);
+    if (Math.abs(pixel().left - point.left) > width() * 0.37 || Math.abs(pixel().top - point.top) > height() * 0.31)
+      focus(i);
+  }
+  function navigate(left: number, top: number) {
+    move(origin().x + left / 200 + top / 100, origin().y - left / 200 + top / 100);
   }
 
-  type Point = { x: number; y: number };
   const pointers = new Map<number, Point>();
-  let origin: Point = { x: 0, y: 0 };
+  let pointerOrigin: Point = { x: 0, y: 0 };
   let moved = false;
   function down(e: PointerEvent) {
     if (e.button !== 0) return;
     if (!pointers.size) {
       moved = false;
-      origin = { x: e.clientX, y: e.clientY };
+      pointerOrigin = { x: e.clientX, y: e.clientY };
     }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   }
@@ -75,7 +99,7 @@ export function createMapCamera(surface: () => SVGSVGElement) {
     if (!start) return;
     const x = e.clientX,
       y = e.clientY;
-    if (!moved && pointers.size === 1 && Math.hypot(x - origin.x, y - origin.y) < 5) return;
+    if (!moved && pointers.size === 1 && Math.hypot(x - pointerOrigin.x, y - pointerOrigin.y) < 5) return;
     moved = true;
     setDragging(true);
     surface().setPointerCapture(e.pointerId);
@@ -91,7 +115,7 @@ export function createMapCamera(surface: () => SVGSVGElement) {
       );
     }
     const scale = width() / rect.width / (other ? 2 : 1);
-    move(camera().x - (x - start.x) * scale, camera().y - (y - start.y) * scale);
+    pan((start.x - x) * scale, (start.y - y) * scale);
     pointers.set(e.pointerId, { x, y });
   }
   function end(e: PointerEvent) {
@@ -134,8 +158,13 @@ export function createMapCamera(surface: () => SVGSVGElement) {
     view,
     reset,
     zoomBy,
-    move,
+    focus,
     reveal,
+    navigate,
+    center,
+    origin,
+    position,
+    pixel,
     camera,
     minZoom,
     width,

@@ -42,15 +42,9 @@
 .working .smoke {
   animation: smoke 2.5s ease-out infinite;
 }
-.city-map .rail {
-  animation: rail 26s ease-in-out -13s infinite;
-}
 .city-map .barge {
   animation: bob 4s ease-in-out infinite;
   transition: transform 2s;
-}
-.city-map .departing {
-  transform: translate(130px, 65px);
 }
 .city-map .construction {
   animation: construct 0.32s ease-out;
@@ -70,16 +64,6 @@
 @keyframes construct {
   from {
     transform: translateY(-12px);
-  }
-}
-@keyframes rail {
-  0%,
-  100% {
-    transform: translate(2410px, -1205px);
-  }
-  40%,
-  60% {
-    transform: translate(-210px, 105px);
   }
 }
 @keyframes bob {
@@ -119,28 +103,8 @@
     opacity: 0.55;
   }
 }
-.city-map[data-borough="foundry"] {
-  --road: #514d51;
-}
-.city-map[data-borough="uptown"] {
-  --road: #63726e;
-}
-.city-map[data-borough="heights"] {
-  --road: #4a5e6a;
-}
-.city-map .express {
-  animation: city-express 21s linear -9s infinite;
-}
 .city-map .fountain-jet {
   animation: water-jet 2.4s ease-in-out infinite;
-}
-@keyframes city-express {
-  from {
-    transform: translateX(-930px);
-  }
-  to {
-    transform: translateX(1240px);
-  }
 }
 @keyframes water-jet {
   50% {

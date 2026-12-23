@@ -1,4 +1,4 @@
-import { plotsPerBorough } from "../economy/metropolis";
+import { boroughs } from "../economy/metropolis";
 import { CityPoster, Skyline } from "../ui-kit/CityPoster";
 import { NeighborhoodGallery } from "../components/game/Neighbors";
 import { CityBanner } from "../ui-kit/CityBanner";
@@ -505,7 +505,8 @@ export default function UiKitPage() {
             <CityMap
               seed={117}
               roads={[276, 277, 278, 279]}
-              offset={0}
+              focus={{ i: 276 }}
+              onCenter={() => {}}
               progress={0.45}
               network={{
                 ...newNetwork(),
@@ -537,13 +538,16 @@ export default function UiKitPage() {
               borough="riverside"
               cycle={12}
               residents={80}
-              plots={Array.from({ length: plotsPerBorough }, (_, i) => {
-                const kind = buildings[[274, 275, 250, 251, 252, 297, 299, 300, 301, 253, 254].indexOf(i)];
-                return kind ? { kind, level: 1, paused: false, paid: 0 } : null;
-              })}
+              plots={Object.fromEntries(
+                buildings.map((kind, k) => [
+                  [274, 275, 250, 251, 252, 297, 299, 300, 301, 253, 254][k],
+                  { kind, level: 1, paused: false, paid: 0 },
+                ]),
+              )}
               isOpen={() => true}
               publicWorks={{ metro: 1, hospital: 1, bridge: 1 }}
-              stage={2}
+              open={boroughs}
+              stages={{ riverside: 2, foundry: 1, uptown: 3, heights: 0 }}
               deliveries={5}
               selected={274}
               onSelect={() => {}}

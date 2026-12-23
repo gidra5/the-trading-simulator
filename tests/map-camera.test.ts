@@ -1,23 +1,53 @@
 import { createRoot } from "solid-js";
 import { expect, test } from "vitest";
-import { createMapCamera, positions } from "../src/ui-kit/mapCamera";
+import { createMapCamera, homeCell } from "../src/ui-kit/mapCamera";
+import { worldId, worldMin, worldMax, worldPosition, validCell } from "../src/economy/world";
 
-test("the camera keeps all four corners reachable and the full survey selectable at minimum zoom", () =>
-  createRoot((dispose) => {
+function withCamera(check: (camera: ReturnType<typeof createMapCamera>) => void) {
+  return createRoot((dispose) => {
     const camera = createMapCamera(() => {
       throw new Error("Viewport metrics should not be needed when picking a lot.");
     });
     try {
-      expect(camera.inView(-2050, -780, 230)).toBe(false);
-      for (const i of [0, 23, 552, 575]) {
-        camera.reveal(i);
-        expect(camera.visible()).toContain(positions[i]);
-        expect(camera.inView(positions[i].left, positions[i].top, 175)).toBe(true);
-      }
-      camera.zoomBy(0.01);
-      expect(camera.visible()).toHaveLength(positions.length);
-      expect(camera.camera()).toEqual({ x: 0, y: 0, zoom: camera.minZoom() });
+      check(camera);
     } finally {
       dispose();
+    }
+  });
+}
+
+test("all four corners are reachable, while only a bounded window is drawn", () =>
+  withCamera((camera) => {
+    expect(camera.center()).toBe(homeCell);
+    camera.zoomBy(0.01);
+    expect(camera.camera().zoom).toBe(camera.minZoom());
+    for (const x of [worldMin, 0, 23, 24, 47, worldMax])
+      for (const y of [worldMin, 15, worldMax]) {
+        const i = worldId(x, y);
+        camera.reveal(i);
+        expect(camera.inView().has(i)).toBe(true);
+        expect(camera.visible().every(validCell)).toBe(true);
+        expect(camera.visible().length).toBeLessThan(1100);
+        expect(camera.inView().size).toBe(camera.visible().length);
+      }
+    camera.reset();
+    expect(camera.camera()).toEqual({ ...worldPosition(homeCell), zoom: 1 });
+  }));
+
+test("the four founding blocks share an uninterrupted grid and stable projection after rebasing", () =>
+  withCamera((camera) => {
+    for (const x of [-489977, -1, 7, 23, 47, 499991]) {
+      const source = worldId(x, 23),
+        dest = worldId(x + 1, 23);
+      camera.focus(source);
+      expect([source, dest, worldId(x, 24), worldId(x + 1, 24)].every((i) => camera.inView().has(i))).toBe(true);
+      const target = camera.position(dest);
+      expect(target.left - camera.pixel().left).toBe(100);
+      expect(target.top - camera.pixel().top).toBe(50);
+      camera.navigate(target.left, target.top);
+      expect(camera.center()).toBe(dest);
+      expect(camera.position(dest)).toMatchObject(camera.pixel());
+      expect(camera.position(source).left - camera.pixel().left).toBe(-100);
+      expect(camera.position(source).top - camera.pixel().top).toBe(-50);
     }
   }));

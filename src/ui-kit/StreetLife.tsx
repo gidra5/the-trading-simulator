@@ -1,5 +1,6 @@
-import { adjoining, side, type Terrain } from "../economy/terrain";
-import { positions } from "./mapCamera";
+import { adjoining, type Terrain } from "../economy/terrain";
+import { worldPosition } from "../economy/world";
+import type { createMapCamera } from "./mapCamera";
 import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
 import type { DistrictSnapshot } from "../economy/district";
 import { mapJourney } from "./mapJourney";
@@ -87,11 +88,11 @@ const linePaint = { commute: "#b7ffea", return: "#b7ffea", freight: "#ffcf64", c
 export function TripTraffic(props: {
   id: string;
   trips: Trip[];
-  offset: number;
+  origin: { x: number; y: number };
   cycle: number;
   progress: number;
   inspect: number | null;
-  land: Terrain[];
+  land: (i: number) => Terrain;
   roads: ReadonlySet<number>;
   occupied: (i: number) => boolean;
 }) {
@@ -103,8 +104,8 @@ export function TripTraffic(props: {
   const time = createMemo(() => props.cycle + (reduced() ? 0.5 : props.progress));
   const routes = createMemo(() =>
     props.trips.map((trip) => {
-      const path = trip.path.map((i) => i - props.offset);
-      const route = mapJourney(path, props.roads, props.land, props.occupied);
+      const path = trip.path;
+      const route = mapJourney(path, props.roads, props.land, props.occupied, props.origin);
       const active = () => props.inspect !== null && path.includes(props.inspect);
       return { trip, path, route, active };
     }),
@@ -189,28 +190,34 @@ export function TripTraffic(props: {
 
 // Lay the streets out on a square grid, then project everything (including
 // widths) together. Only the approaches to real junctions get crossings.
-function streets(roads: ReadonlySet<number>, connects: (i: number) => boolean) {
+function streets(
+  camera: ReturnType<typeof createMapCamera>,
+  roads: ReadonlySet<number>,
+  connects: (i: number) => boolean,
+) {
   let pavement = "",
     stripes = "",
     crossings = "";
-  const lights: number[] = [];
+  const lights: { i: number; flip: boolean }[] = [];
   for (const i of roads) {
-    const { left, top } = positions[i];
+    if (!camera.inView().has(i)) continue;
+    const { left, top } = camera.position(i);
     const y = top * 2;
     const exits = adjoining(i).filter(connects);
-    const straight = exits.length === 2 && exits[0] + exits[1] === 2 * i;
+    const [a, b] = exits.map(worldPosition);
+    const straight = exits.length === 2 && (a.x === b.x || a.y === b.y);
     const junction = exits.length >= 3;
     if (!exits.length) pavement += `M${left} ${y}h.1`;
     for (const j of exits) {
-      const dx = Math.sign(positions[j].left - left);
-      const dy = Math.sign(positions[j].top - top);
+      const dx = Math.sign(camera.position(j).left - left);
+      const dy = Math.sign(camera.position(j).top - top);
       const point = (along: number, across = 0) => `${left + along * dx - across * dy} ${y + along * dy + across * dx}`;
       const end = roads.has(j) ? 50 : 100;
       pavement += `M${left} ${y}L${point(end)}`;
       if (junction) crossings += `M${point(35, -23)}L${point(35, 23)}`;
       const start = junction ? 45 : straight ? 5 : 17;
       for (let d = start; d < end; d += 19) stripes += `M${point(d)}L${point(Math.min(end, d + 10))}`;
-      if (roads.has(j) && j > i && (junction || i % 3 === 1)) lights.push(j === i + 1 ? i : i + side * side);
+      if (roads.has(j) && dy > 0 && (junction || i % 3 === 1)) lights.push({ i, flip: dx < 0 });
     }
   }
   return { pavement, stripes, crossings, lights };
@@ -220,12 +227,15 @@ export function StreetLife(props: {
   residents: number;
   glow: string;
   roads: ReadonlySet<number>;
-  station: number;
+  stations: number[];
+  camera: ReturnType<typeof createMapCamera>;
   plans: ReadonlySet<number>;
 }) {
-  const segments = createMemo(() => streets(props.roads, (j) => j === props.station || props.roads.has(j)));
+  const segments = createMemo(() =>
+    streets(props.camera, props.roads, (j) => props.stations.includes(j) || props.roads.has(j)),
+  );
   const blueprints = createMemo(() =>
-    streets(props.plans, (j) => j === props.station || props.plans.has(j) || props.roads.has(j)),
+    streets(props.camera, props.plans, (j) => props.stations.includes(j) || props.plans.has(j) || props.roads.has(j)),
   );
   const count = () => Math.min(16, 2 + Math.floor(props.residents / 28));
   return (
@@ -255,11 +265,9 @@ export function StreetLife(props: {
         />
       </g>
       <For each={segments().lights}>
-        {(lane, order) => {
-          const i = lane % (side * side),
-            flip = lane !== i;
+        {({ i, flip }, order) => {
           return (
-            <g transform={positions[i].at + (flip ? " scale(-1 1)" : "")}>
+            <g transform={props.camera.position(i).at + (flip ? " scale(-1 1)" : "")}>
               <g transform="translate(17 42)">
                 <path d="M0 0v-29h10" stroke="#33454d" stroke-width="3.3" fill="none" />
                 <ellipse cx="11" cy="-29" rx="4.6" ry="3" fill="#ffdf94" />
@@ -274,17 +282,21 @@ export function StreetLife(props: {
           );
         }}
       </For>
-      <g transform={positions[props.station].at}>
-        <For each={[0, 1, 2, 3]}>
-          {(n) => (
-            <Show when={count() > n}>
-              <g transform={`translate(${-67 + 6 * n} ${7 - n * 4})`}>
-                <Pedestrian index={n} strolling={true} />
-              </g>
-            </Show>
-          )}
-        </For>
-      </g>
+      <For each={props.stations}>
+        {(i) => (
+          <g transform={props.camera.position(i).at}>
+            <For each={[0, 1, 2, 3]}>
+              {(n) => (
+                <Show when={count() > n}>
+                  <g transform={`translate(${-67 + 6 * n} ${7 - n * 4})`}>
+                    <Pedestrian index={n} strolling={true} />
+                  </g>
+                </Show>
+              )}
+            </For>
+          </g>
+        )}
+      </For>
     </g>
   );
 }
