@@ -3,6 +3,7 @@
 set -euo pipefail
 root=/srv/capital-city
 source_dir=${1:-dist}
+revision=$(git rev-parse --verify --short "${2:-HEAD}^{commit}")
 mkdir -p "$root"
 stage=$(mktemp -d "$root/build.XXXXXXXX")
 chmod 755 "$stage"
@@ -16,7 +17,7 @@ for file in "$source_dir"/assets/*; do
   [[ "$file" =~ \.(js|css|woff2|png|svg)$ ]] || continue
   test -e "$stage/assets/${file##*/}" || install -m 644 "$file" "$stage/assets/"
 done
-printf '{"revision":"%s","published":"%s"}\n' "$(git rev-parse --short HEAD)" "$(date -u +%FT%TZ)" > "$stage/version.json"
+printf '{"revision":"%s","published":"%s"}\n' "$revision" "$(date -u +%FT%TZ)" > "$stage/version.json"
 ln -s "$stage" "$stage.next"
 mv -Tf "$stage.next" "$root/live"
 cat "$stage/version.json"

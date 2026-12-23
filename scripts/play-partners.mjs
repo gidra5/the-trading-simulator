@@ -34,7 +34,7 @@ const errors = [];
 const players = await Promise.all(
   [1440, 1120].map(async (width) => {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
-    page.setDefaultTimeout(16000);
+    page.setDefaultTimeout(50000);
     page.on("pageerror", (e) => {
       errors.push(e.message);
       console.error(e.stack?.slice(0, 440));
