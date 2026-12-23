@@ -1,5 +1,48 @@
 # Career playtests
 
+## 2026-12-23 · Recovering a guest's connection
+
+On the public `9395c1b` build, one guest encountered a connection error on Resume after trading with the host. A second run passed in both Chromium and Firefox. To exercise that failure reliably, the [two-profile browser test](../scripts/play-partners.mjs) now interrupts an accepted wage request and returns a temporary service error on the first attempt to resume. On `ca80e29` both recovered with no further clicks. The server recorded exactly twelve shifts, the guest retained the sawmill and the host's solo map still had a vacant lot next door.
+
+The client retries a read or a payment with a receipt token once. It leaves world creation, membership changes and deletions to the player. The [royalty and freight sequence](../scripts/play-contracts.mjs) passed again on the same build.
+
+## 2026-12-23 · A train to a second pharmacy
+
+In build `9395c1b` the [two-profile browser test](../scripts/play-contracts.mjs) continued from the $36 handbook sale. Cam built a pharmacy at (−367, −373). On a 390-pixel phone display, the offer for Nora’s garden explained why the connection was unavailable. Once Cam learned Machine tools and Rail signals, the same offer enabled the contract. The shipment list showed the trip to the terminal, then the train and time remaining. Three food arrived at the new pharmacy for $6.
+
+The [contract tests](../tests/contracts.test.ts) also sent a truck over a third founder’s street and shipped five food to (491023, −451213). The train kept its two terminal stops and original delivery time when the seller left. After the final truck arrived, the buyer had paid exactly $12.50.
+
+## 2026-12-23 · Solo honors and inheritance on the RC6 public preview
+
+The ninth career, [Entrepreneurship](../scripts/play-metropolis.mjs), ran from the first paper shift through all four landmarks and the transfer of the family business on `6258178`. The founder completed 48 sites, housed 158 tenants, delivered 451 orders and won three gold medals. Rose inherited the license and $350. The family album showed all four landmarks and three medals. The run took 14 minutes 25 seconds with the built-in clock controls. The victory screen showed 154 minutes 49 seconds of city time.
+
+The [career journeys](../scripts/play-lifetimes.mjs) and [election run](../scripts/play-government.mjs) used fresh Chromium profiles on `6258178`. All eight founders collected their honor, reloaded a checkpoint and passed their license and $50 to Rose. In City Hall, the official recovered from an election loss, won three elections, signed two labor agreements and settled public debt. The game restored both an unfinished hearing and an active agreement.
+
+| Career | Wallet at honor collection |
+| --- | ---: |
+| Trading | $1.50 |
+| Investment | $189.90 |
+| Management | $1,126.50 |
+| Science | $91.65 |
+| Personal development | $0.50 |
+| Engineering | $5,542.50 |
+| Handwork | $761.06 |
+
+## 2026-12-23 · Founders share a city and keep separate careers on RC6
+
+The [company board run](../scripts/play-contracts.mjs) used build `6258178` with two Chromium profiles and a temporary server. Nora hired Cam for two sawmill batches at Cam's counteroffer of $1.85 each. Cam's pharmacy received the first truck from Nora's garden and made medicine. The $18 supply agreement delivered nine food, including a paid shipment that was still on the road when the contract ended. The jobs and freight panels fit a 390-pixel screen.
+
+Both founders then learned Science. Nora published Apprenticeships and Cam bought it from Neighbors on the phone layout. Cam learned the technology, Cam's balance dropped by $36 and Nora's rose by $36. The ledger recorded a separate royalty receipt. In the [reconnection test](../scripts/play-partners.mjs), the first wage reply was deliberately dropped after settlement. The guest retried and finished twelve clicks with exactly twelve shifts.
+
+The [four-founder runs](../server/partners/campaign.check.mjs) used the same simulation as the hosted service and exercised game commands without a browser. Each run finished four landmarks, three public works and three fairs. Cash held matched the money issued after every cycle.
+
+| Seed | Final cycle | Freight orders delivered | Units made | Sales to households |
+| --- | ---: | ---: | ---: | ---: |
+| 17 | 724 | 45 | 54,545 | 1,083 |
+| 1729 | 747 | 45 | 55,936 | 1,113 |
+
+On the earlier RC6 preview `5998831`, eight independent browser profiles reached the first milestone for each non-government career. A ninth won office, checked receipts, issued $40 once, funded both services and allocated four places before reloading at phone width. Additional browser runs checked the opening shifts, six families shopping, crop renewal, wages, action search and a saved city.
+
 ## 2026-12-23 · A job and a supply line between two founders
 
 The [company board playthrough](../scripts/play-contracts.mjs) opened two independent Chromium profiles on the static preview (`index-wvWlTjrK.js`) with a disposable SQLite server. Nora and Cam earned their first licenses, opened neighboring businesses and fulfilled a freight order each using normal game commands. On the board, Nora offered $1.70 per sawmill batch. Cam bid $1.85 and Nora accepted. Cam's regular jobs disappeared while employed and returned after resignation.
