@@ -1,3 +1,4 @@
+import { partners } from "./partners";
 import { feedback } from "./feedback";
 import { fabrication } from "./fabrication";
 import { industry } from "./industry";
@@ -13,6 +14,7 @@ import { city } from "./city";
 import { exchange } from "./exchange";
 import { saves } from "./saves";
 export const dict = {
+  ...partners,
   ...feedback,
   ...government,
   ...industry,

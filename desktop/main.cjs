@@ -22,12 +22,12 @@ else {
       show: false,
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
-    // This one fixed destination is the offline game's only browser handoff.
+    // Only the two fixed browser destinations can leave the offline game.
     const feedback = "https://vmi3395973.contaboserver.net/game#feedback";
     game.webContents.setWindowOpenHandler(({ url }) => {
-      if (url === feedback) {
-        shell.openExternal(feedback).catch(() => {
-          dialog.showErrorBox("Could not open your browser", "Open this address to send feedback.\n" + feedback);
+      if (url === feedback || url === "https://vmi3395973.contaboserver.net/partners") {
+        shell.openExternal(url).catch(() => {
+          dialog.showErrorBox("Could not open your browser", "Open this address in your browser.\n" + url);
         });
       }
       return { action: "deny" };

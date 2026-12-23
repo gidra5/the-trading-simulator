@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BookOpen, Dices, Map, Play } from "lucide-solid";
+import { ArrowLeft, ArrowRight, BookOpen, Dices, Map, Play, UsersRound } from "lucide-solid";
 import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { modes, type Mode } from "../../economy/campaign";
 import { t } from "../../i18n/game";
@@ -66,6 +66,16 @@ export function Title(props: { resume: () => void; start: (mode: Mode, seed: num
                 <Button onClick={() => go("setup")}>
                   <Map size={19} />
                   {t(campaign().started ? "home.new" : "home.setup")}
+                </Button>
+                <Button
+                  onClick={() =>
+                    location.protocol === "file:"
+                      ? window.open("https://vmi3395973.contaboserver.net/partners", "_blank", "noopener,noreferrer")
+                      : location.assign("/partners")
+                  }
+                >
+                  <UsersRound size={19} />
+                  {t("partners.lobby")}
                 </Button>
                 <Button onClick={() => go("guide")}>
                   <BookOpen size={19} />

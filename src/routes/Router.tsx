@@ -1,3 +1,4 @@
+import PartnersPage from "../partners/PartnersPage";
 import { Feedback } from "../components/game/Feedback";
 import { t } from "../i18n/game";
 import { CityPoster, Skyline } from "../ui-kit/CityPoster";
@@ -26,6 +27,8 @@ export default function Router() {
     );
   }
   switch (window.location.pathname) {
+    case "/partners":
+      return <PartnersPage />;
     case "/simulation":
       return <SimulationPage />;
     case "/ui-kit":

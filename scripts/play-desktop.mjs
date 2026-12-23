@@ -22,6 +22,17 @@ for (let run = 0; run < 3; run++) {
     page.on("pageerror", (e) => errors.push(e.message));
     const button = (name) => page.getByRole("button", { name, exact: true });
     if (run === 0) {
+      await app.evaluate(({ shell }) => {
+        globalThis.openedLinks = [];
+        shell.openExternal = async (target) => globalThis.openedLinks.push(target);
+      });
+      await button("Play together").click();
+      await page.evaluate(
+        () => window.open("https://vmi3395973.contaboserver.net/partners?other", "_blank") && undefined,
+      );
+      assert.deepEqual(await app.evaluate(() => globalThis.openedLinks), [
+        "https://vmi3395973.contaboserver.net/partners",
+      ]);
       await startCity(page);
       await page.locator(".plan").first().click();
       await button("Lot 275 · Vacant lot").click();
