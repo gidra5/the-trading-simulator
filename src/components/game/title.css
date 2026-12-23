@@ -1,0 +1,176 @@
+.game-title {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #0a1a2a;
+  color: #fce5b5;
+}
+.marquee {
+  width: clamp(355px, 32vw, 620px);
+  text-align: center;
+  filter: drop-shadow(0 6px 12px #020e1f70);
+}
+.brass-rule {
+  display: flex;
+  align-items: center;
+  color: #ffca71;
+  gap: 14px;
+  justify-content: center;
+}
+.brass-rule:before,
+.brass-rule:after {
+  content: "";
+  flex: 1;
+  height: 6px;
+  border-block: 1px solid currentColor;
+}
+.brass-rule > svg {
+  width: 26%;
+}
+.marquee h1 {
+  margin: 0.17em 0 0.11em;
+  font:
+    bold clamp(74px, 6.6vw, 128px)/0.88 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -0.055em;
+  text-transform: uppercase;
+  color: #fff4d6;
+  text-shadow:
+    0 0.028em #c8904d,
+    0 0.055em #59341e,
+    0 0.08em #091727;
+}
+.marquee h1 span {
+  display: block;
+  font-size: 1.32em;
+  letter-spacing: 0.065em;
+  padding-left: 0.06em;
+}
+.marquee p {
+  margin-top: 14px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+.marquee nav {
+  display: grid;
+  gap: 10px;
+  width: 86%;
+  margin: clamp(20px, 4vh, 58px) auto 0;
+}
+.game-title .marquee button,
+.game-title .play-city {
+  min-height: 50px;
+  border-radius: 4px;
+  gap: 14px;
+  font-size: 17px;
+}
+.marquee button:not(.play-city) {
+  background: #0b2132e6;
+  border-color: #deb87c80;
+  color: #feedd0;
+}
+.marquee button:hover:not(.play-city) {
+  background: #1b3d51;
+  border-color: #ffcd76;
+}
+.game-title .play-city {
+  background: linear-gradient(#ffdd90, #ffba50);
+  border-color: #ffdb8d;
+  color: #122437;
+  font-weight: 750;
+  box-shadow: inset 0 0 0 3px #a6652838;
+}
+.city-program {
+  width: min(472px, 84vw);
+  display: grid;
+  gap: 12px;
+  background: #0e2232f7;
+  border: 1px solid #e7af60ac;
+  padding: clamp(18px, 2.1vw, 36px);
+  outline: 1px solid #fac47684;
+  outline-offset: 4px;
+  box-shadow: 0 20px 60px #03142490;
+}
+.city-program > button:first-child {
+  justify-self: start;
+  padding-left: 0;
+}
+.city-program h2 {
+  font:
+    bold 32px Georgia,
+    serif;
+}
+.city-program h3,
+.mode-pick b {
+  font-weight: 700;
+  color: #ffcf80;
+  font-size: 17px;
+}
+.city-program section {
+  margin: 4px 0;
+}
+.city-program p,
+.city-program small,
+.mode-pick span {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #c8d6dd;
+}
+.city-program small {
+  font-size: 12px;
+}
+.city-program .mode-pick {
+  padding: 10px 15px;
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  font-weight: 400;
+  justify-content: stretch;
+  background: #102839;
+  border-color: #385263;
+}
+.city-program .mode-pick[aria-pressed="true"] {
+  border-color: #ffc55d;
+  background: #243e4d;
+  box-shadow: inset 3px 0 #ffc55d;
+}
+.founder-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 8px;
+}
+.founder-fields label,
+.founder-fields input {
+  min-width: 0;
+}
+.founder-fields button {
+  height: 36px;
+  padding: 0 9px;
+}
+@media (max-aspect-ratio: 1/1) {
+  .marquee {
+    width: min(78vw, 400px);
+  }
+  .marquee h1 {
+    font-size: min(16vw, 82px);
+  }
+  .marquee nav {
+    width: 100%;
+  }
+}
+@media (max-height: 660px) and (min-aspect-ratio: 1/1) {
+  .marquee {
+    width: 290px;
+  }
+  .marquee h1 {
+    font-size: 60px;
+  }
+  .marquee nav {
+    margin-top: 14px;
+  }
+  .game-title .marquee button {
+    min-height: 42px;
+  }
+}

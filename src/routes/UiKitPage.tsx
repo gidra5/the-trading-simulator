@@ -1,3 +1,4 @@
+import { CityPoster, Skyline } from "../ui-kit/CityPoster";
 import { NeighborhoodGallery } from "../components/game/Neighbors";
 import { CityBanner } from "../ui-kit/CityBanner";
 import { Notice } from "../ui-kit/Notice";
@@ -515,6 +516,15 @@ export default function UiKitPage() {
               preview="farm"
               status={() => "running"}
             />
+          </div>
+        </Panel>
+        <Panel title="City poster">
+          <div class="h-96">
+            <CityPoster>
+              <div class="w-24">
+                <Skyline />
+              </div>
+            </CityPoster>
           </div>
         </Panel>
         <Panel title="Street portraits">

@@ -762,3 +762,11 @@ button:focus-visible {
   margin-top: 5px;
   font-size: 13px;
 }
+.topbar .brand {
+  padding: 1px 5px;
+  color:#ffce78;
+  font:700 22px/1 Georgia,serif;
+  letter-spacing:-.3px;
+  text-transform:uppercase;
+}
+.topbar .brand svg {width:52px;flex-shrink:0;}

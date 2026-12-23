@@ -1,3 +1,4 @@
+import { railRush } from "../../economy/campaign";
 import { LocalWorks } from "./Directory";
 import { type Expansion } from "../../economy/metropolis";
 import { NeighborNote } from "./Neighbors";
@@ -42,6 +43,27 @@ export function EconomySidebar(props: {
     state().lastDispatch >= 0 && until(state().lastDispatch + 7) > 0 ? Math.min(state().streak, 4) * 10 : 0;
   return (
     <div class="city-side">
+      <Show when={state().campaign.mode === "rush"}>
+        <section>
+          <div class="kicker">
+            <Flag size={15} />
+            {t("home.mode.rush")}
+          </div>
+          <b>
+            {state().campaign.finish
+              ? t("home.rushWon", { cycles: state().campaign.finish })
+              : state().cycle > railRush.cycles
+                ? t("home.rushLost")
+                : t("home.rush", { sent: state().deliveries, cycles: railRush.cycles - state().cycle })}
+          </b>
+        </section>
+      </Show>
+      <Show when={district.builder() && !state().plots.some(Boolean)}>
+        <section class="intro">
+          <h2>{t("home.mode.builder")}</h2>
+          <p>{t("home.free")}</p>
+        </section>
+      </Show>
       <Show when={expansion()} keyed>
         {(b) => <LocalWorks area={b} />}
       </Show>
@@ -211,9 +233,11 @@ export function EconomySidebar(props: {
                     revenue: formatMoney(state().earned),
                   })}
                 </p>
-                <Button size="sm" onClick={props.onLegacy}>
-                  {t("city.legacy", { price: formatMoney(50 * district.nextLegacy()) })}
-                </Button>
+                <Show when={!district.builder()}>
+                  <Button size="sm" onClick={props.onLegacy}>
+                    {t("city.legacy", { price: formatMoney(50 * district.nextLegacy()) })}
+                  </Button>
+                </Show>
               </>
             }
           >

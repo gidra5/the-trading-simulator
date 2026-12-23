@@ -1,0 +1,150 @@
+import { ArrowLeft, ArrowRight, BookOpen, Dices, Map, Play } from "lucide-solid";
+import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
+import { modes, type Mode } from "../../economy/campaign";
+import { t } from "../../i18n/game";
+import { createRngSeed } from "../../rng";
+import { district, settings } from "../../routes/game/state";
+import { Button } from "../../ui-kit/Button";
+import { CityPoster, Skyline } from "../../ui-kit/CityPoster";
+import { Field } from "../../ui-kit/Field";
+import { TextInput } from "../../ui-kit/TextInput";
+import "./title.css";
+
+const campaign = () => district.state().campaign;
+
+export function Title(props: { resume: () => void; start: (mode: Mode, seed: number, name: string) => void }) {
+  const [page, go] = createSignal<"main" | "setup" | "guide">("main");
+  const [mode, select] = createSignal<Mode>("classic");
+  const [name, rename] = createSignal(t("home.default"));
+  const [seed, setSeed] = createSignal(String(campaign().started ? createRngSeed() : settings.seed()));
+  const dailySeed = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+  const chosen = () => (mode() === "rush" ? dailySeed : seed());
+  const back = () => go("main");
+  const begin = () => {
+    if (campaign().started && !window.confirm(t("home.replace"))) return;
+    props.start(mode(), Number(chosen()), name().trim() || t("home.default"));
+  };
+  onMount(() => {
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (page() !== "main") back();
+      else if (campaign().started) props.resume();
+    };
+    window.addEventListener("keydown", escape);
+    onCleanup(() => window.removeEventListener("keydown", escape));
+  });
+  return (
+    <div class="game-title">
+      <CityPoster>
+        <Switch>
+          <Match when={page() === "main"}>
+            <div class="marquee">
+              <div class="brass-rule">
+                <Skyline />
+              </div>
+              <h1 aria-label={t("app.title")}>
+                {t("home.title1")}
+                <span>{t("home.title2")}</span>
+              </h1>
+              <div class="brass-rule">
+                <span>◆</span>
+              </div>
+              <Show when={campaign().started}>
+                <p>{t("home.current", { name: campaign().name, number: campaign().generation })}</p>
+              </Show>
+              <nav>
+                <Button
+                  class="play-city"
+                  variant="primary"
+                  onClick={() =>
+                    campaign().started ? props.resume() : props.start("classic", settings.seed(), t("home.default"))
+                  }
+                >
+                  <Play size={16} fill="currentColor" />
+                  {t(campaign().started ? "home.resume" : "home.start")}
+                </Button>
+                <Button onClick={() => go("setup")}>
+                  <Map size={19} />
+                  {t(campaign().started ? "home.new" : "home.setup")}
+                </Button>
+                <Button onClick={() => go("guide")}>
+                  <BookOpen size={19} />
+                  {t("home.guide")}
+                </Button>
+              </nav>
+            </div>
+          </Match>
+          <Match when={page() === "setup"}>
+            <form
+              class="city-program"
+              onSubmit={(e) => {
+                e.preventDefault();
+                begin();
+              }}
+            >
+              <Button type="button" variant="ghost" size="sm" onClick={back}>
+                <ArrowLeft size={16} />
+                {t("home.back")}
+              </Button>
+              <h2>{t("home.setup")}</h2>
+              <For each={modes}>
+                {(m) => (
+                  <Button type="button" class="mode-pick" aria-pressed={mode() === m} onClick={() => select(m)}>
+                    <b>{t(`home.mode.${m}`)}</b>
+                    <span>{t(`home.rule.${m}`)}</span>
+                  </Button>
+                )}
+              </For>
+              <div class="founder-fields">
+                <Field label={t("home.founder")}>
+                  <TextInput maxlength={24} value={name()} onInput={(e) => rename(e.currentTarget.value)} />
+                </Field>
+                <Field label={t("home.seed")}>
+                  <TextInput
+                    inputmode="numeric"
+                    pattern="[0-9]+"
+                    required
+                    maxlength={10}
+                    value={chosen()}
+                    readOnly={mode() === "rush"}
+                    onInput={(e) => setSeed(e.currentTarget.value)}
+                  />
+                </Field>
+                <Button
+                  type="button"
+                  aria-label={t("home.random")}
+                  disabled={mode() === "rush"}
+                  onClick={() => setSeed(String(createRngSeed()))}
+                >
+                  <Dices size={17} />
+                </Button>
+              </div>
+              <small>{t("home.seedHint")}</small>
+              <Button type="submit" class="play-city" variant="primary" disabled={Number(chosen()) > 0xffffffff}>
+                {t("home.open")}
+                <ArrowRight size={17} />
+              </Button>
+            </form>
+          </Match>
+          <Match when={page() === "guide"}>
+            <div class="city-program">
+              <h2>{t("home.guide")}</h2>
+              <For each={["build", "work", "grow", "keys"] as const}>
+                {(k) => (
+                  <section>
+                    <h3>{t(`home.guide.${k}`)}</h3>
+                    <p>{t(`home.help.${k}`)}</p>
+                  </section>
+                )}
+              </For>
+              <Button onClick={back}>
+                <ArrowLeft size={18} />
+                {t("home.back")}
+              </Button>
+            </div>
+          </Match>
+        </Switch>
+      </CityPoster>
+    </div>
+  );
+}

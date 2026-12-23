@@ -25,6 +25,8 @@ def offline_game():
     code = script.read_text().replace("</script", r"<\/script")
     html = re.sub(r'<script type="module"[^>]+></script>', lambda _: f'<script type="module">{code}</script>', html)
     html = re.sub(r'<link rel="stylesheet"[^>]+>', lambda _: f"<style>{style.read_text()}</style>", html)
+    poster = b64encode((DIST / "capital-city.png").read_bytes()).decode()
+    html = html.replace("/capital-city.png", f"data:image/png;base64,{poster}")
     icon = b64encode((DIST / "mark.svg").read_bytes()).decode()
     html = html.replace('href="/mark.svg"', f'href="data:image/svg+xml;base64,{icon}"')
     notices = (DIST / "NOTICES.md").read_text() + "\n" + (ROOT / "LICENSE").read_text()

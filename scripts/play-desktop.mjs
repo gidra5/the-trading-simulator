@@ -22,6 +22,7 @@ for (let run = 0; run < 3; run++) {
     const button = (name) => page.getByRole("button", { name, exact: true });
     await page.locator(".city-map").waitFor();
     if (run === 0) {
+      await button("Start building").click();
       await page.locator(".plan").first().click();
       await button("Lot 6 · Vacant lot").click();
       await button("Lot 6 · Market garden").waitFor();

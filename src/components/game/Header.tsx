@@ -1,4 +1,5 @@
-import { Building2, HeartPulse, ChartColumn, FastForward, Gauge, Pause, Play, Settings } from "lucide-solid";
+import { Skyline } from "../../ui-kit/CityPoster";
+import { HeartPulse, ChartColumn, FastForward, Gauge, Pause, Play, Settings } from "lucide-solid";
 import { createMemo, createSignal, For, Show, type Component } from "solid-js";
 import { t } from "../../i18n/game";
 import { parseSimulationDuration } from "../../simulation/time";
@@ -10,6 +11,7 @@ import { TextInput } from "../../ui-kit/TextInput";
 import { actor, settings } from "../../routes/game/state";
 
 type HeaderProps = {
+  menu: () => void;
   activeTab: Tab;
   isTimeSkipRunning: boolean;
   onTimeSkip: (durationMs: number) => void;
@@ -42,10 +44,10 @@ export const Header: Component<HeaderProps> = (props) => {
 
   return (
     <header class="topbar">
-      <div class="brand">
-        <Building2 size={26} />
+      <Button class="brand" variant="ghost" aria-label={t("home.menu")} onClick={props.menu}>
+        <Skyline />
         <span>{t("app.title")}</span>
-      </div>
+      </Button>
       <div class="navigation">
         <Radio options={tabs()} value={props.activeTab} onChange={props.onTabChange} />
       </div>

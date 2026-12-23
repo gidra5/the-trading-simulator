@@ -1,3 +1,6 @@
+import { Title } from "../components/game/Title";
+import { Postcard, Successor } from "../components/game/Family";
+import type { Mode } from "../economy/campaign";
 import { metropolisComplete } from "../economy/metropolis";
 import { Neighbors } from "../components/game/Neighbors";
 import { createRngSeed } from "../rng";
@@ -204,21 +207,37 @@ export default function GamePage() {
     previousComplete = metropolisComplete(district.state());
     previousStage = stage;
   });
-  const legacy = () => {
-    if (!window.confirm(t("city.new"))) return;
-    const next = district.nextLegacy();
-    settings.setSeed(createRngSeed());
-    setWon(false);
-    setActiveTab("economy");
-    void saves.reset(() => district.inherit(next));
+  const [menu, openMenu] = createSignal(false);
+  const [succession, showSuccession] = createSignal(false);
+  const title = () => menu() || !district.state().campaign.started;
+  const legacy = () => showSuccession(true);
+  const start = (seed: number, initialize: () => void) =>
+    batch(() => {
+      settings.setSeed(seed);
+      settings.setIsSimulationPaused(false);
+      settings.setSimulationSpeed(1);
+      setWon(false);
+      showSuccession(false);
+      openMenu(false);
+      setActiveTab("economy");
+      resetNextAnimationFrameElapsed = true;
+      void saves.reset(initialize);
+    });
+  const found = (mode: Mode, seed: number, name: string) => {
+    if (saves.warning() && !district.state().campaign.started) {
+      settings.setSeed(seed);
+      district.found(mode, name);
+      return;
+    }
+    start(seed, () => district.found(mode, name));
   };
   const mainTabs = createMemo(
     () => {
       const tabs: Tab[] = ["economy"];
       if (district.state().contracts.length) tabs.push("goods");
       if (district.state().contracts.length || actor.progression.metrics().Handwork > 0) tabs.push("skills");
-      if (district.state().deliveries >= 3) tabs.push("neighbors");
-      if (district.state().deliveries >= 4) tabs.push("company");
+      if (district.permits() >= 3) tabs.push("neighbors");
+      if (district.permits() >= 4) tabs.push("company");
       if (gates.market()) tabs.push("market");
       return tabs;
     },
@@ -293,7 +312,7 @@ export default function GamePage() {
     if (saves.ready() && actor.sleep.sleeping() && !actor.needs.dead() && !isTimeSkipRunning())
       timeSkip(actor.sleep.wakeAt() - time.time());
   });
-  const blocked = () => !saves.ready() || won() || actor.needs.dead();
+  const blocked = () => !saves.ready() || title() || succession() || won() || actor.needs.dead();
   onMount(() => {
     const keys = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || blocked() || isTimeSkipRunning()) return;
@@ -352,6 +371,7 @@ export default function GamePage() {
     <Show when={saves.ready()} fallback={<div class="game-shell">{t("saves.opening")}</div>}>
       <div class="game-shell" inert={blocked() || isTimeSkipRunning() || actor.sleep.sleeping()}>
         <Header
+          menu={() => openMenu(true)}
           activeTab={activeTab()}
           isTimeSkipRunning={isTimeSkipRunning()}
           tabs={mainTabs()}
@@ -382,7 +402,7 @@ export default function GamePage() {
                 <AccountBody />
               </Match>
               <Match when={activeTab() === "economy"}>
-                <Show keyed when={district.state().legacy + 1}>
+                <Show keyed when={settings.seed() + 1}>
                   {(_legacy) => <EconomyBody />}
                 </Show>
               </Match>
@@ -441,7 +461,13 @@ export default function GamePage() {
 
         <Footer onLife={() => setActiveTab("life")} onSettings={() => setActiveTab("settings")} />
       </div>
-      <Dialog open={won()} onOpenChange={setWon} class="w-96">
+      <Show when={title()}>
+        <Title resume={() => openMenu(false)} start={found} />
+      </Show>
+      <Show when={succession()}>
+        <Successor close={() => showSuccession(false)} start={(handoff) => start(createRngSeed(), handoff)} />
+      </Show>
+      <Dialog open={won() && !succession()} onOpenChange={setWon} class="w-96">
         <Show
           when={metropolisComplete(district.state())}
           fallback={
@@ -464,7 +490,10 @@ export default function GamePage() {
           <Button variant="primary" onClick={() => setWon(false)}>
             {t("city.continue")}
           </Button>
-          <Button onClick={legacy}>{t("city.legacy", { price: formatMoney(50 * district.nextLegacy()) })}</Button>
+          <Postcard />
+          <Show when={!district.builder()}>
+            <Button onClick={legacy}>{t("city.legacy", { price: formatMoney(50 * district.nextLegacy()) })}</Button>
+          </Show>
         </div>
       </Dialog>
       <Dialog open={actor.needs.dead()} onOpenChange={() => {}} class="w-96">

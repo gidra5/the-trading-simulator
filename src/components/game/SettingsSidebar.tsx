@@ -1,3 +1,4 @@
+import { FamilyAlbum } from "./Family";
 import type { Component } from "solid-js";
 import { t } from "../../i18n/game";
 import { district, settings } from "../../routes/game/state";
@@ -15,6 +16,7 @@ export const SettingsSidebar: Component = () => (
         <SideValue label={t("saves.worldSeed")} value={String(settings.seed())} />
       </div>
     </Panel>
+    <FamilyAlbum />
   </div>
 );
 

@@ -1,0 +1,57 @@
+.city-poster {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  color: #fff1cf;
+  background: #061523;
+  overflow: auto;
+}
+.city-poster > img,
+.city-poster::after,
+.poster-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+}
+.city-poster > img {
+  object-fit: cover;
+  object-position: 60% 50%;
+}
+.city-poster::after {
+  content: "";
+  background:
+    linear-gradient(90deg, #041223d9, #071726a1 29%, transparent 59%), linear-gradient(0deg, #020f1f88, transparent 30%);
+}
+.city-poster .poster-frame {
+  inset: 16px;
+  height: auto;
+  width: auto;
+  border: 1px solid #f7c47660;
+  outline: 1px solid #f7c47640;
+  outline-offset: 4px;
+  z-index: 0;
+}
+.poster-print {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-items: start;
+  min-height: 100%;
+  padding: 46px 8vw;
+}
+@media (max-aspect-ratio: 1/1) {
+  .city-poster > img {
+    object-position: 72% 50%;
+  }
+  .city-poster::after {
+    background: linear-gradient(0deg, #061626 5%, #061626bb 58%, #07142117 92%);
+  }
+  .poster-print {
+    align-items: end;
+    justify-items: center;
+    padding: 46px 8vw 10vh;
+  }
+}

@@ -13,6 +13,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 const button = (name) => page.getByRole("button", { name, exact: true });
 try {
   await page.goto(process.argv[2] ?? "http://127.0.0.1:4182/game");
+  await button("Start building").click();
   await page.locator(".plan").first().click();
   await button("Lot 6 · Vacant lot").click();
   await button("Simulation speed").click();

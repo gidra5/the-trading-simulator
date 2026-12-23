@@ -25,6 +25,7 @@ const importGame = async (data) => {
 };
 try {
   await page.goto(process.argv[2] ?? "http://127.0.0.1:4182/game");
+  await button("Start building").click();
   await button("Lot 6 · Vacant lot").waitFor();
   await screenshot("opening");
   await plan("Market garden");
@@ -59,6 +60,7 @@ try {
   await button("Lot 10 · Sawmill").waitFor();
   await click("Settings");
   await click("Reset");
+  await click("Start building");
 
   await tab("City");
   await button("Lot 6 · Vacant lot").waitFor();
@@ -132,6 +134,7 @@ try {
   await screenshot("phone");
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await click("Found a new city · $50.00 grant");
+  await click("Pass on the business");
   await button("Lot 6 · Vacant lot").waitFor();
   await page.locator(".money").filter({ hasText: "$50.00" }).waitFor();
   assert.deepEqual(errors, []);
