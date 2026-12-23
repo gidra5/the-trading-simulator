@@ -66,7 +66,9 @@ export function CityMap(props: CityMapProps) {
   const roads = createMemo(() => new Set(props.roads), new Set<number>(), {
     equals: (a, b) => a.size === b.size && [...a].every((i) => b.has(i)),
   });
-  const blueprint = createMemo(() => props.blueprint);
+  const blueprint = createMemo(() => props.blueprint, new Map<number, Plan>() as ReadonlyMap<number, Plan>, {
+    equals: (a, b) => a.size === b.size && [...a].every(([i, kind]) => b.get(i) === kind),
+  });
   const [cursor, setCursor] = createSignal(homeCell);
   const [hovered, hover] = createSignal<number | null>(null);
   const [focused, focus] = createSignal<number | null>(null);
