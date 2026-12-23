@@ -231,6 +231,7 @@ export const useGameSaves = () => {
           const elapsed = Date.now() - Date.parse(data.settings.lastSaveAt ?? "");
           if (
             elapsed >= 60_000 &&
+            !district.settling() &&
             data.district.campaign.started &&
             (data.district.contracts.length || data.actor.progression.metrics.Handwork) &&
             !data.settings.isSimulationPaused &&

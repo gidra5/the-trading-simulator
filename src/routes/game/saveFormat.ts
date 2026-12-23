@@ -1,3 +1,4 @@
+import { validCouncil } from "../../economy/council";
 import { jobs } from "../../economy/jobs";
 import { terrainFor, developable } from "../../economy/terrain";
 import { validCampaign } from "../../economy/campaign";
@@ -90,6 +91,9 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   count(d.deliveries) &&
   count(d.legacy) &&
   Object.values(d.trucks).every(count) &&
+  validCouncil(d.council) &&
+  count(d.orientation) &&
+  d.orientation <= 20 &&
   policies.includes(d.finance.policy) &&
   count(d.finance.debt) &&
   validInvestment(d.finance) &&
@@ -230,6 +234,9 @@ const validMarket = ({ market, simulation, actor: { account }, orchestrator, tim
         ),
     ) &&
     count(account.orderUpgrades) &&
+    count(account.profitablePositions) &&
+    Number.isFinite(account.positionBasis) &&
+    (account.portfolio.Stock !== 0 || account.positionBasis === 0) &&
     account.orderUpgrades <= 72 &&
     account.activeOrders.length <= orderCapacity(account.orderUpgrades) &&
     validRecurring(account.recurring) &&

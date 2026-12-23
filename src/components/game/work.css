@@ -320,3 +320,13 @@
   color: #8fe6c0;
   flex: 1 1 160px;
 }
+.work-record .orientation {
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  border-inline-start: 3px solid var(--primary, #f8bc58);
+}
+.settling-clock {
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

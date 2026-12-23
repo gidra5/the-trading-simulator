@@ -1,4 +1,5 @@
 import { Work, TimeCard } from "../components/game/Work";
+import { Government } from "../components/game/Government";
 import { Finance } from "../components/game/Finance";
 import { createJobs } from "../economy/jobs";
 import { Title } from "../components/game/Title";
@@ -220,6 +221,7 @@ export default function GamePage() {
   const onLearn = (key: ProgressionNode) => {
     const destinations: Partial<Record<ProgressionNode, Tab>> = {
       Entrepreneur: "economy",
+      Government: "government",
       Trading: "market",
       Management: "company",
       Investment: "invest",
@@ -287,6 +289,7 @@ export default function GamePage() {
       if (gates.city()) tabs.push("economy");
       if (district.state().contracts.length || district.engineer() || district.management()) tabs.push("goods");
       if (gates.market()) tabs.push("market");
+      if (district.government()) tabs.push("government");
       if (district.investor()) tabs.push("invest");
       if (district.permits() >= 4 || district.management()) tabs.push("company");
       if (district.permits() >= 3 || district.investor() || district.management()) tabs.push("neighbors");
@@ -399,6 +402,7 @@ export default function GamePage() {
         elapsed > 0 &&
         !blocked() &&
         !document.hidden &&
+        !district.waiting() &&
         !settings.isSimulationPaused() &&
         !isTimeSkipRunning()
       ) {
@@ -458,6 +462,9 @@ export default function GamePage() {
               <Match when={activeTab() === "work"}>
                 <Work office={economy.office} career={chooseCareer} />
               </Match>
+              <Match when={activeTab() === "government"}>
+                <Government />
+              </Match>
               <Match when={activeTab() === "invest"}>
                 <div class="city-page operations">
                   <Finance />
@@ -506,7 +513,13 @@ export default function GamePage() {
               <Match when={activeTab() === "account"}>
                 <AccountSidebar liquidations={accountState.liquidations()} orderHistory={accountState.orderHistory()} />
               </Match>
-              <Match when={activeTab() === "work" || (activeTab() !== "settings" && !gates.city())}>
+              <Match
+                when={
+                  activeTab() === "work" ||
+                  activeTab() === "government" ||
+                  (activeTab() !== "settings" && !gates.city())
+                }
+              >
                 <TimeCard
                   office={economy.office}
                   career={chooseCareer}

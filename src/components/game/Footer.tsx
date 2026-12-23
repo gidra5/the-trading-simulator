@@ -18,21 +18,34 @@ export function Footer(props: { onLife: () => void; onSettings: () => void }) {
   return (
     <footer>
       <time>{clock()}</time>
-      <div class="vitals">
-        <For each={Object.values(Need)}>
-          {(n) => {
-            const Icon = needIcons[n];
-            const percent = createMemo(() => Math.ceil(actor.needs.needs()[n]));
-            const label = () => t(`needs.need.${n}`) + " " + percent() + "%";
-            return (
-              <Button variant="ghost" size="sm" title={label()} aria-label={label()} onClick={props.onLife}>
-                <Icon size={15} class={percent() < 35 ? "text-danger" : percent() < 70 ? "text-warning" : "met"} />
-                <span>{percent()}%</span>
-              </Button>
-            );
-          }}
-        </For>
-      </div>
+      <Show
+        when={!district.settling() || actor.needs.needs().Stress < 90}
+        fallback={
+          <small class="settling-clock">
+            {district.waiting()
+              ? t("guide.wait")
+              : district.state().orientation || !district.state().work.duty
+                ? t("guide.grace", { seconds: (20 - district.state().orientation) * 6 })
+                : t("guide.shift")}
+          </small>
+        }
+      >
+        <div class="vitals" title={t("guide.break")}>
+          <For each={Object.values(Need)}>
+            {(n) => {
+              const Icon = needIcons[n];
+              const percent = createMemo(() => Math.ceil(actor.needs.needs()[n]));
+              const label = () => t(`needs.need.${n}`) + " " + percent() + "%";
+              return (
+                <Button variant="ghost" size="sm" title={label()} aria-label={label()} onClick={props.onLife}>
+                  <Icon size={15} class={percent() < 35 ? "text-danger" : percent() < 70 ? "text-warning" : "met"} />
+                  <span>{percent()}%</span>
+                </Button>
+              );
+            }}
+          </For>
+        </div>
+      </Show>
       <Show when={actor.progression.isComplete(ProgressionNode.Trading) || district.investor()}>
         <span class="worth">{t("account.footer.netWorth", { value: formatMoney(balance()) })}</span>
       </Show>

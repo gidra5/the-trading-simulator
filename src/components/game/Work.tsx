@@ -129,6 +129,16 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
   const shifts = props.office.progress;
   const pay = () => formatMoney(state().work.income);
   const completed = createMemo(earned);
+  const step = () =>
+    shifts() >= 10
+      ? "choose"
+      : shifts() >= 6
+        ? "study"
+        : shifts() >= 3
+          ? "steady"
+          : shifts() === 0
+            ? "intro"
+            : "papers";
   const shortfall = () =>
     Math.min(
       ...careerPaths.filter((key) => !completed().includes(key)).map((key) => actor.progression.price(key).Money!),
@@ -160,77 +170,88 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
           </div>
         </Show>
       </section>
-      <section>
-        <div class="kicker">
-          <BadgeCheck size={18} />
-          {t(completed().length ? "work.stamps" : "work.training")}
-        </div>
-        <Show when={shifts() >= 10} fallback={<p>{t("work.first")}</p>}>
-          <Show when={completed().length} fallback={<p>{t("work.ready")}</p>}>
-            <p>{t(district.builder() ? "work.practice" : "work.mission")}</p>
-            <Show when={!district.builder() && state().work.honors.length}>
-              <Button variant="primary" onClick={props.succeed}>
-                {t("work.retire", { grant: formatMoney(50 * district.nextLegacy()) })}
+      <Show when={!district.builder() && district.settling()}>
+        <section class="orientation" aria-live="polite">
+          <div class="kicker">
+            <Clock3 size={16} />
+            {t(duty() ? "guide.auto" : "guide.safe")}
+          </div>
+          <p>{completed().length ? t(`guide.${completed()[0]}`) : t(`guide.${step()}`)}</p>
+        </section>
+      </Show>
+      <Show when={completed().length || shifts() >= 10}>
+        <section>
+          <div class="kicker">
+            <BadgeCheck size={18} />
+            {t(completed().length ? "work.stamps" : "work.training")}
+          </div>
+          <Show when={shifts() >= 10} fallback={<p>{t("work.first")}</p>}>
+            <Show when={completed().length} fallback={<p>{t("work.ready")}</p>}>
+              <p>{t(district.builder() ? "work.practice" : "work.mission")}</p>
+              <Show when={!district.builder() && state().work.honors.length}>
+                <Button variant="primary" onClick={props.succeed}>
+                  {t("work.retire", { grant: formatMoney(50 * district.nextLegacy()) })}
+                </Button>
+              </Show>
+              <For each={completed()}>
+                {(id) => {
+                  const done = () => state().work.honors.includes(id);
+                  const goal = props.office.targets[id];
+                  const value = () => Math.min(goal, props.office.earned[id]());
+                  return (
+                    <article class="career-goal" data-honor={id}>
+                      <div class="line">
+                        <strong>{t(`progression.node.title.${id}`)}</strong>
+                        <Show
+                          when={done()}
+                          fallback={
+                            <span>
+                              {value()} / {goal}
+                            </span>
+                          }
+                        >
+                          <span class="seal">
+                            <BadgeCheck size={16} />
+                            {t("work.master")}
+                          </span>
+                        </Show>
+                      </div>
+                      <Show when={state().work.deals[id]}>
+                        {(choice) => (
+                          <small class="seal">
+                            {choice() === "partner"
+                              ? t(`mail.effect.${id}`)
+                              : t("mail.paid", { amount: formatMoney(invitations[id].check) })}
+                          </small>
+                        )}
+                      </Show>
+                      <Show when={!done()}>
+                        <small>{t(`work.honor.${id}`)}</small>
+                        <Show
+                          when={value() === goal}
+                          fallback={<progress value={value()} max={goal} aria-label={t(`work.honor.${id}`)} />}
+                        >
+                          <Button size="sm" onClick={() => props.office.award(id)}>
+                            {t("work.collect")}
+                          </Button>
+                        </Show>
+                      </Show>
+                    </article>
+                  );
+                }}
+              </For>
+            </Show>
+            <Show when={completed().length < careerPaths.length && !props.inCareer}>
+              <Show when={shortfall() > 0}>
+                <small>{t("work.short", { amount: formatMoney(shortfall()) })}</small>
+              </Show>
+              <Button variant={completed().length ? "secondary" : "primary"} onClick={props.career}>
+                {t(completed().length ? "work.more" : "work.choose")}
               </Button>
             </Show>
-            <For each={completed()}>
-              {(id) => {
-                const done = () => state().work.honors.includes(id);
-                const goal = props.office.targets[id];
-                const value = () => Math.min(goal, props.office.earned[id]());
-                return (
-                  <article class="career-goal" data-honor={id}>
-                    <div class="line">
-                      <strong>{t(`progression.node.title.${id}`)}</strong>
-                      <Show
-                        when={done()}
-                        fallback={
-                          <span>
-                            {value()} / {goal}
-                          </span>
-                        }
-                      >
-                        <span class="seal">
-                          <BadgeCheck size={16} />
-                          {t("work.master")}
-                        </span>
-                      </Show>
-                    </div>
-                    <Show when={state().work.deals[id]}>
-                      {(choice) => (
-                        <small class="seal">
-                          {choice() === "partner"
-                            ? t(`mail.effect.${id}`)
-                            : t("mail.paid", { amount: formatMoney(invitations[id].check) })}
-                        </small>
-                      )}
-                    </Show>
-                    <Show when={!done()}>
-                      <small>{t(`work.honor.${id}`)}</small>
-                      <Show
-                        when={value() === goal}
-                        fallback={<progress value={value()} max={goal} aria-label={t(`work.honor.${id}`)} />}
-                      >
-                        <Button size="sm" onClick={() => props.office.award(id)}>
-                          {t("work.collect")}
-                        </Button>
-                      </Show>
-                    </Show>
-                  </article>
-                );
-              }}
-            </For>
           </Show>
-          <Show when={completed().length < careerPaths.length && !props.inCareer}>
-            <Show when={shortfall() > 0}>
-              <small>{t("work.short", { amount: formatMoney(shortfall()) })}</small>
-            </Show>
-            <Button variant={completed().length ? "secondary" : "primary"} onClick={props.career}>
-              {t(completed().length ? "work.more" : "work.choose")}
-            </Button>
-          </Show>
-        </Show>
-      </section>
+        </section>
+      </Show>
       <Show when={duty()}>
         {(job) => (
           <section>

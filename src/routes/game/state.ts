@@ -52,7 +52,10 @@ export const { actor, district, market, resetProgress, restore, saveSnapshot, se
 
       needs: {
         base: () => ({ Food: 100, Sleep: 100, Health: 100, Stress: 100 }),
-        decayRates: () => ({ Food: 1e-4, Sleep: 1e-4, Health: 1e-4, Stress: 1e-4 }),
+        decayRates: () => {
+          const rate = district.settling() ? 0 : 1e-4;
+          return { Food: rate, Sleep: rate, Health: rate, Stress: rate };
+        },
         thresholds: () => ({
           Food: [0.35, 0.7, 0.9, 1.5],
           Sleep: [0.35, 0.7, 0.9, 1.5],

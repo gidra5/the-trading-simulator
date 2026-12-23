@@ -1,5 +1,6 @@
 import { newWork } from "./jobs";
-import { ProgressionNode } from "../progression/data";
+import { newCouncil, createCouncil } from "./council";
+import { careerPaths, ProgressionNode } from "../progression/data";
 import { weatherOutput } from "./weather";
 import { adjoining, terrainFor, developable } from "./terrain";
 import { foundingRecord, newCampaign, railRush, type Mode } from "./campaign";
@@ -101,6 +102,8 @@ const cyclesPerTide = 12;
 const emptyRound = { deadline: 0, delivered: 0, produced: 0, exports: 0 };
 const initial = () => ({
   work: newWork(),
+  council: newCouncil(),
+  orientation: 0,
   campaign: newCampaign(),
   league: { ...emptyRound, round: 0, misses: 0 },
   company: newCompany(),
@@ -154,6 +157,11 @@ export const createDistrict = (
   const count = (kind: Building) => developed().counts.get(kind) ?? 0;
   const metro = () => state().metro;
   const builder = () => state().campaign.mode === "builder";
+  const government = () => trained(ProgressionNode.Government);
+  const council = createCouncil(state, (council) => set((s) => ({ ...s, council })), seed, government);
+  const hasCareer = () => careerPaths.some(trained);
+  const waiting = () => !builder() && !rush() && !hasCareer() && !state().work.duty;
+  const settling = () => !builder() && !rush() && state().orientation < 20;
   const engineer = () => trained(ProgressionNode.Engineering);
   const management = () => trained(ProgressionNode.Management);
   const investor = () => trained(ProgressionNode.Investment);
@@ -310,7 +318,8 @@ export const createDistrict = (
     const staff = company().staff;
     updateCompany({ staff: hired(role) ? staff.filter((r) => r !== role) : [...staff, role] });
   };
-  const payroll = () => company().staff.reduce((sum, r) => sum + wages[r] + (perk("union") ? 3 : 0), 0);
+  const payroll = () =>
+    council.wageFactor() * company().staff.reduce((sum, r) => sum + wages[r] + (perk("union") ? 3 : 0), 0);
   const bidFor = (project: Project) =>
     batch(() => {
       const c = company();
@@ -353,7 +362,12 @@ export const createDistrict = (
   const quoteTrade = (g: Good, amount: number, kind: Trade) => {
     const buying = kind === "purchase";
     const index = state().charter === "broker" ? clamp(quote(), 0.85, 1.3) * 1.12 : 1;
-    const base = basePrice[g] * neighborPrice(state().neighbors, g) * (event().good === g ? 1.65 : 1) * index;
+    const base =
+      council.tradeFactor(buying) *
+      basePrice[g] *
+      neighborPrice(state().neighbors, g) *
+      (event().good === g ? 1.65 : 1) *
+      index;
     const multiplier = buying ? (hired("agent") ? 1.26 : 1.45) : state().charter === "merchant" ? 1.15 : 1;
     const floor = kind === "route" ? state().routes[g]!.floor : 0;
     let pressure = state().pressure[g];
@@ -657,7 +671,7 @@ export const createDistrict = (
       cycle: (Math.floor(state().cycle / interval) + 1) * interval,
     };
   };
-  const arrivals = () => (state().finance.policy === "housing" ? 8 : 4);
+  const arrivals = () => council.arrivals() + (state().finance.policy === "housing" ? 8 : 4);
   const settleCity = () => {
     const { cycle } = state();
     set((s) => ({
@@ -740,6 +754,8 @@ export const createDistrict = (
     updateMetro({ production: productionByArea });
     settleCity();
     bank.tick();
+    council.tick();
+    if (settling() && hasCareer()) set((s) => ({ ...s, orientation: s.orientation + 1 }));
     auction.tick();
     score("produced", produced);
     if (hired("dispatcher") && state().cycle % (perk("union") ? 2 : 3) === 0) {
@@ -800,6 +816,10 @@ export const createDistrict = (
   return {
     state,
     bank,
+    council,
+    government,
+    waiting,
+    settling,
     crew,
     setWork: (work: DistrictSnapshot["work"]) => set((s) => ({ ...s, work })),
     found,
