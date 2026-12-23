@@ -6,7 +6,18 @@ import { createManualStore } from "../../storage/manual";
 import { binarySerializer, jsonSerializer } from "../../storage/serializers";
 import { createWebFileSystemStore, webFileSystemDirectory } from "../../storage/webFileSystem";
 import { assert } from "../../utils";
-import { market, resetProgress, restore, saveSnapshot, settings, snapshot } from "./state";
+import {
+  actor,
+  district,
+  market,
+  resetProgress,
+  restore,
+  saveSnapshot,
+  settings,
+  snapshot,
+  type GameSnapshot,
+} from "./state";
+import { Resource } from "../../economy/inventory";
 import { validSave, versionedStore, type SaveFile } from "./saveFormat";
 
 declare global {
@@ -21,6 +32,17 @@ const [damaged, setDamaged] = createSignal(false);
 const [busy, setBusy] = createSignal(false);
 const [message, setMessage] = createSignal("");
 const [checkpoint, setCheckpoint] = createSignal<Store<SaveFile> | null>(null);
+const [away, setAway] = createSignal(0);
+const [history, setHistory] = createSignal<GameSnapshot[]>([]);
+const clearTimeline = () => {
+  setHistory([]);
+  setAway(0);
+};
+const remember = () => {
+  if (!district.state().contracts.length || actor.sleep.sleeping() || actor.needs.dead()) return;
+  const frame = structuredClone(snapshot());
+  setHistory((frames) => [frame, ...frames.slice(0, 2)]);
+};
 const shape = snapshot();
 let resume: Store<SaveFile> | null = null;
 
@@ -55,6 +77,7 @@ const applySave = (data: SaveFile, ask: boolean) => {
       throw new Error(t("saves.invalid"));
     }
   });
+  clearTimeline();
   return true;
 };
 
@@ -74,6 +97,7 @@ const autosave = async () => !ready() || !settings.autosaveEnabled() || saveResu
 
 const reset = async (initialize: () => void = () => {}) => {
   batch(() => {
+    clearTimeline();
     resetProgress();
     initialize();
     settings.setLastSaveAt(null);
@@ -122,7 +146,23 @@ const fileOptions = () => ({
 });
 const manual = () => createManualStore<SaveFile, BlobPart>(fileOptions());
 
+const rewind = (frame: GameSnapshot) =>
+  transfer(async () => {
+    const index = history().indexOf(frame);
+    if (index < 0 || !window.confirm(t("time.rewindConfirm"))) return "";
+    const current = settings.snapshot();
+    batch(() => {
+      restore({ ...frame, settings: { ...current, isSimulationPaused: true } });
+      actor.inventory.removeResource(Resource.Money, actor.inventory.resources().Money * 0.05);
+      setHistory((frames) => frames.slice(index + 1));
+    });
+    await saveResume();
+    return t("time.rewound");
+  });
+
 export const gameSaves = {
+  history,
+  rewind,
   busy,
   message,
   damaged,
@@ -181,7 +221,20 @@ export const useGameSaves = () => {
         resume = storage.slot("resume");
         setCheckpoint(storage.slot("checkpoint"));
         const data = await resume.load();
-        if (data && !closed) applySave(data, false);
+        if (data && !closed) {
+          applySave(data, false);
+          const elapsed = Date.now() - Date.parse(data.settings.lastSaveAt ?? "");
+          if (
+            elapsed >= 60_000 &&
+            data.district.campaign.started &&
+            data.district.contracts.length &&
+            !data.settings.isSimulationPaused &&
+            !actor.sleep.sleeping() &&
+            !actor.needs.dead()
+          ) {
+            setAway(Math.min(300_000, Math.floor(elapsed / 1000) * 1000));
+          }
+        }
       } catch {
         setDamaged(true);
         setWarning(t("saves.damaged"));
@@ -198,6 +251,7 @@ export const useGameSaves = () => {
     document.addEventListener("visibilitychange", hidden);
     onCleanup(() => {
       closed = true;
+      clearTimeline();
       delete window.capitalCitySaveOnExit;
       window.removeEventListener("pagehide", autosave);
       document.removeEventListener("visibilitychange", hidden);
@@ -221,5 +275,5 @@ export const useGameSaves = () => {
     const interval = window.setInterval(autosave, settings.autosaveIntervalMinutes() * 60_000);
     onCleanup(() => window.clearInterval(interval));
   });
-  return { ready, warning, save, reset };
+  return { ready, warning, save, reset, away, dismissAway: () => setAway(0), remember };
 };

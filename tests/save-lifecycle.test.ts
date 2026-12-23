@@ -146,3 +146,42 @@ test(
     expect(market.revision()).toBeGreaterThan(before.orderBook.history.at(-1)!.revision);
   },
 );
+
+test("returning owners can opt into a bounded absence, paused and manual saves stay put", async () => {
+  const saves = await startGame();
+  district.found("classic", "Jo");
+  district.build(5, "mill");
+  settings.setIsSimulationPaused(false);
+  await saves.save();
+  dispose();
+  const saved = files.get("resume")!;
+  saved.settings.lastSaveAt = new Date(Date.now() - 3_600_000).toISOString();
+  const resumed = await startGame();
+  expect(resumed.away()).toBe(300_000);
+  expect(time.time()).toBe(0);
+  resumed.dismissAway();
+  expect(resumed.away()).toBe(0);
+  dispose();
+  saved.settings.isSimulationPaused = true;
+  const paused = await startGame();
+  expect(paused.away()).toBe(0);
+});
+
+test("rewind charges the historical balance and cuts off the later timeline, keeping the manual save", async () => {
+  const saves = await startGame();
+  district.build(5, "farm");
+  await saves.save();
+  for (let i = 0; i < 4; i++) {
+    actor.inventory.addResource(Resource.Money, 100);
+    saves.remember();
+  }
+  expect(gameSaves.history().length).toBe(3);
+  await gameSaves.rewind(gameSaves.history()[1]);
+  expect(actor.inventory.resources().Money).toBe(285);
+  expect(files.get("resume")!.actor.inventory.resources.Money).toBe(285);
+  expect(files.get("checkpoint")!.actor.inventory.resources.Money).toBe(0);
+  expect(gameSaves.history()).toHaveLength(1);
+  expect(settings.isSimulationPaused()).toBe(true);
+  await gameSaves.load();
+  expect(gameSaves.history()).toHaveLength(0);
+});

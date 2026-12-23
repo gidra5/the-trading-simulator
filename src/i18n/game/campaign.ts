@@ -1,4 +1,17 @@
 export const campaign = {
+  "time.welcome": "Welcome back",
+  "time.choice":
+    "Your city waited for you. Play from your save or simulate {{ seconds }} seconds away, up to five minutes. Production, wages, markets, needs and deadlines will all advance.",
+  "time.simulate": "Catch up · {{ seconds }}s",
+  "time.stay": "Play from my save",
+  "time.rewind": "Turn back the clock",
+  "time.rewindHint":
+    "Every minute of city time while awake, a snapshot joins this session’s history. Rewind costs 5% of the cash you had then. Amounts below include the fee.",
+  "time.wait": "Build a business to start recording. Only the last three snapshots are kept.",
+  "time.rewindConfirm":
+    "Return to this point and pay 5% of the cash held then? Later progress will be lost. Your manual checkpoint stays available.",
+  "time.return": "Cycle {{ cycle }} · {{ amount }}",
+  "time.rewound": "Time restored. Your city is paused.",
   "home.menu": "Main menu",
   "home.start": "Start building",
   "home.resume": "Continue",

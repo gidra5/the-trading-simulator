@@ -123,7 +123,7 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
   };
 };
 
-const createEconomyGameState = () => {
+const createEconomyGameState = (remember: () => void) => {
   const skill = actor.progression.isComplete;
   const pay = createMemo(() => {
     const weakest = Math.min(...Object.values(actor.needs.needs()));
@@ -183,6 +183,7 @@ const createEconomyGameState = () => {
     district.advance(time.time());
     const cycles = district.state().cycle - previous;
     if (awake && cycles > 0 && skill(ProgressionNode.Habits)) earnMoney(cycles);
+    if (awake && cycles > 0 && district.state().cycle % 10 === 0) remember();
   };
   return { clickValue, pay, eatFood, useMedicine, makeResource, tick, earnMoney: () => earnMoney(1) };
 };
@@ -255,7 +256,7 @@ export default function GamePage() {
   });
   const accountState = createAccountGameState();
   const marketState = createMarketGameState({ market, time: time.time, active: () => activeTab() === "market" });
-  const economy = createEconomyGameState();
+  const economy = createEconomyGameState(saves.remember);
 
   const timeSkip = (durationMs: number, rest: "none" | "break" | "comfort" = "none"): void => {
     if (isTimeSkipRunning()) return;
@@ -312,7 +313,7 @@ export default function GamePage() {
     if (saves.ready() && actor.sleep.sleeping() && !actor.needs.dead() && !isTimeSkipRunning())
       timeSkip(actor.sleep.wakeAt() - time.time());
   });
-  const blocked = () => !saves.ready() || title() || succession() || won() || actor.needs.dead();
+  const blocked = () => !saves.ready() || saves.away() > 0 || title() || succession() || won() || actor.needs.dead();
   onMount(() => {
     const keys = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || blocked() || isTimeSkipRunning()) return;
@@ -461,6 +462,24 @@ export default function GamePage() {
 
         <Footer onLife={() => setActiveTab("life")} onSettings={() => setActiveTab("settings")} />
       </div>
+      <Dialog class="w-96" open={saves.away() > 0} onOpenChange={saves.dismissAway}>
+        <h2>{t("time.welcome")}</h2>
+        <p>{t("time.choice", { seconds: saves.away() / 1000 })}</p>
+        <div class="grid gap-3">
+          <Button variant="primary" onClick={saves.dismissAway}>
+            {t("time.stay")}
+          </Button>
+          <Button
+            onClick={() => {
+              const elapsed = saves.away();
+              saves.dismissAway();
+              timeSkip(elapsed);
+            }}
+          >
+            {t("time.simulate", { seconds: saves.away() / 1000 })}
+          </Button>
+        </div>
+      </Dialog>
       <Show when={title()}>
         <Title resume={() => openMenu(false)} start={found} />
       </Show>
