@@ -1,5 +1,15 @@
 # Career playtests
 
+## 2026-12-23 · A founder’s railway, studies and home
+
+In a fresh profile, the [Night Line playthrough](../scripts/play-story.mjs) reached the end of orientation before its first assignment appeared. The founder missed a railroad deadline while crafting, took a $5 relief grant and finished a neighborhood job. A checkpoint restored the next contract at four of sixteen shifts. Automatic work finished it from After hours. On a 390-pixel screen the last local shipment opened the midnight market and the family album recorded the ending.
+
+The [Institute playthrough](../scripts/play-academy.mjs) opened three subjects and then revealed all 27. The founder answered a letter, chose Editor over Archivist and published a second handbook for 20 study points. An automatic five-stage research plan survived a checkpoint after Rail signals. Three more two-minute intervals in After hours completed Industrial robotics. Both playthroughs ran in Chromium against the local production preview.
+
+The [household playthrough](../scripts/play-household.mjs) ran against the development server. The first 30 shifts passed without a housing prompt during orientation. The founder moved into a $7 room, earned an extra $0.35 for eight shifts, then returned to ordinary pay when the tank ran dry. A refill, a library vest and an apartment move survived a save and reload. Sixteen library shifts on automatic duty earned a choice of improvements. On a 390-pixel screen the well let eight water cover sixteen shifts. Two more shifts left fourteen supplied.
+
+The five targeted suites passed 54 tests. They cover invitations across all nine careers, mutually exclusive specialties, teaching a local manufacturer, research and household save validation, plus the economic effects of the railway charter, supplies and home projects.
+
 ## 2026-12-23 · Nine paths and the shared world
 
 The continuous-city playtests repeated the seven non-government, non-builder careers in fresh browser profiles. Each founder earned the honor, saved and reloaded, then passed $50 and a license to Rose. Trading finished at $1.50, Investment at $193.45, Management at $1,126.50, Science at $91.65, Personal development at $0.50, Engineering at $5,434.50 and Handwork at $762.56. These are observed balances at collection, not payouts guaranteed by the game.

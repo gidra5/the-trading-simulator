@@ -7,6 +7,7 @@ import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import "./work.css";
 import { formatMoney } from "./format";
+import { housingStatus } from "./Household";
 import { NightLine } from "./NightLine";
 
 const { state } = district;
@@ -132,6 +133,7 @@ export function Work(props: WorkProps) {
 export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => void }) {
   const shifts = props.office.progress;
   const pay = () => formatMoney(state().work.income);
+  const home = props.office.household;
   const completed = createMemo(earned);
   const step = () =>
     shifts() >= 10
@@ -186,6 +188,13 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
             <span>{t("work.study")}</span>
             <b>{district.academy().points}</b>
           </div>
+        </Show>
+        <Show when={home.visible()}>
+          <small class="home-notice">
+            <Show when={home.read().house} fallback={t("house.offer")}>
+              {home.remaining() ? housingStatus() : t("house.empty")}
+            </Show>
+          </small>
         </Show>
       </section>
       <Show when={!district.builder() && district.settling()}>

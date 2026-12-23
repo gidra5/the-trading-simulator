@@ -43,6 +43,7 @@ import { CityBanner } from "../../ui-kit/CityBanner";
 import { Radio } from "../../ui-kit/Radio";
 import { ProgressionScheduleQueue } from "../ProgressionScheduleQueue";
 import { Academy } from "./Academy";
+import { Household } from "./Household";
 import { Fabrication } from "./Fabrication";
 import { formatAmount, formatMoney } from "./format";
 import "./operations.css";
@@ -896,6 +897,7 @@ export function Life(props: {
           </Button>
         </div>
       </div>
+      <Household />
       <Supplies />
       <Show when={personal()}>
         <Routines />

@@ -122,3 +122,32 @@ test("build a home using local goods, select one permanent project and carry sup
   expect(validSave(corrupt, snapshot())).toBe(false);
   expect(validHousehold({ ...newHousehold(), improvement: "well" })).toBe(false);
 });
+
+test("textiles and sanitation improve services without charging for the upgrade", () => {
+  ready();
+  actor.progression.advanceFrontier(ProgressionNode.Science);
+  home.move("flat");
+  shifts(16);
+  const balance = resources().Money;
+  district.study(500);
+  district.planResearch("textiles");
+  district.planResearch("sanitation");
+  expect(resources().Money).toBe(balance);
+  expect(home.read().water).toBe(0);
+  expect(home.read().wear).toBe(0);
+  home.refill(false);
+  home.tailor("coat");
+  expect(resources().Money).toBe(balance - 3);
+  expect(home.read()).toMatchObject({ water: 16, wear: 32 });
+});
+
+test("housing stays hidden for founders with a license but only ten shifts", () => {
+  district.found("classic", "Yuri");
+  shifts(10);
+  actor.progression.advanceFrontier(ProgressionNode.Science);
+  district.advance(20 * cycleMs);
+  expect(home.visible()).toBe(false);
+  addResource(Resource.Money, 100);
+  home.move("flat");
+  expect(home.read().house).toBeNull();
+});

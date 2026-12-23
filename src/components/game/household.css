@@ -1,0 +1,115 @@
+.household {
+  order: -2;
+  background: #193443;
+  border: 1px solid #557080;
+  border-left: 3px solid #dda952;
+}
+.household > button {
+  background: linear-gradient(100deg, #3b403d, #193443 52%);
+  min-height: 46px;
+}
+.household > button strong {
+  color: #ffda8b;
+}
+.household strong,
+.household small,
+.home-actions,
+.home-intro,
+.home-tailor,
+.home-tailor b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.household-details {
+  display: grid;
+  gap: 10px;
+  padding: 2px 3px 7px;
+}
+.household-details p {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #d5e0e6;
+}
+.household .home-list,
+.home-stock {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 10px;
+}
+.home-stock {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+}
+.home-stock > div,
+.home-list > div {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+  background: #112839;
+  border-radius: 5px;
+}
+.home-list > div {
+  grid-template-rows: auto 1fr auto;
+}
+.home-list > div > button {
+  align-self: end;
+}
+.home-list strong,
+.home-stock strong {
+  color: #ffd084;
+}
+.home-stock strong b {
+  margin-left: auto;
+  color: #fffcf2;
+}
+.home-stock progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  accent-color: #87d7c5;
+}
+.home-actions,
+.home-intro,
+.home-tailor {
+  flex-wrap: wrap;
+}
+.home-intro,
+.home-tailor {
+  justify-content: space-between;
+}
+.home-intro p {
+  flex: 1 1 270px;
+}
+.household small {
+  color: #aecbd8;
+  font-size: 13px;
+}
+.household-details button {
+  padding: 6px 10px;
+}
+.home-tailor {
+  border-top: 1px solid #435661;
+  padding-top: 7px;
+}
+.home-tailor.equipped b {
+  color: #95e0ce;
+}
+.move-home {
+  background: #142c3c;
+}
+.move-home p {
+  margin-bottom: 8px;
+}
+.time-card .home-notice {
+  display: block;
+  font-size: 13px;
+  color: #0d534d;
+  border-top: 1px solid #ccb488;
+  padding-top: 6px;
+}
+@container (max-width:740px) {
+  .home-stock {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
