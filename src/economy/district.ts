@@ -66,6 +66,7 @@ const initial = () => ({
   pressure: { Food: 0, Commodities: 0, Medicine: 0, Tools: 0, Engines: 0 },
   ledger: [] as Ledger[],
   relationships: { orchard: 0, quarry: 0, station: 0 },
+  sentiment: 0,
   earned: 0,
   produced: 0,
   expired: 0,
@@ -106,6 +107,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   const company = () => state().company;
   const updateCompany = (change: Partial<ReturnType<typeof newCompany>>) =>
     set((s) => ({ ...s, company: { ...s.company, ...change } }));
+  const shiftSentiment = (delta: number) => set((s) => ({ ...s, sentiment: clamp(s.sentiment + delta, -0.6, 0.6) }));
   const hired = (role: Role) => company().staff.includes(role);
   const register = (name: string) => {
     if (!company().name && state().deliveries >= 4 && name.trim()) updateCompany({ name: name.trim().slice(0, 32) });
@@ -149,31 +151,41 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       }
       log("refund", c.deposit);
       log("award", c.payment);
+      shiftSentiment(0.3);
       updateCompany({ project: null, remaining: {}, wins: { ...c.wins, [c.project]: c.wins[c.project] + 1 } });
     });
-  const price = (g: Good) => {
-    const demand = (event().good === g ? 1.65 : 1) * (1 + state().pressure[g]);
+  // Walk the same price curve for previews, manual trades and depot sales.
+  // A large order cannot lock in the first unit's quote for the entire lot.
+  type Trade = "sale" | "purchase" | "route";
+  const quoteTrade = (g: Good, amount: number, kind: Trade) => {
+    const buying = kind === "purchase";
     const index = state().charter === "broker" ? clamp(quote(), 0.85, 1.3) * 1.12 : 1;
-    return Math.max(1, Math.round(basePrice[g] * demand * index * 100) / 100);
+    const base = basePrice[g] * (event().good === g ? 1.65 : 1) * index;
+    const multiplier = buying ? (hired("agent") ? 1.26 : 1.45) : state().charter === "merchant" ? 1.15 : 1;
+    const floor = kind === "route" ? state().routes[g]!.floor : 0;
+    let pressure = state().pressure[g];
+    let cents = 0;
+    let units = 0;
+    for (; units < amount; units++) {
+      const unit = Math.round(Math.max(1, base * (1 + pressure)) * multiplier * 100);
+      if (unit / 100 < floor) break;
+      cents += unit;
+      pressure = clamp(pressure + (buying ? 0.012 : -0.012), -0.6, 0.3);
+    }
+    return { units, price: cents / 100, pressure };
   };
-  const bid = (g: Good) => Math.round(price(g) * (state().charter === "merchant" ? 1.15 : 1) * 100) / 100;
-  const ask = (g: Good) => Math.round(price(g) * (hired("agent") ? 1.26 : 1.45) * 100) / 100;
-  const trade = (g: Good, amount: number, kind: "sale" | "purchase" | "route") =>
+  const trade = (g: Good, amount: number, kind: Trade) =>
     batch(() => {
       const buying = kind === "purchase";
-      const value = amount * (buying ? -ask(g) : bid(g));
-      if (
-        !unlocked(g) ||
-        amount <= 0 ||
-        resources().Money + value < 0 ||
-        (buying ? resources()[g] + amount > capacity() : resources()[g] < amount)
-      )
+      if (!unlocked(g) || amount <= 0 || (buying ? resources()[g] + amount > capacity() : resources()[g] < amount))
         return;
-      addResource(g, buying ? amount : -amount);
-      log(kind, value);
+      const { units, price, pressure } = quoteTrade(g, amount, kind);
+      if (!units || (buying && resources().Money < price)) return;
+      addResource(g, buying ? units : -units);
+      log(kind, buying ? -price : price);
       set((s) => ({
         ...s,
-        pressure: { ...s.pressure, [g]: clamp(s.pressure[g] + (buying ? 1 : -1) * amount * 0.012, -0.6, 0.3) },
+        pressure: { ...s.pressure, [g]: pressure },
       }));
     });
   const makeContract = (town: Town): Contract => {
@@ -207,6 +219,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
         lastDispatch: s.cycle,
         relationships: { ...s.relationships, [town]: s.relationships[town] + 1 },
       });
+      shiftSentiment(0.2);
       log("order", Math.round(contract.reward * (1 + (streak - 1) * 0.1)));
       const contracts = towns
         .slice(0, Math.min(3, state().deliveries + 1))
@@ -289,9 +302,12 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   const step = () => {
     const pressure = { ...state().pressure };
     for (const g of goods) pressure[g] *= 0.9;
-    set((s) => ({ ...s, cycle: s.cycle + 1, pressure }));
+    set((s) => ({ ...s, cycle: s.cycle + 1, pressure, sentiment: s.sentiment * 0.75 }));
     const c = company();
-    if (c.project && c.deadline <= state().cycle) updateCompany({ project: null, failed: c.failed + 1, remaining: {} });
+    if (c.project && c.deadline <= state().cycle) {
+      updateCompany({ project: null, failed: c.failed + 1, remaining: {} });
+      shiftSentiment(-0.25);
+    }
     const pay = payroll();
     if (pay > 0) {
       if (resources().Money >= pay) log("wages", -pay);
@@ -299,6 +315,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     }
     const contracts = state().contracts.map((c) => {
       if (!c.due || c.due > state().cycle) return c;
+      shiftSentiment(-0.12);
       set((s) => ({ ...s, expired: s.expired + 1 }));
       return makeContract(c.town);
     });
@@ -318,7 +335,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     if (count("depot"))
       for (const g of goods) {
         const rule = state().routes[g];
-        if (rule && bid(g) >= rule.floor)
+        if (rule)
           trade(
             g,
             Math.min(
@@ -370,8 +387,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     cost,
     isOpen,
     dispatch,
-    ask,
-    bid,
+    quoteTrade,
     trade,
     unlocked,
     event,

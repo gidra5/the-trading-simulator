@@ -9,3 +9,8 @@ export const formatMoney = (value: number): string =>
   });
 
 export const formatAmount = (value: number): string => value.toLocaleString(undefined, { maximumFractionDigits: 4 });
+
+export const signedPercent = (ratio: number) => {
+  const percent = Math.round(ratio * 100);
+  return (percent > 0 ? "+" : "") + percent;
+};

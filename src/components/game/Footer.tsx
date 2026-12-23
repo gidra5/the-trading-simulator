@@ -12,9 +12,9 @@ import { autosaveIconConfig, autosaveStatusTitle, autosaveTooltipMessage } from 
 const needIcons = { Food: Apple, Health: HeartPulse, Sleep: Moon, Stress: Brain };
 export function Footer(props: { onLife: () => void; onSettings: () => void }) {
   const save = settings.autosaveStatus;
-  const minute = createMemo(() => Math.floor(time.time() / 1000));
+  const seconds = createMemo(() => Math.floor(time.time() / 1000));
   const balance = createMemo(() => actor.inventory.resources().Money + actor.account.netWorth());
-  const clock = () => [Math.floor(minute() / 60), minute() % 60].map((n) => String(n).padStart(2, "0")).join(":");
+  const clock = () => [Math.floor(seconds() / 60), seconds() % 60].map((n) => String(n).padStart(2, "0")).join(":");
   return (
     <footer>
       <time>{clock()}</time>

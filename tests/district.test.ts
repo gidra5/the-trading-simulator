@@ -1,3 +1,4 @@
+import { freightActivity } from "../src/simulation/types";
 import { createRoot } from "solid-js";
 import { test, expect } from "vitest";
 import { createDistrict, cycleMs, goods, stages } from "../src/economy/district";
@@ -65,14 +66,14 @@ test("sales depress demand, routes honor reserves and floors, snapshots resume e
   inventory.addResource(Resource.Money, 500);
   inventory.addResource(Resource.Food, 15);
   port.build(5, "depot");
-  const price = port.bid(Resource.Food);
+  const price = port.quoteTrade(Resource.Food, 1, "sale").price;
   port.setRoute(Resource.Food, { reserve: 10, floor: price + 1 });
   port.advance(cycleMs);
   expect(stock().Food).toBe(15);
   port.setRoute(Resource.Food, { reserve: 10, floor: 0 });
   port.advance(cycleMs * 3);
   expect(stock().Food).toBe(10);
-  expect(port.bid(Resource.Food)).toBeLessThan(price);
+  expect(port.quoteTrade(Resource.Food, 1, "sale").price).toBeLessThan(price);
   const copy = start();
   copy.inventory.restore(structuredClone(inventory.snapshot()));
   copy.port.restore(structuredClone(port.state()));
@@ -179,4 +180,49 @@ test("a fresh city can finish Exchange Tower through production and trade alone"
     });
   }
   console.info("Cycles to finish", results);
+});
+
+test("bulk quotes match consecutive trades and the buyer cannot flip inventory at a profit", () => {
+  const { port, inventory, stock } = start();
+  port.restore({ ...port.state(), deliveries: 4, pressure: { ...port.state().pressure, Food: -0.6 } });
+  port.register("Merchants");
+  port.choose("merchant");
+  port.hire("agent");
+  inventory.addResource(Resource.Money, 1000);
+  const five = port.quoteTrade(Resource.Food, 5, "purchase").price;
+  for (let i = 0; i < 5; i++) port.trade(Resource.Food, 1, "purchase");
+  expect(stock().Money).toBeCloseTo(1000 - five);
+  const sale = port.quoteTrade(Resource.Food, 5, "sale").price;
+  port.trade(Resource.Food, 5, "sale");
+  expect(stock().Money).toBeCloseTo(1000 - five + sale);
+  expect(stock().Money).toBeLessThan(1000);
+  expect(stock().Food).toBe(0);
+});
+
+test("depots stop filling part way through a batch at the export floor", () => {
+  const { port, inventory, stock } = start();
+  port.restore({ ...port.state(), deliveries: 3 });
+  inventory.addResource(Resource.Money, 200);
+  inventory.addResource(Resource.Food, 10);
+  port.build(5, "depot");
+  const floor = port.quoteTrade(Resource.Food, 1, "sale").price;
+  port.setRoute(Resource.Food, { reserve: 0, floor });
+  port.advance(cycleMs);
+  expect(stock().Food).toBe(9);
+  expect(stock().Money).toBeCloseTo(35 + floor);
+});
+
+test("freight results move market interest between buyers and sellers, then fade", () => {
+  const { port } = start();
+  port.build(5, "farm");
+  port.advance(2 * cycleMs);
+  port.dispatch(port.state().contracts[0]);
+  const base = [5, 10, 4, 6, 2, 2];
+  expect(freightActivity(base, port.state().sentiment)).toEqual([6, 9, 4, 6, 2, 2]);
+  port.advance(3 * cycleMs);
+  expect(port.state().sentiment).toBeCloseTo(0.15);
+  port.advance(27 * cycleMs);
+  expect(port.state().sentiment).toBeLessThan(0);
+  expect(freightActivity(base, port.state().sentiment)[1]).toBeGreaterThan(10);
+  expect(base).toEqual([5, 10, 4, 6, 2, 2]);
 });

@@ -14,6 +14,17 @@ export const simulationEventTypes = [
   "cancel-buy",
   "cancel-sell",
 ] as const;
+// Move a share of the smaller flow between sides, preserving total activity
+// even when the market narrator has already shifted the balance.
+export function freightActivity(base: number[], sentiment: number) {
+  const buy = simulationEventTypes.indexOf("market-buy");
+  const sell = simulationEventTypes.indexOf("market-sell");
+  const shift = Math.min(base[buy], base[sell]) * sentiment;
+  const rates = [...base];
+  rates[buy] += shift;
+  rates[sell] -= shift;
+  return rates;
+}
 export type SimulationEventType = (typeof simulationEventTypes)[number];
 export type SimulationEventVector = Record<SimulationEventType, number>;
 export type SimulationExcitationMatrix = Record<SimulationEventType, SimulationEventVector>;

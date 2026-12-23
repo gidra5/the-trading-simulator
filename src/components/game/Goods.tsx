@@ -79,7 +79,7 @@ export function Goods() {
                       onClick={() => district.trade(g, count, "sale")}
                     >
                       <ArrowUpRight size={15} class="met" />
-                      {t("city.sell", { count, price: formatMoney(district.bid(g) * count) })}
+                      {t("city.sell", { count, price: formatMoney(district.quoteTrade(g, count, "sale").price) })}
                     </Button>
                   )}
                 </For>
@@ -88,12 +88,13 @@ export function Goods() {
                     <Button
                       size="sm"
                       disabled={
-                        resources().Money < count * district.ask(g) || resources()[g] + count > district.capacity()
+                        resources().Money < district.quoteTrade(g, count, "purchase").price ||
+                        resources()[g] + count > district.capacity()
                       }
                       onClick={() => district.trade(g, count, "purchase")}
                     >
                       <ArrowDownLeft size={15} />
-                      {t("city.buy", { count, price: formatMoney(district.ask(g) * count) })}
+                      {t("city.buy", { count, price: formatMoney(district.quoteTrade(g, count, "purchase").price) })}
                     </Button>
                   )}
                 </For>

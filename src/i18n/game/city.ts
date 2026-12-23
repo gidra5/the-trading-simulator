@@ -100,6 +100,9 @@ export const city = {
   "city.news.expedition": "Subway expansion",
   "city.news.regatta": "Fleet renewal",
   "city.premium": "{{ item }} demand +65% · {{ seconds }}s",
+  "city.sentiment": "CFX freight sentiment {{ value }}%",
+  "city.influence":
+    "Deliveries and public works attract buyers. Missed deadlines bring sellers. The effect fades each cycle.",
   "city.board": "City wire",
   "city.charter": "Choose a specialty",
   "city.choice": "This license lasts until you start a new city.",
@@ -135,7 +138,8 @@ export const city = {
   "city.ledger.purchase": "Supplies bought",
   "city.ledger.project": "Tower investment",
   "city.goods": "Wholesale market",
-  "city.demand": "Large sales lower local prices. Purchases lift them. Demand settles back toward normal each cycle.",
+  "city.demand":
+    "Each unit sold lowers the next price. Buying raises it. Demand settles back toward normal each cycle.",
   "city.storage": "{{ count }} storage per item",
   "city.buy": "Buy {{ count }} · {{ price }}",
   "city.sell": "Sell {{ count }} · {{ price }}",

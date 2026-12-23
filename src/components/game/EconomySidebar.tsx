@@ -7,7 +7,7 @@ import { t } from "../../i18n/game";
 import { actor, district, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Stock } from "./EconomyBody";
-import { formatMoney } from "./format";
+import { formatMoney, signedPercent } from "./format";
 
 const { state, has } = district;
 const { resources } = actor.inventory;
@@ -173,6 +173,10 @@ export function EconomySidebar(props: { onWork: () => void; wage: number; onLega
         <div class="met">
           {t("city.premium", { item: t(`resource.${district.event().good}`), seconds: until(district.untilTide()) })}
         </div>
+        <Show when={actor.progression.isComplete(ProgressionNode.Trading)}>
+          <strong>{t("city.sentiment", { value: signedPercent(state().sentiment) })}</strong>
+          <small>{t("city.influence")}</small>
+        </Show>
         <Show when={!state().deliveries}>
           <small>{t("city.tip")}</small>
         </Show>

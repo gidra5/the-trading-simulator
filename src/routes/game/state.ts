@@ -1,6 +1,7 @@
 import { batch, createMemo, createRoot } from "solid-js";
 import { createMarketState, type MarketSnapshot } from "../../market";
 import { createTradingSimulationState, type TradingSimulationSnapshot } from "../../simulation";
+import { freightActivity } from "../../simulation/types";
 import { createSimulationTimeState, type SimulationTimeSnapshot } from "../../simulation/time";
 import { createSettings, type SettingsSnapshot } from "../../settings/settings";
 import { createDistrict, type DistrictSnapshot } from "../../economy/district";
@@ -38,14 +39,6 @@ export const { actor, district, market, resetProgress, restore, saveSnapshot, se
       histogramFanout: settings.histogramFanout,
     });
     const { controller: orchestratorController, orchestrator } = createOrchestrator({ distributions });
-    const simulation = createTradingSimulationState({
-      market,
-      time,
-      initialCapital: { Money: 100_000, Stock: 100_000 },
-      eventStream: orchestrator.eventStream,
-      orderPlacement: orchestrator.orderPlacement,
-      cancellation: { ...orchestrator.cancellation, candidatesCount: settings.cancellationCandidatesCount },
-    });
     const actor = createActor({
       name: "Player",
       market,
@@ -70,6 +63,19 @@ export const { actor, district, market, resetProgress, restore, saveSnapshot, se
     });
 
     const district = createDistrict(actor.inventory, settings.seed, market.midPrice);
+    const simulation = createTradingSimulationState({
+      market,
+      time,
+      initialCapital: { Money: 100_000, Stock: 100_000 },
+      eventStream: {
+        ...orchestrator.eventStream,
+        baselineActivity: createMemo(() =>
+          freightActivity(orchestrator.eventStream.baselineActivity(), district.state().sentiment),
+        ),
+      },
+      orderPlacement: orchestrator.orderPlacement,
+      cancellation: { ...orchestrator.cancellation, candidatesCount: settings.cancellationCandidatesCount },
+    });
     const snapshot = (): GameSnapshot => ({
       district: district.state(),
       actor: actor.snapshot(),

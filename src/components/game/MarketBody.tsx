@@ -3,7 +3,7 @@ import { ChartCandlestick, Radio } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
 import { formatNumber } from "../../utils";
-import { digits, formatAmount, formatMoney } from "./format";
+import { digits, formatAmount, formatMoney, signedPercent } from "./format";
 import type { OrderBookHeatmapEntry, OrderBookHistogramEntry, PriceCandle } from "../../market";
 import { Panel } from "../../ui-kit/Panel";
 import { Chart, type ChartViewport } from "../Chart";
@@ -143,6 +143,13 @@ export const MarketBody: Component<MarketBodyProps> = (props) => {
         </Panel>
       </div>
       <div class="font-body-primary-sm-rg text-text-secondary">
+        <Show when={district.state().deliveries}>
+          <div class="mb-1" title={t("city.influence")}>
+            <strong class={district.state().sentiment < 0 ? "text-warning" : "text-success"}>
+              {t("city.sentiment", { value: signedPercent(district.state().sentiment) })}
+            </strong>
+          </div>
+        </Show>
         <Show when={actor.account.lastExit()}>
           {(exit) => (
             <p role="status" class="mb-1 text-warning">
