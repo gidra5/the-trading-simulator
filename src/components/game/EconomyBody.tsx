@@ -1,12 +1,17 @@
 import { landStock } from "../../economy/sources";
 import { FirmSite, HiringHall, LandReserve, SupplyLine, WorkshopStaff } from "./Workplace";
 import { Directory } from "./Directory";
+import { sharedMapView, sharedStatus, type MapFounder } from "./sharedMap";
+import { online } from "../../partners/online";
 import { boroughOf } from "../../economy/metropolis";
 import { lotNumber } from "./location";
 import { residents } from "../../economy/neighbors";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import {
   Route,
+  Flag,
+  Handshake,
+  LocateFixed,
   Undo2,
   PencilRuler,
   Hammer,
@@ -14,6 +19,7 @@ import {
   Clock3,
   Move,
   ArrowUp,
+  ArrowRight,
   TreePine,
   Wheat,
   Pill,
@@ -29,6 +35,7 @@ import { Button } from "../../ui-kit/Button";
 import { CityMap } from "../../ui-kit/CityMap";
 import { Workshop } from "../../ui-kit/Workshop";
 import { formatMoney } from "./format";
+import "./sharedMap.css";
 
 const { state, production } = district;
 const { resources } = actor.inventory;
@@ -92,6 +99,125 @@ export function StockBar() {
   );
 }
 
+function PartnerSite(props: { i: number; owner: MapFounder; inspect: (i: number) => void; close: () => void }) {
+  const plot = () => props.owner.plots[props.i];
+  const shop = () => props.owner.shops[props.i];
+  const title = () =>
+    props.owner.company
+      ? t("sharedMap.identity", { company: props.owner.company, name: props.owner.name })
+      : props.owner.name;
+  const next = () => {
+    const sites = props.owner.sites;
+    props.inspect(sites[(sites.indexOf(props.i) + 1) % sites.length]);
+  };
+  const offers = () =>
+    online.contracts().offers.filter((o) => o.author === props.owner.seat && o.at === props.i && !o.other);
+  const deals = () =>
+    window.dispatchEvent(new CustomEvent("open-neighbors", { detail: { seat: props.owner.seat, at: props.i } }));
+  return (
+    <>
+      <div class="line partner-site-title">
+        <strong>
+          <Flag size={17} color={props.owner.color} fill={props.owner.color} />
+          {title()}
+        </strong>
+        <small classList={{ met: props.owner.online }}>
+          {t(props.owner.online ? "partners.online" : "partners.away")}
+        </small>
+        <Button size="sm" variant="icon" aria-label={t("city.close")} onClick={props.close}>
+          <X size={18} />
+        </Button>
+      </div>
+      <div class="workplace-meta partner-site-info">
+        <b>{plot() ? t(`building.${plot().kind}`) : t("sharedMap.road")}</b>
+        <span>{t("industry.lot", { number: lotNumber(props.i) })}</span>
+        <Show when={plot()}>{(p) => <span>{t("city.level", { level: p().level })}</span>}</Show>
+        <Show when={plot()?.paused}>
+          <b class="text-warning">{t("city.paused")}</b>
+        </Show>
+        <Show when={shop()}>
+          {(s) => (
+            <>
+              <b>{t(`industry.${s().shift}`)}</b>
+              <span>{t("industry.batches", { count: s().batches })}</span>
+            </>
+          )}
+        </Show>
+      </div>
+      <Show when={shop() && plot()}>
+        {(p) => {
+          const plan = () => plans[p().kind];
+          return (
+            <div class="workplace-meta">
+              <For each={goods.filter((g) => plan().inputs[g])}>
+                {(g) => (
+                  <span>
+                    {t("sharedMap.input", {
+                      good: t(`resource.${g}`),
+                      count: shop().input[g] ?? 0,
+                      needed: plan().inputs[g]! * p().level,
+                    })}
+                  </span>
+                )}
+              </For>
+              <Show when={Object.keys(plan().inputs).length}>
+                <ArrowRight size={14} />
+              </Show>
+              <Show when={plan().output}>
+                {(good) => (
+                  <b classList={{ met: shop().output > 0 }}>
+                    {t("sharedMap.output", { count: shop().output, good: t(`resource.${good()}`) })}
+                  </b>
+                )}
+              </Show>
+            </div>
+          );
+        }}
+      </Show>
+      <Show when={district.draft().some(({ i }) => i === props.i)}>
+        <div class="workplace-meta">
+          <small class="text-warning">{t("sharedMap.conflict")}</small>
+          <Button
+            size="sm"
+            onClick={() => {
+              district.unplan(props.i);
+              props.close();
+            }}
+          >
+            <Undo2 size={15} />
+            {t("sharedMap.unplan")}
+          </Button>
+        </div>
+      </Show>
+      <div class="workplace-meta">
+        <Show when={plot()}>
+          <Button size="sm" variant="primary" onClick={deals}>
+            <Handshake size={15} />
+            {t("sharedMap.deals")}
+          </Button>
+        </Show>
+        <Show when={props.owner.sites.length > 1 || props.owner.sites[0] !== props.i}>
+          <Button size="sm" variant="ghost" onClick={next}>
+            <LocateFixed size={15} />
+            {t("sharedMap.next")}
+          </Button>
+        </Show>
+        <For each={offers()} fallback={<small>{t(plot() ? "sharedMap.intro" : "sharedMap.route")}</small>}>
+          {(offer) => (
+            <b class="reward">
+              {t(`sharedMap.offer.${offer.side}`, {
+                count: offer.units,
+                good: t(`resource.${offer.good}`),
+                price: formatMoney(offer.cents / 100),
+              })}
+            </b>
+          )}
+        </For>
+      </div>
+    </>
+  );
+}
+
 export function EconomyBody(props: { initial: number | null }) {
   const area = () => state().metro.current;
   const [focus, setFocus] = createSignal({ i: props.initial ?? state().metro.center });
@@ -101,6 +227,9 @@ export function EconomyBody(props: { initial: number | null }) {
   };
 
   const [selected, select] = createSignal<number | null>(props.initial);
+  const view = createMemo(() => sharedMapView(state(), online.peers(), online.contracts()));
+  const owner = () => view().owners.get(selected()!);
+  const isOpen = (i: number) => !view().owners.has(i) && district.isOpen(i);
   const firm = () => district.logistics.site(selected()!);
   const [picking, setPicking] = createSignal(false);
   const [invalid, setInvalid] = createSignal(false);
@@ -126,7 +255,15 @@ export function EconomyBody(props: { initial: number | null }) {
   const [planning, setPlanning] = createSignal(false);
   const draft = district.draft;
   const editing = () => planning() || draft().length > 0;
-  const blueprint = createMemo(() => new Map(draft().map(({ i, kind }) => [i, kind] as const)));
+  const conflict = createMemo(() => draft().find(({ i }) => view().owners.has(i)));
+  const blueprint = createMemo(
+    () =>
+      new Map(
+        draft()
+          .filter(({ i }) => !view().owners.has(i))
+          .map(({ i, kind }) => [i, kind] as const),
+      ),
+  );
   const road = () => selected() !== null && state().roads.includes(selected()!);
   const [confirm, setConfirm] = createSignal(false);
   const plot = () => state().plots[selected()!];
@@ -137,6 +274,11 @@ export function EconomyBody(props: { initial: number | null }) {
     setPreview(null);
     move(false);
     setConfirm(false);
+  };
+  const inspect = (i: number) => {
+    clear();
+    jump(i);
+    select(i);
   };
   const finish = (build: boolean) => {
     if (build) district.construct();
@@ -156,6 +298,11 @@ export function EconomyBody(props: { initial: number | null }) {
     clear();
   };
   const place = (i: number) => {
+    if (view().owners.has(i)) {
+      clear();
+      select(i);
+      return;
+    }
     if (picking()) {
       if (district.logistics.connect(selected()!, i)) pick(false);
       else setInvalid(true);
@@ -171,7 +318,7 @@ export function EconomyBody(props: { initial: number | null }) {
       select(i);
       return;
     }
-    if (preview() && district.isOpen(i) && !state().plots[i]) {
+    if (preview() && isOpen(i) && !state().plots[i]) {
       apply(i, preview()!);
       return;
     }
@@ -184,7 +331,7 @@ export function EconomyBody(props: { initial: number | null }) {
     select(i);
   };
   const choose = (kind: Plan) => {
-    if (selected() !== null && district.isOpen(selected()!) && !plot()) {
+    if (selected() !== null && isOpen(selected()!) && !plot()) {
       apply(selected()!, kind);
       return;
     }
@@ -229,37 +376,36 @@ export function EconomyBody(props: { initial: number | null }) {
     <div class="map-body">
       <div class="map-frame">
         <CityMap
-          network={state().network}
+          network={view().network}
+          owners={view().owners}
           focus={focus()}
           onCenter={district.center}
           progress={(time.time() % cycleMs) / cycleMs}
           publicWorks={district.company().wins}
           seed={settings.seed()}
-          roads={state().roads}
+          roads={view().roads}
           blueprint={blueprint()}
           borough={area()}
           cycle={state().cycle}
           residents={state().metro.population[area()] + residents(state().neighbors, area())}
-          plots={state().plots}
+          plots={view().plots}
           stages={{ riverside: state().stage, ...state().metro.levels }}
           open={state().metro.open}
           deliveries={state().deliveries}
           preview={preview()}
           paused={settings.isSimulationPaused()}
-          isOpen={district.isOpen}
-          status={(i) => production(i)?.status ?? "running"}
+          isOpen={isOpen}
+          status={(i) => {
+            const peer = view().owners.get(i);
+            return peer ? sharedStatus(peer, i) : (production(i)?.status ?? "running");
+          }}
           onSelect={place}
           selected={selected()}
         />
-        <HiringHall
-          area={area()}
-          inspect={(i) => {
-            clear();
-            jump(i);
-            select(i);
-          }}
-        />
+        <HiringHall area={area()} inspect={inspect} />
         <Directory
+          founders={view().founders}
+          inspect={inspect}
           jump={(i) => {
             if (!moving() && !picking()) select(null);
             jump(i);
@@ -273,7 +419,14 @@ export function EconomyBody(props: { initial: number | null }) {
         </Show>
       </div>
       <div class="construction-bar">
-        <Show when={!firm()} fallback={<FirmSite i={selected()!} close={clear} />}>
+        <Show
+          when={!owner() && !firm()}
+          fallback={
+            <Show when={owner()} fallback={<FirmSite i={selected()!} close={clear} />}>
+              {(peer) => <PartnerSite i={selected()!} owner={peer()} inspect={inspect} close={clear} />}
+            </Show>
+          }
+        >
           <Show
             when={plot()}
             fallback={
@@ -334,14 +487,26 @@ export function EconomyBody(props: { initial: number | null }) {
                         >
                           <Undo2 size={16} />
                         </Button>
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          disabled={resources().Money < district.pricePlan()}
-                          onClick={() => finish(true)}
+                        <Show
+                          when={conflict()}
+                          fallback={
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              disabled={resources().Money < district.pricePlan()}
+                              onClick={() => finish(true)}
+                            >
+                              {t("plan.commit", { count: draft().length, price: formatMoney(district.pricePlan()) })}
+                            </Button>
+                          }
                         >
-                          {t("plan.commit", { count: draft().length, price: formatMoney(district.pricePlan()) })}
-                        </Button>
+                          {(site) => (
+                            <Button size="sm" onClick={() => inspect(site().i)}>
+                              <LocateFixed size={15} />
+                              {t("sharedMap.blocked", { number: lotNumber(site().i) })}
+                            </Button>
+                          )}
+                        </Show>
                       </Show>
                       <Button size="sm" variant="ghost" onClick={() => finish(false)}>
                         {t("plan.discard")}
@@ -494,7 +659,7 @@ export function EconomyBody(props: { initial: number | null }) {
             )}
           </Show>
         </Show>
-        <Show when={firm() || (run() && (district.permits() > 0 || state().network.lines.length))}>
+        <Show when={!owner() && (firm() || (run() && (district.permits() > 0 || state().network.lines.length)))}>
           <SupplyLine i={selected()!} picking={picking()} invalid={invalid()} pick={pick} place={place} />
         </Show>
       </div>

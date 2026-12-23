@@ -507,6 +507,12 @@ export default function UiKitPage() {
             <CityMap
               seed={117}
               roads={[276, 277, 278, 279]}
+              owners={
+                new Map([
+                  [251, { label: "Baxter Steel", color: "#75caff" }],
+                  [278, { label: "Baxter Steel", color: "#75caff" }],
+                ])
+              }
               focus={{ i: 276 }}
               onCenter={() => {}}
               progress={0.45}

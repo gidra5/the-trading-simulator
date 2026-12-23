@@ -1,0 +1,18 @@
+.partner-site-title strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.partner-site-title strong svg,
+.partner-site-title button {
+  flex: none;
+}
+.partner-site-title small {
+  margin-left: auto;
+}
+.partner-site-info > * + * {
+  padding-inline-start: 9px;
+  border-inline-start: 1px solid var(--edge);
+}
+.partner-site-info > span {
+  color: #b8d2df;
+}

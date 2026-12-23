@@ -1,0 +1,18 @@
+export const sharedMap = {
+  "sharedMap.founders": "Other founders on the map ({{ count }})",
+  "sharedMap.next": "Next site",
+  "sharedMap.blocked": "Review lot {{ number }}",
+  "sharedMap.conflict": "Another founder built on this part of your plan.",
+  "sharedMap.unplan": "Remove from my plan",
+  "sharedMap.owned": "Owned by {{ name }}",
+  "sharedMap.identity": "{{ company }} · {{ name }}",
+  "sharedMap.road": "Shared road",
+  "sharedMap.route": "Your crews can travel along this road. Only its owner can remove it.",
+  "sharedMap.output": "{{ count }} {{ good }} ready to ship",
+  "sharedMap.input": "{{ good }} on hand {{ count }}/{{ needed }}",
+  "sharedMap.deals": "View contracts",
+  "sharedMap.intro": "Use Neighbors to offer work or trade directly with this founder.",
+  "sharedMap.offer.hire": "Hiring · {{ count }} batches at {{ price }} each",
+  "sharedMap.offer.sale": "Selling {{ count }} {{ good }} at {{ price }} each",
+  "sharedMap.offer.buy": "Buying {{ count }} {{ good }} at {{ price }} each",
+};

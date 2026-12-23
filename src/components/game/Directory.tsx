@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Factory,
+  Flag,
   Landmark,
   LocateFixed,
   TrainFront,
@@ -30,11 +31,12 @@ import { TextInput } from "../../ui-kit/TextInput";
 import { Dialog } from "../../ui-kit/Dialog";
 import { formatMoney } from "./format";
 import { Stock } from "./EconomyBody";
+import type { MapFounder } from "./sharedMap";
 
 const icons = { riverside: TrainFront, foundry: Factory, uptown: TreePine, heights: Landmark };
 const { state } = district;
 const metro = () => state().metro;
-export function Directory(props: { jump: (i: number) => void }) {
+export function Directory(props: { jump: (i: number) => void; founders: MapFounder[]; inspect: (i: number) => void }) {
   const [open, setOpen] = createSignal(false);
   const [label, setLabel] = createSignal("");
   const here = () => metro().bookmarks.find((b) => b.i === metro().center);
@@ -105,6 +107,39 @@ export function Directory(props: { jump: (i: number) => void }) {
             {t("map.locate")}
           </Button>
         </form>
+        <Show when={props.founders.length}>
+          <details class="city-bookmarks" open>
+            <summary>
+              <Flag size={16} /> {t("sharedMap.founders", { count: props.founders.length })}
+            </summary>
+            <For each={props.founders}>
+              {(peer) => (
+                <div class="city-bookmark">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      const { sites } = peer;
+                      props.inspect(sites[(sites.indexOf(metro().center) + 1) % sites.length]);
+                      setOpen(false);
+                    }}
+                  >
+                    <Flag size={15} color={peer.color} fill={peer.color} />
+                    <span>{peer.label}</span>
+                    <small>
+                      {peer.roads.includes(peer.sites[0])
+                        ? t("sharedMap.road")
+                        : peer.sites.length === 1
+                          ? t("borough.oneLot")
+                          : t("borough.lots", { count: peer.sites.length })}
+                    </small>
+                    <LocateFixed size={15} />
+                  </Button>
+                </div>
+              )}
+            </For>
+          </details>
+        </Show>
         <details class="city-bookmarks">
           <summary>
             <BookMarked size={16} /> {t("map.places", { count: metro().bookmarks.length })}

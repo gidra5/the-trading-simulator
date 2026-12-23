@@ -53,6 +53,7 @@ type CityMapProps = {
   onCenter: (i: number) => void;
   residents: number;
   plots: DistrictSnapshot["plots"];
+  owners: ReadonlyMap<number, { label: string; color: string }>;
   roads: readonly number[];
   blueprint: ReadonlyMap<number, Plan>;
   stages: Record<Borough, number>;
@@ -95,6 +96,8 @@ export function CityMap(props: CityMapProps) {
   const overview = createMemo(() => overviewTerrain(camera.origin(), land));
   const weather = createMemo(() => forecast(props.seed, props.cycle));
   const plots = createMemo(() => props.plots);
+  const owner = (i: number) => props.owners.get(i);
+  const ownerLabel = (i: number) => t("sharedMap.owned", { name: owner(i)!.label });
   const roads = createMemo(() => new Set(props.roads), new Set<number>(), {
     equals: (a, b) => a.size === b.size && [...a].every((i) => b.has(i)),
   });
@@ -125,10 +128,11 @@ export function CityMap(props: CityMapProps) {
   });
   const linked = createMemo(() => {
     const active = props.preview ? target() : props.selected;
-    if (active === null || plots()[active]?.paused) return [];
+    if (active === null || plots()[active]?.paused || (owner(active) && !roads().has(active))) return [];
     const key = props.preview ?? kind(active);
     if (!key) return [];
     return adjoining(active).filter((i) => {
+      if (owner(i) && !roads().has(i)) return false;
       const neighbor = kind(i);
       return neighbor && !plots()[i]?.paused && (supplies(neighbor, key) || supplies(key, neighbor));
     });
@@ -258,7 +262,7 @@ export function CityMap(props: CityMapProps) {
     return status(i);
   }
   function reserve(i: number, plan: Plan | null = plots()[i]?.kind) {
-    if (plan !== "farm" && plan !== "mill") return null;
+    if (owner(i) || (plan !== "farm" && plan !== "mill")) return null;
     return landStock(props.network.sources, seed(), i, land(i), plan, props.cycle);
   }
   function stockLabel(field: ReturnType<typeof landStock>) {
@@ -277,8 +281,9 @@ export function CityMap(props: CityMapProps) {
     const p = plots()[i];
     const site = sites().get(i);
     if (site) return t(`neighbor.${site.firm}.firm`);
-    if (!p) return t(`map.${land(i)}`);
+    if (!p) return owner(i) ? ownerLabel(i) : t(`map.${land(i)}`);
     const labels = [t("city.level", { level: p.level })];
+    if (owner(i)) labels.unshift(ownerLabel(i));
     const mode = shift(i);
     if (!p.paused && mode) labels.push(t(`industry.${mode}`));
     const state = status(i);
@@ -338,6 +343,7 @@ export function CityMap(props: CityMapProps) {
     return Object.keys(props.network.shops)
       .map(Number)
       .filter((i) => {
+        if (owner(i)) return false;
         if (layer() === "resources") return color(i) === fields.resources.depleted;
         const state = marker(i);
         return layer() === "staff" ? state === "vacant" : state === "full" || state === "waiting";
@@ -366,7 +372,7 @@ export function CityMap(props: CityMapProps) {
     }
     const plan = blueprint().get(i);
     if (plan) return t("map.plan", { name: name(plan) });
-    if (roads().has(i)) return t("map.road");
+    if (roads().has(i)) return owner(i) ? t("sharedMap.road") + " · " + ownerLabel(i) : t("map.road");
     if (!props.open.includes(boroughOf(i))) return t("borough.locked", { name: t(`borough.${boroughOf(i)}`) });
     if (land(i) !== "grass" || props.preview) return t(`map.${land(i)}`);
     return "";
@@ -516,7 +522,12 @@ export function CityMap(props: CityMapProps) {
                   >
                     {(p) => (
                       <g class="construction">
-                        <path d={diamond} fill="#ded1af" stroke={rim(i) ?? "#f4e3ba"} stroke-width={rim(i) ? 9 : 2} />
+                        <path
+                          d={diamond}
+                          fill="#ded1af"
+                          stroke={rim(i) ?? owner(i)?.color ?? "#f4e3ba"}
+                          stroke-width={rim(i) ? 9 : owner(i) ? 6 : 2}
+                        />
                         <path
                           d="M-88 0L0-44 88 0 0 44Z"
                           fill={p.kind === "farm" || p.kind === "turbine" ? "#a4b96c" : "#c2ac82"}
@@ -530,6 +541,24 @@ export function CityMap(props: CityMapProps) {
                               : {}
                           }
                         />
+                        <Show when={owner(i)}>
+                          {(founder) => (
+                            <g class="founder-flag" transform="translate(-65 15)">
+                              <path d="M-6 0L0-3 6 0 0 3Z" fill="#263e47" />
+                              <path d="M0 0V-64" stroke="#1b3646" stroke-width="4" />
+                              <path
+                                d="M0-61H39L34-44 39-27H0Z"
+                                fill={founder().color}
+                                stroke="#132f3f"
+                                stroke-width="2.5"
+                                stroke-linejoin="round"
+                              />
+                              <text x="17" y="-35" fill="#142d3b" font-size="24" font-weight="800" text-anchor="middle">
+                                {Array.from(founder().label)[0]?.toUpperCase()}
+                              </text>
+                            </g>
+                          )}
+                        </Show>
                         <Show when={activity() !== "running"}>
                           <use class="plot-alert" href={"#" + id + activity()} x="0" y="28" />
                         </Show>
@@ -650,7 +679,7 @@ export function CityMap(props: CityMapProps) {
                     : developable(terrain())
                       ? t("city.free")
                       : t(`map.${terrain()}`);
-              return address(i) + " · " + lotName;
+              return address(i) + " · " + lotName + (owner(i) ? " · " + ownerLabel(i) : "");
             };
             const resource = () =>
               props.preview === "farm"
@@ -668,6 +697,7 @@ export function CityMap(props: CityMapProps) {
                 aria-description={sites().has(i) ? name(sites().get(i)!.kind) : description(i)}
                 aria-pressed={props.selected === i}
                 data-cell={i}
+                data-owner={owner(i)?.label}
                 data-terrain={terrain()}
                 transform={camera.position(i).at}
                 tabindex={hotkey() === i ? 0 : -1}
@@ -759,7 +789,8 @@ export function CityMap(props: CityMapProps) {
                   cy={camera.position(i).top}
                   r={roads().has(i) ? 39 : 58}
                   fill={
-                    sites().has(i) ? "#02ffda" : plots()[i] ? "#f05425" : blueprint().has(i) ? "#abeaff" : "#244655"
+                    owner(i)?.color ??
+                    (sites().has(i) ? "#02ffda" : plots()[i] ? "#f05425" : blueprint().has(i) ? "#abeaff" : "#244655")
                   }
                 />
               )}
