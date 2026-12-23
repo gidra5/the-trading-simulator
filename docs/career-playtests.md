@@ -1,5 +1,11 @@
 # Career playtests
 
+## 2026-12-23 · Local harvests and crew pay on RC5
+
+In the [parcel playthrough](../scripts/play-sources.mjs), Chromium opened the static RC5 build (`index-CyRt8OaJ.js`) on seed 17. A level-three garden drew its crop reserve down from 68 to 41 in four cycles. The neighboring mill hired at $1.00 and switched to $1.40 per batch. Tending the garden spent two of 32 food and one of four timber. It left the standing crop unchanged and doubled the next three harvests. Both gauges appeared on the land survey. The controls fit a 390-pixel viewport, and a checkpoint restored the crop count, harvest bonus and pay agreement. Keyboard navigation between vacant, hired and owner-run lots showed the appropriate controls each time.
+
+All 35 tests covering [parcels and wages](../tests/sources.test.ts), logistics, the metropolis, saves and circulation passed. The two four-seat simulations completed all public works, three fairs and four landmarks with 45 deliveries each. Seed 17 reached Empire Spire at cycle 723 and seed 1729 at cycle 756.
+
 ## 2026-12-23 · Entrepreneurship completes the nine RC4 lifetimes
 
 The [metropolis run](../scripts/play-metropolis.mjs) started with a new worker on the same static RC4 preview. Alex earned Entrepreneurship, developed 48 sites across four boroughs and completed all four landmarks. The victory screen reported 158 tenants, 602 deliveries and three gold medals. Rose inherited the license and $350. The family album retained Alex’s results. Chromium reported no page errors.
