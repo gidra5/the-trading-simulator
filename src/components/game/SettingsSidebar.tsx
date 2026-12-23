@@ -14,7 +14,7 @@ export const SettingsSidebar: Component = () => (
       <div class="grid gap-2">
         <SideValue label={t("saves.earned")} value={formatMoney(district.state().earned)} />
         <SideValue label={t("saves.delivered")} value={formatAmount(district.state().deliveries)} />
-        <SideValue label={t("saves.built")} value={formatAmount(district.state().plots.filter(Boolean).length)} />
+        <SideValue label={t("saves.built")} value={formatAmount(Object.keys(district.state().plots).length)} />
         <SideValue label={t("saves.cycle")} value={formatAmount(district.state().cycle)} />
         <SideValue label={t("saves.worldSeed")} value={String(settings.seed())} />
       </div>

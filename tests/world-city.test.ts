@@ -1,0 +1,86 @@
+import { createRoot } from "solid-js";
+import { expect, test } from "vitest";
+import { createDistrict, cycleMs } from "../src/economy/district";
+import { createInventory } from "../src/economy/inventory";
+import { validNetwork } from "../src/economy/logistics";
+import { worldId, worldMin, worldMax } from "../src/economy/world";
+import { adjoining } from "../src/economy/terrain";
+
+function city() {
+  return createRoot(() => {
+    const inv = createInventory();
+    const d = createDistrict(
+      inv,
+      () => 1729,
+      () => 1,
+      () => false,
+    );
+    d.found("builder", "Ann");
+    return { d, stock: inv.resources, advance: (n: number) => d.advance((d.state().cycle + n) * cycleMs) };
+  });
+}
+test("a single construction plan and a staffed production line span the Ironworks boundary", () => {
+  const { d, advance, stock } = city();
+  const garden = worldId(23, 11),
+    pharmacy = worldId(24, 11),
+    depot = worldId(25, 11);
+  d.center(garden);
+  d.sketch(garden, "farm");
+  d.center(pharmacy);
+  d.sketch(pharmacy, "clinic");
+  d.sketch(depot, "depot");
+  expect(d.draft()).toHaveLength(3);
+  d.construct();
+  expect(d.state().metro.current).toBe("foundry");
+  expect(d.production(pharmacy)?.connected).toBe(true);
+  expect(d.logistics.connect(garden, pharmacy)).toBe(true);
+  d.logistics.employ(pharmacy);
+  advance(1);
+  const shipment = d.state().network.trips.find((t) => t.good === "Food");
+  expect(shipment?.path).toEqual([garden, pharmacy]);
+  d.restore(JSON.parse(JSON.stringify(d.state())));
+  advance(6);
+  expect(stock().Medicine).toBeGreaterThan(0);
+  expect(d.state().metro.production.riverside).toBeGreaterThan(0);
+  expect(d.state().metro.production.foundry).toBeGreaterThan(0);
+  expect(validNetwork(d.state())).toBe(true);
+});
+test("remote industrial sites use the local railhead and sparse saves even near the edge", () => {
+  const { d, advance, stock } = city();
+  const station = worldId(16 - 5208 * 96, 11 + 5208 * 96);
+  expect(d.land(station)).toBe("station");
+  const [a, b, c] = adjoining(station);
+  d.center(a);
+  d.build(a, "mill");
+  d.build(b, "forge");
+  d.pave(c);
+  expect(d.links().has(c)).toBe(true);
+  expect(d.logistics.connect(a, b)).toBe(true);
+  d.logistics.employ(b);
+  advance(1);
+  expect(d.state().network.trips.find((t) => t.destination === b && t.kind === "commute")?.path).toEqual([station, b]);
+  const raw = JSON.stringify(d.state().plots);
+  expect(Object.keys(JSON.parse(raw))).toHaveLength(2);
+  expect(raw.length).toBeLessThan(180);
+  d.move(a, 274);
+  expect(d.state().plots[274]).toBeUndefined();
+  advance(8);
+  expect(stock().Tools).toBeGreaterThan(0);
+  for (const x of [worldMin, worldMax])
+    for (const y of [worldMin, worldMax]) {
+      d.center(worldId(x, y));
+      expect(d.state().metro.center).toBe(worldId(x, y));
+    }
+  expect(validNetwork(d.state())).toBe(true);
+});
+test("unclaimed land can be inspected before buying rights, but cannot be built on", () => {
+  const { d } = city();
+  d.restore({ ...d.state(), metro: { ...d.state().metro, open: ["riverside"] } });
+  const remote = worldId(24, 11);
+  d.center(remote);
+  d.build(remote, "farm");
+  d.pave(remote);
+  expect(d.state().metro.current).toBe("foundry");
+  expect(d.state().plots[remote]).toBeUndefined();
+  expect(d.state().roads).toEqual([]);
+});

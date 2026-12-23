@@ -17,6 +17,7 @@ export const concessions = {
 };
 export const newMetropolis = () => ({
   current: "riverside" as Borough,
+  center: 276,
   open: ["riverside"] as Borough[],
   production: { riverside: 0, foundry: 0, uptown: 0, heights: 0 },
   population: { riverside: 0, foundry: 0, uptown: 0, heights: 0 },
@@ -61,10 +62,10 @@ export const landmarks: Record<Expansion, Milestone[]> = {
     },
   ],
 };
-export const localPlots = (s: DistrictSnapshot, area: Borough) => {
-  const offset = offsetOf(area);
-  return s.plots.slice(offset, offset + plotsPerBorough);
-};
+export const localPlots = (s: DistrictSnapshot, area: Borough) =>
+  Object.entries(s.plots)
+    .filter(([i]) => boroughOf(+i) === area)
+    .map(([, p]) => p);
 export const levelOf = (s: DistrictSnapshot, b: Borough) => (b === "riverside" ? s.stage : s.metro.levels[b]);
 export const canAnnex = (s: DistrictSnapshot, b: Expansion) =>
   s.deliveries >= concessions[b].deliveries &&

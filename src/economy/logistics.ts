@@ -1,4 +1,5 @@
 import { batch } from "solid-js";
+import { validCell, worldDistance as distance, worldId, worldMax, worldMin, worldPosition } from "./world";
 import { basePrice, goods, plans, type Building, type Cargo, type DistrictSnapshot, type Good } from "./district";
 import { boroughOf, boroughs, offsetOf, type Borough } from "./metropolis";
 import { neighborsByBorough } from "./neighbors";
@@ -46,9 +47,21 @@ type Options = {
   post: (kind: "wages" | "purchase" | "build" | "neighbor", amount: number) => void;
   firms: (firms: DistrictSnapshot["neighbors"]["firms"]) => void;
 };
-const station = (i: number) => offsetOf(boroughOf(i)) + 11 * side + 16;
-const distance = (a: number, b: number) =>
-  Math.abs((a % side) - (b % side)) + Math.abs(Math.floor(a / side) - Math.floor(b / side));
+const railAxis = (value: number, anchor: number) =>
+  anchor +
+  96 *
+    Math.max(
+      Math.ceil((worldMin - anchor) / 96),
+      Math.min(Math.floor((worldMax - anchor) / 96), Math.round((value - anchor) / 96)),
+    );
+const terminals = boroughs.map((area) => offsetOf(area) + 11 * side + 16);
+const station = (i: number) => {
+  const { x, y } = worldPosition(i);
+  let nearest = worldId(railAxis(x, 16), railAxis(y, 11));
+  for (const at of terminals) if (distance(i, at) < distance(i, nearest)) nearest = at;
+  return nearest;
+};
+const range = 192;
 const signed = (s: Shop) => s.shift !== "vacant" && s.shift !== "owner" && s.shift !== "machine";
 const binLimit = 24;
 const product = (d: DistrictSnapshot, from: number) => {
@@ -58,7 +71,7 @@ const product = (d: DistrictSnapshot, from: number) => {
   return p ? plans[p.kind].output : null;
 };
 function accepts(d: DistrictSnapshot, from: number, to: number) {
-  if (from === to || boroughOf(from) !== boroughOf(to)) return false;
+  if (from === to || distance(from, to) > range) return false;
   const good = product(d, from);
   const p = d.plots[to];
   if (!good) return false;
@@ -69,7 +82,7 @@ function accepts(d: DistrictSnapshot, from: number, to: number) {
 export function validNetwork(d: DistrictSnapshot) {
   const n = d.network;
   const count = (i: number) => Number.isSafeInteger(i) && i >= 0;
-  const index = (i: number) => count(i) && i < d.plots.length;
+  const index = validCell;
   return (
     [n.hauled, n.purchases].every(count) &&
     n.wages >= 0 &&
@@ -102,7 +115,7 @@ export function validNetwork(d: DistrictSnapshot) {
         ),
     ) &&
     Object.values(n.shops).filter((s) => s.shift === "owner").length <= 1 &&
-    d.plots.every((p, i) => !p || !plans[p.kind].output || !!n.shops[i]) &&
+    Object.entries(d.plots).every(([i, p]) => !plans[p.kind].output || !!n.shops[+i]) &&
     n.trips.every(
       (t) =>
         travel.includes(t.kind) &&
@@ -193,6 +206,10 @@ export function createLogistics(o: Options) {
     write({ ...network(), lines: rest });
     return true;
   };
+  const canRelocate = (a: number, b: number) => {
+    const address = (i: number) => (i === a ? b : i === b ? a : i);
+    return lines().every((l) => distance(address(l.from), address(l.to)) <= range);
+  };
   // Cargo belongs to its manifest until unloaded. Redirect existing deliveries
   // on relocation and recover the bins before demolishing a workshop.
   const relocate = (a: number, b: number | null) => {
@@ -236,7 +253,8 @@ export function createLogistics(o: Options) {
     }
     if (sites.length !== network().sites.length) write({ ...network(), sites });
   };
-  // Streets carry express carts. Public footpaths use the two river ferries.
+  // Walk only the connected road network. A public footpath or ferry
+  // covers the direct distance when there is no practical express street.
   let streets: Set<number> | undefined;
   const routes = new Map<string, { path: number[]; express: boolean }>();
   const journey = (from: number, to: number) => {
@@ -246,25 +264,33 @@ export function createLogistics(o: Options) {
     }
     const key = from + "/" + to;
     if (routes.has(key)) return routes.get(key)!;
-    for (const express of [true, false]) {
-      const via = new Map([[from, from]]);
-      for (const [at] of via) {
-        for (const next of adjoining(at)) {
-          if (via.has(next)) continue;
-          if (next === to) {
-            const path = [to, at];
-            while (path.at(-1) !== from) path.push(via.get(path.at(-1)!)!);
-            path.reverse();
-            const result = { path, express };
-            routes.set(key, result);
-            return result;
-          }
-          if (express ? !streets.has(next) : o.land(next) === "water" && ![4, 16].includes(next % side)) continue;
-          via.set(next, at);
+    const via = new Map([[from, from]]);
+    for (const [at] of via) {
+      for (const next of adjoining(at)) {
+        if (via.has(next)) continue;
+        if (next === to) {
+          const path = [to, at];
+          while (path.at(-1) !== from) path.push(via.get(path.at(-1)!)!);
+          if (path.length > side * side) break;
+          const result = { path: path.reverse(), express: true };
+          routes.set(key, result);
+          return result;
         }
+        if (streets.has(next)) via.set(next, at);
       }
     }
-    throw new Error("Unreachable workplace");
+    const path = [from];
+    const end = worldPosition(to);
+    let { x, y } = worldPosition(from);
+    while (x !== end.x || y !== end.y) {
+      const step = Math.sign(end.x - x);
+      if (step && (y === end.y || o.land(worldId(x + step, y)) !== "water")) x += step;
+      else y += Math.sign(end.y - y);
+      path.push(worldId(x, y));
+    }
+    const result = { path, express: false };
+    routes.set(key, result);
+    return result;
   };
   const rate = (i: number) => (signed(shop(i)) ? o.wage() : 0);
   const price = (id: Borough, buy: boolean) => {
@@ -307,9 +333,7 @@ export function createLogistics(o: Options) {
     };
     const nearest = (i: number, kind: "homes" | "depot") => {
       let best = station(i);
-      for (const at of active)
-        if (d.plots[at]?.kind === kind && boroughOf(at) === boroughOf(i) && distance(at, i) < distance(best, i))
-          best = at;
+      for (const at of active) if (d.plots[at]?.kind === kind && distance(at, i) < distance(best, i)) best = at;
       return best;
     };
     for (const t of network().trips) {
@@ -461,11 +485,12 @@ export function createLogistics(o: Options) {
     canAutomate: o.automation,
     reason,
     relocate,
+    canRelocate,
     targets: (from: number) =>
       [
         ...Object.keys(network().shops).map(Number),
         ...network().sites.map((s) => s.i),
-        ...read().plots.flatMap((p, i) => (p?.kind === "depot" ? [i] : [])),
+        ...Object.entries(read().plots).flatMap(([i, p]) => (p.kind === "depot" ? [+i] : [])),
       ].filter((to) => accepts(read(), from, to)),
   };
 }

@@ -17,7 +17,7 @@ function city() {
     return { d, inventory, advance, stock: inventory.resources };
   });
 }
-test("a concession opens another district without linking factories across district boundaries", () => {
+test("a concession opens land for relocation and a nearby supplier can serve the new factory", () => {
   const { d, advance, stock } = city();
   d.annex("foundry");
   expect(d.state().metro.open).toEqual(["riverside"]);
@@ -38,8 +38,8 @@ test("a concession opens another district without linking factories across distr
   expect(stock().Tools).toBe(2);
   expect(d.state().metro.production).toMatchObject({ riverside: 10, foundry: 4 });
   d.move(299, 826);
-  expect(d.state().plots[826]).toBeNull();
-  d.build(826, "mill");
+  expect(d.state().plots[826]?.kind).toBe("mill");
+  expect(d.state().plots[299]).toBeUndefined();
   expect(d.production(827)?.connected).toBe(true);
   d.visit("uptown");
   expect(d.state().metro.current).toBe("foundry");

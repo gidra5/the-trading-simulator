@@ -20,10 +20,10 @@ test("either free starter earns a guaranteed first delivery, exactly once", () =
   for (const type of ["farm", "mill"] as const) {
     const { port, stock } = start();
     port.build(280, type);
-    expect(port.state().plots[280]).toBeNull();
+    expect(port.state().plots[280]).toBeUndefined();
     port.build(274, type);
     port.build(275, type);
-    expect(port.state().plots[275]).toBeNull();
+    expect(port.state().plots[275]).toBeUndefined();
     const first = port.state().contracts[0];
     port.advance(cycleMs);
     port.dispatch(first);

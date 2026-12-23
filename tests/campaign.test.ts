@@ -22,7 +22,7 @@ test("open city gives creative freedom without adding fake delivery records or s
   expect(city.state().deliveries).toBe(0);
   expect(city.state().contracts).toHaveLength(3);
   const original = inventory.resources().Money;
-  for (let i = 0; i < city.state().plots.length; i++) {
+  for (let i = 0; i < 4 * 24 * 24; i++) {
     if (!city.isOpen(i)) continue;
     city.build(i, "works");
     city.manage(i, "upgrade");
@@ -73,5 +73,5 @@ test("a successor keeps a family book and the founding record without inheriting
     ancestors: [{ name: "Kit", deliveries: 20, landmarks: 1 }],
   });
   expect(city.academy().tech).toEqual(["apprentices"]);
-  expect(city.state().plots.every((p) => !p)).toBe(true);
+  expect(!Object.keys(city.state().plots).length).toBe(true);
 });

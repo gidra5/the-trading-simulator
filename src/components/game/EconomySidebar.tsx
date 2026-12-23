@@ -155,7 +155,7 @@ export function EconomySidebar(props: {
         </section>
       </Show>
       <Show when={!desksUnlocked() || desk() === "freight"}>
-        <Show when={district.builder() && !state().plots.some(Boolean)}>
+        <Show when={district.builder() && !Object.keys(state().plots).length}>
           <CityBanner
             scene="office"
             eyebrow={t("city.start")}

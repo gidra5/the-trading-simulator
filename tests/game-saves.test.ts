@@ -48,7 +48,7 @@ test.each([jsonSerializer, binarySerializer])(
         const loaded = await serializer.deserialize<SaveFile>(file);
         expect(validSave(loaded, initial)).toBe(true);
         restore(initial);
-        expect(district.state().plots[274]).toBeNull();
+        expect(district.state().plots[274]).toBeUndefined();
         restore(loaded);
         expect(district.state().plots[274]?.kind).toBe("farm");
         expect(validSave({ ...loaded, format: "broken" } as unknown as SaveFile, initial)).toBe(false);

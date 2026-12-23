@@ -73,7 +73,7 @@ test("Management can earn its way into public contracts without land, credit or 
   expect(cash()).toBe(expected);
   expect(validCrew(book().crew)).toBe(true);
   expect(city.state().deliveries).toBe(0);
-  expect(city.state().plots.some(Boolean)).toBe(false);
+  expect(Object.values(city.state().plots).some(Boolean)).toBe(false);
   for (let i = 0; i < 3 && cash() < 180; i++) {
     crew.assign("engineer");
     advance(5);
@@ -224,7 +224,7 @@ test("ten paper shifts fund a first investment and a saved crew returns alongsid
     expect(actor.inventory.resources().Money).toBe(expected);
     expect(district.crew.completed()).toBe(1);
     expect(district.state().finance.venture?.sold).toEqual(expect.any(Number));
-    expect(district.state().plots.some(Boolean)).toBe(false);
+    expect(Object.values(district.state().plots).some(Boolean)).toBe(false);
   } finally {
     resetProgress();
   }

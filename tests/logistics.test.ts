@@ -63,7 +63,7 @@ test("a moved delivery follows the workplace and closing it recovers every unit"
   d.manage(298, "remove");
   d.manage(274, "remove");
   expect(n().lines).toHaveLength(0);
-  expect(n().trips.find(t=>t.good===Resource.Commodities)?.destination).toBeNull();
+  expect(n().trips.find((t) => t.good === Resource.Commodities)?.destination).toBeNull();
   step(4);
   expect(stock().Commodities).toBe(4);
   expect(validNetwork(d.state())).toBe(true);
@@ -76,7 +76,7 @@ test("neighboring workshops reserve real plots and settle purchases against thei
   const site = n().sites.find((s) => s.firm === "riverside")!;
   expect(d.isOpen(site.i)).toBe(false);
   d.build(site.i, "mill");
-  expect(d.state().plots[site.i]).toBeNull();
+  expect(d.state().plots[site.i]).toBeUndefined();
   expect(ops.connect(274, site.i)).toBe(true);
   expect(ops.connect(site.i, 275)).toBe(true);
   step(18);

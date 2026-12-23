@@ -54,7 +54,7 @@ print(debian.name, "passed")
 saved = json.loads(example.read_bytes())
 city = saved["district"]
 assert saved["settings"]["isSimulationPaused"] and city["campaign"]["mode"] == "builder"
-assert len(city["roads"]) == 56 and len([p for p in city["plots"] if p]) == 63
+assert len(city["roads"]) == 56 and len(city["plots"]) == 63
 assert city["produced"] > 0 and city["metro"]["population"]["riverside"] > 0
 lines = []
 for artifact in (html, linux, windows, debian, example):

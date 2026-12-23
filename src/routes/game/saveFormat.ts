@@ -2,7 +2,8 @@ import { validFabrication } from "../../economy/fabrication";
 import { validNetwork } from "../../economy/logistics";
 import { validCouncil } from "../../economy/council";
 import { jobs } from "../../economy/jobs";
-import { terrainFor, developable } from "../../economy/terrain";
+import { validCell } from "../../economy/world";
+import { landAt, developable } from "../../economy/terrain";
 import { validCampaign } from "../../economy/campaign";
 import { validAuction } from "../../economy/auction";
 import { orderCapacity, validRecurring } from "../../economy/account";
@@ -72,11 +73,10 @@ const ledgerKinds = [
   "project",
 ];
 const validSites = (d: SaveFile["district"], seed: number) => {
-  const land = boroughs.flatMap((b) => terrainFor(seed, b));
-  const usable = (i: number) => d.metro.open.includes(boroughOf(i)) && developable(land[i]);
+  const usable = (i: number) => validCell(i) && d.metro.open.includes(boroughOf(i)) && developable(landAt(seed, i));
   return (
     d.network.sites.every((s) => usable(s.i)) &&
-    d.plots.every((p, i) => !p || usable(i)) &&
+    Object.keys(d.plots).every((i) => i === String(+i) && usable(+i)) &&
     new Set(d.blueprint.map((x) => x.i)).size === d.blueprint.length &&
     d.blueprint.every(
       ({ i, kind }) =>
@@ -118,7 +118,8 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   validAuction(d.auction) &&
   validCampaign(d.campaign) &&
   d.metro.open.includes("riverside") &&
-  d.metro.open.includes(d.metro.current) &&
+  validCell(d.metro.center) &&
+  d.metro.current === boroughOf(d.metro.center) &&
   d.metro.open.every((area) => boroughs.includes(area)) &&
   new Set(d.metro.open).size === d.metro.open.length &&
   boroughs.every(
@@ -136,14 +137,12 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   d.company.staff.every((role) => roles.includes(role)) &&
   (d.company.project === null || projects.includes(d.company.project)) &&
   validCargo(d.company.remaining) &&
-  d.plots.length === shape.district.plots.length &&
-  d.plots.every(
+  Object.values(d.plots).every(
     (p) =>
-      p === null ||
-      (buildings.includes(p?.kind) &&
-        [1, 2, 3].includes(p.level) &&
-        typeof p.paused === "boolean" &&
-        Number.isFinite(p.paid)),
+      buildings.includes(p?.kind) &&
+      [1, 2, 3].includes(p.level) &&
+      typeof p.paused === "boolean" &&
+      Number.isFinite(p.paid),
   ) &&
   (d.charter === null || charters.includes(d.charter)) &&
   d.contracts.every(

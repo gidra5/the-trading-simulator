@@ -4,7 +4,8 @@ import { newWork } from "./jobs";
 import { newCouncil, createCouncil } from "./council";
 import { careerPaths, ProgressionNode } from "../progression/data";
 import { weatherOutput } from "./weather";
-import { adjoining, terrainFor, developable } from "./terrain";
+import { validCell } from "./world";
+import { adjoining, landAt, developable } from "./terrain";
 import { foundingRecord, newCampaign, railRush, type Mode } from "./campaign";
 import { createAuction, newAuction } from "./auction";
 import { createFinance, newFinance, type FinanceEntry } from "./finance";
@@ -15,7 +16,7 @@ import {
   landmarks,
   boroughs,
   boroughOf,
-  plotsPerBorough,
+  offsetOf,
   localPlots,
   type Borough,
   type Expansion,
@@ -123,7 +124,7 @@ const initial = () => ({
   charter: null as Charter | null,
   roads: [] as number[],
   blueprint: [] as { i: number; kind: Plan }[],
-  plots: Array<Facility | null>(plotsPerBorough * boroughs.length).fill(null),
+  plots: {} as Record<number, Facility>,
   contracts: [] as Contract[],
   routes: {} as Partial<Record<Good, Sale>>,
   pressure: { Food: 0, Commodities: 0, Medicine: 0, Tools: 0, Engines: 0 },
@@ -151,9 +152,9 @@ export const createDistrict = (
   const developed = createMemo(() => {
     const active: number[] = [];
     const counts = new Map<Building, number>();
-    plots().forEach((p, i) => {
-      if (!p || p.paused) return;
-      active.push(i);
+    Object.entries(plots()).forEach(([i, p]) => {
+      if (p.paused) return;
+      active.push(+i);
       counts.set(p.kind, (counts.get(p.kind) ?? 0) + 1);
     });
     return { active, counts };
@@ -186,8 +187,7 @@ export const createDistrict = (
       state().stage * 24 +
       Math.min(state().company.wins.hospital, 10) * 10,
   );
-  const survey = createMemo(() => boroughs.flatMap((b) => terrainFor(seed(), b)));
-  const land = (i: number) => survey()[i];
+  const land = (i: number) => landAt(seed(), i);
   const streets = createMemo(() => state().roads);
   const roads = createMemo(() => new Set(streets()));
   const links = createMemo(() => {
@@ -466,6 +466,7 @@ export const createDistrict = (
       set((s) => ({ ...s, contracts }));
     });
   const isOpen = (i: number) =>
+    validCell(i) &&
     metro().open.includes(boroughOf(i)) &&
     developable(land(i)) &&
     !roads().has(i) &&
@@ -505,9 +506,15 @@ export const createDistrict = (
       log("street", -roadCost());
       set((s) => ({ ...s, roads: [...s.roads, i] }));
     });
-  const first = () => state().plots.every((p) => !p) && state().deliveries === 0;
+  const first = () => !Object.keys(state().plots).length && state().deliveries === 0;
   const cost = (kind: Building) => (builder() || first() ? 0 : plans[kind].cost);
-  const changePlot = (i: number, plot: Facility | null) => set((s) => ({ ...s, plots: s.plots.with(i, plot) }));
+  const changePlot = (i: number, plot: Facility | null) =>
+    set((s) => {
+      const plots = { ...s.plots };
+      if (plot) plots[i] = plot;
+      else delete plots[i];
+      return { ...s, plots };
+    });
   const build = (i: number, kind: Building) =>
     batch(() => {
       const paid = cost(kind);
@@ -515,7 +522,7 @@ export const createDistrict = (
       log("build", -paid);
       changePlot(i, { kind, paid, level: 1, paused: false });
       if (plans[kind].output) logistics.open(i);
-      if (!builder() && !state().deliveries && state().plots.filter(Boolean).length === 1) {
+      if (!builder() && !state().deliveries && Object.keys(state().plots).length === 1) {
         const g = plans[kind].output!;
         set((s) => ({
           ...s,
@@ -523,7 +530,7 @@ export const createDistrict = (
         }));
       }
     });
-  const draft = createMemo(() => state().blueprint.filter((x) => boroughOf(x.i) === metro().current));
+  const draft = createMemo(() => state().blueprint);
   const pricePlan = createMemo(() => {
     let waived = first();
     let cash = 0;
@@ -544,8 +551,7 @@ export const createDistrict = (
       blueprint: existing ? s.blueprint.map((x) => (x.i === i ? { i, kind } : x)) : [...s.blueprint, { i, kind }],
     }));
   };
-  const discard = () =>
-    set((s) => ({ ...s, blueprint: s.blueprint.filter((x) => boroughOf(x.i) !== s.metro.current) }));
+  const discard = () => set((s) => ({ ...s, blueprint: [] }));
   const construct = () =>
     batch(() => {
       const jobs = draft();
@@ -582,7 +588,7 @@ export const createDistrict = (
   const move = (from: number, to: number) =>
     batch(() => {
       if (!isOpen(to) || !state().plots[from] || draft().some((x) => x.i === to)) return;
-      if (boroughOf(from) !== boroughOf(to)) return;
+      if (from === to || !logistics.canRelocate(from, to)) return;
       logistics.relocate(from, to);
       const a = state().plots[from];
       changePlot(from, state().plots[to]);
@@ -648,15 +654,18 @@ export const createDistrict = (
   };
   const updateMetro = (change: Partial<ReturnType<typeof newMetropolis>>) =>
     set((s) => ({ ...s, metro: { ...s.metro, ...change } }));
+  const center = (i: number) => {
+    if (validCell(i) && metro().center !== i) updateMetro({ center: i, current: boroughOf(i) });
+  };
   const visit = (area: Borough) => {
-    if (metro().open.includes(area)) updateMetro({ current: area });
+    if (metro().open.includes(area)) center(offsetOf(area) + 276);
   };
   const annex = (area: Expansion) =>
     batch(() => {
       const price = concessions[area].price;
       if (metro().open.includes(area) || !canAnnex(state(), area) || resources().Money < price) return;
       log("annex", -price);
-      updateMetro({ current: area, open: [...metro().open, area] });
+      updateMetro({ current: area, center: offsetOf(area) + 276, open: [...metro().open, area] });
     });
   const site = (area: Expansion) => {
     const plan = landmarks[area][metro().levels[area]];
@@ -698,10 +707,9 @@ export const createDistrict = (
       if (done) shiftSentiment(0.3);
     });
   const housing = (area: Borough) => {
-    const plots = local(area);
-    return plots.reduce((sum, p, i) => {
-      if (!p || p.kind !== "homes" || p.paused) return sum;
-      const green = adjoining(i).some((j) => plots[j]?.kind === "park" && !plots[j]?.paused);
+    return developed().active.reduce((sum, i) => {
+      if (boroughOf(i) !== area || state().plots[i].kind !== "homes") return sum;
+      const green = adjoining(i).some((j) => state().plots[j]?.kind === "park" && !state().plots[j].paused);
       return sum + 16 + (green ? 12 : 0) + (learned("sanitation") ? 6 : 0);
     }, 0);
   };
@@ -873,6 +881,7 @@ export const createDistrict = (
     arrivals,
     annex,
     visit,
+    center,
     local,
     site,
     fund,

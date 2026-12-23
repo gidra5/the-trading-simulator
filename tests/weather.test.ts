@@ -1,11 +1,12 @@
 import { expect, test } from "vitest";
 import { newAcademy } from "../src/economy/knowledge";
+import { worldId } from "../src/economy/world";
 import { side } from "../src/economy/terrain";
 import { forecast, weatherOutput } from "../src/economy/weather";
 import type { Building, DistrictSnapshot } from "../src/economy/district";
 
 function field() {
-  const plots: DistrictSnapshot["plots"] = Array(side * side * 2).fill(null);
+  const plots: DistrictSnapshot["plots"] = {};
   const city = { cycle: 0, plots, academy: newAcademy() };
   const build = (i: number, kind: Building, paused = false) => (plots[i] = { kind, paused, level: 1, paid: 0 });
   const bonus = (i: number, sky: ReturnType<typeof forecast>["sky"]) => {
@@ -52,7 +53,7 @@ test("showers, heat and snow reward different industries and upgrades", () => {
   expect(bonus(5, "heat")).toBe(1);
 });
 
-test("wind power is local and never crosses a row or district boundary", () => {
+test("wind power crosses a district line only when parcels actually touch", () => {
   const { build, bonus } = field();
   const end = side * side - 1;
   build(end, "turbine");
@@ -62,6 +63,9 @@ test("wind power is local and never crosses a row or district boundary", () => {
   expect(bonus(end + 1, "wind")).toBe(0);
   expect(bonus(end + side, "wind")).toBe(0);
   expect(bonus(end - 1, "wind")).toBe(1);
+  const east = worldId(24, 23);
+  build(east, "mill");
+  expect(bonus(east, "wind")).toBe(1);
   build(end, "turbine", true);
   expect(bonus(end - 1, "wind")).toBe(0);
 });

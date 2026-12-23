@@ -89,8 +89,8 @@ try {
   const path = output + "/Riverside.json";
   await (await file).saveAs(path);
   const city = JSON.parse(await readFile(path, "utf8")).district;
-  assert.equal(city.plots.filter(Boolean).length + city.roads.length, count);
-  assert.equal(new Set(city.plots.filter(Boolean).map((p) => p.kind)).size, 11);
+  assert.equal(Object.keys(city.plots).length + city.roads.length, count);
+  assert.equal(new Set(Object.values(city.plots).map((p) => p.kind)).size, 11);
   assert.ok(city.metro.population.riverside > 0 && city.produced > 0);
   assert.ok(city.network.wages > 0 && city.network.hauled > 0);
   assert.ok(city.blueprint.length === 0);

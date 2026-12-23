@@ -205,7 +205,7 @@ function play(seed: number, charter: Charter, expand: boolean) {
     const result = {
       seed,
       charter,
-      lots: s.plots.filter(Boolean).length,
+      lots: Object.keys(s.plots).length,
       freightRoads: d.links().size,
       moments,
       cycle: s.cycle,

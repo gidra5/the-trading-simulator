@@ -1,3 +1,4 @@
+import { offsetOf } from "../../economy/metropolis";
 import { batch, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { t } from "../../i18n/game";
 import { openBrowserSlots } from "../../storage/browserSlots";
@@ -71,7 +72,11 @@ const checkPendingOrders = (data: SaveFile) => {
 };
 
 const applySave = (data: SaveFile, ask: boolean) => {
-  // Workshops, grants and futures orders were added during the live city preview.
+  // Keep the live preview's existing downtown builds on their original parcels.
+  if (Array.isArray(data.district?.plots)) {
+    data.district.plots = Object.fromEntries(Object.entries(data.district.plots).filter(([, p]) => p));
+    data.district.metro.center = offsetOf(data.district.metro.current) + 276;
+  }
   if (data.district && !("fabrication" in data.district))
     Object.assign(data.district, { fabrication: newFabrication() });
   if (data.district?.finance) data.district.finance.future ??= null;

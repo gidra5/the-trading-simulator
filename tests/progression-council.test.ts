@@ -98,7 +98,7 @@ test("electoral defeat is recoverable, three mandates unlock a partnership and a
   expect(current().wins).toBe(3);
   office.award(Government);
   expect(district.nextLegacy()).toBe(1);
-  expect(district.state().plots.some(Boolean)).toBe(false);
+  expect(Object.values(district.state().plots).some(Boolean)).toBe(false);
   const transfer = district.succession("Mira", null);
   resetProgress();
   transfer();
