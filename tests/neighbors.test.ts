@@ -153,3 +153,88 @@ test("the district carries local trades into player balances, its ledger and liv
     dispose();
   });
 });
+
+function creditSale(seed: number) {
+  const desk = setup(["riverside"], null);
+  const { context, run, respond, inventory, state, creditTerms } = desk;
+  context.seed = seed;
+  inventory.addResource(Resource.Food, 80);
+  const first = run(1).offer!;
+  expect(creditTerms(first)).toBeNull();
+  respond(first, "credit");
+  expect(state().offer).toBe(first);
+  respond(first, "supply");
+  const second = run(6).offer!;
+  const before = state().firms.riverside;
+  const terms = creditTerms(second)!;
+  respond(second, "credit");
+  respond(second, "credit");
+  expect(state().invoice).toEqual(terms);
+  expect(state().firms.riverside.cash).toBe(before.cash - terms.held);
+  expect(state().firms.riverside.raw).toBe(before.raw + second.units);
+  expect(inventory.resources().Food).toBe(80 - first.units - second.units);
+  expect(inventory.resources().Money).toBe(first.bid);
+  expect(validNeighbors(state())).toBe(true);
+  return { ...desk, terms, initial: first.bid };
+}
+
+test("a credit sale locks its quote, collects once and improves the buyer's rating", () => {
+  const { state, run, terms, initial, inventory, resolveInvoice, creditTerms } = creditSale(4);
+  resolveInvoice(state().invoice!, "cash");
+  expect(run(4).invoice).toMatchObject({ phase: "pending", wait: 1 });
+  const bill = run(1).invoice!;
+  expect(bill).toMatchObject({ phase: "cleared", held: terms.face, standing: { riverside: 1 } });
+  expect(inventory.resources().Money).toBe(initial);
+  const invite = run(1).offer!;
+  expect(creditTerms(invite)).toBeNull();
+  resolveInvoice(bill, "cash");
+  resolveInvoice(bill, "cash");
+  expect(inventory.resources().Money).toBe(initial + terms.face);
+  expect(creditTerms(invite)!.risk).toBeLessThan(terms.risk);
+  expect(validNeighbors(state())).toBe(true);
+});
+
+test("a delinquent buyer's escrow can be claimed or recovered in full without spending reserved funds", () => {
+  const { state, run, context, initial, terms, inventory, resolveInvoice, respond } = creditSale(5);
+  const snapshot = structuredClone(run(4));
+  const bill = run(1).invoice!;
+  expect(bill).toMatchObject({ phase: "default", held: terms.held, standing: { riverside: -1 } });
+  expect(stepNeighbors(snapshot, { ...context, cycle: 12 })).toEqual(state());
+  resolveInvoice(bill, "petition");
+  const held = run(5);
+  expect(held.invoice).toMatchObject({ phase: "hearing", wait: 1 });
+  expect(validNeighbors(held)).toBe(true);
+  const insolvent = structuredClone(held);
+  insolvent.firms.riverside.cash = insolvent.offer!.bid;
+  const short = stepNeighbors(insolvent, { ...context, cycle: 18, workforce: { ...context.workforce, riverside: 0 } });
+  expect(short.invoice).toMatchObject({ phase: "hearing", wait: 0, held: terms.held });
+  expect(short.firms.riverside.cash).toBe(short.offer!.bid);
+  const awarded = run(1);
+  expect(awarded.invoice).toMatchObject({ phase: "cleared", held: terms.face });
+  expect(awarded.firms.riverside.cash).toBeGreaterThanOrEqual(awarded.offer!.bid);
+  resolveInvoice(awarded.invoice!, "cash");
+  expect(inventory.resources().Money).toBe(initial + terms.face);
+  respond(awarded.offer!, "supply");
+  expect(state().invoice?.standing.riverside).toBe(0);
+  expect(validNeighbors(state())).toBe(true);
+});
+
+test("a quick settlement closes the claim and forged credit states cannot be imported", () => {
+  const { state, run, terms, initial, inventory, resolveInvoice } = creditSale(5);
+  const bill = run(5).invoice!;
+  for (const fake of [
+    { wait: -1 },
+    { phase: "missing" },
+    { held: bill.face + 1 },
+    { standing: { riverside: 9 } },
+    { face: 0 },
+  ]) {
+    expect(validNeighbors({ ...state(), invoice: { ...bill, ...fake } as typeof bill })).toBe(false);
+  }
+  resolveInvoice(bill, "cash");
+  resolveInvoice(bill, "petition");
+  run(40);
+  expect(state().invoice?.phase).toBe("closed");
+  expect(inventory.resources().Money).toBe(initial + terms.held);
+  expect(validNeighbors(state())).toBe(true);
+});
