@@ -8,15 +8,8 @@ import { Metric } from "../../ui-kit/Metric";
 import { Panel } from "../../ui-kit/Panel";
 import { formatNumber } from "../../utils";
 import { formatAmount, formatMoney, digits } from "./format";
+import { exchangeMoney } from "./exchange";
 import "./exchange.css";
-
-// A one-share round trip often costs less than a cent.
-export const tradingProfit = () => {
-  const value = actor.account.profit();
-  return value && Math.abs(value) < 0.01
-    ? value.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: digits })
-    : formatMoney(value);
-};
 
 export const AccountBody = () => {
   const { account, inventory, progression } = actor;
@@ -43,11 +36,14 @@ export const AccountBody = () => {
         }
       >
         <div class="account-figures">
-          <Metric label={t("exchange.cash")} value={formatMoney(cash())} tone="accent" />
-          <Metric label={t("exchange.earned")} value={formatMoney(city().earned)} />
-          <Metric label={t("exchange.delivery")} value={formatAmount(city().deliveries)} />
+          <Metric label={t("exchange.cash")} value={exchangeMoney(cash())} tone="accent" />
+          <Metric label={t("work.paid")} value={formatMoney(city().work.income)} />
+          <Show when={city().deliveries || city().earned}>
+            <Metric label={t("exchange.earned")} value={formatMoney(city().earned)} />
+            <Metric label={t("exchange.delivery")} value={formatAmount(city().deliveries)} />
+          </Show>
           <Show when={trading()}>
-            <Metric label={t("exchange.equity")} value={formatMoney(account.netWorth())} />
+            <Metric label={t("exchange.equity")} value={exchangeMoney(account.netWorth())} />
           </Show>
         </div>
       </Panel>
@@ -66,12 +62,12 @@ export const AccountBody = () => {
             <Metric
               label={t("exchange.profit")}
               tone={account.profit() < 0 ? "danger" : "success"}
-              value={tradingProfit()}
+              value={exchangeMoney(account.profit())}
             />
-            <Metric label={t("account.metrics.balance")} value={formatMoney(account.portfolio().Money)} />
+            <Metric label={t("account.metrics.balance")} value={exchangeMoney(account.portfolio().Money)} />
             <Metric label={t("exchange.position")} value={formatAmount(account.portfolio().Stock)} />
-            <Metric label={t("exchange.value")} value={formatMoney(account.netWorth() - account.portfolio().Money)} />
-            <Metric label={t("exchange.deposits")} value={formatMoney(account.netDeposits())} />
+            <Metric label={t("exchange.value")} value={exchangeMoney(account.netWorth() - account.portfolio().Money)} />
+            <Metric label={t("exchange.deposits")} value={exchangeMoney(account.netDeposits())} />
             <Metric label={t("exchange.fees")} value={"$" + formatNumber(account.fees(), digits)} />
             <Metric label={t("exchange.fills")} value={formatAmount(progression.metrics().Trades)} />
             <Show when={progression.isComplete(ProgressionNode.TradingAdvanced)}>

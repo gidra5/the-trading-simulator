@@ -3,8 +3,9 @@ import { Landmark, Radio } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
 import { formatNumber } from "../../utils";
-import { digits, formatAmount, signedPercent } from "./format";
-import { tradingProfit } from "./AccountBody";
+import { digits, formatAmount, formatMoney, signedPercent } from "./format";
+import { exchangeMoney, quotedPrice } from "./exchange";
+import { ProgressionNode } from "../../progression/data";
 import type { OrderBookHeatmapEntry, OrderBookHistogramEntry, PriceCandle } from "../../market";
 import { Panel } from "../../ui-kit/Panel";
 import { Chart, type ChartViewport } from "../Chart";
@@ -50,12 +51,14 @@ export const MarketBody: Component<MarketBodyProps> = (props) => {
       price: [Math.max(0, low - padding), high + padding],
     });
   });
-  const guide = () =>
-    actor.account.portfolio().Stock
-      ? t("exchange.hold")
-      : actor.account.netWorth() > 0
-        ? t("exchange.watch")
-        : t("exchange.start");
+  const { progression, account } = actor;
+  const nextCourse = () =>
+    [ProgressionNode.Journaling, ProgressionNode.TradingAdvanced].find((course) => !progression.isComplete(course));
+  const guide = () => {
+    if (account.portfolio().Stock) return t("exchange.hold");
+    if (account.netWorth() <= 0) return t("exchange.start");
+    return t("exchange.watch");
+  };
   const chartHistogram = createMemo(() => {
     if (!props.histogram) return null;
 
@@ -91,7 +94,7 @@ export const MarketBody: Component<MarketBodyProps> = (props) => {
                 }
               >
                 {market.orderBook()[side === "sell" ? "buy" : "sell"].length
-                  ? formatNumber(market.marketPriceSpread()[side], digits)
+                  ? quotedPrice(market.marketPriceSpread()[side], side)
                   : "—"}
               </span>
             </div>
@@ -106,7 +109,7 @@ export const MarketBody: Component<MarketBodyProps> = (props) => {
                 : "font-mono-primary-base-rg text-success"
             }
           >
-            {tradingProfit()}
+            {exchangeMoney(account.profit())}
           </span>
         </div>
         <Button
@@ -180,14 +183,32 @@ export const MarketBody: Component<MarketBodyProps> = (props) => {
           )}
         </Show>
         <Show
-          when={actor.progression.metrics().Trades < 3}
+          when={progression.metrics().Trades < 3}
           fallback={
-            <Show when={district.state().charter === "broker"} fallback={t("exchange.followHint")}>
+            <Show
+              when={district.state().charter === "broker"}
+              fallback={nextCourse() && !district.state().work.duty ? t("exchange.work") : t("exchange.followHint")}
+            >
               {t("exchange.broker")}
             </Show>
           }
         >
           <strong class="text-accent-primary">{t("exchange.guide")}</strong> · {guide()}
+        </Show>
+        <Show keyed when={progression.metrics().Trades > 0 && nextCourse()}>
+          {(course) => {
+            const goal = progression.graph[course].milestones.Trades!;
+            const price = progression.price(course).Money!;
+            return (
+              <p class="exchange-course">
+                <strong>{t(`progression.node.title.${course}`)}</strong>
+                <span>
+                  {t("progression.metric.Trades", { value: Math.min(progression.metrics().Trades, goal), total: goal })}
+                </span>
+                <span>{t("exchange.training", { cost: formatMoney(price) })}</span>
+              </p>
+            );
+          }}
         </Show>
       </div>
     </div>

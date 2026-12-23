@@ -108,6 +108,18 @@
   text-wrap: pretty;
   line-height: 1.45;
 }
+.exchange-course {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 6px;
+  color: #bed1dc;
+  font-variant-numeric: tabular-nums;
+}
+.exchange-course strong {
+  color: #ffcd73;
+}
 .broker-desk {
   grid-template-columns: minmax(0, 1fr);
   container: broker / inline-size;

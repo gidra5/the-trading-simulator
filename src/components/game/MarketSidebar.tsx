@@ -12,6 +12,7 @@ import { Radio } from "../../ui-kit/Radio";
 import { TextInput } from "../../ui-kit/TextInput";
 import { formatNumber } from "../../utils";
 import { digits, formatAmount, formatMoney } from "./format";
+import { exchangeMoney, quotedPrice } from "./exchange";
 import { orderKindValues, orderSideValues, type OrderKind } from "./types";
 import { actor, market, time } from "../../routes/game/state";
 import { ProgressionNode } from "../../progression/data";
@@ -19,12 +20,25 @@ import "./exchange.css";
 
 type TicketKind = OrderKind | "recurring";
 
+// Keep the initial ticket useful on a first paycheck. Live quotes must never
+// rewrite a share count the player has already entered.
+const lots = [
+  { starter: 0.01, presets: [0.001, 0.01, 0.05] },
+  { starter: 0.1, presets: [0.01, 0.1, 0.25] },
+  { starter: 1, presets: [1, 10, 100] },
+];
+const shareSizes = (capacity: number) => lots[capacity < 0.1 ? 0 : capacity < 1 ? 1 : 2];
+const buySizes = (funds: number) => shareSizes(funds / (market.marketPriceSpread().buy * 1.01));
+const suggestedCash = (cash: number) => Math.min(10, Math.floor(cash * 10_000) / 10_000 || cash || 10);
+
 function RecurringBuys() {
   const { account } = actor;
   const previous = account.recurring();
-  const [lot, setLot] = createSignal(String(previous?.lot ?? 1));
-  const [budget, setBudget] = createSignal(String(previous?.budget ?? Math.min(account.withdrawable() || 10, 10)));
-  const [price, setPrice] = createSignal(formatNumber(previous?.limit ?? market.marketPriceSpread().buy, digits));
+  const [lot, setLot] = createSignal(String(previous?.lot ?? buySizes(account.withdrawable()).starter));
+  const [budget, setBudget] = createSignal(String(previous?.budget ?? suggestedCash(account.withdrawable())));
+  const [price, setPrice] = createSignal(
+    previous ? String(previous.limit) : quotedPrice(market.marketPriceSpread().buy, "buy"),
+  );
   const options = () => ({ limit: Number(price()), budget: Number(budget()), lot: Number(lot()) });
   const issue = () => account.recurringIssue(options());
   const remaining = createMemo(() => Math.max(0, Math.ceil(((account.recurring()?.nextAt ?? 0) - time.time()) / 1000)));
@@ -49,7 +63,7 @@ function RecurringBuys() {
             <progress aria-label={t("exchange.auto.budget")} value={plan().spent} max={plan().budget} />
             <div class="line flex-wrap">
               <b>
-                {t("exchange.auto.spent", { spent: formatMoney(plan().spent), budget: formatMoney(plan().budget) })}
+                {t("exchange.auto.spent", { spent: exchangeMoney(plan().spent), budget: exchangeMoney(plan().budget) })}
               </b>
               <span>{t("exchange.auto.summary", { shares: formatAmount(plan().shares), checks: plan().checks })}</span>
             </div>
@@ -72,7 +86,7 @@ function RecurringBuys() {
           <Field label={t("exchange.auto.limit")} class="min-w-0 flex-1">
             <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
           </Field>
-          <Button size="sm" class="h-9" onClick={() => setPrice(formatNumber(market.marketPriceSpread().buy, digits))}>
+          <Button size="sm" class="h-9" onClick={() => setPrice(quotedPrice(market.marketPriceSpread().buy, "buy"))}>
             {t("exchange.atQuote")}
           </Button>
         </div>
@@ -100,11 +114,16 @@ export const MarketSidebar: Component = () => {
   const [side, changeSide] = createSignal<OrderSide>("buy");
   const [kind, changeKind] = createSignal<TicketKind>(account.recurringActive() ? "recurring" : "market");
   const [price, setPrice] = createSignal("");
-  const [size, setSize] = createSignal("1");
+  const cash = () => inventory.resources().Money;
+  const funds = () => account.withdrawable() || cash();
+  const [size, setSize] = createSignal(String(buySizes(funds()).starter));
+  const presets = () =>
+    side() === "sell" && account.portfolio().Stock > 0
+      ? shareSizes(account.portfolio().Stock).presets
+      : buySizes(funds()).presets;
   const [borrow, setBorrow] = createSignal(false);
   const [receipt, setReceipt] = createSignal("");
-  const cash = () => inventory.resources().Money;
-  const [amount, setAmount] = createSignal(String(Math.min(cash() || 10, 10)));
+  const [amount, setAmount] = createSignal(String(suggestedCash(cash() || account.withdrawable())));
   const sideTabs = createMemo(() => orderSideValues.map((value) => ({ value, label: t(`order.side.${value}`) })));
   const kindTabs = createMemo(() =>
     ([...orderKindValues, "recurring"] as const).map((value) => ({ value, label: t(`exchange.ticket.${value}`) })),
@@ -116,7 +135,7 @@ export const MarketSidebar: Component = () => {
     if (!offer || !account.buySlots(bundle)) return;
     setReceipt(t("exchange.permitReceipt", { slots: capacity(), price: formatMoney(offer.cost) }));
   };
-  const useQuote = () => setPrice(formatNumber(market.marketPriceSpread()[side()], digits));
+  const useQuote = () => setPrice(quotedPrice(market.marketPriceSpread()[side()], side()));
   const order = createMemo(() => account.quote(side(), Number(size()), kind() === "limit" ? Number(price()) : null));
   const canTransfer = (available: number) => Number(amount()) > 0 && Number(amount()) <= available;
   const transfer = (action: "deposit" | "withdraw") =>
@@ -126,7 +145,7 @@ export const MarketSidebar: Component = () => {
       const value = Number(amount()) * (deposit ? 1 : -1);
       if (!account.addMoney(value)) return;
       inventory.removeResource(Resource.Money, value);
-      setReceipt(t(`exchange.receipt.${action}`, { amount: formatMoney(Math.abs(value)) }));
+      setReceipt(t(`exchange.receipt.${action}`, { amount: exchangeMoney(Math.abs(value)) }));
     });
   const closePosition = () => {
     changeKind("market");
@@ -184,7 +203,7 @@ export const MarketSidebar: Component = () => {
               <span class="text-text-secondary">
                 {t("exchange.cash")} · {t("exchange.max")}
               </span>
-              <span class="font-mono-primary-sm-rg">{formatMoney(cash())}</span>
+              <span class="font-mono-primary-sm-rg">{exchangeMoney(cash())}</span>
             </Button>
             <Button
               class="flex-col gap-0! px-1!"
@@ -195,7 +214,7 @@ export const MarketSidebar: Component = () => {
               <span class="text-text-secondary">
                 {t("exchange.power")} · {t("exchange.max")}
               </span>
-              <span class="font-mono-primary-sm-rg">{formatMoney(account.withdrawable())}</span>
+              <span class="font-mono-primary-sm-rg">{exchangeMoney(account.withdrawable())}</span>
             </Button>
           </div>
           <div class="flex items-center gap-1">
@@ -273,9 +292,14 @@ export const MarketSidebar: Component = () => {
               <Field label={t("market.order.size")} class="min-w-0 flex-1">
                 <TextInput inputMode="decimal" value={size()} onInput={(e) => setSize(e.currentTarget.value)} />
               </Field>
-              <For each={[1, 10, 100]}>
+              <For each={presets()}>
                 {(value) => (
-                  <Button size="sm" class="px-2! h-9" onClick={() => setSize(String(value))}>
+                  <Button
+                    size="sm"
+                    class="px-2! h-9"
+                    active={Number(size()) === value}
+                    onClick={() => setSize(String(value))}
+                  >
                     {value}
                   </Button>
                 )}
@@ -284,7 +308,7 @@ export const MarketSidebar: Component = () => {
             <Show when={order().size > 0}>
               <div class="flex justify-between font-body-primary-sm-rg">
                 <span>{t(`exchange.total.${side()}`)}</span>
-                <span class="font-mono-primary-sm-rg">{formatMoney(order().total)}</span>
+                <span class="font-mono-primary-sm-rg">{exchangeMoney(order().total)}</span>
               </div>
               <div class="font-body-primary-xs-rg text-text-secondary">
                 {t("exchange.fee", { fee: "$" + formatNumber(order().fee, digits) })}
@@ -307,7 +331,15 @@ export const MarketSidebar: Component = () => {
                 </Show>
               }
             >
-              {(issue) => <p class="font-body-primary-xs-rg text-warning">{t(`exchange.issue.${issue()}`)}</p>}
+              {(issue) => (
+                <p class="font-body-primary-xs-rg text-warning">
+                  {issue() === "cash" && !account.withdrawable() && cash() > 0
+                    ? t("exchange.depositFirst")
+                    : issue() === "shares" && !account.portfolio().Stock
+                      ? t("exchange.flat")
+                      : t(`exchange.issue.${issue()}`)}
+                </p>
+              )}
             </Show>
             <Button variant="primary" disabled={!!order().issue || (order().borrowing && !borrow())} onClick={submit}>
               {t("market.order.place")}

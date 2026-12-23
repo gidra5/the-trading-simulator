@@ -6,7 +6,8 @@ import { actor } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Panel } from "../../ui-kit/Panel";
 import { formatNumber } from "../../utils";
-import { digits, formatAmount, formatMoney } from "./format";
+import { digits, formatAmount } from "./format";
+import { exchangeMoney } from "./exchange";
 import type { OrderHistoryEntry } from "./types";
 import "./exchange.css";
 
@@ -38,7 +39,10 @@ export const AccountSidebar: Component<AccountSidebarProps> = (props) => {
               <strong>{t(`exchange.auto.status.${plan().status}`)}</strong>
               <div class="line flex-wrap">
                 <span>
-                  {t("exchange.auto.spent", { spent: formatMoney(plan().spent), budget: formatMoney(plan().budget) })}
+                  {t("exchange.auto.spent", {
+                    spent: exchangeMoney(plan().spent),
+                    budget: exchangeMoney(plan().budget),
+                  })}
                 </span>
                 <span>
                   {t("exchange.auto.summary", { shares: formatAmount(plan().shares), checks: plan().checks })}
@@ -129,7 +133,7 @@ const HistoryList: Component<{ entries: OrderHistoryEntry[] }> = (props) => {
                 </Show>
               </div>
               <Show when={entry.cost > 0}>
-                <span class="text-text-secondary">{t("exchange.notional", { amount: formatMoney(entry.cost) })}</span>
+                <span class="text-text-secondary">{t("exchange.notional", { amount: exchangeMoney(entry.cost) })}</span>
               </Show>
             </div>
           )}
