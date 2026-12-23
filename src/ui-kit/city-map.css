@@ -9,6 +9,11 @@
 .city-map * {
   transition-duration: 0s;
 }
+@media (max-width: 430px) {
+  .city-map .exchange-tower {
+    transform: scale(0.85);
+  }
+}
 .lot {
   cursor: pointer;
   outline: none;
@@ -45,7 +50,7 @@
   animation: traffic 13s linear infinite;
 }
 .city-map .rail {
-  animation: rail 26s linear infinite;
+  animation: rail 26s ease-in-out -13s infinite;
 }
 .city-map .barge {
   animation: bob 4s ease-in-out infinite;
@@ -57,13 +62,18 @@
 .city-map .construction {
   animation: construct 0.32s ease-out;
 }
-.city-map.stopped * {
+.city-map.stopped :not(.construction) {
   animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .city-map * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 @keyframes construct {
   from {
-    transform: translateY(-21px);
-    opacity: 0;
+    transform: translateY(-12px);
   }
 }
 @keyframes traffic {
@@ -76,12 +86,12 @@
 }
 @keyframes rail {
   0%,
-  15% {
+  100% {
     transform: translate(500px, -250px);
   }
-  65%,
-  100% {
-    transform: translate(-420px, 210px);
+  40%,
+  60% {
+    transform: translate(-76px, 38px);
   }
 }
 @keyframes bob {
