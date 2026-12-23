@@ -71,7 +71,7 @@ export function WalkUp(props: { color: number }) {
       <For each={[-1, 1]}>
         {(side) => (
           <g transform={`matrix(${side} -.5 0 1 0 24)`}>
-            <path d="M0 0H49V-69H0Z" fill={side < 0 ? sun : shade} />
+            <path d="M0 0H49V-69H0Z" fill={side < 0 ? `var(--brick,${sun})` : shade} />
             <path d="M0-65H52M1-4H50" stroke={lintel} stroke-width="5" />
             <For each={[-54, -37, -20]}>
               {(y) => (

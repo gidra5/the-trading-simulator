@@ -1,6 +1,6 @@
 import { Crosshair, Minus, Plus } from "lucide-solid";
 import { For, Show, createMemo, createSignal, createUniqueId, createEffect, on } from "solid-js";
-import { plans, type DistrictSnapshot, type Building } from "../economy/district";
+import { plans, type DistrictSnapshot, type Building, type Plan } from "../economy/district";
 import type { Borough } from "../economy/metropolis";
 import { adjoining, developable, side, terrainFor } from "../economy/terrain";
 import { forecast } from "../economy/weather";
@@ -14,7 +14,6 @@ import { Workshop } from "./Workshop";
 import "./city-map.css";
 
 const diamond = "M-100 0L0-50 100 0 0 50Z";
-type Plan = Building | "road";
 const timeOfDay = (cycle: number) => {
   const hour = cycle % 96;
   if (hour < 41) return "day";
@@ -161,6 +160,21 @@ export function CityMap(props: CityMapProps) {
     return [...used];
   });
   const status = (i: number) => (plots()[i]?.paused ? "paused" : props.status(i));
+  const readout = createMemo(() => {
+    const i = target();
+    if (i === null) return "";
+    const plot = plots()[i];
+    if (plot) {
+      const details = [name(plot.kind), t("city.level", { level: plot.level })];
+      if (plot.paused || plans[plot.kind].output) details.push(t(`city.${status(i)}`));
+      return details.join(" · ");
+    }
+    const plan = blueprint().get(i);
+    if (plan) return t("map.plan", { name: name(plan) });
+    if (roads().has(i)) return t("map.road");
+    if (land()[i] !== "grass" || props.preview) return t(`map.${land()[i]}`);
+    return "";
+  });
 
   return (
     <div class="city-view">
@@ -201,6 +215,18 @@ export function CityMap(props: CityMapProps) {
               </For>
             )}
           </For>
+          <g id={id + "paused"}>
+            <circle r="14" fill="#273c4d" stroke="#fff1cd" stroke-width="2.5" />
+            <path d="M-4-6V6M4-6V6" stroke="#fff1cd" stroke-width="4" />
+          </g>
+          <g id={id + "waiting"}>
+            <path d="M0-15L16 11H-16Z" fill="#ffc15c" stroke="#492e2b" stroke-width="2.5" stroke-linejoin="round" />
+            <path d="M0-5V1M0 5V7" stroke="#492e2b" stroke-width="4" />
+          </g>
+          <g id={id + "full"}>
+            <rect x="-13" y="-13" width="26" height="26" rx="6" fill="#db7240" stroke="#fff0bd" stroke-width="2.5" />
+            <path d="M-8-6H8M-8 0H8M-8 6H8" stroke="#fff0bd" stroke-width="3" />
+          </g>
           <g id={id + "road1idle"}>
             <path d="M-50-25L50 25" stroke="#f6e8ac" stroke-width="46" />
             <path d="M-50-25L50 25" stroke="#354d5b" stroke-width="38" />
@@ -228,7 +254,7 @@ export function CityMap(props: CityMapProps) {
             {({ i, at }) => {
               const plot = createMemo(() => plots()[i]);
               const plan = () => blueprint().get(i);
-              const running = createMemo(() => !!plot() && status(i) === "running");
+              const activity = createMemo(() => (plot() ? status(i) : "running"));
               const variant = () => (props.seed + i * 7919 + (i % side) * i) % 97;
               return (
                 <g transform={at}>
@@ -273,24 +299,31 @@ export function CityMap(props: CityMapProps) {
                   >
                     {(p) => (
                       <g class="construction">
-                        <path d={diamond} fill="#d9bc8b" stroke="#f8dda0" stroke-width="4" />
+                        <path d={diamond} fill="#ded1af" stroke="#f4e3ba" stroke-width="2" />
+                        <path
+                          d="M-88 0L0-44 88 0 0 44Z"
+                          fill={p.kind === "farm" || p.kind === "turbine" ? "#a4b96c" : "#c2ac82"}
+                        />
                         <use
                           class="plot-building"
-                          href={"#" + id + p.kind + p.level + (running() ? "running" : "idle")}
+                          href={"#" + id + p.kind + p.level + (activity() === "running" ? "running" : "idle")}
+                          style={
+                            p.kind === "homes"
+                              ? { "--brick": ["#c96942", "#cf8556", "#b6513c", "#e5975c"][variant() % 4] }
+                              : {}
+                          }
                         />
-                        <g transform="translate(0 28)">
-                          <rect x="-22" y="-10" width="44" height="20" rx="8" fill="#142731" />
-                          <circle
-                            classList={{ "cycle-dot": running() && !!plans[p.kind].output }}
-                            data-tick={props.cycle % 2}
-                            cx="-11"
-                            r="4"
-                            fill={p.paused ? "#a0acaf" : running() ? "#83e3ab" : "#ffad53"}
+                        <Show when={activity() !== "running"}>
+                          <use class="plot-alert" href={"#" + id + activity()} x="0" y="28" />
+                        </Show>
+                        <Show when={p.level > 1}>
+                          <path
+                            d={p.level === 2 ? "M34 22l7-9 7 2" : "M34 22l7-9 7 2M42 25l7-9 7 2"}
+                            stroke="#ffe294"
+                            stroke-width="4"
+                            fill="none"
                           />
-                          <text x="5" y="5" fill="#fff" text-anchor="middle" font-size="14" font-weight="bold">
-                            {p.level}
-                          </text>
-                        </g>
+                        </Show>
                       </g>
                     )}
                   </Show>
@@ -329,6 +362,7 @@ export function CityMap(props: CityMapProps) {
                 class="lot"
                 role="button"
                 aria-label={label()}
+                aria-description={plot() ? t(`city.${status(i)}`) : t(`map.${terrain()}`)}
                 aria-pressed={props.selected === i}
                 data-cell={i}
                 data-terrain={terrain()}
@@ -351,9 +385,6 @@ export function CityMap(props: CityMapProps) {
                 }}
                 onKeyDown={(e) => key(e, i)}
               >
-                <title>
-                  {label()} · {plot() ? t(`city.${status(i)}`) : t(`map.${terrain()}`)}
-                </title>
                 <path class="lot-outline" d={diamond} fill="transparent" stroke-width="4" />
               </g>
             );
@@ -368,6 +399,11 @@ export function CityMap(props: CityMapProps) {
       </svg>
       <Atmosphere sky={weather().sky} paused={props.paused} />
       <Forecast conditions={weather()} />
+      <Show when={readout()}>
+        <div class="map-readout" aria-hidden="true">
+          {readout()}
+        </div>
+      </Show>
       <div class="map-camera">
         <Button
           class="overview"

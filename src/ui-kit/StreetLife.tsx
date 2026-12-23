@@ -54,6 +54,35 @@ function Car(props: { index: number; truck: boolean }) {
   );
 }
 
+// Lay the streets out on a square grid, then project everything (including
+// widths) together. Only the approaches to real junctions get crossings.
+function streets(roads: ReadonlySet<number>, connects: (i: number) => boolean) {
+  let pavement = "",
+    stripes = "",
+    crossings = "";
+  const lights: number[] = [];
+  for (const i of roads) {
+    const { left, top } = positions[i];
+    const y = top * 2;
+    const exits = adjoining(i).filter(connects);
+    const straight = exits.length === 2 && exits[0] + exits[1] === 2 * i;
+    const junction = exits.length >= 3;
+    if (!exits.length) pavement += `M${left} ${y}h.1`;
+    for (const j of exits) {
+      const dx = Math.sign(positions[j].left - left);
+      const dy = Math.sign(positions[j].top - top);
+      const point = (along: number, across = 0) => `${left + along * dx - across * dy} ${y + along * dy + across * dx}`;
+      const end = roads.has(j) ? 50 : 100;
+      pavement += `M${left} ${y}L${point(end)}`;
+      if (junction) crossings += `M${point(35, -23)}L${point(35, 23)}`;
+      const start = junction ? 45 : straight ? 5 : 17;
+      for (let d = start; d < end; d += 19) stripes += `M${point(d)}L${point(Math.min(end, d + 10))}`;
+      if (roads.has(j) && j > i && (junction || i % 3 === 1)) lights.push(j === i + 1 ? i : i + side * side);
+    }
+  }
+  return { pavement, stripes, crossings, lights };
+}
+
 export function StreetLife(props: {
   residents: number;
   deliveries: number;
@@ -62,62 +91,53 @@ export function StreetLife(props: {
   station: number;
   plans: ReadonlySet<number>;
 }) {
-  const segments = createMemo(() => {
-    const route: string[] = [];
-    const traffic: number[] = [];
-    for (const i of props.roads) {
-      const { left, top } = positions[i];
-      route.push(`M${left} ${top * 2}h.1`);
-      for (const j of adjoining(i)) {
-        if (!(j === props.station || (props.roads.has(j) && j > i))) continue;
-        route.push(`M${left} ${top * 2}L${positions[j].left} ${positions[j].top * 2}`);
-      }
-      if (traffic.length >= 16) continue;
-      if (props.roads.has(i + 1) && i % side < side - 1) traffic.push(i);
-      if (props.roads.has(i + side)) traffic.push(i + side * side);
-    }
-    return { path: route.join(""), traffic };
-  });
-  const blueprints = createMemo(() => {
-    const route: string[] = [];
-    for (const i of props.plans) {
-      const { left, top } = positions[i];
-      route.push(`M${left} ${top * 2}h.1`);
-      for (const j of adjoining(i)) {
-        if (props.roads.has(j) || j === props.station || (props.plans.has(j) && j > i))
-          route.push(`M${left} ${top * 2}L${positions[j].left} ${positions[j].top * 2}`);
-      }
-    }
-    return route.join("");
-  });
+  const segments = createMemo(() => streets(props.roads, (j) => j === props.station || props.roads.has(j)));
+  const blueprints = createMemo(() =>
+    streets(props.plans, (j) => j === props.station || props.plans.has(j) || props.roads.has(j)),
+  );
   const count = () => Math.min(16, 2 + Math.floor(props.residents / 28));
   return (
     <g pointer-events="none" aria-hidden="true">
       <g transform="scale(1 .5)" stroke-linecap="round" fill="none">
-        <path d={segments().path} stroke="#d3c7ac" stroke-width="92" />
-        <path d={segments().path} stroke="#495764" stroke-width="68" />
-        <path d={segments().path} stroke="#fff1bc" stroke-width="3" stroke-dasharray="14 12" />
-        <path d={blueprints()} stroke="#bfeeee" stroke-width="84" />
-        <path d={blueprints()} stroke="#1b6472" stroke-width="67" />
-        <path d={blueprints()} stroke="#edffff" stroke-width="4" stroke-dasharray="12 9" />
+        <path d={segments().pavement} stroke="#9e9179" stroke-width="121" />
+        <path d={segments().pavement} stroke="#dbd0b4" stroke-width="116" />
+        <path d={segments().pavement} stroke="#aaa48f" stroke-width="87" />
+        <path d={segments().pavement} stroke="var(--road,#495764)" stroke-width="81" />
+        <path d={segments().stripes} stroke="#ffe199" stroke-width="3" />
+        <path
+          d={segments().crossings}
+          stroke="#fff4d3"
+          stroke-width="10"
+          stroke-linecap="butt"
+          stroke-dasharray="5 5"
+        />
+        <path d={blueprints().pavement} stroke="#bfeeee" stroke-width="107" />
+        <path d={blueprints().pavement} stroke="#1b6472" stroke-width="81" />
+        <path d={blueprints().stripes} stroke="#edffff" stroke-width="4" />
+        <path
+          d={blueprints().crossings}
+          stroke="#bfeeee"
+          stroke-width="10"
+          stroke-linecap="butt"
+          stroke-dasharray="5 5"
+        />
       </g>
-      <For each={segments().traffic}>
+      <For each={segments().lights}>
         {(lane, order) => {
           const i = lane % (side * side),
             flip = lane !== i;
           return (
             <g transform={positions[i].at + (flip ? " scale(-1 1)" : "")}>
-              <path d="M22-14L-5 5" stroke="#f6ddb3" stroke-dasharray="2 3" stroke-width="8" />
-              <Show when={order() % 2 === 0}>
-                <path d="M-25 16v-25h10" stroke="#33454d" stroke-width="3" fill="none" />
-                <ellipse cx="-15" cy="-9" rx="4" ry="3" fill="#ffdf94" />
-                <circle class="lamp-halo" cx="-15" cy="-9" r="22" fill={props.glow} />
-              </Show>
+              <g transform="translate(17 42)">
+                <path d="M0 0v-29h10" stroke="#33454d" stroke-width="3.3" fill="none" />
+                <ellipse cx="11" cy="-29" rx="4.6" ry="3" fill="#ffdf94" />
+                <circle class="lamp-halo" cx="11" cy="-29" r="32" fill={props.glow} />
+              </g>
               <Show when={count() > order()}>
                 <g class="traffic" style={{ "animation-delay": `-${order() * 1.7}s` }}>
                   <Car index={i} truck={!!props.deliveries && order() % 3 === 0} />
                 </g>
-                <g transform="translate(-19 20)">
+                <g transform="translate(-25 23)">
                   <Pedestrian index={order()} />
                 </g>
               </Show>
