@@ -168,6 +168,7 @@ export const createDistrict = (
     () =>
       48 +
       (perk("survey") ? 50 : 0) +
+      (state().work.deals.Entrepreneur === "partner" ? 36 : 0) +
       60 * (metro().open.length - 1) +
       72 * count("depot") +
       state().stage * 24 +

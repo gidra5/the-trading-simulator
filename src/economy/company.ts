@@ -71,7 +71,8 @@ export function createCrew(
     const start = state().cycle;
     const priority = roles[Math.floor(start / 4) % roles.length] === role;
     const experience = Math.min(5, crew().completed[role]);
-    const payment = cost + Math.round(fee * (1 + experience * 0.1 + (priority ? 0.5 : 0)));
+    const multiplier = state().work.deals.Management === "partner" ? 1.25 : 1;
+    const payment = cost + Math.round(fee * multiplier * (1 + experience * 0.1 + (priority ? 0.5 : 0)));
     return { start, due: start + cycles, payment, cost, priority };
   };
   const canAssign = (role: Role) =>

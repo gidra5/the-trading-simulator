@@ -11,6 +11,7 @@
     "test:city": "node scripts/play-city.mjs",
     "test:careers": "node scripts/play-careers.mjs",
     "test:planning": "node scripts/play-planning.mjs",
+    "test:family": "node scripts/play-family.mjs",
     "test:campaign": "node scripts/play-campaign.mjs",
     "test:desktop": "node scripts/play-desktop.mjs",
     "measure:cancellation-sampling": "vitest run tests/cancellation-sampling-report.test.ts --reporter=verbose",

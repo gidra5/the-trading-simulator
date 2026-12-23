@@ -97,3 +97,45 @@ test("only healthy waking cycles after taking up personal development qualify", 
   office.award(ProgressionNode.PersonalDevelopment);
   expect(district.state().work.honors).toEqual([ProgressionNode.PersonalDevelopment]);
 });
+
+test("the union's one-time offer follows real shifts, preserves the decision and changes future pay", () => {
+  const skill = ProgressionNode.Handwork;
+  for (let i = 0; i < 29; i++) office.shift("papers");
+  actor.progression.advanceFrontier(skill);
+  office.reply(skill, "cash");
+  expect(district.state().work.deals).toEqual({});
+  office.shift("papers");
+  expect(office.invited(skill)).toBe(true);
+  const point = structuredClone(snapshot());
+  const cash = () => actor.inventory.resources().Money;
+  const before = cash();
+  office.reply(skill, "cash");
+  office.reply(skill, "cash");
+  office.reply(skill, "partner");
+  expect(cash()).toBe(before + 25);
+  expect(office.pay("papers")).toBe(0.55);
+  restore(point);
+  office.reply(skill, "partner");
+  expect(office.pay("papers")).toBe(0.69);
+  expect(cash()).toBe(before);
+  const partnered = structuredClone(snapshot());
+  resetProgress();
+  restore(partnered);
+  expect(office.invited(skill)).toBe(false);
+  expect(office.pay("papers")).toBe(0.69);
+});
+
+test("Ruby's kitchen uses real food and never eats through a full pantry", () => {
+  const skill = ProgressionNode.PersonalDevelopment;
+  for (let i = 0; i < 10; i++) office.shift("papers");
+  actor.progression.advanceFrontier(skill);
+  for (let i = 0; i < 16; i++) office.tick();
+  office.reply(skill, "partner");
+  office.tick();
+  expect(actor.inventory.resources().Food).toBe(2);
+  actor.needs.restore({ needs: { Stress: 50, Food: 55, Sleep: 60, Health: 80 } });
+  office.tick();
+  office.tick();
+  expect(actor.inventory.resources().Food).toBe(1);
+  expect(actor.needs.needs()).toMatchObject({ Stress: 56, Food: 95, Health: 83 });
+});

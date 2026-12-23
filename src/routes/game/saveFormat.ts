@@ -96,6 +96,9 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   validCrew(d.company.crew) &&
   (d.work.duty === null || jobs.includes(d.work.duty)) &&
   jobs.every((j) => count(d.work.shifts[j])) &&
+  Object.entries(d.work.deals).every(
+    ([key, choice]) => careerPaths.some((id) => id === key) && (choice === "cash" || choice === "partner"),
+  ) &&
   count(d.work.healthyCycles) &&
   d.work.healthyCycles <= d.cycle &&
   d.work.honors.every((id) => careerPaths.includes(id)) &&

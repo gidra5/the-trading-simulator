@@ -34,13 +34,16 @@ export const campaign = {
   "home.rule.builder":
     "All four districts, free construction and upgrades, $100,000 in cash. Experiment with a working city.",
   "home.guide.build": "Start with empty pockets",
+  "home.guide.career": "Choose a life",
   "home.guide.work": "Keep the trucks moving",
   "home.guide.grow": "Change the neighborhood",
   "home.guide.keys": "Take your time",
   "home.help.build":
     "Deliver papers for cash and food. At three shifts, clock in for steady pay. Ten shifts open Career. Pick a license to begin a path. You can add more as you earn.",
+  "home.help.career":
+    "Start a crew, publish books, trade, invest or make inventions. Every career has a letter and an honor waiting in Work. Earn an honor to teach your child a trade.",
   "home.help.work":
-    "Learn Entrepreneurship to open the city. Place a garden or sawmill for free, then send two batches to Union Station. Drag to pan and use the wheel to zoom.",
+    "Learn Entrepreneurship to open the city. Drag to explore, scroll to zoom. Your first garden or sawmill is free. Plan layout lets you try a whole block before paying.",
   "home.help.grow":
     "Choose a specialty after two deliveries. Build a depot to export surplus. At four deliveries, use the district name to travel and Company to hire a crew.",
   "home.help.keys":

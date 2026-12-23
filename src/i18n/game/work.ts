@@ -1,4 +1,41 @@
 export const work = {
+  "mail.received": "A letter from {{ name }} is waiting in Work.",
+  "mail.choose": "Choose a partnership for this lifetime or take the check.",
+  "mail.cash": "Take {{ amount }}",
+  "mail.partner": "Become a partner",
+  "mail.paid": "Check cashed · {{ amount }}",
+  "mail.from.Entrepreneur": "Riverside Freight Co.",
+  "mail.from.Science": "Dr. Mae Bell",
+  "mail.from.Trading": "The Exchange Club",
+  "mail.from.Investment": "Union Savings & Trust",
+  "mail.from.PersonalDevelopment": "Ruby’s Diner",
+  "mail.from.Handwork": "Local 27",
+  "mail.from.Engineering": "Atlas Machine Works",
+  "mail.from.Management": "City Dispatch",
+  "mail.story.Entrepreneur":
+    "You put the first floor on that tower and brought the freight yards back to life. We’ve got an empty warehouse by the tracks with your name on it.",
+  "mail.story.Handwork":
+    "Thirty shifts and you still beat the whistle. Sign the union roll, and we’ll make sure you get the senior rate on every job in town.",
+  "mail.story.Science":
+    "Your first handbook has a waiting list three pages long. Come teach at the library. You’ll be surprised how much you learn from the night class.",
+  "mail.story.Trading":
+    "Four fills on the tape. We’ve pulled up a chair for you on the floor. Members get the house rate on both sides of a trade.",
+  "mail.story.Investment":
+    "Your first dollar in returns earns a place in our thrift society. Leave the bonus with us and we’ll raise your certificate rate.",
+  "mail.story.PersonalDevelopment":
+    "Sixteen good mornings already. Leave your groceries with me and I’ll have a hot lunch waiting when you need one. — Ruby",
+  "mail.story.Engineering":
+    "We saw your work at the auction. There’s a bench under the big windows here, with a proper lathe and a full set of dies.",
+  "mail.story.Management":
+    "Four jobs delivered. We’d like to put your crew on our regular roster, with the premium rate on every run.",
+  "mail.effect.Entrepreneur": "Room for 36 extra units of every good.",
+  "mail.effect.Handwork": "Earn 25% more on paid shifts.",
+  "mail.effect.Science": "Library shifts earn twice the study points.",
+  "mail.effect.Trading": "Pay half the usual exchange fees.",
+  "mail.effect.Investment": "Savings certificates pay 30% interest.",
+  "mail.effect.PersonalDevelopment": "Automatically eat one food below 65% hunger each waking cycle.",
+  "mail.effect.Engineering": "Craft 50% more goods by hand.",
+  "mail.effect.Management": "Earn 25% more in crew fees.",
   "tabs.work": "Work",
   "tabs.invest": "Invest",
   "work.street": "Riverside · First Avenue",

@@ -46,7 +46,7 @@ export const { actor, district, market, resetProgress, restore, saveSnapshot, se
       progressionGraph,
       sampleCraftingQuality: distributions.sampleLogNormal,
       sampleSleepDuration: (durationMs) => Math.max(1, distributions.sampleNormal(durationMs, durationMs / 12)),
-      feeRate: () => 0.0001,
+      feeRate: (): number => (district.state().work.deals.Trading === "partner" ? 0.00005 : 0.0001),
       debtCapitalizationRate: () => 0.00001,
       maintenanceMargin: () => 0.05,
 

@@ -246,6 +246,11 @@
     padding-inline: 9px;
   }
 }
+@media (min-width: 801px) {
+  .job-board .career-shortcut {
+    display: none;
+  }
+}
 @media (max-width: 800px) {
   .morning {
     min-height: 280px;
@@ -279,4 +284,39 @@
   .job-board .line {
     flex-wrap: wrap;
   }
+}
+
+.work-invite {
+  display: grid;
+  padding: clamp(14px, 1.4vw, 22px);
+  gap: 7px;
+  background: linear-gradient(105deg, #253f4b, #1a3344);
+  border-left: 4px solid #ffbc54;
+  border-radius: 4px;
+  box-shadow: 0 4px 14px #0514233d;
+}
+.work-invite h3 {
+  color: #ffce80;
+}
+.work-invite p {
+  color: #fff3da;
+  font:
+    17px/1.45 Georgia,
+    serif;
+  max-width: 77ch;
+}
+.work-invite > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 5px;
+}
+.work-invite button {
+  min-height: 36px;
+}
+.work-invite b {
+  font-size: 13px;
+  color: #8fe6c0;
+  flex: 1 1 160px;
 }

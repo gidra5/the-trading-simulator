@@ -1,6 +1,6 @@
-import { BadgeCheck, BookOpen, Box, BriefcaseBusiness, Check, Clock3, Newspaper, Star } from "lucide-solid";
+import { Mail, BadgeCheck, BookOpen, Box, BriefcaseBusiness, Check, Clock3, Newspaper, Star } from "lucide-solid";
 import { createMemo, For, Show } from "solid-js";
-import { createJobs, jobs, requiredShifts } from "../../economy/jobs";
+import { createJobs, invitations, jobs, requiredShifts } from "../../economy/jobs";
 import { careerPaths } from "../../progression/data";
 import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
@@ -31,12 +31,33 @@ export function Work(props: WorkProps) {
       <div class="job-board">
         <div class="line">
           <h2>{t("work.board")}</h2>
-          <Show when={shifts() >= 10}>
-            <Button size="sm" onClick={props.career}>
+          <Show when={shifts() >= 10 && earned().length < careerPaths.length}>
+            <Button class="career-shortcut" size="sm" onClick={props.career}>
               {t(earned().length ? "work.more" : "work.choose")}
             </Button>
           </Show>
         </div>
+        <Show keyed when={careerPaths.find(office.invited)}>
+          {(id) => (
+            <section class="work-invite">
+              <h3>
+                <Mail size={18} />
+                {t(`mail.from.${id}`)}
+              </h3>
+              <p>{t(`mail.story.${id}`)}</p>
+              <small>{t("mail.choose")}</small>
+              <div>
+                <Button size="sm" onClick={() => office.reply(id, "partner")}>
+                  {t("mail.partner")}
+                </Button>
+                <b>{t(`mail.effect.${id}`)}</b>
+                <Button size="sm" variant="secondary" onClick={() => office.reply(id, "cash")}>
+                  {t("mail.cash", { amount: formatMoney(invitations[id].check) })}
+                </Button>
+              </div>
+            </section>
+          )}
+        </Show>
         <For each={jobs}>
           {(job) => {
             const Icon = icons[job];
@@ -175,6 +196,15 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
                         </span>
                       </Show>
                     </div>
+                    <Show when={state().work.deals[id]}>
+                      {(choice) => (
+                        <small class="seal">
+                          {choice() === "partner"
+                            ? t(`mail.effect.${id}`)
+                            : t("mail.paid", { amount: formatMoney(invitations[id].check) })}
+                        </small>
+                      )}
+                    </Show>
                     <Show when={!done()}>
                       <small>{t(`work.honor.${id}`)}</small>
                       <Show

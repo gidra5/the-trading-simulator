@@ -147,7 +147,10 @@ const createEconomyGameState = (remember: () => void) => {
     batch(() => {
       district.study(district.learned("apprentices") ? 2 : 1);
       const quality =
-        (pay() / 100) * actor.crafting.craftResource(resource) * (skill(ProgressionNode.HandworkProficiency) ? 1.5 : 1);
+        (pay() / 100) *
+        (district.state().work.deals.Engineering === "partner" ? 1.5 : 1) *
+        actor.crafting.craftResource(resource) *
+        (skill(ProgressionNode.HandworkProficiency) ? 1.5 : 1);
       if (resource === Resource.Medicine) actor.inventory.removeResource(Resource.Food, 2);
       if (resource === Resource.Tools) actor.inventory.removeResource(Resource.Commodities, 2);
       if (resource === Resource.Engines) {

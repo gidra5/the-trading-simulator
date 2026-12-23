@@ -129,7 +129,7 @@ export function Title(props: { resume: () => void; start: (mode: Mode, seed: num
           <Match when={page() === "guide"}>
             <div class="city-program">
               <h2>{t("home.guide")}</h2>
-              <For each={["build", "work", "grow", "keys"] as const}>
+              <For each={["build", "career", "work", "grow", "keys"] as const}>
                 {(k) => (
                   <section>
                     <h3>{t(`home.guide.${k}`)}</h3>

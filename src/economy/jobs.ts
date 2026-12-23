@@ -8,7 +8,20 @@ import { Need } from "./needs";
 export const jobs = ["papers", "freight", "library"] as const;
 export type Job = (typeof jobs)[number];
 export const requiredShifts = { papers: 0, freight: 3, library: 6 };
+// A branch sends its one-time invitation after the player has used its central mechanic.
+export const invitations = {
+  Entrepreneur: { threshold: 1, check: 180 },
+  Handwork: { threshold: 30, check: 25 },
+  Trading: { threshold: 4, check: 18 },
+  Science: { threshold: 1, check: 75 },
+  Management: { threshold: 4, check: 55 },
+  Investment: { threshold: 1, check: 15 },
+  Engineering: { threshold: 1, check: 150 },
+  PersonalDevelopment: { threshold: 16, check: 22 },
+} satisfies Record<CareerPath, { threshold: number; check: number }>;
+type Decision = "cash" | "partner";
 export const newWork = () => ({
+  deals: {} as Partial<Record<CareerPath, Decision>>,
   duty: null as Job | null,
   shifts: { papers: 0, freight: 0, library: 0 },
   income: 0,
@@ -26,7 +39,12 @@ export function createJobs(
   const work = () => district.state().work;
   const premium = () => jobs[(Math.floor(district.state().cycle / 12) + 1) % jobs.length];
   const pay = (job: Job) =>
-    Math.round(100 * wage() * { papers: 1, freight: 1.55, library: 0.85 }[job] * (premium() === job ? 1.2 : 1)) / 100;
+    Math.round(
+      (work().deals.Handwork === "partner" ? 125 : 100) *
+        wage() *
+        { papers: 1, freight: 1.55, library: 0.85 }[job] *
+        (premium() === job ? 1.2 : 1),
+    ) / 100;
   const canWork = (job: Job) => progress() >= requiredShifts[job] && (job !== "freight" || needs.needs().Stress >= 5);
   const clock = (job: Job | null) => {
     if (job && (progress() < 3 || !canWork(job))) return;
@@ -39,7 +57,10 @@ export function createJobs(
       const count = work().shifts[job] + 1;
       inventory.addResource(Resource.Money, earned);
       progression.addMetric(ProgressionMetric.Handwork, 1);
-      district.study((job === "library" ? 4 : 1) * (district.learned("apprentices") ? 2 : 1));
+      district.study(
+        (job === "library" ? (work().deals.Science === "partner" ? 8 : 4) : 1) *
+          (district.learned("apprentices") ? 2 : 1),
+      );
       if (job === "freight")
         needs.consumeNeed(Need.Stress, progression.isComplete(ProgressionNode.PersonalDevelopment) ? 0.5 : 1);
       const item = job === "freight" ? Resource.Commodities : Resource.Food;
@@ -67,11 +88,26 @@ export function createJobs(
     Investment: () => Math.floor(district.state().finance.income),
     Management: district.crew.completed,
   };
+  const invited = (path: CareerPath) =>
+    progression.isComplete(path) && !work().deals[path] && earned[path]() >= invitations[path].threshold;
+  const reply = (path: CareerPath, choice: Decision) =>
+    batch(() => {
+      if (!invited(path)) return;
+      const bonus = choice === "cash" ? invitations[path].check : 0;
+      district.setWork({ ...work(), income: work().income + bonus, deals: { ...work().deals, [path]: choice } });
+      if (bonus) inventory.addResource(Resource.Money, bonus);
+    });
   const award = (path: CareerPath) => {
     if (!progression.isComplete(path) || work().honors.includes(path) || earned[path]() < targets[path]) return;
     district.setWork({ ...work(), honors: [...work().honors, path] });
   };
   const tick = () => {
+    if (work().deals.PersonalDevelopment === "partner" && needs.needs().Food < 65 && inventory.resources().Food >= 1) {
+      inventory.removeResource(Resource.Food, 1);
+      needs.fulfillNeed(Need.Food, 40);
+      needs.fulfillNeed(Need.Stress, 6);
+      needs.fulfillNeed(Need.Health, 3);
+    }
     if (
       progression.isComplete(ProgressionNode.PersonalDevelopment) &&
       Object.values(needs.needs()).every((n) => n >= 80)
@@ -83,5 +119,5 @@ export function createJobs(
     if (!canWork(job)) clock(null);
     else shift(job);
   };
-  return { pay, clock, shift, tick, canWork, progress, premium, targets, earned, award };
+  return { pay, clock, shift, tick, canWork, progress, premium, targets, earned, award, invited, reply };
 }

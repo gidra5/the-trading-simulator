@@ -23,6 +23,16 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
   createEffect(on(actor.progression.frontier, () => announce(""), { defer: true }));
   createEffect(
     on(
+      () => careerPaths.filter(props.office.invited),
+      (current, previous) => {
+        if (!previous || gameSaves.busy()) return;
+        const path = current.find((id) => !previous.includes(id));
+        if (path) announce(t("mail.received", { name: t(`mail.from.${path}`) }));
+      },
+    ),
+  );
+  createEffect(
+    on(
       () =>
         careerPaths.filter(
           (id) => actor.progression.isComplete(id) && props.office.earned[id]() >= props.office.targets[id],
