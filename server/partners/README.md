@@ -7,3 +7,7 @@ The public interface is `/api/partners`. Browser identity comes from a dedicated
 Private state lives in `/var/lib/capital-partners/cities.sqlite`. Back up using SQLite's online backup API so the write-ahead log is included. Each cooperative game holds four players. Cities expire after 30 inactive days. The service caps rooms at 512, membership at eight cities per browser, development at 160 structures plus 240 road tiles per city and one save at 420,000 characters. Client polling drives server time. A gap counts for at most three seconds, including after a restart.
 
 The service enforces per-address and global quotas, refuses stale edits, and commits each approved transaction before replying. SQLite uses WAL with normal synchronization. An abrupt power loss can roll back the latest edits. Use the production preview over HTTPS to play. The solo desktop edition launches the online page in a separate browser.
+
+## Play through both campaign seeds
+
+From the repository root with the project's nvm Node active, run `node server/partners/build.mjs && node --test server/partners/*.check.mjs`. These checks use a local service and temporary databases. The campaign tests start with the regular grant, take turns across all four seats, redeem each public works contract, and win three fairs before completing the four landmarks. No live room is required.
