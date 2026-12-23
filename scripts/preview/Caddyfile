@@ -14,6 +14,7 @@
 	}
 	redir / /game 302
 	rewrite /game /index.html
+	rewrite /partners /index.html
 	@hashed path /assets/*
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 	file_server
@@ -25,6 +26,16 @@
 			max_size 12KB
 		}
 		reverse_proxy unix//run/capital-feedback/public.sock {
+			header_up X-Game-Address {remote_host}
+			header_up -Authorization
+			header_down -Server
+		}
+	}
+	handle /api/partners {
+		request_body {
+			max_size 1KB
+		}
+		reverse_proxy unix//run/capital-partners/public.sock {
 			header_up X-Game-Address {remote_host}
 			header_up -Authorization
 			header_down -Server

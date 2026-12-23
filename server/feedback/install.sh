@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 getent group capital-ingress >/dev/null || groupadd --system capital-ingress
+getent group capital-partners >/dev/null || groupadd --system capital-partners
 id capital-feedback >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --gid capital-ingress capital-feedback
 install -d -m 755 /opt/capital-city/feedback
 install -m 755 "$(command -v node)" /opt/capital-city/node.next
