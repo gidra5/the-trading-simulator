@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, untrack, type Accessor } from "solid-js";
 import { clamp, interpolate } from "../utils";
+import type { createSleep } from "./sleep";
 
 export enum Need {
   Food = "Food",
@@ -30,12 +31,35 @@ export type NeedsSnapshot = {
   needs: Needs;
 };
 
-const criticalRatio = 0.35;
-const perfectRatio = 0.9;
 const healthRecoveryRate = 0.00005;
+const sleepRecoveryRate = 0.0024;
+const calmRecoveryRate = 0.002;
+
+// Good health buffers the effect of a bad night or a missed meal. Apply the
+// strongest penalty once so several low meters cannot compound into a trap.
+function condition(current: Needs, base: Needs, thresholds: NeedThresholds) {
+  let perfect = true;
+  let penalty = 0;
+  for (const need of needValues) {
+    const ratio = current[need] / base[need];
+    const [critical, warning, excellent, overflow] = thresholds[need];
+    if (ratio < excellent) perfect = false;
+    if (ratio < critical || ratio >= overflow) penalty = 0.4;
+    else if (ratio < warning) penalty = Math.max(penalty, 0.2);
+  }
+  if (penalty) return 1 - penalty * (1 - 0.5 * Math.min(1, current.Health / base.Health));
+  return perfect ? 1.1 : 1;
+}
+
+// Duration above a threshold, including a partial tick that crosses it.
+function timeAbove(amount: number, threshold: number, rate: number, elapsed: number) {
+  if (amount < threshold) return 0;
+  return rate ? Math.min(elapsed, (amount - threshold) / rate) : elapsed;
+}
 
 type NeedsOptions = {
   dt: Accessor<number>;
+  recovery: ReturnType<typeof createSleep>["recovery"];
   decayRates: Accessor<Needs>;
   base: Accessor<Needs>;
   thresholds: Accessor<NeedThresholds>;
@@ -73,23 +97,41 @@ export const createNeeds = (options: NeedsOptions) => {
 
   createEffect(() => {
     const elapsed = options.dt();
-    if (untrack(dead)) return;
+    if (!elapsed || untrack(dead)) return;
     const base = untrack(options.base);
-    const decayRates = untrack(options.decayRates);
+    const rates = untrack(options.decayRates);
+    const thresholds = untrack(options.thresholds);
+    const rest = untrack(() => options.recovery(elapsed));
 
     setNeeds((current) => {
       const next = { ...current };
-      for (const need of needValues) {
-        next[need] = Math.max(0, current[need] - decayRates[need] * elapsed);
+      let awake = elapsed;
+      if (rest) {
+        const rate = rates.Food * 0.25;
+        const fed = timeAbove(next.Food, base.Food * thresholds.Food[1], rate, rest.duration);
+        const hungry = rest.duration - timeAbove(next.Food, base.Food * thresholds.Food[0], rate, rest.duration);
+        const quality = condition(next, base, thresholds);
+        next.Food = Math.max(0, next.Food - rate * rest.duration);
+        next.Sleep = rest.full
+          ? base.Sleep
+          : Math.min(base.Sleep, next.Sleep + rest.effective * sleepRecoveryRate * quality);
+        next.Stress = Math.min(base.Stress, next.Stress + rest.effective * calmRecoveryRate);
+        next.Health = clamp(next.Health + fed * healthRecoveryRate - hungry * rates.Health, 0, base.Health);
+        awake -= rest.duration;
       }
-      const healthSupportRatios = healthSupportNeeds.map((need) => current[need] / base[need]);
-      if (healthSupportRatios.every((ratio) => ratio >= criticalRatio)) {
-        next[Need.Health] = current.Health;
-      }
-      if (healthSupportRatios.every((ratio) => ratio >= perfectRatio)) {
-        next[Need.Health] = Math.min(base.Health, current.Health + healthRecoveryRate * elapsed);
-      }
+      if (!awake || next.Health <= 0) return next;
 
+      const calmDecay = rates.Stress / condition(next, base, thresholds);
+      let safe = awake;
+      let perfect = awake;
+      for (const need of healthSupportNeeds) {
+        const rate = need === Need.Stress ? calmDecay : rates[need];
+        safe = Math.min(safe, timeAbove(next[need], base[need] * thresholds[need][0], rate, awake));
+        perfect = Math.min(perfect, timeAbove(next[need], base[need] * thresholds[need][2], rate, awake));
+        next[need] = Math.max(0, next[need] - rate * awake);
+      }
+      const recovered = Math.min(base.Health, next.Health + perfect * healthRecoveryRate);
+      next.Health = Math.max(0, recovered - (awake - safe) * rates.Health);
       return next;
     });
   });

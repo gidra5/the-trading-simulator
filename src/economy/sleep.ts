@@ -1,90 +1,49 @@
-import { batch, createEffect, createSignal, untrack, type Accessor } from "solid-js";
-import { Need, type Needs } from "./needs";
+import { createSignal, type Accessor } from "solid-js";
 
 export type SleepSnapshot = {
   startedAt: number;
   wakeAt: number;
 };
 
-type SleepOptions = {
-  base: Accessor<Needs>;
-  dt: Accessor<number>;
-  sampleDuration: (durationMs: number) => number;
-  time: Accessor<number>;
-  needs: {
-    fulfillNeed: (need: Need, amount: number) => void;
-    needs: Accessor<Needs>;
+const inactive: SleepSnapshot = { startedAt: 0, wakeAt: 0 };
+const rampMs = 8_000;
+// The diner's 60-second night stands in for a full eight hours of sleep.
+const fullNightMs = 60_000;
+// Integrate the ramp over the actual time asleep, including the first tick.
+// This keeps a skip and a series of short market steps on the same curve.
+const restedTime = (elapsed: number) => elapsed + rampMs * Math.expm1(-elapsed / rampMs);
+
+export const createSleep = (time: Accessor<number>, sampleDuration: (durationMs: number) => number) => {
+  const [snapshot, setSleep] = createSignal<SleepSnapshot>(inactive);
+  const restore = (value: SleepSnapshot) => {
+    setSleep(value);
   };
-};
-
-const inactiveSleepSnapshot: SleepSnapshot = {
-  startedAt: 0,
-  wakeAt: 0,
-};
-const sleepRampDurationMs = 8_000;
-const sleepRecoveryRate = 0.0024;
-const stressRecoveryRate = 0.002;
-const healthRecoveryFoodRatio = 0.7;
-const healthRecoveryRate = 0.00005;
-
-const sleepRamp = (elapsedMs: number): number => 1 - Math.exp(-elapsedMs / sleepRampDurationMs);
-
-export const createSleep = (options: SleepOptions) => {
-  const [sleep, setSleep] = createSignal<SleepSnapshot>(inactiveSleepSnapshot);
-  const sleeping = (): boolean => sleep().wakeAt > options.time();
-  const wakeAt = (): number => sleep().wakeAt;
-
-  const start = (durationMs: number): number => {
-    const startedAt = options.time();
-    const wakeAt = startedAt + options.sampleDuration(durationMs);
-    setSleep({
-      startedAt,
-      wakeAt,
-    });
+  const wakeAt = () => snapshot().wakeAt;
+  const sleeping = () => wakeAt() > time();
+  const start = (durationMs: number) => {
+    const startedAt = time();
+    const wakeAt = startedAt + Math.round(sampleDuration(durationMs));
+    restore({ startedAt, wakeAt });
     return wakeAt;
   };
+  const interrupt = () => restore(inactive);
 
-  const interrupt = (): void => {
-    setSleep(inactiveSleepSnapshot);
+  const recovery = (elapsed: number) => {
+    const { startedAt, wakeAt } = snapshot();
+    if (!wakeAt) return null;
+    const now = time();
+    const end = Math.min(now, wakeAt) - startedAt;
+    const start = Math.max(0, now - elapsed - startedAt);
+    // Summing fractional market-event durations can leave the clock just shy
+    // of wakeAt. Finish the sleep and apply its last sliver in the same tick.
+    if (wakeAt - now < 0.00001) interrupt();
+    if (end <= start) return null;
+    return {
+      duration: Math.min(elapsed, end - start),
+      effective: restedTime(end) - restedTime(start),
+      full: end >= fullNightMs - 0.00001,
+    };
   };
 
-  createEffect(() => {
-    const dt = options.dt();
-    const currentTime = untrack(options.time);
-    const currentSleep = untrack(sleep);
-    if (currentSleep.wakeAt <= currentTime - dt) return;
-
-    const previousTime = currentTime - dt;
-    const segmentStart = Math.max(previousTime, currentSleep.startedAt);
-    const segmentEnd = Math.min(currentTime, currentSleep.wakeAt);
-    const sleepDt = segmentEnd - segmentStart;
-    if (sleepDt <= 0) return;
-
-    const base = untrack(options.base);
-    const currentNeeds = untrack(options.needs.needs);
-    const ramp = sleepRamp(segmentStart - currentSleep.startedAt);
-    batch(() => {
-      options.needs.fulfillNeed(Need.Sleep, sleepDt * sleepRecoveryRate * ramp);
-      options.needs.fulfillNeed(Need.Stress, sleepDt * stressRecoveryRate * ramp);
-      if (currentNeeds[Need.Food] / base[Need.Food] >= healthRecoveryFoodRatio) {
-        options.needs.fulfillNeed(Need.Health, sleepDt * healthRecoveryRate * ramp);
-      }
-      if (currentTime >= currentSleep.wakeAt) setSleep(inactiveSleepSnapshot);
-    });
-  });
-
-  const snapshot = (): SleepSnapshot => sleep();
-
-  const restore = (snapshot: SleepSnapshot): void => {
-    setSleep(snapshot);
-  };
-
-  return {
-    interrupt,
-    restore,
-    sleeping,
-    snapshot,
-    start,
-    wakeAt,
-  };
+  return { sleep: { interrupt, restore, sleeping, snapshot, start, wakeAt }, recovery };
 };
