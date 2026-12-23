@@ -1,5 +1,11 @@
 export const industry = {
   "hall.view.network": "Logistics",
+  "industry.filter": "Show",
+  "industry.filter.all": "All sites ({{ count }})",
+  "industry.filter.attention": "Needs attention ({{ count }})",
+  "industry.filter.routes": "Linked sites ({{ count }})",
+  "industry.clear": "No vacant shifts, unpaid crews, blocked goods or missing deliveries.",
+  "industry.emptyRoutes": "Choose a workshop on the map and route its output to another site.",
   "industry.overview": "Inspect deliveries and payroll, then go straight to a site to hire or change its route.",
   "industry.independent": "Local firm",
   "industry.market": "Open market",

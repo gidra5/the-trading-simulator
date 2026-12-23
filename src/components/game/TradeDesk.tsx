@@ -11,7 +11,7 @@ import { PriceTrace } from "../../ui-kit/PriceTrace";
 import { Radio } from "../../ui-kit/Radio";
 import { Select } from "../../ui-kit/Select";
 import { TextInput } from "../../ui-kit/TextInput";
-import { formatAmount, formatMoney } from "./format";
+import { formatAmount, formatMoney, formatPriceChange } from "./format";
 import "./trade-desk.css";
 
 const { Money, Food } = Resource;
@@ -35,19 +35,21 @@ const status = (r: Instruction, code: ReturnType<typeof desk.state>) =>
     item: asset(r.give),
     seconds: ((district.state().auction.nextSwap - district.state().cycle) * cycleMs) / 1000,
   });
-const initial = (): Instruction => ({
-  give: Money,
-  take: Food,
-  units: 1,
-  limit: desk.quote({ give: Money, take: Food, units: 1 }).paid,
-  reserve: 0,
-  signal: "always",
-  watch: Food,
-  threshold: 0,
-  repeats: 1,
-  interval: 1,
-  lifetime: 20,
-});
+const initial = (sell: Good | null): Instruction => {
+  const pair = { give: sell ?? Money, take: sell ? Money : Food, units: 1 };
+  const offer = desk.quote(pair);
+  return {
+    ...pair,
+    limit: sell ? offer.received : offer.paid,
+    reserve: 0,
+    signal: "always",
+    watch: sell ?? Food,
+    threshold: 0,
+    repeats: 1,
+    interval: 1,
+    lifetime: 20,
+  };
+};
 
 function PairMarket(props: { rule: Instruction; useLot: (units: number) => void }) {
   const market = createMemo(() => desk.tape(props.rule));
@@ -58,7 +60,6 @@ function PairMarket(props: { rule: Instruction; useLot: (units: number) => void 
   const title = () =>
     t(selling() ? "desk.bid" : props.rule.give === Money ? "desk.ask" : "desk.swap", { item: asset(unit()) });
   const direction = () => market().change;
-  const percent = () => (direction() > 0 ? "+" : "") + (direction() * 100).toFixed(1) + "%";
   const points = () => market().points;
   return (
     <section class="desk-market" aria-label={title()}>
@@ -67,7 +68,7 @@ function PairMarket(props: { rule: Instruction; useLot: (units: number) => void 
         <span class="desk-rate">
           <strong>{price(market().current)}</strong>
           <Show when={points().length > 1}>
-            <span classList={{ "desk-fell": direction() < 0 }}>{percent()}</span>
+            <span classList={{ "desk-fell": direction() < 0 }}>{formatPriceChange(direction())}</span>
           </Show>
         </span>
       </div>
@@ -213,9 +214,9 @@ function OrderQueue(props: { edit: (o: Order) => void; sample: () => void }) {
   );
 }
 
-export function TradeDesk() {
+export function TradeDesk(props: { sell: Good | null }) {
   const [mode, setMode] = createSignal<"spot" | "rule">("spot");
-  const [rule, setRule] = createSignal(initial());
+  const [rule, setRule] = createSignal(initial(props.sell));
   const [editing, setEditing] = createSignal<number | null>(null);
   const [note, setNote] = createSignal("");
   const names = createMemo(() => [Money, ...goods].map((value) => ({ value, label: asset(value) })));
@@ -267,7 +268,7 @@ export function TradeDesk() {
     batch(() => {
       setEditing(null);
       setNote("");
-      setRule(initial());
+      setRule(initial(null));
     });
   const sample = () =>
     batch(() => {

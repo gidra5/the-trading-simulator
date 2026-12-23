@@ -108,6 +108,17 @@ try {
   await page.locator('.desk-order[data-order="3"]').waitFor();
   await page.setViewportSize({ width: 1440, height: 900 });
   await photo("queue");
+  await tab("Wholesale");
+  await photo("wholesale");
+  const inspectBid = page.getByRole("button", { name: /^View Timber sale prices/ });
+  await inspectBid.waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await photo("wholesale-phone");
+  assert.ok(await page.locator(".price-board").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await inspectBid.click();
+  await page.getByRole("slider", { name: "Sell 1 Timber price history" }).waitFor();
+  assert.equal(await page.getByRole("combobox", { name: "Pay with" }).inputValue(), "Commodities");
+  assert.equal(await page.getByRole("combobox", { name: "Receive" }).inputValue(), "Money");
   assert.deepEqual(errors, []);
   console.log(
     "Trading founder sold food, automated a guarded timber purchase, reloaded a paused program, revised an index trigger, prioritized and cancelled on a phone.",

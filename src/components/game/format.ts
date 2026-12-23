@@ -14,3 +14,10 @@ export const signedPercent = (ratio: number) => {
   const percent = Math.round(ratio * 100);
   return (percent > 0 ? "+" : "") + percent;
 };
+
+export const formatPriceChange = new Intl.NumberFormat(undefined, {
+  style: "percent",
+  maximumFractionDigits: 1,
+  minimumFractionDigits: 1,
+  signDisplay: "exceptZero",
+}).format;

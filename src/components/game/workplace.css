@@ -126,3 +126,20 @@
     justify-self: start;
   }
 }
+.dispatch-filter,
+.dispatch-filter .field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dispatch-filter {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.dispatch-filter small {
+  flex: 1 1 270px;
+}
+.dispatch-filter select {
+  min-width: 0;
+  width: 204px;
+}

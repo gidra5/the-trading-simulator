@@ -1,5 +1,5 @@
 import { ArrowRight, TrainFront, Truck, UsersRound, X } from "lucide-solid";
-import { For, Show, createMemo } from "solid-js";
+import { For, Show, createMemo, createSignal } from "solid-js";
 import { goods, plans } from "../../economy/district";
 import { lotNumber as lot } from "./location";
 import { boroughOf, type Borough } from "../../economy/metropolis";
@@ -7,6 +7,8 @@ import { neighborsByBorough } from "../../economy/neighbors";
 import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
+import { Field } from "../../ui-kit/Field";
+import { Select } from "../../ui-kit/Select";
 import { formatMoney } from "./format";
 import "./workplace.css";
 
@@ -227,7 +229,28 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
   };
   const endpoints = createMemo(() => [...indices(), ...network().sites.map((s) => s.i)]);
   const trains = createMemo(() => network().trips.filter((t) => t.kind === "rail"));
-  const freight = () => network().trips.filter((t) => t.good !== null);
+  const freight = createMemo(() => network().trips.filter((t) => t.good !== null));
+  const options = ["all", "attention", "routes"] as const;
+  type Filter = (typeof options)[number];
+  const [filter, setFilter] = createSignal<Filter>("all");
+  const groups = createMemo(() => {
+    const linked = new Set(network().lines.flatMap(({ from, to }) => [from, to]));
+    const attention = indices().filter((i) => {
+      const run = district.production(i);
+      if (!run || run.status === "paused") return false;
+      if (run.reason === "inputs")
+        return goods.some((g) => {
+          const needed = (run.cargo[g] ?? 0) - (ops.shop(i).input[g] ?? 0);
+          return (
+            needed > 0 &&
+            freight().reduce((n, t) => (t.destination === i && t.good === g ? n + t.units : n), 0) < needed
+          );
+        });
+      return run.status === "full" || run.reason === "wages" || run.reason === "vacant";
+    });
+    return { all: endpoints(), attention, routes: endpoints().filter((i) => linked.has(i)) };
+  });
+  const selected = () => groups()[filter()];
   return (
     <div class="dispatch-office">
       <div class="article-title">
@@ -276,12 +299,28 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
           }}
         </For>
       </div>
-      <small>
-        {t("industry.store")} {t("industry.automation")}
-      </small>
+      <div class="dispatch-filter">
+        <Field label={t("industry.filter")}>
+          <Select
+            value={filter()}
+            options={options.map((value) => ({
+              value,
+              label: t(`industry.filter.${value}`, { count: groups()[value].length }),
+            }))}
+            onChange={(event) => setFilter(event.currentTarget.value as Filter)}
+          />
+        </Field>
+        <small>
+          {t("industry.store")}{" "}
+          <Show when={!ops.canAutomate() && indices().length >= 4}>{t("industry.automation")}</Show>
+        </small>
+      </div>
+      <Show when={!selected().length}>
+        <small>{t(filter() === "attention" ? "industry.clear" : "industry.emptyRoutes")}</small>
+      </Show>
       <For each={state().metro.open}>
         {(area) => {
-          const sites = createMemo(() => endpoints().filter((i) => boroughOf(i) === area));
+          const sites = createMemo(() => selected().filter((i) => boroughOf(i) === area));
           return (
             <Show when={sites().length}>
               <h3>

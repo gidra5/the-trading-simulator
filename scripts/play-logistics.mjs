@@ -52,6 +52,17 @@ try {
   await tab("Logistics");
   await page.locator(".dispatch-ledger").first().waitFor();
   await page.screenshot({ path: dst + "/dispatch.png" });
+  const visibility = page.getByRole("combobox", { name: "Show", exact: true });
+  const allSites = await page.locator(".dispatch-ledger article").count();
+  await visibility.selectOption("attention");
+  assert.ok((await page.locator(".dispatch-ledger article").count()) < allSites);
+  await visibility.selectOption("routes");
+  const linked = await page.locator(".dispatch-ledger article").count();
+  assert.ok(linked >= 3 && linked <= allSites);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await page.locator(".dispatch-office").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await page.screenshot({ path: dst + "/dispatch-mobile.png" });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page
     .locator(".dispatch-ledger article")
     .filter({ hasText: "Remedies" })

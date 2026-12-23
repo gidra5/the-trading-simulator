@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-j
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  ChartLine,
   ChevronDown,
   Cog,
   Flame,
@@ -13,6 +14,7 @@ import {
   Wrench,
 } from "lucide-solid";
 import { cycleMs, goods, type Good } from "../../economy/district";
+import { Resource } from "../../economy/inventory";
 import { t } from "../../i18n/game";
 import { actor, district, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
@@ -24,7 +26,7 @@ import { DispatchOffice } from "./Workplace";
 import { MarketHall } from "./MarketHall";
 import { TradeDesk } from "./TradeDesk";
 import { Panel } from "../../ui-kit/Panel";
-import { formatMoney } from "./format";
+import { formatMoney, formatPriceChange } from "./format";
 import "./operations.css";
 
 const { resources } = actor.inventory;
@@ -90,11 +92,27 @@ function Route(props: { good: Good }) {
   );
 }
 
-function Commodity(props: { good: Good; lot: number }) {
+function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) => void }) {
   const g = props.good;
   const Icon = symbols[g];
   const stock = () => Math.floor(resources()[g]);
   const hot = () => district.event().good === g;
+  const bid = createMemo(() =>
+    district.auction.desk.enabled() && district.state().auction.book.samples.length >= 2
+      ? district.auction.desk.tape({ give: g, take: Resource.Money })
+      : null,
+  );
+  const inbound = createMemo(() => {
+    const d = district.state();
+    return d.network.trips.reduce(
+      (n, trip) =>
+        trip.good === g && (trip.destination === null || d.plots[trip.destination]?.kind === "depot")
+          ? n + trip.units
+          : n,
+      0,
+    );
+  });
+  const blocked = () => Math.max(0, inbound() - Math.floor(district.capacity() - resources()[g]));
   const loss = createMemo(() => district.spoilage(g));
   const [receipt, setReceipt] = createSignal("");
   let timeout: number;
@@ -115,15 +133,33 @@ function Commodity(props: { good: Good; lot: number }) {
             <Icon strokeWidth={1.8} size={24} aria-hidden="true" />
           </div>
           <div class="commodity-count">
-            <h2>{t(`resource.${g}`)}</h2>
-            <strong>
+            <h2>
+              {t(`resource.${g}`)}
+              <Show when={hot()}>
+                <span class="market-surge">
+                  <Flame size={13} aria-hidden="true" /> +65%
+                </span>
+              </Show>
+            </h2>
+            <strong classList={{ "commodity-full": stock() >= district.capacity() }}>
               {stock()} / {district.capacity()}
             </strong>
           </div>
-          <Show when={hot()}>
-            <span class="market-surge">
-              <Flame size={13} aria-hidden="true" /> +65%
-            </span>
+          <Show when={bid()}>
+            {(quote) => (
+              <Button
+                class="commodity-tape"
+                size="sm"
+                variant="ghost"
+                data-fell={quote().change < 0}
+                aria-label={t("desk.inspectBid", { item: t(`resource.${g}`), move: formatPriceChange(quote().change) })}
+                title={t("desk.inspectBid", { item: t(`resource.${g}`), move: formatPriceChange(quote().change) })}
+                onClick={() => props.inspectBid(g)}
+              >
+                <ChartLine size={15} aria-hidden="true" />
+                {formatPriceChange(quote().change)}
+              </Button>
+            )}
           </Show>
         </div>
         <div class="commodity-quotes">
@@ -150,6 +186,13 @@ function Commodity(props: { good: Good; lot: number }) {
           </For>
         </div>
       </div>
+      <Show when={inbound()}>
+        <small class="commodity-arrival" data-blocked={blocked() > 0}>
+          <Truck size={14} aria-hidden="true" />
+          {t("desk.arrival", { count: inbound() })}
+          <Show when={blocked()}>{t("desk.delay", { count: blocked() })}</Show>
+        </small>
+      </Show>
       <Show when={loss()?.units}>
         <small class="spoilage">
           <Snowflake size={14} aria-hidden="true" />
@@ -165,7 +208,7 @@ function Commodity(props: { good: Good; lot: number }) {
     </Panel>
   );
 }
-function Wholesale() {
+function Wholesale(props: { inspectBid: (good: Good) => void }) {
   const [batch, setBatch] = createSignal(5);
   const [expanded, setExpanded] = createSignal(false);
   let lot!: HTMLInputElement;
@@ -223,7 +266,7 @@ function Wholesale() {
         <For each={goods}>
           {(g) => (
             <Show when={district.unlocked(g)}>
-              <Commodity good={g} lot={batch()} />
+              <Commodity good={g} lot={batch()} inspectBid={props.inspectBid} />
             </Show>
           )}
         </For>
@@ -260,12 +303,25 @@ export function Goods(props: { inspect: (i: number) => void }) {
       .filter((v) => v === "wholesale" || (v === "network" ? dispatch() : v === "desk" ? hasDesk() : hasHall()))
       .map((value) => ({ value, label: t(`hall.view.${value}`) })),
   );
+  const [selected, setSelected] = createSignal<Good | null>(null);
+  const inspectBid = (good: Good) => {
+    setSelected(good);
+    setView("desk");
+    page.scrollTo({ top: 0 });
+  };
+  let page!: HTMLDivElement;
   const network = () => view() === "network" && dispatch();
+  const freight = createMemo(() =>
+    district.state().network.trips.reduce((total, t) => (t.good ? total + t.units : total), 0),
+  );
+  const vacancies = createMemo(
+    () => Object.values(district.state().network.shops).filter((s) => s.shift === "vacant").length,
+  );
   const hall = () => hasHall() && view() === "hall";
   const desk = () => hasDesk() && view() === "desk";
   const outstanding = () => district.state().auction.book.orders.length;
   return (
-    <div class="city-page operations wholesale">
+    <div ref={page} class="city-page operations wholesale">
       <CityBanner
         scene="market"
         eyebrow={t("ops.market")}
@@ -276,7 +332,20 @@ export function Goods(props: { inspect: (i: number) => void }) {
       />
       <Show when={options().length > 1}>
         <div class="course-picker">
-          <Radio options={options()} value={view()} onChange={setView} />
+          <Radio
+            options={options()}
+            value={view()}
+            onChange={(v) => {
+              setSelected(null);
+              setView(v);
+            }}
+          />
+          <Show when={dispatch() && !network() && (freight() || vacancies())}>
+            <Button class="commodity-fleet" size="sm" variant="ghost" onClick={() => setView("network")}>
+              <Truck size={15} aria-hidden="true" />
+              {t("desk.fleet", { units: freight(), jobs: vacancies() })}
+            </Button>
+          </Show>
           <Show when={outstanding() && !desk()}>
             <Button size="sm" variant="ghost" onClick={() => setView("desk")}>
               {t("desk.summary", { count: outstanding() })}
@@ -300,8 +369,8 @@ export function Goods(props: { inspect: (i: number) => void }) {
           <Show
             when={network()}
             fallback={
-              <Show when={desk()} fallback={<Wholesale />}>
-                <TradeDesk />
+              <Show when={desk()} fallback={<Wholesale inspectBid={inspectBid} />}>
+                <TradeDesk sell={selected()} />
               </Show>
             }
           >

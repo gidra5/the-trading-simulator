@@ -76,16 +76,20 @@
 }
 .commodity-row {
   display: grid;
-  grid-template-columns: minmax(191px, 1fr) minmax(0, 3fr);
+  grid-template-columns: minmax(250px, 1.15fr) minmax(0, 3fr);
   gap: 10px;
   align-items: center;
-  padding: 14px;
+  padding: 10px 12px;
 }
 .commodity-row.in-demand {
   background: linear-gradient(90deg, #423d30, #1d3946 65%);
   box-shadow: inset 3px 0 #f6b560;
 }
 .commodity-name h2 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
   font-size: 15px;
   line-height: 1.35;
 }
@@ -93,6 +97,37 @@
   font-size: 12px;
   font-weight: 550;
   color: #cee1e5;
+}
+.commodity-name .commodity-full {
+  color: #ffce80;
+}
+.commodity-name .commodity-tape,
+.commodity-fleet {
+  padding: 3px 4px;
+  font-size: 12px;
+  gap: 4px;
+  margin-left: auto;
+  color: #90e7c7;
+  font-variant-numeric: tabular-nums;
+}
+.commodity-name .commodity-tape[data-fell="true"] {
+  color: #ffb59a;
+}
+.commodity-fleet {
+  margin: 0;
+  color: #d5e5eb;
+}
+.commodity-arrival {
+  padding: 0 14px 6px;
+  color: #97e1ca;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.commodity-arrival[data-blocked="true"] {
+  color: #ffce80;
 }
 .market-surge {
   font-size: 12px;
@@ -156,7 +191,7 @@
 }
 .freight-rule {
   background: #132b3b;
-  padding: 8px 14px;
+  padding: 6px 12px;
   color: #8ca8b8;
   gap: 14px;
   flex-wrap: wrap;
@@ -186,6 +221,8 @@
 }
 .price-board .commodity-row {
   position: relative;
+}
+.price-board .commodity-row:has(.trade-receipt:not(:empty)) {
   padding-bottom: 20px;
 }
 .trade-receipt:not(:empty) {
@@ -228,7 +265,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .commodity-row {
-    grid-template-columns: minmax(173px, 1fr) minmax(0, 2fr);
+    grid-template-columns: minmax(188px, 1fr) minmax(0, 2fr);
   }
   .commodity-name {
     flex-wrap: wrap;
@@ -241,6 +278,7 @@
   }
   .commodity-count {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: 9px;
   }
