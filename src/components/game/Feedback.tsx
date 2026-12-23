@@ -90,7 +90,7 @@ export function Feedback(props: { onOpenChange: ((open: boolean) => void) | null
         mode: "same-origin",
         credentials: "same-origin",
         cache: "no-store",
-        referrerPolicy: "no-referrer",
+        referrerPolicy: "strict-origin",
         redirect: "error",
         signal: controller.signal,
         headers: post ? { "Content-Type": "application/json" } : {},

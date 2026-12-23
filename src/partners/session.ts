@@ -67,7 +67,7 @@ export function connectCity() {
         credentials: "same-origin",
         cache: "no-store",
         redirect: "error",
-        referrerPolicy: "no-referrer",
+        referrerPolicy: "strict-origin",
         headers: req ? { "Content-Type": "application/json" } : {},
         body: req ? JSON.stringify({ ...(current && { id: current.id, rev: current.rev }), ...req }) : undefined,
         signal: AbortSignal.timeout(10000),

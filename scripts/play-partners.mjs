@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+import { chromium, firefox } from "playwright";
 import { mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { preview } from "vite";
@@ -29,7 +29,7 @@ if (local) {
     ],
   });
 }
-const browser = await chromium.launch();
+const browser = await (process.env.CITY_BROWSER === "firefox" ? firefox : chromium).launch();
 const errors = [];
 const players = await Promise.all(
   [1440, 1120].map(async (width) => {
@@ -50,8 +50,9 @@ const players = await Promise.all(
           r.url().endsWith("/api/partners") &&
           ["create", "join", "act", "leave"].includes(r.request().postDataJSON()?.op),
       );
-      await fn();
-      const state = await (await wait).json();
+      const [response] = await Promise.all([wait, fn()]);
+      assert.equal(response.status(), 200);
+      const state = await response.json();
       assert.ok(!state.error, state.error);
       return state;
     };

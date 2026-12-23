@@ -1,11 +1,11 @@
-import { chromium } from "playwright";
+import { chromium, firefox } from "playwright";
 import { mkdir, readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { controls } from "./career-controls.mjs";
 
 const output = "test-results/capital-city";
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch();
+const browser = await (process.env.CITY_BROWSER === "firefox" ? firefox : chromium).launch();
 const page = await browser.newPage({
   viewport: { width: 1366, height: 768 },
   reducedMotion: "reduce",
