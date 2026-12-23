@@ -8,7 +8,7 @@ export enum Need {
   Stress = "Stress",
 }
 const needValues = Object.values(Need) as Need[];
-const criticalNeeds = [Need.Food, Need.Health];
+
 const healthSupportNeeds = [Need.Food, Need.Sleep, Need.Stress] as const;
 export enum NeedStatus {
   Overflow = "overflow",
@@ -30,7 +30,7 @@ export type NeedsSnapshot = {
   needs: Needs;
 };
 
-const okRatio = 0.7;
+const criticalRatio = 0.35;
 const perfectRatio = 0.9;
 const healthRecoveryRate = 0.00005;
 
@@ -62,32 +62,32 @@ export const createNeeds = (options: NeedsOptions) => {
   };
   const overflowedNeeds = createMemo(() => needValues.filter((need) => needs()[need] > options.base()[need]));
   const underflowedNeeds = createMemo(() => needValues.filter((need) => needs()[need] < options.base()[need]));
-  const dead = createMemo(() => criticalNeeds.some((need) => needs()[need] <= 0));
+  const dead = createMemo(() => needs().Health <= 0);
 
   const fulfillNeed = (need: Need, amount: number) => {
-    setNeeds((needs) => ({ ...needs, [need]: needs[need] + amount }));
+    setNeeds((needs) => ({ ...needs, [need]: Math.min(options.base()[need], needs[need] + amount) }));
   };
   const consumeNeed = (need: Need, amount: number) => {
     setNeeds((needs) => ({ ...needs, [need]: Math.max(0, needs[need] - amount) }));
   };
 
   createEffect(() => {
-    if (untrack(dead)) return;
     const elapsed = options.dt();
+    if (untrack(dead)) return;
     const base = untrack(options.base);
     const decayRates = untrack(options.decayRates);
 
     setNeeds((current) => {
       const next = { ...current };
       for (const need of needValues) {
-        next[need] = current[need] - decayRates[need] * elapsed;
+        next[need] = Math.max(0, current[need] - decayRates[need] * elapsed);
       }
       const healthSupportRatios = healthSupportNeeds.map((need) => current[need] / base[need]);
-      if (healthSupportRatios.every((ratio) => ratio >= okRatio)) {
-        next[Need.Health] += decayRates[Need.Health] * elapsed;
+      if (healthSupportRatios.every((ratio) => ratio >= criticalRatio)) {
+        next[Need.Health] = current.Health;
       }
       if (healthSupportRatios.every((ratio) => ratio >= perfectRatio)) {
-        next[Need.Health] += healthRecoveryRate * elapsed;
+        next[Need.Health] = Math.min(base.Health, current.Health + healthRecoveryRate * elapsed);
       }
 
       return next;

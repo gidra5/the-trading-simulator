@@ -21,9 +21,9 @@ const inactiveSleepSnapshot: SleepSnapshot = {
   startedAt: 0,
   wakeAt: 0,
 };
-const sleepRampDurationMs = 90 * 60 * 1_000;
-const sleepRecoveryRate = 0.00125;
-const stressRecoveryRate = 0.00115;
+const sleepRampDurationMs = 8_000;
+const sleepRecoveryRate = 0.0024;
+const stressRecoveryRate = 0.002;
 const healthRecoveryFoodRatio = 0.7;
 const healthRecoveryRate = 0.00005;
 
@@ -50,7 +50,7 @@ export const createSleep = (options: SleepOptions) => {
 
   createEffect(() => {
     const dt = options.dt();
-    const currentTime = options.time();
+    const currentTime = untrack(options.time);
     const currentSleep = untrack(sleep);
     if (currentSleep.wakeAt <= currentTime - dt) return;
 

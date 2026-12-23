@@ -1,4 +1,4 @@
-import { ChartColumn, FastForward, Gauge, Pause, Play, Settings } from "lucide-solid";
+import { Building2, HeartPulse, ChartColumn, FastForward, Gauge, Pause, Play, Settings } from "lucide-solid";
 import { createMemo, createSignal, For, Show, type Component } from "solid-js";
 import { t } from "../../i18n/game";
 import { parseSimulationDuration } from "../../simulation/time";
@@ -7,7 +7,7 @@ import { Field } from "../../ui-kit/Field";
 import { Popover } from "../../ui-kit/Popover";
 import { Radio } from "../../ui-kit/Radio";
 import { TextInput } from "../../ui-kit/TextInput";
-import { settings } from "../../routes/game/state";
+import { actor, settings } from "../../routes/game/state";
 
 type HeaderProps = {
   activeTab: Tab;
@@ -19,13 +19,16 @@ type HeaderProps = {
 
 const simulationSpeedOptions = [1, 2, 4, 8] as const;
 
-export type Tab = "market" | "account" | "economy" | "settings";
+export type Tab = "market" | "account" | "goods" | "skills" | "life" | "economy" | "settings";
 
 export const Header: Component<HeaderProps> = (props) => {
   const [isSpeedOpen, setIsSpeedOpen] = createSignal(false);
-  const [timeSkipInput, setTimeSkipInput] = createSignal("8h");
+  const [timeSkipInput, setTimeSkipInput] = createSignal("30s");
   const tabs = createMemo(() => props.tabs.map((value) => ({ value, label: t(`tabs.${value}`) })));
-  const timeSkipDuration = createMemo(() => parseSimulationDuration(timeSkipInput()));
+  const timeSkipDuration = createMemo(() => {
+    const ms = parseSimulationDuration(timeSkipInput());
+    return ms && ms <= 120_000 ? ms : null;
+  });
   const speedLabel = createMemo(() =>
     settings.isSimulationPaused() ? t("header.paused") : `${settings.simulationSpeed()}x`,
   );
@@ -38,14 +41,25 @@ export const Header: Component<HeaderProps> = (props) => {
   };
 
   return (
-    <header class="grid h-16 shrink-0 grid-cols-3 gap-4 px-3">
-      <div class="flex items-center">
-        <span class="font-body-primary-xl-semi text-text-primary">{t("app.title")}</span>
+    <header class="topbar">
+      <div class="brand">
+        <Building2 size={26} />
+        <span>{t("app.title")}</span>
       </div>
-      <div class="flex items-center justify-center">
+      <div class="navigation">
         <Radio options={tabs()} value={props.activeTab} onChange={props.onTabChange} />
       </div>
       <div class="flex items-center justify-end gap-1">
+        <Button
+          variant="icon"
+          aria-label={t(settings.isSimulationPaused() ? "header.resume" : "header.pause")}
+          title={t(settings.isSimulationPaused() ? "header.resume" : "header.pause")}
+          onClick={() => settings.setIsSimulationPaused(!settings.isSimulationPaused())}
+        >
+          <Show when={settings.isSimulationPaused()} fallback={<Pause size={17} />}>
+            <Play size={17} />
+          </Show>
+        </Button>
         <Popover
           open={isSpeedOpen()}
           trigger={
@@ -65,21 +79,6 @@ export const Header: Component<HeaderProps> = (props) => {
         >
           <div class="flex flex-col gap-3">
             <span class="font-body-primary-xs-semi text-text-secondary uppercase">{t("header.speed")}</span>
-            <Button
-              active={settings.isSimulationPaused()}
-              disabled={props.isTimeSkipRunning}
-              size="sm"
-              variant={settings.isSimulationPaused() ? "primary" : "secondary"}
-              onClick={() => settings.setIsSimulationPaused(!settings.isSimulationPaused())}
-            >
-              <Show
-                fallback={<Pause aria-hidden="true" class="h-4 w-4" strokeWidth={1.8} />}
-                when={settings.isSimulationPaused()}
-              >
-                <Play aria-hidden="true" class="h-4 w-4" strokeWidth={1.8} />
-              </Show>
-              <span>{settings.isSimulationPaused() ? t("header.resume") : t("header.pause")}</span>
-            </Button>
             <div class="grid grid-cols-4 gap-2">
               <For each={simulationSpeedOptions}>
                 {(speed) => (
@@ -125,14 +124,28 @@ export const Header: Component<HeaderProps> = (props) => {
           </div>
         </Popover>
         <Button
-          active={props.activeTab === "account"}
-          aria-label={t("header.account")}
-          title={t("header.account")}
           variant="icon"
-          onClick={() => props.onTabChange("account")}
+          active={props.activeTab === "life"}
+          aria-label={t("tabs.life")}
+          title={t("tabs.life")}
+          onClick={() => props.onTabChange("life")}
         >
-          <ChartColumn aria-hidden="true" class="h-5 w-5" strokeWidth={1.8} />
+          <HeartPulse
+            size={20}
+            class={Math.min(...Object.values(actor.needs.needs())) < 35 ? "text-danger" : "text-success"}
+          />
         </Button>
+        <Show when={props.tabs.includes("market")}>
+          <Button
+            active={props.activeTab === "account"}
+            aria-label={t("header.account")}
+            title={t("header.account")}
+            variant="icon"
+            onClick={() => props.onTabChange("account")}
+          >
+            <ChartColumn aria-hidden="true" class="h-5 w-5" strokeWidth={1.8} />
+          </Button>
+        </Show>
         <Button
           active={props.activeTab === "settings"}
           aria-label={t("header.settings")}

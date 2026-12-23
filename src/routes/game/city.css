@@ -1,0 +1,514 @@
+:root {
+  color-scheme: dark;
+  --ink: #101e2b;
+  --paper: #fff6e2;
+  --light: #b4c6cf;
+  --key: #ffc55d;
+  --edge: #344957;
+  --panel: #1a3041;
+}
+body {
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+  background: var(--ink);
+  color: var(--paper);
+}
+:where(h1, h2, h3, p) {
+  margin: 0;
+}
+button {
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s,
+    opacity 0.15s;
+}
+button:active:not(:disabled) {
+  translate: 0 1px;
+}
+button:focus-visible {
+  outline: 2px solid var(--key);
+  outline-offset: 2px;
+}
+[role="dialog"] {
+  max-height: 90dvh;
+}
+[role="dialog"] p {
+  margin: 12px 0;
+}
+.game-shell {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.topbar,
+.brand,
+.navigation,
+.line,
+.actions,
+.kicker,
+.city-side h2,
+.stock,
+.stock > span,
+.map-label,
+.map-clock,
+.construction-bar strong,
+.city-page strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.topbar,
+.line {
+  justify-content: space-between;
+}
+.topbar {
+  padding: 10px 20px;
+  gap: 14px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--edge);
+}
+.brand {
+  color: var(--key);
+  font-size: 23px;
+  font-weight: 850;
+  letter-spacing: -0.9px;
+  white-space: nowrap;
+  line-height: 1;
+}
+.brand svg {
+  stroke-width: 2.4;
+}
+.topbar [role="radio"] {
+  font-size: 14px;
+  min-height: 36px;
+  border-radius: 7px;
+}
+.stock {
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 550;
+  gap: 6px 15px;
+}
+.stockbar {
+  background: var(--panel);
+  padding: 10px 20px;
+  flex-shrink: 0;
+  gap: 8px 26px;
+  color: var(--light);
+  min-height: 48px;
+  box-shadow: 0 4px 12px #11202a30;
+  z-index: 1;
+}
+.stockbar .money {
+  color: var(--key);
+  font-size: 17px;
+  font-weight: 750;
+  border-right: 1px solid #536571;
+  padding-right: 24px;
+}
+.stockbar b {
+  font-size: 15px;
+  color: var(--paper);
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 26vw, 412px);
+  flex: 1;
+  min-height: 0;
+}
+.workspace > main,
+.workspace > aside {
+  min-width: 0;
+  overflow: auto;
+}
+.workspace > aside {
+  border-left: 1px solid var(--edge);
+  background: #142635;
+}
+.workspace[data-view="market"] > aside {
+  background: var(--ink);
+}
+.game-shell > footer {
+  border-top: 1px solid var(--edge);
+  min-height: 36px;
+  overflow-x: auto;
+  gap: 28px;
+  padding: 0 18px;
+  font-size: 12px;
+}
+.map-body,
+.city-side {
+  display: flex;
+  flex-direction: column;
+}
+.map-body {
+  height: 100%;
+  min-height: 440px;
+}
+.map-frame {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  flex: 1;
+  background: #3296a6;
+}
+.map-frame .city-map {
+  position: absolute;
+  inset: 0;
+}
+.map-frame:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 45px #0e273240;
+  pointer-events: none;
+}
+.map-label,
+.map-clock {
+  position: absolute;
+  top: 18px;
+  border: 1px solid #ffeaca44;
+  color: var(--paper);
+  font-weight: 650;
+  font-size: 13px;
+  background: #10212ef2;
+  box-shadow: 0 3px 10px #14263335;
+  padding: 7px 12px;
+  border-radius: 7px;
+  pointer-events: none;
+}
+.map-label {
+  left: 18px;
+}
+.map-clock {
+  right: 18px;
+}
+.map-label svg,
+.map-clock svg,
+.construction-bar strong svg,
+.city-side h2 svg,
+.kicker,
+.reward {
+  color: var(--key);
+}
+.construction-bar {
+  padding: 14px 20px 16px;
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  min-height: 158px;
+  background: #142635;
+  border-top: 1px solid var(--edge);
+}
+.blueprints {
+  display: flex;
+  gap: 10px;
+  overflow: auto;
+  padding: 3px;
+  margin: -3px;
+}
+.blueprints .plan {
+  flex-shrink: 0;
+  border: 1px solid #4d6270;
+  border-radius: 9px;
+  padding: 8px 16px 8px 9px;
+  background: #213b4d;
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: left;
+}
+.blueprints .plan:hover:not(:disabled),
+.specialty:hover {
+  border-color: var(--key);
+  background: #294758;
+}
+.plan svg {
+  width: 57px;
+  height: 53px;
+  overflow: visible;
+}
+.plan b {
+  display: block;
+  color: var(--key);
+  font-size: 13px;
+}
+.city-side {
+  min-height: 100%;
+}
+.city-side section {
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+  border-bottom: 1px solid var(--edge);
+}
+.city-side .intro {
+  background: linear-gradient(130deg, #243d4c, #1c303e);
+  padding-block: 26px;
+}
+.kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.7px;
+  text-transform: uppercase;
+}
+.city-side h1,
+.city-page h1 {
+  font-size: 27px;
+  font-weight: 770;
+  letter-spacing: -0.9px;
+  line-height: 1.14;
+}
+.city-side h2,
+.city-page > h2 {
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -0.35px;
+}
+.city-side p,
+.city-page p {
+  color: var(--light);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.city-side small,
+.construction-bar small,
+.city-page small {
+  font-size: 12px;
+  color: var(--light);
+  font-weight: 450;
+}
+.city-side .specialty {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  justify-content: stretch;
+  line-height: 1.4;
+  padding: 10px 14px;
+  border: 1px solid #435968;
+  background: #20384a;
+}
+.manifest {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  background: #20384a;
+  border: 1px solid #3b5363;
+  border-radius: 9px;
+  padding: 14px;
+  font-size: 14px;
+}
+.manifest p,
+.manifest .stock {
+  grid-column: span 2;
+}
+.manifest .reward {
+  text-align: right;
+}
+.manifest.ready {
+  border-color: #5bbc96;
+}
+.met {
+  color: #81e7ba;
+}
+.work {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  padding: 16px 20px;
+  background: #142635;
+  border-top: 1px solid var(--edge);
+}
+.work button {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 7px;
+  background: #264455;
+  border: 1px solid #517181;
+}
+.work button:hover {
+  background: #345366;
+}
+.actions {
+  flex-wrap: wrap;
+}
+.actions button,
+.manifest button,
+.city-side section > button {
+  border-radius: 6px;
+  min-height: 34px;
+}
+.city-page {
+  padding: clamp(16px, 3vw, 48px);
+  display: grid;
+  gap: 15px;
+  max-width: 1180px;
+  margin: auto;
+}
+.city-page > section,
+.career-grid > section {
+  border-style: solid;
+  border-color: var(--edge);
+}
+.route {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 10px;
+  margin-top: 12px;
+}
+.route button {
+  min-height: 36px;
+}
+.career-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 12px;
+}
+.city-page meter {
+  width: 55%;
+  height: 22px;
+  accent-color: #81e7ba;
+}
+@media (max-width: 1000px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) 315px;
+  }
+  .topbar {
+    padding: 8px 12px;
+    gap: 4px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+  .topbar [role="radio"] {
+    padding-inline: 9px;
+  }
+  .city-side section {
+    padding: 15px;
+  }
+  .route {
+    grid-template-columns: 1fr 1fr;
+  }
+  .blueprints .plan {
+    padding-inline: 8px;
+  }
+  .plan svg {
+    width: 45px;
+  }
+}
+@media (max-width: 800px) {
+  .topbar {
+    flex-wrap: wrap;
+    min-height: auto;
+    gap: 7px;
+  }
+  .navigation {
+    order: 3;
+    flex: 1 0 100%;
+    overflow: auto;
+  }
+  .topbar [role="radio"] {
+    font-size: 13px;
+    min-height: 28px;
+  }
+  .workspace {
+    display: block;
+    overflow: auto;
+  }
+  .workspace > main,
+  .workspace > aside {
+    overflow: visible;
+    border: 0;
+  }
+  .workspace[data-view="market"] > main {
+    height: 540px;
+  }
+  .map-body {
+    height: auto;
+    min-height: 0;
+  }
+  .map-frame {
+    flex: none;
+    aspect-ratio: 1.54;
+  }
+  .map-frame .city-map {
+    width: 110%;
+    left: -5%;
+  }
+  .construction-bar {
+    padding: 12px;
+    min-height: 0;
+    gap: 9px;
+  }
+  .stockbar {
+    padding: 6px 12px;
+    gap: 4px 16px;
+    min-height: 40px;
+  }
+  .stockbar .money {
+    font-size: 15px;
+    padding-right: 12px;
+  }
+  .map-clock,
+  .map-label {
+    top: 8px;
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  .map-clock {
+    right: 8px;
+  }
+  .map-label {
+    left: 8px;
+  }
+  .city-side .intro {
+    padding-block: 16px;
+  }
+  .city-side h1 {
+    font-size: 22px;
+  }
+  .city-side {
+    min-height: 0;
+  }
+  .game-shell > footer {
+    min-height: 32px;
+  }
+}
+@media (max-width: 480px) {
+  .brand {
+    font-size: 16px;
+    gap: 3px;
+  }
+  .brand svg {
+    width: 19px;
+  }
+  .topbar > div:last-child {
+    gap: 0;
+  }
+  .topbar {
+    padding-inline: 8px;
+  }
+  .blueprints .plan {
+    font-size: 13px;
+    padding-block: 4px;
+  }
+  .construction-bar .line small {
+    max-width: 65%;
+    text-align: right;
+  }
+  .construction-bar small {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+}

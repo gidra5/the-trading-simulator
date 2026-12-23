@@ -5,16 +5,16 @@ type SwatchColor = Record<PaletteLevel, string>;
 
 const palette: Record<PaletteColor, Record<PaletteLevel, Rgb>> = {
   black: {
-    xlow: [5, 8, 14],
+    xlow: [13, 25, 36],
     low: [8, 13, 24],
-    base: [13, 21, 36],
+    base: [20, 38, 53],
     high: [20, 32, 52],
-    xhigh: [31, 47, 73],
+    xhigh: [28, 48, 64],
   },
   white: {
     xlow: [94, 108, 130],
-    low: [137, 151, 173],
-    base: [218, 226, 238],
+    low: [171, 190, 202],
+    base: [245, 242, 228],
     high: [238, 243, 249],
     xhigh: [255, 255, 255],
   },
@@ -56,7 +56,7 @@ const palette: Record<PaletteColor, Record<PaletteLevel, Rgb>> = {
   cyan: {
     xlow: [7, 55, 66],
     low: [13, 100, 116],
-    base: [34, 211, 238],
+    base: [255, 195, 86],
     high: [103, 232, 249],
     xhigh: [190, 250, 255],
   },

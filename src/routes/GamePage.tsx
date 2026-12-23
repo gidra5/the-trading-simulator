@@ -7,21 +7,12 @@ import {
   onCleanup,
   onMount,
   Switch,
-  untrack,
+  Show,
   type Accessor,
 } from "solid-js";
 import { LoaderCircle } from "lucide-solid";
 import type { MarketState, PriceCandle, QuotePriceKind } from "../market/index";
-import {
-  actor,
-  market,
-  restore as restoreGameSnapshot,
-  saveSnapshot,
-  settings,
-  simulation,
-  snapshot as gameSnapshot,
-  time,
-} from "./game/state";
+import { actor, market, district, settings, simulation, time } from "./game/state";
 import type { ChartViewport } from "../components/Chart";
 import { AccountBody } from "../components/game/AccountBody";
 import { AccountSidebar } from "../components/game/AccountSidebar";
@@ -37,24 +28,19 @@ import { Resource } from "../economy/inventory";
 import { Need } from "../economy/needs";
 import { t } from "../i18n/game";
 import { ProgressionMetric, ProgressionNode } from "../progression/data";
-import type { Store } from "../storage/interface";
+import { cycleMs, stages } from "../economy/district";
+import { useGameSaves } from "./game/saves";
+import { Goods } from "../components/game/Goods";
+import { Career, Life } from "../components/game/Career";
+import { StockBar } from "../components/game/EconomyBody";
+import { formatMoney } from "../components/game/format";
+import "./game/city.css";
 import { Button } from "../ui-kit/Button";
 import { Dialog } from "../ui-kit/Dialog";
 import { assert, createThrottledMemo, promiseYield } from "../utils";
 
 const pollingInterval = 200;
-const initialClickValue = 0.05;
-const handworkClickValue = 1;
-const autoClickInterval = 1_000;
-const minuteMs = 60_000;
-const timeSkipChunkMs = 15_000;
-
-const automaticSaveStore = (): Store<ReturnType<typeof gameSnapshot>> | null => {
-  const entry = settings.autosaveStatus().entry;
-  if (!entry?.store || entry.kind === "manual") return null;
-
-  return entry.store;
-};
+const timeSkipChunkMs = 2_000;
 
 const createAccountGameState = () => {
   const orderHistory = createMemo(() => actor.account.orderHistory().filter((entry) => entry.kind !== "liquidation"));
@@ -66,7 +52,7 @@ const createAccountGameState = () => {
   };
 };
 
-const createMarketGameState = (options: { market: MarketState; time: Accessor<number> }) => {
+const createMarketGameState = (options: { market: MarketState; time: Accessor<number>; active: Accessor<boolean> }) => {
   const startTime = options.time();
   const priceSpread = createThrottledMemo(options.market.marketPriceSpread, pollingInterval);
 
@@ -86,62 +72,20 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
         prev.price[1] === next.price[1],
     },
   );
-  const cursorTime: number | null = null;
-  const referenceTime = () => cursorTime ?? Math.min(viewport().time[1], options.time());
-
-  let previousCandleInterval = settings.candleInterval();
-  let previousQuotePriceKind: QuotePriceKind = settings.quotePriceKind();
-
-  const rebuildCandles = (interval: number): PriceCandle[] => {
-    const alignedStart = Math.floor(startTime / interval) * interval;
-    const rebuiltCandles: PriceCandle[] = [];
-
-    for (let candleStart = alignedStart; candleStart <= options.time(); candleStart += interval) {
-      const candle = options.market.priceHistoryCandle(
-        candleStart,
-        Math.min(candleStart + interval, options.time()),
-        settings.quotePriceKind(),
-      );
-      rebuiltCandles.push(candle);
-    }
-
-    return rebuiltCandles;
-  };
-
-  const candles = createThrottledMemo<PriceCandle[]>((currentCandles = []) => {
+  const candles = createThrottledMemo<PriceCandle[]>(() => {
+    if (!options.active()) return [];
     const interval = settings.candleInterval();
-    const quotePriceKind = settings.quotePriceKind();
-
-    if (interval !== previousCandleInterval || quotePriceKind !== previousQuotePriceKind) {
-      previousCandleInterval = interval;
-      previousQuotePriceKind = quotePriceKind;
-      return rebuildCandles(interval);
+    const now = options.time();
+    const start = Math.max(options.market.priceHistory()[0].timestamp, now - interval * 240);
+    const list: PriceCandle[] = [];
+    for (let from = Math.floor(start / interval) * interval; from <= now; from += interval) {
+      list.push(options.market.priceHistoryCandle(from, Math.min(now, from + interval), settings.quotePriceKind()));
     }
-
-    const candleStart = Math.floor(options.time() / interval) * interval;
-    const candle = options.market.priceHistoryCandle(candleStart, options.time(), quotePriceKind);
-    const latestCandle = currentCandles[currentCandles.length - 1];
-
-    if (!latestCandle) return [candle];
-    if (latestCandle.time === candle.time) return [...currentCandles.slice(0, -1), candle];
-    if (latestCandle.time > candle.time) return currentCandles;
-
-    const finalizedLatestCandle = options.market.priceHistoryCandle(
-      latestCandle.time,
-      latestCandle.time + interval,
-      quotePriceKind,
-    );
-    const missingCandles: PriceCandle[] = [];
-    for (let missingStart = latestCandle.time + interval; missingStart < candle.time; missingStart += interval) {
-      const missingCandle = options.market.priceHistoryCandle(missingStart, missingStart + interval, quotePriceKind);
-      missingCandles.push(missingCandle);
-    }
-
-    return [...currentCandles.slice(0, -1), finalizedLatestCandle, ...missingCandles, candle];
+    return list;
   }, pollingInterval);
 
   const heatmap = createThrottledMemo(() => {
-    if (!settings.isHeatmapEnabled()) return null;
+    if (!options.active() || !settings.isHeatmapEnabled()) return null;
 
     return options.market.getOrderBookRegion({
       timestamp: viewport().time,
@@ -152,7 +96,7 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
   }, pollingInterval);
 
   const histogram = createThrottledMemo(() => {
-    if (!settings.isHistogramEnabled()) return null;
+    if (!options.active() || !settings.isHistogramEnabled()) return null;
 
     return options.market.getOrderBookHistogram({
       price: viewport().price,
@@ -171,37 +115,38 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
   };
 };
 
-const createEconomyGameState = (options: { isActive: Accessor<boolean> }) => {
-  let autoClickElapsed = 0;
-  let previousAutoClickSample = time.time();
-  const gates = {
-    active: () => options.isActive() && !actor.sleep.sleeping(),
-    automatedWork: () => actor.progression.isComplete(ProgressionNode.Habits),
-    handwork: () => actor.progression.isComplete(ProgressionNode.Handwork),
-  };
-  const tracking = {
-    work: (clicks: number): void => actor.progression.addMetric(ProgressionMetric.Handwork, clicks),
-  };
-  const clickValue = createMemo(() => (gates.handwork() ? handworkClickValue : initialClickValue));
-
-  const earnMoney = (clicks: number): void => {
-    const value = clickValue() * clicks;
+const createEconomyGameState = () => {
+  const skill = actor.progression.isComplete;
+  const pay = createMemo(() => (Math.min(...Object.values(actor.needs.needs())) < 35 ? 50 : 100));
+  const clickValue = createMemo(
+    () =>
+      (((skill(ProgressionNode.Handwork) ? 1 : 0.5) * (skill(ProgressionNode.HandworkProficiency) ? 2 : 1) +
+        Number(skill(ProgressionNode.Hardworking))) *
+        pay()) /
+      100,
+  );
+  const earnMoney = (clicks: number) =>
     batch(() => {
-      actor.inventory.addResource(Resource.Money, value);
-      tracking.work(clicks);
+      actor.inventory.addResource(Resource.Money, clickValue() * clicks);
+      actor.progression.addMetric(ProgressionMetric.Handwork, clicks);
     });
-  };
-  const makeResource = (resource: Resource): void => {
-    const quality = actor.crafting.craftResource(resource);
-    actor.inventory.addResource(resource, 1, quality);
-  };
+  const makeResource = (resource: Resource) =>
+    batch(() => {
+      const quality = actor.crafting.craftResource(resource) * (skill(ProgressionNode.HandworkProficiency) ? 1.5 : 1);
+      if (resource === Resource.Medicine) actor.inventory.removeResource(Resource.Food, 2);
+      actor.needs.consumeNeed(Need.Stress, 3);
+      actor.inventory.addResource(
+        resource,
+        Math.min(quality, district.capacity() - actor.inventory.resources()[resource]),
+      );
+    });
   const eatFood = (): void => {
     const amount = 1;
     assert(actor.inventory.resources().Food >= amount);
 
     batch(() => {
       actor.inventory.removeResource(Resource.Food, 1);
-      actor.needs.fulfillNeed(Need.Food, 8);
+      actor.needs.fulfillNeed(Need.Food, 25);
       actor.needs.fulfillNeed(Need.Health, 1);
       actor.needs.fulfillNeed(Need.Stress, 2);
     });
@@ -212,37 +157,20 @@ const createEconomyGameState = (options: { isActive: Accessor<boolean> }) => {
 
     batch(() => {
       actor.inventory.removeResource(Resource.Medicine, amount);
-      actor.needs.fulfillNeed(Need.Health, 8);
+      actor.needs.fulfillNeed(Need.Health, 35);
       actor.needs.fulfillNeed(Need.Stress, 4);
     });
   };
 
-  createEffect(() => {
-    const now = time.time();
-    const elapsed = now - previousAutoClickSample;
-    previousAutoClickSample = now;
-
-    if (!gates.active() || !gates.automatedWork()) {
-      autoClickElapsed = 0;
-      return;
-    }
-
-    autoClickElapsed += elapsed;
-    const clicks = Math.floor(autoClickElapsed / autoClickInterval);
-    if (clicks <= 0) return;
-
-    autoClickElapsed -= clicks * autoClickInterval;
-    untrack(() => earnMoney(clicks));
-  });
-
-  return {
-    clickValue,
-    eatFood,
-    earnMoney: () => earnMoney(1),
-    makeResource,
-    sleep: actor.sleep.start,
-    useMedicine,
+  const tick = (dt: number) => {
+    const previous = district.state().cycle;
+    const awake = !actor.sleep.sleeping();
+    simulation.tick(dt);
+    district.advance(time.time());
+    const cycles = district.state().cycle - previous;
+    if (awake && cycles > 0 && skill(ProgressionNode.Habits)) earnMoney(cycles);
   };
+  return { clickValue, pay, eatFood, useMedicine, makeResource, tick, earnMoney: () => earnMoney(1) };
 };
 
 const createAccountTelemetryState = () => {
@@ -280,29 +208,32 @@ export default function GamePage() {
   const gates = {
     market: () => actor.progression.isComplete(ProgressionNode.Trading),
   };
-  const mainTabs = createMemo<readonly Tab[]>(() => (gates.market() ? ["market", "economy"] : ["economy"]));
-  const accountState = createAccountGameState();
-  const marketState = createMarketGameState({ market, time: time.time });
-  const economy = createEconomyGameState({
-    isActive: () => activeTab() === "economy",
+  const saves = useGameSaves();
+  const [won, setWon] = createSignal(false);
+  let previousStage = 0;
+  createEffect(() => {
+    const stage = district.state().stage;
+    if (stage === stages.length && previousStage === stage - 1) setWon(true);
+    previousStage = stage;
   });
-  const accountTelemetry = createAccountTelemetryState();
-  let autosaveRestoreStarted = false;
-  let autosavePending = false;
-
-  const saveToAutomaticStore = async (message: string): Promise<void> => {
-    const store = automaticSaveStore();
-    if (!settings.autosaveEnabled() || !store || autosavePending) return;
-
-    autosavePending = true;
-    try {
-      await saveSnapshot(store);
-    } catch (error) {
-      console.error(message, error);
-    } finally {
-      autosavePending = false;
-    }
+  const legacy = () => {
+    if (!window.confirm(t("city.new"))) return;
+    const next = district.state().legacy + 1;
+    setWon(false);
+    setActiveTab("economy");
+    void saves.reset(() => district.inherit(next));
   };
+  const mainTabs = createMemo(() => {
+    const tabs: Tab[] = ["economy"];
+    if (district.state().contracts.length) tabs.push("goods");
+    if (district.state().contracts.length || actor.progression.metrics().Handwork > 0) tabs.push("skills");
+    if (gates.market()) tabs.push("market");
+    return tabs;
+  });
+  const accountState = createAccountGameState();
+  const marketState = createMarketGameState({ market, time: time.time, active: () => activeTab() === "market" });
+  const economy = createEconomyGameState();
+  const accountTelemetry = createAccountTelemetryState();
   const timeSkip = (durationMs: number): void => {
     if (isTimeSkipRunning()) return;
     const runId = timeSkipRunId + 1;
@@ -314,9 +245,9 @@ export default function GamePage() {
       try {
         await promiseYield();
         let elapsed = 0;
-        while (elapsed < durationMs && runId === timeSkipRunId) {
+        while (!actor.needs.dead() && elapsed < durationMs && runId === timeSkipRunId) {
           const dt = Math.min(timeSkipChunkMs, durationMs - elapsed);
-          simulation.tick(dt);
+          economy.tick(dt);
           elapsed += dt;
           await promiseYield();
         }
@@ -334,7 +265,7 @@ export default function GamePage() {
     setIsTimeSkipRunning(false);
   };
   const sleep = (durationMs: number): void => {
-    const wakeAt = economy.sleep(durationMs);
+    const wakeAt = actor.sleep.start(durationMs);
     timeSkip(wakeAt - time.time());
   };
   const interruptSleep = (): void => {
@@ -343,34 +274,28 @@ export default function GamePage() {
   };
 
   createEffect(() => {
-    if (activeTab() === "market" && !gates.market()) setActiveTab("economy");
+    if (![...mainTabs(), "life", "settings", ...(gates.market() ? ["account"] : [])].includes(activeTab()))
+      setActiveTab("economy");
   });
-
-  createEffect(() => {
-    const store = automaticSaveStore();
-    if (!settings.autosaveEnabled() || autosaveRestoreStarted || !store) return;
-
-    autosaveRestoreStarted = true;
-    void (async () => {
-      try {
-        const snapshot = await store.load();
-        if (snapshot) restoreGameSnapshot(snapshot);
-      } catch (error) {
-        console.error("Autosave restore failed", error);
+  const blocked = () => !saves.ready() || won() || actor.needs.dead();
+  onMount(() => {
+    const keys = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || blocked() || isTimeSkipRunning()) return;
+      if ((event.target as Element).closest("input,textarea,select,[contenteditable],[role=dialog]")) return;
+      if (event.code === "Space" && !(event.target as Element).closest("button,[role=button]")) {
+        event.preventDefault();
+        settings.setIsSimulationPaused(!settings.isSimulationPaused());
       }
-    })();
+      if (event.key === "Escape") setActiveTab("economy");
+      const tab = mainTabs()[Number(event.key) - 1];
+      if (tab) setActiveTab(tab);
+    };
+    window.addEventListener("keydown", keys);
+    onCleanup(() => {
+      window.removeEventListener("keydown", keys);
+      cancelTimeSkip();
+    });
   });
-
-  createEffect(() => {
-    const store = automaticSaveStore();
-    const interval = settings.autosaveIntervalMinutes() * minuteMs;
-    if (!settings.autosaveEnabled() || !store) return;
-
-    const intervalId = window.setInterval(() => void saveToAutomaticStore("Autosave failed"), interval);
-
-    onCleanup(() => clearInterval(intervalId));
-  });
-
   onMount(() => {
     let previousTimestamp = performance.now();
     let animationFrameId = 0;
@@ -381,8 +306,14 @@ export default function GamePage() {
 
       if (resetNextAnimationFrameElapsed) {
         resetNextAnimationFrameElapsed = false;
-      } else if (elapsed > 0 && !settings.isSimulationPaused() && !isTimeSkipRunning()) {
-        simulation.tick(elapsed * settings.simulationSpeed());
+      } else if (
+        elapsed > 0 &&
+        !blocked() &&
+        !document.hidden &&
+        !settings.isSimulationPaused() &&
+        !isTimeSkipRunning()
+      ) {
+        economy.tick(Math.min(250, elapsed) * settings.simulationSpeed());
       }
 
       animationFrameId = requestAnimationFrame(tick);
@@ -395,89 +326,112 @@ export default function GamePage() {
     });
   });
 
-  onMount(() => {
-    const saveBeforeUnload = (): void => {
-      void saveToAutomaticStore("Autosave before unload failed");
-    };
-    const saveWhenHidden = (): void => {
-      if (document.visibilityState === "hidden") saveBeforeUnload();
-    };
-
-    window.addEventListener("beforeunload", saveBeforeUnload);
-    window.addEventListener("pagehide", saveBeforeUnload);
-    document.addEventListener("visibilitychange", saveWhenHidden);
-
-    onCleanup(() => {
-      window.removeEventListener("beforeunload", saveBeforeUnload);
-      window.removeEventListener("pagehide", saveBeforeUnload);
-      document.removeEventListener("visibilitychange", saveWhenHidden);
+  const recover = () =>
+    batch(() => {
+      actor.sleep.interrupt();
+      actor.inventory.removeResource(Resource.Money, actor.inventory.resources().Money * 0.1);
+      actor.needs.restore({ needs: { Food: 90, Stress: 90, Sleep: 90, Health: 100 } });
     });
-  });
-
   return (
-    <div class="font-body-primary-base-rg flex h-screen min-h-[680px] w-full flex-col overflow-hidden bg-surface-body text-text-primary">
-      <Header
-        activeTab={activeTab()}
-        isTimeSkipRunning={isTimeSkipRunning()}
-        tabs={mainTabs()}
-        onTabChange={setActiveTab}
-        onTimeSkip={timeSkip}
-      />
+    <Show when={saves.ready()} fallback={<div class="game-shell">{t("saves.opening")}</div>}>
+      <div class="game-shell" inert={blocked() || isTimeSkipRunning() || actor.sleep.sleeping()}>
+        <Header
+          activeTab={activeTab()}
+          isTimeSkipRunning={isTimeSkipRunning()}
+          tabs={mainTabs()}
+          onTabChange={setActiveTab}
+          onTimeSkip={timeSkip}
+        />
 
-      <div class="flex min-h-0 flex-1">
-        <main class="min-w-0 flex-1">
-          <Switch>
-            <Match when={activeTab() === "market"}>
-              <MarketBody
-                histogram={marketState.histogram()}
-                orderBookHeatmap={marketState.heatmap()}
-                priceCandles={marketState.candles()}
-                viewport={marketState.viewport()}
-                onViewportChange={marketState.setViewport}
-              />
-            </Match>
-            <Match when={activeTab() === "account"}>
-              <AccountBody />
-            </Match>
-            <Match when={activeTab() === "economy"}>
-              <EconomyBody
-                clickValue={economy.clickValue()}
-                resources={actor.inventory.resources()}
-                onEatFood={economy.eatFood}
-                onEarnMoney={economy.earnMoney}
-                onMakeResource={economy.makeResource}
-                onSleep={sleep}
-                onUseMedicine={economy.useMedicine}
-              />
-            </Match>
-            <Match when={activeTab() === "settings"}>
-              <SettingsBody />
-            </Match>
-          </Switch>
-        </main>
-        <aside class="w-[360px] shrink-0 overflow-auto bg-surface-primary">
-          <Switch>
-            <Match when={activeTab() === "market"}>
-              <MarketSidebar />
-            </Match>
-            <Match when={activeTab() === "account"}>
-              <AccountSidebar liquidations={accountState.liquidations()} orderHistory={accountState.orderHistory()} />
-            </Match>
-            <Match when={activeTab() === "economy"}>
-              <EconomySidebar />
-            </Match>
-            <Match when={activeTab() === "settings"}>
-              <SettingsSidebar />
-            </Match>
-          </Switch>
-        </aside>
+        <StockBar />
+        <Show when={saves.warning()}>
+          <div role="alert" class="text-warning px-3">
+            {saves.warning()}
+          </div>
+        </Show>
+        <div class="workspace" data-view={activeTab()}>
+          <main>
+            <Switch>
+              <Match when={activeTab() === "market"}>
+                <MarketBody
+                  histogram={marketState.histogram()}
+                  orderBookHeatmap={marketState.heatmap()}
+                  priceCandles={marketState.candles()}
+                  viewport={marketState.viewport()}
+                  onViewportChange={marketState.setViewport}
+                />
+              </Match>
+              <Match when={activeTab() === "account"}>
+                <AccountBody />
+              </Match>
+              <Match when={activeTab() === "economy"}>
+                <EconomyBody />
+              </Match>
+              <Match when={activeTab() === "goods"}>
+                <Goods />
+              </Match>
+              <Match when={activeTab() === "skills"}>
+                <Career />
+              </Match>
+              <Match when={activeTab() === "life"}>
+                <Life
+                  sleep={() => sleep(60_000)}
+                  rest={() => {
+                    actor.needs.fulfillNeed(Need.Stress, 30);
+                    timeSkip(12000);
+                  }}
+                  pay={economy.pay()}
+                  eat={economy.eatFood}
+                  heal={economy.useMedicine}
+                  make={economy.makeResource}
+                />
+              </Match>
+              <Match when={activeTab() === "settings"}>
+                <SettingsBody />
+              </Match>
+            </Switch>
+          </main>
+          <aside>
+            <Switch>
+              <Match when={activeTab() === "market"}>
+                <MarketSidebar />
+              </Match>
+              <Match when={activeTab() === "account"}>
+                <AccountSidebar liquidations={accountState.liquidations()} orderHistory={accountState.orderHistory()} />
+              </Match>
+              <Match when={["economy", "goods", "life", "skills"].includes(activeTab())}>
+                <EconomySidebar wage={economy.clickValue()} onWork={economy.earnMoney} onLegacy={legacy} />
+              </Match>
+              <Match when={activeTab() === "settings"}>
+                <SettingsSidebar />
+              </Match>
+            </Switch>
+          </aside>
+        </div>
+
+        <Footer
+          autosaveStatus={settings.autosaveStatus}
+          cashPerMinute={accountTelemetry.cashPerMinute()}
+          priceSpread={marketState.priceSpread}
+        />
       </div>
-
-      <Footer
-        autosaveStatus={settings.autosaveStatus}
-        cashPerMinute={accountTelemetry.cashPerMinute()}
-        priceSpread={marketState.priceSpread}
-      />
+      <Dialog open={won()} onOpenChange={setWon} class="w-96">
+        <h2>{t("city.won")}</h2>
+        <p>{t("city.celebrate")}</p>
+        <div class="grid gap-3">
+          <Button variant="primary" onClick={() => setWon(false)}>
+            {t("city.continue")}
+          </Button>
+          <Button onClick={legacy}>
+            {t("city.legacy", { price: formatMoney(50 * (district.state().legacy + 1)) })}
+          </Button>
+        </div>
+      </Dialog>
+      <Dialog open={actor.needs.dead()} onOpenChange={() => {}} class="w-96">
+        <h2>{t("city.exhausted")}</h2>
+        <p>{t("city.recovery")}</p>
+        <Button onClick={recover}>{t("city.recover")}</Button>
+      </Dialog>
       <Dialog class="w-80" open={isTimeSkipRunning() && !actor.sleep.sleeping()} onOpenChange={() => {}}>
         <div class="flex items-center gap-3">
           <LoaderCircle
@@ -491,7 +445,7 @@ export default function GamePage() {
           </div>
         </div>
       </Dialog>
-      <Dialog class="w-80" open={actor.sleep.sleeping()} onOpenChange={() => {}}>
+      <Dialog class="w-80" open={actor.sleep.sleeping() && !actor.needs.dead()} onOpenChange={() => {}}>
         <div class="grid gap-4">
           <div class="flex items-center gap-3">
             <LoaderCircle
@@ -509,6 +463,6 @@ export default function GamePage() {
           </Button>
         </div>
       </Dialog>
-    </div>
+    </Show>
   );
 }

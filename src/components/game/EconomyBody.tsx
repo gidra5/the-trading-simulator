@@ -1,102 +1,263 @@
-import { createMemo, createSignal, For, Show, type Component } from "solid-js";
-import { Resource, type Inventory } from "../../economy/inventory";
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { Hammer, MapPin, X, Clock3, Move, ArrowUp, TreePine, Wheat, Pill, Wrench, Cog, Wallet } from "lucide-solid";
+import { buildings, plans, goods, cycleMs, type Building, type Cargo } from "../../economy/district";
 import { t } from "../../i18n/game";
-import { parseSimulationDuration } from "../../simulation/time";
+import { actor, district, settings, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
-import { Field } from "../../ui-kit/Field";
-import { Panel } from "../../ui-kit/Panel";
-import { TextInput } from "../../ui-kit/TextInput";
-import { formatAmount, formatMoney } from "./format";
+import { CityMap } from "../../ui-kit/CityMap";
+import { Workshop } from "../../ui-kit/Workshop";
+import { formatMoney } from "./format";
 
-const productionResources = [Resource.Food, Resource.Medicine, Resource.Commodities] as const;
-
-type EconomyBodyProps = {
-  clickValue: number;
-  resources: Inventory;
-  onEarnMoney: () => void;
-  onEatFood: () => void;
-  onMakeResource: (resource: Resource) => void;
-  onSleep: (durationMs: number) => void;
-  onUseMedicine: () => void;
-};
-
-export const EconomyBody: Component<EconomyBodyProps> = (props) => {
-  const [sleepDurationInput, setSleepDurationInput] = createSignal("8h");
-  const isResourceAvailable = (resource: Resource): boolean => props.resources[resource] >= 1;
-  const sleepDuration = createMemo(() => parseSimulationDuration(sleepDurationInput()));
-  const startSleep = (): void => {
-    const duration = sleepDuration();
-    if (duration === null) return;
-
-    props.onSleep(duration);
-  };
-
+const { state, production } = district;
+const { resources } = actor.inventory;
+const icons = { Food: Wheat, Commodities: TreePine, Medicine: Pill, Tools: Wrench, Engines: Cog };
+export function Stock(props: { cargo: Cargo }) {
   return (
-    <div class="flex h-full min-h-0 flex-col bg-surface-body">
-      <button
-        class="flex min-h-0 flex-1 flex-col items-center justify-center bg-surface-primary text-center transition hover:bg-surface-secondary active:bg-surface-secondary"
-        type="button"
-        onClick={props.onEarnMoney}
-      >
-        <span class="font-body-secondary-xs-semi text-text-secondary uppercase">{t("tabs.economy")}</span>
-        <span class="font-mono-primary-xxl-rg mt-2 text-accent-primary">{formatMoney(props.clickValue)}</span>
-        <span class="font-body-secondary-sm-rg mt-2 text-text-secondary">{t("economy.main.perClick")}</span>
-      </button>
-
-      <Panel class="m-4 shrink-0" title={t("economy.needs.title")}>
-        <div class="grid gap-4">
-          <div class="grid grid-cols-3 gap-2">
-            <For each={productionResources}>
-              {(resource) => (
-                <Button type="button" onClick={() => props.onMakeResource(resource)}>
-                  {t(`economy.needs.make.${resource}`)}
-                </Button>
-              )}
-            </For>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2">
-            <For each={productionResources}>
-              {(resource) => (
-                <div class="rounded border border-border bg-surface-secondary px-3 py-2">
-                  <span class="font-body-primary-xs-rg block text-text-secondary">{t(`resource.${resource}`)}</span>
-                  <span class="font-mono-primary-sm-rg text-text-primary">
-                    {formatAmount(props.resources[resource])}
-                  </span>
-                </div>
-              )}
-            </For>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <Button disabled={!isResourceAvailable(Resource.Food)} type="button" onClick={props.onEatFood}>
-              {t("economy.needs.eatFood")}
-            </Button>
-            <Button disabled={!isResourceAvailable(Resource.Medicine)} type="button" onClick={props.onUseMedicine}>
-              {t("economy.needs.useMedicine")}
-            </Button>
-          </div>
-        </div>
-      </Panel>
-
-      <Panel class="mx-4 mb-4 shrink-0" title={t("economy.sleep.title")}>
-        <div class="grid grid-cols-[1fr_auto] items-end gap-2">
-          <Field label={t("economy.sleep.duration")}>
-            <TextInput
-              inputMode="text"
-              placeholder={t("economy.sleep.duration.placeholder")}
-              value={sleepDurationInput()}
-              onInput={(event) => setSleepDurationInput(event.currentTarget.value)}
-            />
-          </Field>
-          <Button disabled={sleepDuration() === null} type="button" onClick={startSleep}>
-            {t("economy.sleep.start")}
-          </Button>
-        </div>
-        <Show when={sleepDurationInput().trim() !== "" && sleepDuration() === null}>
-          <span class="font-body-primary-xs-rg mt-2 block text-danger">{t("economy.sleep.duration.invalid")}</span>
-        </Show>
-      </Panel>
+    <div class="stock">
+      <For each={goods}>
+        {(g) => {
+          const Icon = icons[g];
+          return (
+            <Show when={props.cargo[g]}>
+              <span title={t(`resource.${g}`)} classList={{ met: resources()[g] >= props.cargo[g]! }}>
+                <Icon size={16} /> {t(`resource.${g}`)}{" "}
+                <b>
+                  {Math.floor(resources()[g])}/{props.cargo[g]}
+                </b>
+              </span>
+            </Show>
+          );
+        }}
+      </For>
     </div>
   );
-};
+}
+
+export function StockBar() {
+  return (
+    <div class="stock stockbar">
+      <span class="money">
+        <Wallet size={18} />
+        {formatMoney(resources().Money)}
+      </span>
+      <For each={goods}>
+        {(g) => {
+          const Icon = icons[g];
+          return (
+            <Show when={district.unlocked(g)}>
+              <span title={t("city.storage", { count: district.capacity() })}>
+                <Icon size={16} /> {t(`resource.${g}`)} <b>{Math.floor(resources()[g])}</b>
+              </span>
+            </Show>
+          );
+        }}
+      </For>
+    </div>
+  );
+}
+
+export function EconomyBody() {
+  const [selected, select] = createSignal<number | null>(null);
+  const [preview, setPreview] = createSignal<Building | null>(null);
+  const [moving, move] = createSignal(false);
+  const [confirm, setConfirm] = createSignal(false);
+  const plot = () => state().plots[selected()!];
+  const run = () => production(selected()!);
+  const clear = () => {
+    select(null);
+    setPreview(null);
+    move(false);
+    setConfirm(false);
+  };
+  const place = (i: number) => {
+    if (!district.isOpen(i)) {
+      clear();
+      select(i);
+      return;
+    }
+    if (moving()) {
+      district.move(selected()!, i);
+      clear();
+      select(i);
+      return;
+    }
+    if (preview() && !state().plots[i] && district.cost(preview()!) <= resources().Money) {
+      district.build(i, preview()!);
+      clear();
+      return;
+    }
+    clear();
+    select(i);
+  };
+  const choose = (kind: Building) => {
+    if (selected() !== null && district.isOpen(selected()!) && !plot()) {
+      district.build(selected()!, kind);
+      clear();
+      return;
+    }
+    const previous = preview();
+    clear();
+    setPreview(previous === kind ? null : kind);
+  };
+  const next = createMemo(
+    () =>
+      buildings
+        .filter((k) => plans[k].unlock > state().deliveries)
+        .sort((a, b) => plans[a].unlock - plans[b].unlock)[0],
+  );
+  const remaining = createMemo(() => Math.ceil((cycleMs - (time.time() % cycleMs)) / 1000));
+  return (
+    <div class="map-body">
+      <div class="map-frame">
+        <CityMap
+          plots={state().plots}
+          stage={state().stage}
+          deliveries={state().deliveries}
+          preview={preview()}
+          paused={settings.isSimulationPaused()}
+          isOpen={district.isOpen}
+          status={(i) => production(i)?.status ?? "running"}
+          onSelect={place}
+          selected={selected()}
+        />
+        <div class="map-label">
+          <MapPin size={16} />
+          {t("city.district")}
+        </div>
+        <Show when={state().contracts.length}>
+          <div class="map-clock">
+            <Clock3 size={15} />
+            {t("city.rate", { seconds: remaining() })}
+          </div>
+        </Show>
+      </div>
+      <div class="construction-bar">
+        <Show
+          when={plot()}
+          fallback={
+            <>
+              <div class="line">
+                <strong>
+                  <Hammer size={17} />
+                  {selected() !== null && district.isOpen(selected()!)
+                    ? t("city.lot", { number: selected()! + 1, name: t("city.free") })
+                    : t("city.build")}
+                </strong>
+                <Show
+                  when={selected() !== null || preview()}
+                  fallback={
+                    <Show when={next()}>
+                      {(k) => <small>{t("city.next", { name: t(`building.${k()}`), count: plans[k()].unlock })}</small>}
+                    </Show>
+                  }
+                >
+                  <Button size="sm" variant="ghost" onClick={clear}>
+                    <X size={15} />
+                    {t("city.cancel")}
+                  </Button>
+                </Show>
+              </div>
+              <div class="blueprints">
+                <For each={buildings}>
+                  {(kind) => (
+                    <Show when={plans[kind].unlock <= state().deliveries}>
+                      <Button
+                        class="plan"
+                        title={t(`plan.${kind}`)}
+                        disabled={resources().Money < district.cost(kind)}
+                        active={preview() === kind}
+                        onClick={() => choose(kind)}
+                      >
+                        <svg viewBox="-88 -116 176 164" aria-hidden="true">
+                          <Workshop kind={kind} active={false} />
+                        </svg>
+                        <span>
+                          {t(`building.${kind}`)}
+                          <b>{district.cost(kind) ? formatMoney(district.cost(kind)) : t("city.freeCost")}</b>
+                        </span>
+                      </Button>
+                    </Show>
+                  )}
+                </For>
+              </div>
+              <small aria-live="polite">
+                {preview()
+                  ? t("city.place", { name: t(`building.${preview()!}`) }) + " " + t(`plan.${preview()!}`)
+                  : selected() !== null && !district.isOpen(selected()!)
+                    ? t("city.locked")
+                    : state().deliveries
+                      ? t("city.adjacency")
+                      : t("city.select")}
+              </small>
+            </>
+          }
+        >
+          {(p) => (
+            <>
+              <div class="line">
+                <strong>
+                  {t(`building.${p().kind}`)} · {t("city.level", { level: p().level })}
+                </strong>
+                <Button size="sm" variant="icon" aria-label={t("city.close")} onClick={clear}>
+                  <X size={18} />
+                </Button>
+              </div>
+              <div class="stock">
+                <Show when={run()} fallback={<small>{t(`plan.${p().kind}`)}</small>}>
+                  {(r) => (
+                    <>
+                      <b class={r().status === "running" ? "met" : "text-warning"}>{t(`city.${r().status}`)}</b>
+                      <Stock cargo={r().cargo} />
+                      <span>→ {t("city.recipe", { amount: r().amount, item: t(`resource.${r().output}`) })}</span>
+                      <Show when={r().connected}>
+                        <b class="met">+1 {t("city.connected")}</b>
+                      </Show>
+                      <Show when={r().power}>
+                        <b class="met">+1 {t("building.turbine")}</b>
+                      </Show>
+                    </>
+                  )}
+                </Show>
+              </div>
+              <div class="actions">
+                <Show when={p().level < 3 && run()}>
+                  <Button
+                    size="sm"
+                    disabled={resources().Money < district.upgradeCost(p())}
+                    onClick={() => district.manage(selected()!, "upgrade")}
+                  >
+                    <ArrowUp size={15} />
+                    {t("city.upgrade", { price: formatMoney(district.upgradeCost(p())) })}
+                  </Button>
+                </Show>
+                <Button size="sm" onClick={() => district.manage(selected()!, "pause")}>
+                  {t(p().paused ? "city.resume" : "city.pause")}
+                </Button>
+                <Button size="sm" active={moving()} onClick={() => move(!moving())}>
+                  <Move size={14} />
+                  {t("city.move")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant={confirm() ? "danger" : "ghost"}
+                  onClick={() => {
+                    if (!confirm()) return setConfirm(true);
+                    district.manage(selected()!, "remove");
+                    clear();
+                  }}
+                >
+                  {confirm()
+                    ? t("city.confirm")
+                    : t("city.remove", { price: formatMoney(Math.floor(p().paid * 0.65)) })}
+                </Button>
+              </div>
+              <Show when={moving()}>
+                <small>{t("city.swap")}</small>
+              </Show>
+            </>
+          )}
+        </Show>
+      </div>
+    </div>
+  );
+}

@@ -145,6 +145,7 @@ export const createProgression = (graph: ProgressionGraph, inventory: InventoryS
       for (const resource of resourceValues) inventory.removeResource(resource, prices[resource] ?? 0);
 
       setFrontier(nextFrontier);
+      if (scheduler.nodes().includes(node)) scheduler.toggle(node);
     });
   };
 
@@ -167,7 +168,6 @@ export const createProgression = (graph: ProgressionGraph, inventory: InventoryS
   const scheduler = createNodeScheduler((node) => {
     if (!isAvailable(node)) return false;
     advanceFrontier(node);
-    scheduler.toggle(node);
     return true;
   });
 

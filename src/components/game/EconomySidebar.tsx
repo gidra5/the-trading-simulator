@@ -1,74 +1,188 @@
-import { createEffect, createSignal } from "solid-js";
-import { ProgressionFrontierPicker } from "../ProgressionFrontierPicker";
-import { ProgressionScheduleQueue } from "../ProgressionScheduleQueue";
-import { ProgressionTierList } from "../ProgressionTierList";
-import { actor, distributions, settings } from "../../routes/game/state";
-import type { ProgressionTierNodeData } from "../../progression/interface";
+import { batch, createMemo, For, Show } from "solid-js";
+import { Award, Building2, CircleCheck, Newspaper, Truck, Flag, Zap, BriefcaseBusiness } from "lucide-solid";
+import { charters, cycleMs, stages, type Charter } from "../../economy/district";
+import { Resource } from "../../economy/inventory";
+import { ProgressionNode } from "../../progression/data";
+import { t } from "../../i18n/game";
+import { actor, district, time } from "../../routes/game/state";
+import { Button } from "../../ui-kit/Button";
+import { Stock } from "./EconomyBody";
+import { formatMoney } from "./format";
 
-export const EconomySidebar = () => {
-  const samplePickerNode = (): ProgressionTierNodeData => {
-    const idx = distributions.sampleUniformInteger(0, actor.progression.frontier().length);
-    const node = actor.progression.frontier()[idx];
-    return { node, ...actor.progression.graph[node] };
-  };
-  const samplePickerNodes = (): ProgressionTierNodeData[] => {
-    if (actor.progression.frontier().length === 0) return [];
-    if (actor.progression.frontier().length <= settings.frontierPickerSize())
-      return actor.progression.frontier().map((node) => ({ node, ...actor.progression.graph[node] }));
-
-    const nodes: ProgressionTierNodeData[] = [];
-    while (nodes.length < settings.frontierPickerSize()) {
-      const node = samplePickerNode();
-      if (!nodes.some((nodeData) => nodeData.node === node.node)) nodes.push(node);
+const { state, has } = district;
+const { resources } = actor.inventory;
+const stageIds = ["foundation", "tradingFloor", "skyline"] as const;
+const specialize = (charter: Charter) =>
+  batch(() => {
+    if (state().charter) return;
+    district.choose(charter);
+    if (charter === "broker" && !actor.progression.isComplete(ProgressionNode.Trading)) {
+      actor.inventory.addResource(Resource.Money, actor.progression.graph.Trading.prices.Money!);
+      actor.progression.advanceFrontier(ProgressionNode.Trading);
     }
-    return nodes;
-  };
-  const [pickerNodes, setPickerNodes] = createSignal(samplePickerNodes());
-  createEffect(() => {
-    setPickerNodes(samplePickerNodes());
   });
 
+export function EconomySidebar(props: { onWork: () => void; wage: number; onLegacy: () => void }) {
+  const stage = () => stages[state().stage];
+  const seconds = createMemo(() => Math.floor(time.time() / 1000));
+  const until = (cycle: number) => Math.max(0, (cycle * cycleMs) / 1000 - seconds());
+  const bonus = () =>
+    state().lastDispatch >= 0 && until(state().lastDispatch + 7) > 0 ? Math.min(state().streak, 4) * 10 : 0;
   return (
-    <div class="flex flex-col gap-6 p-4 border-border border-solid border-l border-y-0 border-r-0 h-full">
-      <ProgressionFrontierPicker
-        metrics={actor.progression.metrics()}
-        resources={actor.inventory.resources()}
-        frontierNodes={pickerNodes()}
-        getScheduledOrder={(node) => actor.progression.scheduler.getNodeOrder(node)}
-        onShuffle={() => setPickerNodes(samplePickerNodes())}
-        onComplete={(node) => actor.progression.advanceFrontier(node)}
-        onToggleSchedule={(node) => actor.progression.scheduler.toggle(node)}
-        onRefresh={(idx) =>
-          setPickerNodes((current) => {
-            if (actor.progression.frontier().length <= settings.frontierPickerSize()) return current;
-            const next = [...current];
-            const node = (() => {
-              while (true) {
-                const node = samplePickerNode();
-                if (!next.some((nodeData) => nodeData.node === node.node)) return node;
-              }
-            })();
-            next[idx] = node;
-            return next;
-          })
+    <div class="city-side">
+      <Show when={state().deliveries === 0}>
+        <section class="intro">
+          <div class="kicker">
+            <Flag size={15} />
+            {t("city.start")}
+          </div>
+          <h1>{t("city.intro")}</h1>
+          <p>{t(state().contracts.length ? "city.wait" : "city.welcome")}</p>
+        </section>
+      </Show>
+      <Show when={state().deliveries >= 2 && !state().charter}>
+        <section>
+          <h2>
+            <Award size={20} />
+            {t("city.charter")}
+          </h2>
+          <p>{t("city.choice")}</p>
+          <For each={charters}>
+            {(k) => (
+              <Button class="specialty" onClick={() => specialize(k)}>
+                <b>{t(`city.${k}`)}</b>
+                <small>{t(`city.perk.${k}`)}</small>
+              </Button>
+            )}
+          </For>
+        </section>
+      </Show>
+      <Show
+        when={state().contracts.length}
+        fallback={
+          <section>
+            <h2>
+              <Truck size={20} />
+              {t("city.orders")}
+            </h2>
+            <div class="manifest">
+              <strong>{t("city.town.orchard")}</strong>
+              <b class="reward">{formatMoney(55)}</b>
+              <p>{t("city.first")}</p>
+            </div>
+          </section>
         }
-      />
-      <ProgressionScheduleQueue
-        nodes={actor.progression.scheduler.nodes()}
-        onMoveNode={(node, offset) => actor.progression.scheduler.move(node, offset)}
-        onScheduleFirst={(node) => actor.progression.scheduler.scheduleFirst(node)}
-        onScheduleLast={(node) => actor.progression.scheduler.scheduleLast(node)}
-        onRemoveNode={(node) => actor.progression.scheduler.toggle(node)}
-      />
-      <ProgressionTierList
-        metrics={actor.progression.metrics()}
-        resources={actor.inventory.resources()}
-        tierList={actor.progression.tierList()}
-        getScheduledOrder={(node) => actor.progression.scheduler.getNodeOrder(node)}
-        isComplete={(node) => actor.progression.isComplete(node)}
-        onComplete={(node) => actor.progression.advanceFrontier(node)}
-        onToggleSchedule={(node) => actor.progression.scheduler.toggle(node)}
-      />
+      >
+        <section>
+          <div class="line">
+            <h2>
+              <Truck size={19} />
+              {t("city.orders")}
+            </h2>
+            <small>{t("city.delivered", { count: state().deliveries })}</small>
+          </div>
+          <Show
+            when={bonus()}
+            fallback={
+              <Show when={state().deliveries > 0}>
+                <p>{t("city.ordersHint")}</p>
+              </Show>
+            }
+          >
+            <div class="reward line">
+              <Zap size={15} />
+              {t("city.bonus", { bonus: bonus(), seconds: until(state().lastDispatch + 7) })}
+            </div>
+          </Show>
+          <For each={state().contracts}>
+            {(c) => (
+              <div class="manifest" classList={{ ready: has(c.cargo) }}>
+                <strong title={t("city.reputation", { count: state().relationships[c.town] })}>
+                  {t(`city.town.${c.town}`)}
+                </strong>
+                <b class="reward">{formatMoney(Math.round(c.reward * (1 + bonus() / 100)))}</b>
+                <Stock cargo={c.cargo} />
+                <small classList={{ "text-warning": !!c.due && until(c.due) < 18 }}>
+                  {c.due ? t("city.time", { seconds: until(c.due) }) : t("city.untimed")}
+                </small>
+                <Button
+                  size="sm"
+                  disabled={!has(c.cargo)}
+                  variant={has(c.cargo) ? "primary" : "secondary"}
+                  onClick={() => district.dispatch(c)}
+                >
+                  {t("city.ship")}
+                </Button>
+              </div>
+            )}
+          </For>
+        </section>
+      </Show>
+      <Show when={state().deliveries >= 2}>
+        <section>
+          <div class="kicker">
+            <Building2 size={16} />
+            {t("city.project")} · {state().stage}/3
+          </div>
+          <Show
+            when={stage()}
+            fallback={
+              <>
+                <h2>
+                  <CircleCheck size={18} />
+                  {t("city.won")}
+                </h2>
+                <p>
+                  {t("city.stats", {
+                    shipments: state().deliveries,
+                    units: state().produced,
+                    revenue: formatMoney(state().earned),
+                  })}
+                </p>
+                <Button size="sm" onClick={props.onLegacy}>
+                  {t("city.legacy", { price: formatMoney(50 * (state().legacy + 1)) })}
+                </Button>
+              </>
+            }
+          >
+            {(s) => (
+              <>
+                <h2>{t("city.goal")}</h2>
+                <p>
+                  {t(`city.${stageIds[state().stage]}`)} · {state().deliveries}/{s().deliveries} {t("city.shipments")}
+                </p>
+                <Stock cargo={s().cargo} />
+                <Button
+                  disabled={state().deliveries < s().deliveries || !has(s().cargo) || resources().Money < s().cash}
+                  onClick={district.invest}
+                >
+                  {t("city.invest", { price: formatMoney(s().cash) })}
+                </Button>
+                <small>{t("city.goalHint")}</small>
+              </>
+            )}
+          </Show>
+        </section>
+      </Show>
+      <section>
+        <div class="kicker">
+          <Newspaper size={16} />
+          {t("city.board")}
+        </div>
+        <h2>{t(`city.news.${district.event().name}`)}</h2>
+        <div class="met">
+          {t("city.premium", { item: t(`resource.${district.event().good}`), seconds: until(district.untilTide()) })}
+        </div>
+        <Show when={!state().deliveries}>
+          <small>{t("city.tip")}</small>
+        </Show>
+      </section>
+      <div class="work">
+        <Button onClick={props.onWork}>
+          <BriefcaseBusiness size={17} />
+          {t("city.shift", { amount: formatMoney(props.wage) })}
+        </Button>
+      </div>
     </div>
   );
-};
+}
