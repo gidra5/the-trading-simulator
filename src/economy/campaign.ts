@@ -2,6 +2,7 @@ import { careerPaths, type CareerPath } from "../progression/data";
 import type { DistrictSnapshot } from "./district";
 import { boroughs, levelOf } from "./metropolis";
 import { techs, type Technology } from "./knowledge";
+import { endings, nightLineEnding } from "./story";
 
 export const modes = ["classic", "rush", "builder"] as const;
 export type Mode = (typeof modes)[number];
@@ -16,6 +17,7 @@ type Founder = {
   medals: number;
   honors: CareerPath[];
   wages: number;
+  ending: ReturnType<typeof nightLineEnding>;
 };
 
 export const newCampaign = () => ({
@@ -38,6 +40,7 @@ export function foundingRecord(s: DistrictSnapshot, seed: number): Founder {
     landmarks: boroughs.filter((b) => levelOf(s, b) === 3).length,
     medals: s.league.round,
     honors: s.work.honors,
+    ending: nightLineEnding(s.work.story),
     wages: Math.round(s.work.income * 100) / 100,
   };
 }
@@ -59,6 +62,7 @@ export function validCampaign(c: ReturnType<typeof newCampaign>) {
         a.name.length <= 24 &&
         Array.isArray(a.honors) &&
         a.honors.every((id) => careerPaths.includes(id)) &&
+        (a.ending == null || endings.includes(a.ending)) &&
         Number.isFinite(a.wages) &&
         a.wages >= 0 &&
         [a.generation, a.seed, a.revenue, a.deliveries, a.landmarks, a.medals].every(

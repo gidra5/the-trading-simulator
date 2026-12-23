@@ -1,6 +1,7 @@
 import { createFabrication, newFabrication } from "./fabrication";
 import { createLogistics, newNetwork } from "./logistics";
 import { newWork } from "./jobs";
+import { nightLineDemand } from "./story";
 import { newCouncil, createCouncil } from "./council";
 import { careerPaths, ProgressionNode } from "../progression/data";
 import { weatherOutput } from "./weather";
@@ -377,6 +378,7 @@ export const createDistrict = (
     const base =
       council.tradeFactor(buying) *
       basePrice[g] *
+      nightLineDemand(state().work.story, g) *
       neighborPrice(state().neighbors, g) *
       (event().good === g ? 1.65 : 1) *
       index;

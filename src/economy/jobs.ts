@@ -6,6 +6,7 @@ import { investmentTarget } from "./finance";
 import type { createDistrict } from "./district";
 import { Resource } from "./inventory";
 import { Need } from "./needs";
+import { createStory, newStory } from "./story";
 
 export const jobs = ["papers", "freight", "library"] as const;
 export type Job = (typeof jobs)[number];
@@ -13,7 +14,8 @@ export const requiredShifts = { papers: 0, freight: 3, library: 6 };
 export const shiftStudy = (job: Job, district: ReturnType<typeof createDistrict>) =>
   (job === "library" ? (district.state().work.deals.Science === "partner" ? 8 : 4) : 1) *
     (district.learned("apprentices") ? 2 : 1) +
-  (job === "library" && district.council.program() === "mainStreet" ? 2 : 0);
+  (job === "library" && district.council.program() === "mainStreet" ? 2 : 0) +
+  (job === "library" && district.state().work.story.finished[1] === "local" ? 2 : 0);
 // A branch sends its one-time invitation after the player has used its central mechanic.
 export const invitations = {
   Government: { threshold: 1, check: 30 },
@@ -28,6 +30,7 @@ export const invitations = {
 } satisfies Record<CareerPath, { threshold: number; check: number }>;
 type Decision = "cash" | "partner";
 export const newWork = () => ({
+  story: newStory(),
   deals: {} as Partial<Record<CareerPath, Decision>>,
   duty: null as Job | null,
   shifts: { papers: 0, freight: 0, library: 0 },
@@ -44,11 +47,13 @@ export function createJobs(
   const { inventory, progression, needs } = actor;
   const progress = () => progression.metrics().Handwork;
   const work = () => district.state().work;
+  const story = createStory(actor, district);
   const premium = () => jobs[(Math.floor(district.state().cycle / 12) + 1) % jobs.length];
   const pay = (job: Job) =>
     Math.round(
       (work().deals.Handwork === "partner" ? 125 : 100) *
         wage() *
+        (work().story.finished[0] === "express" ? 1.2 : 1) *
         district.council.wageFactor() *
         { papers: 1, freight: 1.55, library: 0.85 }[job] *
         (premium() === job ? 1.2 : 1),
@@ -69,8 +74,11 @@ export function createJobs(
       if (job === "freight")
         needs.consumeNeed(Need.Stress, progression.isComplete(ProgressionNode.PersonalDevelopment) ? 0.5 : 1);
       const item = job === "freight" ? Resource.Commodities : Resource.Food;
-      if (job !== "library" && count % 4 === 0)
-        inventory.addResource(item, Math.max(0, Math.min(1, district.capacity() - inventory.resources()[item])));
+      if (job !== "library" && count % 4 === 0) {
+        const units = job === "freight" && work().story.finished[1] === "express" ? 2 : 1;
+        inventory.addResource(item, Math.max(0, Math.min(units, district.capacity() - inventory.resources()[item])));
+      }
+      if (work().story.finished[0] === "local" && progress() % 4 === 0) needs.fulfillNeed(Need.Food, 6);
       district.setWork({ ...work(), income: work().income + earned, shifts: { ...work().shifts, [job]: count } });
     });
   const targets = {
@@ -112,6 +120,14 @@ export function createJobs(
   };
   const tick = () => {
     const { code, due, grant } = district.state().council;
+    const charter = work().story.finished[2];
+    if (charter && district.state().cycle % 8 === 0) {
+      if (charter === "express") inventory.addResource(Resource.Money, 8);
+      else {
+        needs.fulfillNeed(Need.Stress, 6);
+        needs.fulfillNeed(Need.Health, 2);
+      }
+    }
     if (due) {
       inventory.addResource(Resource.Money, 2);
       district.setWork({ ...work(), income: work().income + 2 });
@@ -139,5 +155,5 @@ export function createJobs(
     if (!canWork(job)) clock(null);
     else shift(job);
   };
-  return { pay, clock, shift, tick, canWork, progress, premium, targets, earned, award, invited, reply };
+  return { story, pay, clock, shift, tick, canWork, progress, premium, targets, earned, award, invited, reply };
 }
