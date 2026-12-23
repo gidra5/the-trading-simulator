@@ -1,18 +1,26 @@
 # Career playtests
 
+## 2026-12-23 · Clock and futures replays
+
+Fresh Chromium runs repeated the careers affected by the time skip boundary. Management finished 24 jobs and passed on $50 with $1,126.50 in the founder’s wallet. Engineering sold all 12 inventions, including early settlements, and reached Rose with a founder balance of $5,335.50. Trading and Science both repeated their previous results.
+
+Investment completed an early long exit and a short expiry alongside the original bank activities. Seven renewals paid $15 per term, followed by a $65 redemption. The founder had $191.45 when collecting the honor. The saved checkpoint reloaded and Rose inherited the license and $50.
+
+[The metropolis playthrough](../scripts/play-metropolis.mjs) starts on First Avenue and exercises all four landmarks through player controls. On the first run, Exchange Tower, the Entrepreneurship honor, all three World’s Fair gold medals and Grand Terminal were verified. The remaining boroughs are still in progress.
+
 ## 2026-12-23 · First Avenue through inheritance
 
 [The lifetime playtest](../scripts/play-lifetimes.mjs) starts each career with a blank Chromium profile, works ten shifts, buys a single license, answers the career letter, collects the honor, makes a checkpoint and reloads it. Each successful run then verifies that Rose begins generation two with ten shifts credited, the chosen license, $50 and a record of the founder’s honor. All seven paths below reached that point. These runs used the browser controls and the game’s time skip. No starting funds, progress or stock were injected.
 
-| Career | Activity completed | Founder’s wallet at collection |
-|---|---|---:|
-| Trading | Two immediate losing round trips, fee partnership, Journaling, eight profitable exits | $1.50 |
-| Investment | Certificate, sales note, call, put, repeated interest payments, redemption, share purchase and sale | $178.90 |
-| Management | All three contract types, two additional crews, 24 completed jobs, one payroll cycle and termination | $1,126.50 |
-| Science | Five published handbooks and a $70 royalty payment | $91.65 |
-| Personal development | Park, library, meals, crafting, sleep and 96 healthy waking cycles | $0.50 |
-| Engineering | Twelve auctions across all three products, three limited editions, advertising and early acceptance | $5,571.50 |
-| Handwork | Three occupations, union partnership, all three courses and 200 paid shifts | $761.06 |
+| Career               | Activity completed                                                                                   | Founder’s wallet at collection |
+| -------------------- | ---------------------------------------------------------------------------------------------------- | -----------------------------: |
+| Trading              | Two immediate losing round trips, fee partnership, Journaling, eight profitable exits                |                          $1.50 |
+| Investment           | Certificate, sales note, call, put, repeated interest payments, redemption, share purchase and sale  |                        $178.90 |
+| Management           | All three contract types, two additional crews, 24 completed jobs, one payroll cycle and termination |                      $1,126.50 |
+| Science              | Five published handbooks and a $70 royalty payment                                                   |                         $91.65 |
+| Personal development | Park, library, meals, crafting, sleep and 96 healthy waking cycles                                   |                          $0.50 |
+| Engineering          | Twelve auctions across all three products, three limited editions, advertising and early acceptance  |                      $5,571.50 |
+| Handwork             | Three occupations, union partnership, all three courses and 200 paid shifts                          |                        $761.06 |
 
 The amounts are observed wallet balances. Investments and broker accounts can hold additional funds. Timing, prices and yields can change the totals between runs.
 

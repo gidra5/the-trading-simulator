@@ -78,7 +78,7 @@ const careers = {
     assert.fail("Could not close eight winning positions");
   },
 
-  async Investment({ page, click, tab, skip, work, partnership, cash, progress }) {
+  async Investment({ page, button, click, tab, skip, work, partnership, cash, progress }) {
     await click("Deposit $0.50");
     await skip(72);
     assert.equal(await cash(), 60);
