@@ -1,4 +1,7 @@
+import { tradingDesk } from "./tradeDesk";
+
 export const operations = {
+  ...tradingDesk,
   "city.ledger.auction": "Municipal auction",
   "progression.node.title.Entrepreneur": "Entrepreneurship",
   "progression.node.description.Entrepreneur": "Develop land, build a business and ship freight across the city.",

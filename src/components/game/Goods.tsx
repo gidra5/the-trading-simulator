@@ -22,6 +22,7 @@ import { Field } from "../../ui-kit/Field";
 import { Radio } from "../../ui-kit/Radio";
 import { DispatchOffice } from "./Workplace";
 import { MarketHall } from "./MarketHall";
+import { TradeDesk } from "./TradeDesk";
 import { Panel } from "../../ui-kit/Panel";
 import { formatMoney } from "./format";
 import "./operations.css";
@@ -252,25 +253,35 @@ function Wholesale() {
 export function Goods(props: { inspect: (i: number) => void }) {
   const dispatch = () => Object.keys(district.state().network.shops).length >= 2;
   const hasHall = () => district.permits() >= 8 || district.engineer();
-  const [view, setView] = createSignal<"wholesale" | "hall" | "network">("wholesale");
+  const hasDesk = district.auction.desk.enabled;
+  const [view, setView] = createSignal<"wholesale" | "hall" | "network" | "desk">("wholesale");
   const options = createMemo(() =>
-    (["wholesale", "network", "hall"] as const)
-      .filter((v) => v === "wholesale" || (v === "network" ? dispatch() : hasHall()))
+    (["wholesale", "desk", "network", "hall"] as const)
+      .filter((v) => v === "wholesale" || (v === "network" ? dispatch() : v === "desk" ? hasDesk() : hasHall()))
       .map((value) => ({ value, label: t(`hall.view.${value}`) })),
   );
   const network = () => view() === "network" && dispatch();
   const hall = () => hasHall() && view() === "hall";
+  const desk = () => hasDesk() && view() === "desk";
+  const outstanding = () => district.state().auction.book.orders.length;
   return (
     <div class="city-page operations wholesale">
       <CityBanner
         scene="market"
         eyebrow={t("ops.market")}
-        title={t(network() ? "hall.view.network" : hall() ? "hall.view.hall" : "city.goods")}
-        description={t(network() ? "industry.overview" : hall() ? "hall.hint" : "city.demand")}
+        title={t(
+          desk() ? "hall.view.desk" : network() ? "hall.view.network" : hall() ? "hall.view.hall" : "city.goods",
+        )}
+        description={t(desk() ? "desk.hint" : network() ? "industry.overview" : hall() ? "hall.hint" : "city.demand")}
       />
       <Show when={options().length > 1}>
         <div class="course-picker">
           <Radio options={options()} value={view()} onChange={setView} />
+          <Show when={outstanding() && !desk()}>
+            <Button size="sm" variant="ghost" onClick={() => setView("desk")}>
+              {t("desk.summary", { count: outstanding() })}
+            </Button>
+          </Show>
           <Show when={district.state().auction.live}>
             {(live) => (
               <small class="reward">
@@ -286,7 +297,14 @@ export function Goods(props: { inspect: (i: number) => void }) {
       <Show
         when={hall()}
         fallback={
-          <Show when={network()} fallback={<Wholesale />}>
+          <Show
+            when={network()}
+            fallback={
+              <Show when={desk()} fallback={<Wholesale />}>
+                <TradeDesk />
+              </Show>
+            }
+          >
             <DispatchOffice inspect={props.inspect} />
           </Show>
         }

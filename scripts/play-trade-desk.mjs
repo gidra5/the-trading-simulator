@@ -1,0 +1,101 @@
+import { chromium } from "playwright";
+import { mkdir } from "node:fs/promises";
+import assert from "node:assert/strict";
+import { beginWork } from "./start-city.mjs";
+import { controls } from "./career-controls.mjs";
+
+const url = process.argv[2] ?? "http://127.0.0.1:5173/game";
+const output = "test-results/capital-city";
+await mkdir(output, { recursive: true });
+const browser = await chromium.launch();
+const page = await browser.newPage({
+  viewport: { width: 1440, height: 900 },
+  locale: "en-US",
+  reducedMotion: "reduce",
+});
+page.setDefaultTimeout(20000);
+page.setDefaultNavigationTimeout(120000);
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+const { tab, click, cash, make, skip } = controls(page);
+const photo = (name) => page.screenshot({ path: output + "/desk-" + name + ".png" });
+const field = (name) => page.locator('form.desk-column input[name="' + name + '"]');
+const choose = (label, choice) =>
+  page.getByRole("combobox", { name: label, exact: true }).selectOption({ label: choice });
+const first = page.locator('.desk-order[data-order="1"]');
+const history = page.locator(".desk-journal li");
+try {
+  await page.goto(url);
+  await beginWork(page);
+  await click("Pause");
+  assert.equal(await page.getByRole("radio", { name: "Goods", exact: true }).count(), 0);
+  await click("Learn Trading · $5.00");
+  await make("Food", 8);
+  await tab("Goods");
+  await tab("Trade desk");
+  assert.equal(await page.getByRole("radio", { name: "City", exact: true }).count(), 0);
+  const original = await cash();
+  await click("Reverse the trade");
+  await field("units").fill("8");
+  await click("Trade now");
+  await history.filter({ hasText: "Spot trade" }).waitFor();
+  assert.ok((await cash()) > original);
+  await click("Reverse the trade");
+  await choose("Receive", "Timber");
+  await field("units").fill("1");
+  await tab("Standing order");
+  await choose("Run when", "Stock at or below");
+  await choose("Watch", "Timber");
+  await field("threshold").fill("0");
+  await field("limit").fill("16");
+  await field("reserve").fill("1");
+  await field("repeats").fill("3");
+  await click("Place order");
+  await first.waitFor();
+  await photo("rule");
+  const funds = await cash();
+  await skip(18);
+  await first.getByText("Waiting for the signal").waitFor();
+  assert.ok((await cash()) < funds);
+  assert.equal(await history.count(), 2);
+  await click("Pause order");
+  await click("Settings");
+  await click("Save");
+  await page.getByText("Checkpoint saved on this device.").waitFor();
+  await page.reload();
+  await tab("Goods");
+  await tab("Trade desk");
+  await first.getByText("Paused", { exact: true }).waitFor();
+  assert.equal(await history.count(), 2);
+  await click("Edit order");
+  await choose("Run when", "Freight index at or above");
+  await field("threshold").fill("100");
+  await click("Replace and restart");
+  await first.getByText("Waiting for the signal").waitFor();
+  await click("Place order");
+  assert.equal(await page.locator(".desk-order").count(), 2);
+  await click("Move to first");
+  assert.equal(await page.locator(".desk-order").first().getAttribute("data-order"), "2");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fits = await page.locator(".trade-desk").evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+  assert.ok(fits, "The order editor must fit on a phone");
+  await photo("phone");
+  await first.getByRole("button", { name: "Cancel order" }).click();
+  await click("Cancel order");
+  await click("Set up food restocking");
+  assert.equal(await field("repeats").inputValue(), "5");
+  await click("Place order");
+  await page.locator('.desk-order[data-order="3"]').waitFor();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await photo("queue");
+  assert.deepEqual(errors, []);
+  console.log(
+    "Trading founder sold food, automated a guarded timber purchase, reloaded a paused program, revised an index trigger, prioritized and cancelled on a phone.",
+  );
+} catch (error) {
+  console.error(errors, (await page.locator("body").innerText()).slice(0, 2000));
+  await photo("failure");
+  throw error;
+} finally {
+  await browser.close();
+}

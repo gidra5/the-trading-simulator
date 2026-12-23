@@ -234,7 +234,7 @@ function Barter() {
   const swap = () => {
     if (terms().status !== "ready") return;
     setReceipt(t("hall.swapped", { trade: summary() }));
-    auction.swap(give(), take(), units());
+    auction.desk.spot({ give: give(), take: take(), units: units() });
   };
   return (
     <div class="barter-counter">
