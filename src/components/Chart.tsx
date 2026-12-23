@@ -14,6 +14,7 @@ import type { OrderBookHeatmapEntry, OrderBookHistogramEntry, PriceCandle } from
 import clsx from "clsx";
 import { ChartNoAxesColumn, ChevronLeft, ChevronRight } from "lucide-solid";
 import {
+  normalizeScaleValue,
   priceAtScalePosition,
   priceScalePosition,
   scaledPriceRange,
@@ -31,6 +32,7 @@ import {
 } from "./chartUtils";
 import { createChartControls } from "./chartControls";
 import { formatNumber } from "../utils";
+import { t } from "../i18n/game";
 import { themeColors } from "../ui-kit/theme";
 import { Button } from "../ui-kit/Button";
 import { ChartControlsOverlay, type ChartOverlayControls } from "./ChartControlsOverlay";
@@ -74,7 +76,7 @@ const viewportMatches = (left: ChartViewport, right: ChartViewport): boolean =>
   left.resolution[0] === right.resolution[0] &&
   left.resolution[1] === right.resolution[1];
 
-// todo: if the current time is outside the visible range, show the histogram of the orderbook at the right edge of the viewport. 
+// todo: if the current time is outside the visible range, show the histogram of the orderbook at the right edge of the viewport.
 // todo: if the mouse is over some past time, show the histogram of the orderbook at that time.
 // TODO: fixed candle interval relative to viewport
 // TODO: micro and macro candles to smoothly transition between scales
@@ -272,10 +274,47 @@ const formatCursorDuration = (milliseconds: number, interval: number): string =>
   return formatDuration(milliseconds, interval);
 };
 
+const paintCanvas = (context: CanvasRenderingContext2D, props: ChartProps) => {
+  const { width, height } = context.canvas;
+  const { viewport, orderBookHeatmap, priceCandles, candleInterval, controls } = props;
+  context.fillStyle = themeColors.surface.body;
+  context.fillRect(0, 0, width, height);
+  if (orderBookHeatmap) {
+    const max = orderBookHeatmap.reduce((peak, cell) => Math.max(peak, cell.size), 0);
+    for (const cell of orderBookHeatmap) {
+      const amount = normalizeScaleValue(cell.size, max, controls.heatmapNormalization);
+      context.fillStyle = amount > 0.75 ? themeColors.warning : themeColors.accent.secondary;
+      context.globalAlpha = amount;
+      context.fillRect(cell.x, height - 1 - cell.y, 2, 2);
+    }
+    context.globalAlpha = 1;
+  }
+  const [start, end] = viewport.time;
+  const scale = width / (end - start);
+  const barWidth = Math.max(1, Math.floor(scale * candleInterval * 0.72));
+  const y = (price: number) =>
+    Math.round(height * (1 - priceScalePosition(viewport.price, price, controls.priceScale)));
+  for (const bar of priceCandles) {
+    if (bar.time + candleInterval < start || bar.time > end) continue;
+    const x = Math.round((bar.time - start + candleInterval / 2) * scale);
+    const open = y(bar.open);
+    const close = y(bar.close);
+    context.fillStyle = bar.close >= bar.open ? themeColors.success : themeColors.danger;
+    context.fillRect(x, y(bar.high), 1, Math.max(1, y(bar.low) - y(bar.high)));
+    context.fillRect(
+      x - Math.floor(barWidth / 2),
+      Math.min(open, close),
+      barWidth,
+      Math.max(1, Math.abs(open - close)),
+    );
+  }
+};
+
 export const Chart: Component<ChartProps> = (props) => {
   let container: HTMLDivElement | undefined;
   let canvas: HTMLCanvasElement | undefined;
   let renderer: RendererState | undefined;
+  const [canvasContext, setCanvasContext] = createSignal<CanvasRenderingContext2D | null>(null);
   let animationFrame = 0;
   let configuredWidth = 0;
   let configuredHeight = 0;
@@ -523,9 +562,7 @@ export const Chart: Component<ChartProps> = (props) => {
   };
 
   const syncCanvasSize = () => {
-    if (!canvas || !renderer) {
-      return false;
-    }
+    if (!canvas) return false;
 
     syncChartSize();
     const [width, height] = getCanvasResolution(canvas);
@@ -535,7 +572,7 @@ export const Chart: Component<ChartProps> = (props) => {
       canvas.height = height;
     }
 
-    if (configuredWidth !== width || configuredHeight !== height) {
+    if (renderer && (configuredWidth !== width || configuredHeight !== height)) {
       renderer.context.configure({
         device: renderer.device,
         format: renderer.format,
@@ -549,14 +586,13 @@ export const Chart: Component<ChartProps> = (props) => {
     return true;
   };
 
-  const draw = () => {
-    if (!canvas || !renderer) {
-      return;
-    }
+  createEffect(() => {
+    const context = canvasContext();
+    if (context) paintCanvas(context, props);
+  });
 
-    if (!syncCanvasSize()) {
-      return;
-    }
+  const draw = () => {
+    if (!syncCanvasSize() || !renderer) return;
 
     writeChartUniforms(renderer, props.viewport, props.candleInterval, props.controls.priceScale);
     if (
@@ -585,40 +621,50 @@ export const Chart: Component<ChartProps> = (props) => {
     syncChartSize();
     reportViewport(props.viewport);
 
+    let disposed = false;
     void (async () => {
-      if (!canvas) {
-        return;
-      }
-
+      if (!canvas) return;
       try {
         renderer = await initializeRenderer(canvas);
-        setStatus(null);
+        if (disposed) {
+          renderer.device.destroy();
+          return;
+        }
+      } catch {
+        if (disposed) return;
+        syncCanvasSize();
+        const context = canvas.getContext("2d");
+        if (!context) {
+          setStatus(t("exchange.chartUnavailable"));
+          return;
+        }
+        setCanvasContext(context);
+      }
 
-        const renderFrame = (timestamp: number) => {
-          if (frameRateWindowStart === 0) {
-            frameRateWindowStart = timestamp;
-          }
+      const renderFrame = (timestamp: number) => {
+        if (frameRateWindowStart === 0) {
+          frameRateWindowStart = timestamp;
+        }
 
-          draw();
-          frameCount += 1;
+        draw();
+        frameCount += 1;
 
-          const elapsed = timestamp - frameRateWindowStart;
-          if (elapsed >= 500) {
-            setFrameRate((frameCount * 1000) / elapsed);
-            frameCount = 0;
-            frameRateWindowStart = timestamp;
-          }
-
-          animationFrame = window.requestAnimationFrame(renderFrame);
-        };
+        const elapsed = timestamp - frameRateWindowStart;
+        if (elapsed >= 500) {
+          setFrameRate((frameCount * 1000) / elapsed);
+          frameCount = 0;
+          frameRateWindowStart = timestamp;
+        }
 
         animationFrame = window.requestAnimationFrame(renderFrame);
-      } catch (error) {
-        setStatus(error instanceof Error ? error.message : "Failed to initialize WebGPU.");
-      }
+      };
+
+      animationFrame = window.requestAnimationFrame(renderFrame);
     })();
 
     onCleanup(() => {
+      disposed = true;
+      renderer?.device.destroy();
       if (animationFrame !== 0) {
         window.cancelAnimationFrame(animationFrame);
         animationFrame = 0;

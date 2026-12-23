@@ -20,10 +20,13 @@ type PendingOrder = {
   size: number;
   createdAt: number;
 };
+type ExitCause = "stop" | "target";
+type ExitReceipt = { kind: ExitCause | "liquidation"; size: number; price: number };
+type ExitPlan = { low: number; high: number; triggered: ExitCause | null };
 type OrderHistoryEntry = {
   id: number;
   orderId: number;
-  kind: "submitted" | "partial-fill" | "filled" | "canceled" | "liquidation";
+  kind: "submitted" | "partial-fill" | "filled" | "canceled" | "liquidation" | ExitCause;
   side: OrderSide;
   size: number;
   price: number | null;
@@ -40,6 +43,7 @@ export type AccountSnapshot = {
   activeOrders: PendingOrder[];
   orderHistory: OrderHistorySnapshot;
   portfolio: Portfolio;
+  exitPlan: ExitPlan | null;
   netDeposits: number;
   fees: number;
 };
@@ -53,7 +57,7 @@ type AccountStateOptions = {
   maintenanceMargin: Accessor<number>;
 };
 
-type OrderIssue = "invalid" | "locked" | "empty" | "cash" | "shares" | "margin" | "pending" | "self";
+type OrderIssue = "invalid" | "locked" | "empty" | "cash" | "shares" | "margin" | "pending" | "self" | "plan";
 type OrderQuote = {
   issue: OrderIssue | null;
   size: number;
@@ -68,6 +72,8 @@ export const createAccount = (options: AccountStateOptions) => {
   const id = nextAccountId++;
   const [portfolio, setPortfolio] = createSignal<Portfolio>({ Money: 0, Stock: 0 });
   const [netDeposits, setNetDeposits] = createSignal(0);
+  const [lastExit, setLastExit] = createSignal<ExitReceipt | null>(null);
+  const [exitPlan, setExitPlan] = createSignal<ExitPlan | null>(null);
   const [fees, setFees] = createSignal(0);
   const [activeOrders, setActiveOrders] = createSignal<PendingOrder[]>([]);
   const subscriptions = new Map<number, VoidFunction>();
@@ -114,12 +120,25 @@ export const createAccount = (options: AccountStateOptions) => {
     return true;
   };
 
+  const watchPosition = (percent: number | null) => {
+    if (percent === null) {
+      setExitPlan(null);
+      return;
+    }
+    const { Stock } = portfolio();
+    if (!progression.isComplete(ProgressionNode.TradingAdvanced) || !Stock || activeOrders().length) return;
+    const mark = market.marketPriceSpread()[Stock > 0 ? "sell" : "buy"];
+    const gap = (mark * percent) / 100;
+    setExitPlan({ low: mark - gap, high: mark + gap, triggered: null });
+  };
+
   // Market orders sweep the book. A limit reserves the unfilled part at its own price.
   const quote = (side: OrderSide, size: number, price: number | null): OrderQuote => {
     const reject = (issue: OrderIssue): OrderQuote => ({ issue, total: 0, size: 0, fee: 0, borrowing: false });
     if (!(size > 0 && size <= 1e9) || (price !== null && !(price > 0 && price <= 1e9))) return reject("invalid");
     if (price !== null && !progression.isComplete(ProgressionNode.TradingAdvanced)) return reject("locked");
 
+    if (price !== null && exitPlan()) return reject("plan");
     let cost = 0;
     let filled = 0;
     const orders = market.orderBook()[oppositeSide(side)];
@@ -159,15 +178,20 @@ export const createAccount = (options: AccountStateOptions) => {
     orderId: number,
     size: number,
     cost: number,
-    kind: "partial-fill" | "filled" | "liquidation",
+    kind: "partial-fill" | "filled" | "liquidation" | ExitCause,
   ) => {
     if (!size) return;
     const fee = cost * options.feeRate();
+    const nextStock = portfolio().Stock + (side === "buy" ? size : -size);
+    if (Math.sign(nextStock) !== Math.sign(portfolio().Stock)) setExitPlan(null);
     setFees((current) => current + fee);
     setPortfolio((p) => ({
-      Stock: p.Stock + (side === "buy" ? size : -size),
+      Stock: nextStock,
       Money: p.Money + (side === "buy" ? -(cost + fee) : cost - fee),
     }));
+    setLastExit(
+      kind === "stop" || kind === "target" || kind === "liquidation" ? { kind, size, price: cost / size } : null,
+    );
     if (kind !== "liquidation") progression.addMetric(ProgressionMetric.Trades, 1);
     record({ orderId, side, size, price: cost / size, cost, kind });
   };
@@ -225,6 +249,7 @@ export const createAccount = (options: AccountStateOptions) => {
     orderHistory: { entries: orderHistory(), nextEntryId },
     portfolio: portfolio(),
     fees: fees(),
+    exitPlan: exitPlan(),
     netDeposits: netDeposits(),
   });
   const restore = (snapshot: AccountSnapshot) => {
@@ -234,6 +259,8 @@ export const createAccount = (options: AccountStateOptions) => {
       setPortfolio(snapshot.portfolio);
       setNetDeposits(snapshot.netDeposits);
       setFees(snapshot.fees);
+      setExitPlan(snapshot.exitPlan);
+      setLastExit(null);
       setActiveOrders(snapshot.activeOrders);
       setHistory(snapshot.orderHistory.entries);
       nextEntryId = snapshot.orderHistory.nextEntryId;
@@ -241,9 +268,27 @@ export const createAccount = (options: AccountStateOptions) => {
     });
   };
 
+  // Run between simulation events so the counterparty has already reserved its order.
+  // Once triggered, keep closing any remainder as new liquidity arrives.
+  const checkExit = () => {
+    const plan = exitPlan();
+    if (!plan) return;
+    const stock = portfolio().Stock;
+    const side = stock > 0 ? "sell" : "buy";
+    const mark = market.orderBook()[oppositeSide(side)].at(-1)?.price;
+    if (!mark) return;
+    if (!plan.triggered && mark > plan.low && mark < plan.high) return;
+    const gain = stock > 0 ? mark >= plan.high : mark <= plan.low;
+    const triggered = plan.triggered ?? (gain ? "target" : "stop");
+    setExitPlan({ ...plan, triggered });
+    const result = market.takeOrder(side, Math.abs(stock));
+    fill(side, result.id, result.fulfilled, result.cost, triggered);
+  };
+
   createEffect(() => {
     const elapsed = time.dt();
     untrack(() => {
+      checkExit();
       const { Money, Stock } = portfolio();
       if (elapsed <= 0 || (Money >= 0 && Stock >= 0)) return;
       progression.addMetric(ProgressionMetric.LeveragedTime, elapsed);
@@ -270,8 +315,10 @@ export const createAccount = (options: AccountStateOptions) => {
   return {
     id,
     portfolio,
-    availablePortfolio,
     withdrawable,
+    exitPlan,
+    lastExit,
+    watchPosition,
     profit,
     netDeposits,
     fees,

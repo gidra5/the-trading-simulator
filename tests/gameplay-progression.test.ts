@@ -275,4 +275,53 @@ test("a falling bid liquidates a leveraged long before the ask moves", () => {
   market.cancelOrder(best.order.id);
   expect(account.portfolio()).toEqual({ Stock: 0, Money: 0 });
   expect(account.orderHistory()[0].kind).toBe("liquidation");
+  expect(account.lastExit()).toEqual({ kind: "liquidation", size: 1, price: 0.5 });
+});
+
+test("advanced exit plans persist and complete partial sales when liquidity returns", () => {
+  const { account, market, time } = createTestAccount({
+    completedNodes: [ProgressionNode.TradingAdvanced, ProgressionNode.Journaling],
+  });
+  account.addMoney(5);
+  addSellLiquidity(market, 3);
+  const bid = market.makeOrder("buy", { price: 0.99, size: 3 });
+  account.placeMarketOrder("buy", 3);
+  account.watchPosition(5);
+  expect(account.quote("sell", 1, 2).issue).toBe("plan");
+  const saved = account.snapshot();
+  account.watchPosition(null);
+  account.restore(saved);
+  time.advance(10);
+  expect(account.portfolio().Stock).toBe(3);
+  market.cancelOrder(bid.order.id);
+  market.makeOrder("buy", { price: 1.1, size: 1 });
+  time.advance(10);
+  expect(account.portfolio().Stock).toBe(2);
+  expect(account.exitPlan()?.triggered).toBe("target");
+  market.makeOrder("buy", { price: 1, size: 2 });
+  time.advance(10);
+  expect(account.portfolio().Stock).toBe(0);
+  expect(account.profit()).toBeCloseTo(0.1);
+  expect(account.exitPlan()).toBeNull();
+  expect(account.orderHistory()[0].kind).toBe("target");
+});
+
+test("exit plans close a short on an adverse move and cancel on a manual close", () => {
+  const { account, market, time } = createTestAccount({
+    completedNodes: [ProgressionNode.TradingAdvanced, ProgressionNode.TradingLeverage, ProgressionNode.Journaling],
+  });
+  account.addMoney(5);
+  market.makeOrder("buy", { price: 1, size: 6 });
+  const ask = market.makeOrder("sell", { price: 1.01, size: 4 });
+  account.placeMarketOrder("sell", 2);
+  account.watchPosition(5);
+  account.placeMarketOrder("buy", 2);
+  expect(account.exitPlan()).toBeNull();
+  account.placeMarketOrder("sell", 2);
+  account.watchPosition(5);
+  market.cancelOrder(ask.order.id);
+  market.makeOrder("sell", { price: 1.1, size: 4 });
+  time.advance(10);
+  expect(account.portfolio().Stock).toBe(0);
+  expect(account.orderHistory()[0].kind).toBe("stop");
 });

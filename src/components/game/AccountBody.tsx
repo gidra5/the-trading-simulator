@@ -1,71 +1,61 @@
-import { For, Show } from "solid-js";
-import { assets } from "../../economy/account";
+import { Show } from "solid-js";
 import { t } from "../../i18n/game";
 import { ProgressionNode } from "../../progression/data";
-import { actor } from "../../routes/game/state";
+import { actor, district } from "../../routes/game/state";
 import { Metric } from "../../ui-kit/Metric";
 import { Panel } from "../../ui-kit/Panel";
 import { formatNumber } from "../../utils";
 import { formatAmount, formatMoney, digits } from "./format";
 
 export const AccountBody = () => {
-  const gates = {
-    stats: () => actor.progression.isComplete(ProgressionNode.Trading),
-  };
-
+  const { account, inventory, progression } = actor;
+  const trading = () => progression.isComplete(ProgressionNode.Trading);
+  const cash = () => inventory.resources().Money;
   return (
     <div class="h-full overflow-auto p-4">
       <div class="grid gap-4">
-        <div class="grid grid-cols-2 gap-3">
-          <Metric label={t("account.metrics.name")} value={actor.meta.name()} />
-          <Metric label={t("account.metrics.netWorth")} tone="success" value={formatMoney(actor.account.netWorth())} />
-        </div>
-
-        <Show when={gates.stats()}>
-          <div class="grid grid-cols-4 gap-3">
-            <Metric label={t("account.metrics.balance")} value={formatMoney(actor.account.portfolio().Money)} />
-            <Metric label={t("account.metrics.stock")} value={formatAmount(actor.account.portfolio().Stock)} />
-            <Metric label={t("account.metrics.capital")} tone="accent" value={formatMoney(actor.account.capital())} />
+        <Panel title={t("exchange.snapshot")}>
+          <div class="grid grid-cols-2 gap-3">
+            <Metric label={t("exchange.cash")} value={formatMoney(cash())} />
             <Metric
-              label={t("account.metrics.leverage")}
-              tone={Number.isFinite(actor.account.leverage()) ? "warning" : "danger"}
-              value={
-                Number.isFinite(actor.account.leverage())
-                  ? `${actor.account.leverage().toFixed(2)}x`
-                  : t("account.metrics.liquidation")
-              }
+              label={t("account.metrics.netWorth")}
+              tone="success"
+              value={formatMoney(cash() + account.netWorth())}
             />
+            <Metric label={t("exchange.earned")} value={formatMoney(district.state().earned)} />
+            <Metric label={t("exchange.delivery")} value={formatAmount(district.state().deliveries)} />
           </div>
-
-          <Panel title={t("account.panels.portfolio")}>
-            <div class="grid gap-2">
-              <For each={assets}>
-                {(asset) => (
-                  <div class="flex items-center justify-between border-b border-border py-2 last:border-b-0">
-                    <span class="font-body-secondary-base-rg text-text-secondary">{t(`asset.${asset}`)}</span>
-                    <span class="font-mono-primary-base-rg">
-                      {asset === "Money"
-                        ? formatMoney(actor.account.portfolio()[asset])
-                        : formatAmount(actor.account.portfolio()[asset])}
-                    </span>
-                  </div>
-                )}
-              </For>
-            </div>
-          </Panel>
-
-          <Panel title={t("account.panels.stats")}>
+        </Panel>
+        <Show when={trading()}>
+          <Panel title={t("exchange.tradeLicense")}>
             <div class="grid grid-cols-2 gap-3">
+              <Metric label={t("account.metrics.balance")} value={formatMoney(account.portfolio().Money)} />
+              <Metric label={t("exchange.position")} value={formatAmount(account.portfolio().Stock)} />
+              <Metric label={t("exchange.deposits")} value={formatMoney(account.netDeposits())} />
               <Metric
-                label={t("account.metrics.liquidationPrice")}
-                value={
-                  actor.account.liquidationPrice() === null
-                    ? t("common.none")
-                    : formatNumber(actor.account.liquidationPrice()!, digits)
-                }
+                label={t("exchange.profit")}
+                tone={account.profit() < 0 ? "danger" : "success"}
+                value={formatMoney(account.profit())}
               />
-              <Metric label={t("account.metrics.activeOrders")} value={String(actor.account.activeOrders().length)} />
+              <Metric label={t("exchange.fees")} value={"$" + formatNumber(account.fees(), digits)} />
+              <Metric label={t("exchange.fills")} value={formatAmount(progression.metrics().Trades)} />
+              <Show when={progression.isComplete(ProgressionNode.TradingLeverage)}>
+                <Metric
+                  label={t("exchange.exposure")}
+                  tone={account.leverage() > 1 ? "warning" : "neutral"}
+                  value={account.leverage().toFixed(2) + "×"}
+                />
+                <Metric
+                  label={t("account.metrics.liquidationPrice")}
+                  value={
+                    account.liquidationPrice() === null
+                      ? t("common.none")
+                      : formatNumber(account.liquidationPrice()!, digits)
+                  }
+                />
+              </Show>
             </div>
+            <p class="font-body-primary-xs-rg mt-3 text-text-secondary">{t("exchange.profitHint")}</p>
           </Panel>
         </Show>
       </div>

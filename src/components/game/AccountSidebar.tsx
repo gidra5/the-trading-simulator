@@ -4,7 +4,7 @@ import { ProgressionNode } from "../../progression/data";
 import { actor } from "../../routes/game/state";
 import { Panel } from "../../ui-kit/Panel";
 import { formatNumber } from "../../utils";
-import { digits, formatAmount } from "./format";
+import { digits, formatAmount, formatMoney } from "./format";
 import type { OrderHistoryEntry } from "./types";
 
 type AccountSidebarProps = {
@@ -20,7 +20,17 @@ export const AccountSidebar: Component<AccountSidebarProps> = (props) => {
 
   return (
     <div class="grid gap-3 p-3">
-      <Show when={gates.orderHistory()}>
+      <Show
+        when={gates.orderHistory()}
+        fallback={
+          <Panel title={t("account.sidebar.ordersHistory")}>
+            <p class="font-body-primary-sm-rg text-text-secondary">
+              {actor.progression.isComplete(ProgressionNode.Trading) ? t("exchange.journal") : t("exchange.next")}
+            </p>
+          </Panel>
+        }
+      >
+        <span class="font-body-primary-xs-rg text-text-secondary">{t("exchange.activity")}</span>
         <Panel bodyClass="p-0" title={t("account.sidebar.ordersHistory")}>
           <HistoryList entries={props.orderHistory} />
         </Panel>
@@ -37,7 +47,7 @@ export const AccountSidebar: Component<AccountSidebarProps> = (props) => {
 const HistoryList: Component<{ entries: OrderHistoryEntry[] }> = (props) => {
   return (
     <Show
-      fallback={<p class="font-body-secondary-sm-rg p-3 text-text-secondary">{t("common.none")}</p>}
+      fallback={<p class="font-body-secondary-sm-rg p-3 text-text-secondary">{t("exchange.empty")}</p>}
       when={props.entries.length > 0}
     >
       <div class="grid">
@@ -53,6 +63,12 @@ const HistoryList: Component<{ entries: OrderHistoryEntry[] }> = (props) => {
               <div class="flex items-center justify-between gap-2 text-text-secondary">
                 <span>{t(`order.history.kind.${entry.kind}`)}</span>
                 <span>{formatAmount(entry.size)}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-text-secondary">
+                <span>{t("exchange.time", { seconds: Math.floor(entry.timestamp / 1000) })}</span>
+                <Show when={entry.cost > 0}>
+                  <span>{t("exchange.notional", { amount: formatMoney(entry.cost) })}</span>
+                </Show>
               </div>
               <Show when={entry.price !== null}>
                 <div class="text-text-secondary">
