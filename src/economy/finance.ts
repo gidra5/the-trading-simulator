@@ -31,6 +31,7 @@ type Principal = (typeof principals)[number];
 export const newFinance = () => ({
   debt: 0,
   bondDue: 0,
+  bondPayout: 0,
   savingsDue: 0,
   savings: 0,
   listed: false,
@@ -48,7 +49,8 @@ export const newFinance = () => ({
 type Balance = ReturnType<typeof newFinance>;
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const validPrice = (price: number) => count(price) && price >= 100 && price <= 540;
-export const validInvestment = ({ savings, savingsDue, venture, option }: Balance) =>
+export const validInvestment = ({ savings, savingsDue, venture, option, bondDue, bondPayout }: Balance) =>
+  (bondDue ? [560, 580, 600].includes(bondPayout) : bondPayout === 0) &&
   count(savings * 2) &&
   savings <= 50 &&
   count(savingsDue) &&
@@ -88,8 +90,10 @@ export function createFinance(
       log(kind, amount);
       update(change);
     });
+  const loanTotal = () => 1700 + 75 * state().council.code.credit;
+  const bondTerms = () => 560 + 20 * state().council.code.credit;
   const borrow = () => {
-    if (firm() && balance().debt === 0) apply("loan", 1500, { debt: 1700 });
+    if (firm() && balance().debt === 0) apply("loan", 1500, { debt: loanTotal() });
   };
   const savingsRate = () => (state().work.deals.Investment === "partner" ? 30 : 20);
   const redemption = (amount: number) => (amount * (100 + savingsRate())) / 100;
@@ -116,7 +120,7 @@ export function createFinance(
     });
   };
   const buyBond = () => {
-    if (!balance().bondDue) apply("bond", -500, { bondDue: state().cycle + 40 });
+    if (!balance().bondDue) apply("bond", -500, { bondDue: state().cycle + 40, bondPayout: bondTerms() });
   };
   const offering = () => Math.min(25000, Math.floor(state().earned * 0.25));
   const list = () => {
@@ -174,7 +178,9 @@ export function createFinance(
   };
   const netWorth = () => cash() + invested() + stockValue() + (openValue()?.payout ?? 0) - balance().debt;
   const profit = () => balance().income + balance().equityFlow + stockValue() + (openValue()?.net ?? 0);
-  const rate = () => (balance().policy === "housing" ? 0.06 : balance().policy === "freight" ? 0.04 : 0);
+  const rate = () =>
+    0.03 * state().council.code.tax +
+    (balance().policy === "housing" ? 0.06 : balance().policy === "freight" ? 0.04 : 0);
   const settle = (revenue: number) => {
     const tax = Math.round(revenue * rate() * 100) / 100;
     const payout = balance().listed ? Math.round(revenue * 12) / 100 : 0;
@@ -213,7 +219,11 @@ export function createFinance(
       if (due > 0) apply("repayment", -due, { debt: balance().debt - due });
     }
     if (balance().bondDue && balance().bondDue <= cycle)
-      apply("maturity", 560, { bondDue: 0, income: balance().income + 60 });
+      apply("maturity", balance().bondPayout, {
+        bondDue: 0,
+        bondPayout: 0,
+        income: incomeAfter(balance().bondPayout - 500),
+      });
     if (cycle % 12 !== 0) return;
     const sales = emptyHoldings();
     let dividends = 0;
@@ -232,6 +242,8 @@ export function createFinance(
     back,
     salesTarget,
     proceeds,
+    loanTotal,
+    bondTerms,
     borrow,
     buyBond,
     offering,

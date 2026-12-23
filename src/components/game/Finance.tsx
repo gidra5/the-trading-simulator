@@ -285,17 +285,20 @@ export function Finance() {
           <Show when={district.company().name}>
             <article>
               <strong>{t("bank.company")}</strong>
-              <p>{t("bank.hint")}</p>
+              <p>{t("bank.hint", { amount: formatMoney(bank.loanTotal()) })}</p>
               <Button size="sm" disabled={finance().debt > 0} onClick={bank.borrow}>
                 {finance().debt ? t("bank.due", { amount: formatMoney(finance().debt) }) : t("bank.loan")}
               </Button>
             </article>
           </Show>
           <article>
-            <p>{t("bank.bond")}</p>
+            <p>{t("bank.bond", { amount: formatMoney(finance().bondPayout || bank.bondTerms()) })}</p>
             <Button size="sm" disabled={!!finance().bondDue || money() < 500} onClick={bank.buyBond}>
               {finance().bondDue
-                ? t("bank.maturity", { cycles: finance().bondDue - state().cycle })
+                ? t("bank.maturity", {
+                    amount: formatMoney(finance().bondPayout),
+                    cycles: finance().bondDue - state().cycle,
+                  })
                 : t("bank.buyBond")}
             </Button>
           </article>
@@ -385,7 +388,9 @@ export function Finance() {
             </For>
           </div>
           <div class="line">
-            <small>{t("bank.tax", { amount: formatMoney(finance().taxes) })}</small>
+            <small>
+              {t("bank.tax", { rate: Math.round(bank.rate() * 100), amount: formatMoney(finance().taxes) })}
+            </small>
             <Show when={state().cycle < finance().nextBallot}>
               <small>{t("bank.lock", { count: finance().nextBallot - state().cycle })}</small>
             </Show>
