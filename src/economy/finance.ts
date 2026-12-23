@@ -1,4 +1,5 @@
 import { batch } from "solid-js";
+import { createDisclosures, validBulletin, type Bulletin } from "./disclosures";
 import { boroughs, type Borough } from "./metropolis";
 import { neighborsByBorough } from "./neighbors";
 import type { DistrictSnapshot } from "./district";
@@ -39,6 +40,7 @@ export const investmentTarget = 100;
 type Principal = (typeof principals)[number];
 export const newFinance = () => ({
   debt: 0,
+  bulletin: null as Bulletin | null,
   bondDue: 0,
   bondPayout: 0,
   savingsDue: 0,
@@ -61,6 +63,7 @@ type Balance = ReturnType<typeof newFinance>;
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const validPrice = (price: number) => count(price) && price >= 100 && price <= 540;
 export const validInvestment = ({
+  bulletin,
   savings,
   savingsDue,
   renewSavings,
@@ -72,6 +75,7 @@ export const validInvestment = ({
   holdings,
   shareCost,
 }: Balance) =>
+  validBulletin(bulletin) &&
   (bondDue ? [560, 580, 600].includes(bondPayout) : bondPayout === 0) &&
   boroughs.every((b) => (holdings[b] ? shareCost[b] > 0 && shareCost[b] <= holdings[b] * 543 : shareCost[b] === 0)) &&
   typeof renewSavings === "boolean" &&
@@ -114,6 +118,7 @@ export function createFinance(
   cash: () => number,
   log: (kind: FinanceEntry, amount: number) => void,
   investor: () => boolean,
+  seed: () => number,
 ) {
   const balance = () => state().finance;
   const firm = () => !!state().company.name;
@@ -123,6 +128,21 @@ export function createFinance(
       log(kind, amount);
       update(change);
     });
+  const disclosures = createDisclosures(
+    state,
+    seed,
+    () => firm() || investor(),
+    cash,
+    (b) => {
+      const rival = state().neighbors.firms[b];
+      return 75 + 25 * rival.level + Math.floor(Math.min(6000, rival.cash) / 20) + rival.trust * 10;
+    },
+    (bulletin, amount, net) => {
+      const change = { bulletin, income: incomeAfter(net) };
+      if (amount) apply(amount < 0 ? "equity" : "maturity", amount, change);
+      else update(change);
+    },
+  );
   const loanTotal = () => 1700 + 75 * state().council.code.credit;
   const bondTerms = () => 560 + 20 * state().council.code.credit;
   const borrow = () => {
@@ -143,7 +163,14 @@ export function createFinance(
   const proceeds = (amount: number, hit: boolean) => Math.round(amount * (hit ? 160 : 70)) / 100;
   const back = (borough: Borough, stake: Principal) => {
     const rival = state().neighbors.firms[borough];
-    if (!investor() || !rival.active || !principals.includes(stake) || balance().venture?.sold === null) return;
+    if (
+      !investor() ||
+      disclosures.blocked(borough) ||
+      !rival.active ||
+      !principals.includes(stake) ||
+      balance().venture?.sold === null
+    )
+      return;
     apply("equity", -stake, {
       venture: {
         borough,
@@ -168,8 +195,7 @@ export function createFinance(
       update({ policy, nextBallot: state().cycle + 48 });
   };
   const stockPrice = (b: Borough) => {
-    const rival = state().neighbors.firms[b];
-    const price = 75 + 25 * rival.level + Math.floor(Math.min(6000, rival.cash) / 20) + rival.trust * 10;
+    const price = disclosures.mark(b);
     return { ask: price + 3, bid: price - 3, mark: price };
   };
   // Each prepaid contract covers a single local share. Both sides use the
@@ -180,7 +206,13 @@ export function createFinance(
     due: state().cycle + optionCycles,
   });
   const buyOption = (borough: Borough, kind: OptionKind) => {
-    if (!investor() || !state().neighbors.firms[borough].active || balance().option?.close === null) return;
+    if (
+      !investor() ||
+      disclosures.blocked(borough) ||
+      !state().neighbors.firms[borough].active ||
+      balance().option?.close === null
+    )
+      return;
     const option = { ...optionTerms(borough), borough, kind, close: null };
     apply("equity", -option.premium, { option });
   };
@@ -197,7 +229,13 @@ export function createFinance(
   // A single-share future can hedge an existing holding. The clearing house
   // closes the contract when collateral runs out, including across price gaps.
   const openFuture = (borough: Borough, side: Future["side"]) => {
-    if (!investor() || !state().neighbors.firms[borough].active || balance().future?.close === null) return;
+    if (
+      !investor() ||
+      disclosures.blocked(borough) ||
+      !state().neighbors.firms[borough].active ||
+      balance().future?.close === null
+    )
+      return;
     const future = { borough, side, entry: stockPrice(borough).mark, due: state().cycle + futures.cycles, close: null };
     apply("equity", -futures.margin, { future });
   };
@@ -221,7 +259,8 @@ export function createFinance(
   const shares = (b: Borough, action: "buy" | "sell") => {
     const current = balance().holdings[b];
     const buy = action === "buy";
-    if (!state().neighbors.firms[b].active || (buy ? current >= 10 : current === 0)) return;
+    if ((buy && disclosures.blocked(b)) || !state().neighbors.firms[b].active || (buy ? current >= 10 : current === 0))
+      return;
     const { bid, ask } = stockPrice(b);
     const amount = buy ? -ask : bid;
     // Allocate the average purchase price to each sale. Rounding the remaining
@@ -241,6 +280,7 @@ export function createFinance(
     const { savings, bondDue, venture, future } = balance();
     return (
       savings +
+      disclosures.held() +
       (bondDue ? 500 : 0) +
       (venture?.sold === null ? venture.stake : 0) +
       (future?.close === null ? futures.margin : 0)
@@ -270,6 +310,7 @@ export function createFinance(
   const incomeAfter = (net: number) => Math.round((balance().income + net) * 100) / 100;
   const tick = () => {
     if (!firm() && !investor()) return;
+    disclosures.tick();
     const cycle = state().cycle;
     const future = balance().future;
     if (future?.close === null && (cycle >= future.due || !futureValue(future).payout)) closeFuture();
@@ -315,6 +356,7 @@ export function createFinance(
     update({ sales, income: balance().income + dividends });
   };
   return {
+    disclosures,
     save,
     renew,
     averageCost,

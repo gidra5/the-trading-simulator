@@ -253,6 +253,7 @@ export const createDistrict = (
     () => resources().Money,
     (kind, amount) => record(kind, amount, 0),
     investor,
+    seed,
   );
   const log = (kind: Ledger["kind"], amount: number) => {
     const revenue = Math.max(0, kind === "salvage" || kind === "refund" ? 0 : amount);

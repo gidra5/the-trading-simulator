@@ -1,4 +1,4 @@
-import { Banknote, Landmark, Scale, Ticket, TrendingDown, TrendingUp } from "lucide-solid";
+import { Banknote, Landmark, MailOpen, Scale, Ticket, TrendingDown, TrendingUp } from "lucide-solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { futures, investmentTarget, optionCycles, optionKinds, policies, principals } from "../../economy/finance";
 import { neighborsByBorough } from "../../economy/neighbors";
@@ -16,6 +16,102 @@ const { bank, state } = district;
 const finance = () => state().finance;
 const money = () => actor.inventory.resources().Money;
 const listed = () => state().metro.open.filter((b) => state().neighbors.firms[b].active);
+
+function DisclosureDesk() {
+  const office = bank.disclosures;
+  const left = (cycle: number) => Math.max(0, cycle - state().cycle);
+  return (
+    <Show when={office.enabled()}>
+      <section class="bank-ticket disclosure-desk">
+        <div class="line flex-wrap">
+          <h2>
+            <MailOpen size={19} />
+            {t("bulletin.title")}
+          </h2>
+          <Show when={finance().bulletin}>
+            {(file) => <small>{t("bulletin.standing", { score: file().standing })}</small>}
+          </Show>
+        </div>
+        <Show when={finance().bulletin}>
+          {(file) => {
+            const name = () => t(`neighbor.${file().borough}.firm`);
+            const restriction = () => left(file().release + office.hearingLength + office.penaltyLength);
+            return (
+              <>
+                <div class="line flex-wrap">
+                  <strong>
+                    {name()} · {t(`bulletin.news.${file().news}`)}
+                  </strong>
+                  <b classList={{ "text-warning": file().phase === "banned" || file().phase === "hearing" }}>
+                    {t(`bulletin.phase.${file().phase}`)}
+                  </b>
+                </div>
+                <p>
+                  {t(`bulletin.info.${file().phase}`, {
+                    count: left(file().release),
+                    chance: office.exposure(file()),
+                    risk: office.penaltyLength,
+                    cycles: left(file().release + office.hearingLength),
+                    stake: formatMoney(office.deposit),
+                    loss: formatMoney(office.deposit - office.refund),
+                    gain: formatMoney(office.net(file())),
+                    award: formatMoney(office.disclosureFee),
+                    period: office.effectLength,
+                  })}
+                </p>
+                <Show when={file().phase === "sealed"}>
+                  <div class="actions flex-wrap">
+                    <Button variant="primary" size="sm" onClick={() => office.answer(file(), "publish")}>
+                      {t("bulletin.publish", { amount: formatMoney(office.disclosureFee) })}
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={money() < office.deposit}
+                      onClick={() => office.answer(file(), "trade")}
+                    >
+                      {t("bulletin.trade", { amount: formatMoney(office.deposit) })}
+                    </Button>
+                  </div>
+                </Show>
+                <Show when={file().entry > 0}>
+                  <small>
+                    {t("bulletin.position", {
+                      entry: formatMoney(file().entry),
+                      mark: formatMoney(file().close || bank.stockPrice(file().borough).mark),
+                    })}
+                  </small>
+                </Show>
+                <Show when={file().phase === "hearing"}>
+                  <Button variant="primary" size="sm" onClick={() => office.answer(file(), "confess")}>
+                    <Scale size={16} /> {t("bulletin.confess", { amount: formatMoney(office.refund) })}
+                  </Button>
+                </Show>
+                <Show when={file().phase === "banned"}>
+                  <small>
+                    {restriction() ? t("bulletin.suspended", { count: restriction() }) : t("bulletin.return")}
+                  </small>
+                </Show>
+                <Show when={file().close && !office.ready()}>
+                  <small>{t("bulletin.next", { count: left(file().release + office.sessions) })}</small>
+                </Show>
+              </>
+            );
+          }}
+        </Show>
+        <Show when={office.ready()}>
+          <Show when={office.candidates().length} fallback={<p>{t("bulletin.empty")}</p>}>
+            <div class="bank-issuer">
+              <p>{t("bulletin.intro")}</p>
+              <Button size="sm" onClick={office.open}>
+                {t("bulletin.open")}
+              </Button>
+            </div>
+          </Show>
+        </Show>
+      </section>
+    </Show>
+  );
+}
 
 function OptionDesk() {
   const active = () => finance().option?.close === null;
@@ -83,7 +179,11 @@ function OptionDesk() {
                 <div class="bank-sides">
                   <For each={optionKinds}>
                     {(kind) => (
-                      <Button size="sm" disabled={money() < quote().premium} onClick={() => bank.buyOption(b, kind)}>
+                      <Button
+                        size="sm"
+                        disabled={bank.disclosures.blocked(b) || money() < quote().premium}
+                        onClick={() => bank.buyOption(b, kind)}
+                      >
                         {kind === "call" ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
                         {t(`bank.kind.${kind}`)} · {formatMoney(quote().premium)}
                       </Button>
@@ -170,7 +270,11 @@ function FuturesDesk() {
               <div class="bank-sides">
                 <For each={futures.sides}>
                   {(side) => (
-                    <Button size="sm" disabled={money() < futures.margin} onClick={() => bank.openFuture(b, side)}>
+                    <Button
+                      size="sm"
+                      disabled={bank.disclosures.blocked(b) || money() < futures.margin}
+                      onClick={() => bank.openFuture(b, side)}
+                    >
                       {t(`bank.side.${side}`)} · {formatMoney(futures.margin)}
                     </Button>
                   )}
@@ -351,7 +455,7 @@ function InvestmentDesk() {
                     <Button
                       variant="primary"
                       size="sm"
-                      disabled={money() < stake()}
+                      disabled={bank.disclosures.blocked(b) || money() < stake()}
                       onClick={() => bank.back(b, stake())}
                     >
                       {t("bank.back", { amount: formatMoney(stake()) })}
@@ -384,6 +488,7 @@ export function Finance() {
       <Show when={district.investor()}>
         <InvestmentDesk />
       </Show>
+      <DisclosureDesk />
       <Show when={district.investor() && !district.company().name} fallback={<Markets />}>
         <Collapse
           class="bank-statement"
@@ -452,7 +557,9 @@ function Markets() {
                 <div class="actions">
                   <Button
                     size="sm"
-                    disabled={money() < bank.stockPrice(b).ask || finance().holdings[b] === 10}
+                    disabled={
+                      bank.disclosures.blocked(b) || money() < bank.stockPrice(b).ask || finance().holdings[b] === 10
+                    }
                     onClick={() => bank.shares(b, "buy")}
                   >
                     {t("bank.buy", { amount: formatMoney(bank.stockPrice(b).ask) })}

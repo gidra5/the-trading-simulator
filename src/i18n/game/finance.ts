@@ -7,6 +7,43 @@ export const finance = {
   "city.ledger.equity": "Shares, notes and derivatives",
   "city.ledger.listing": "Public offering",
   "city.ledger.tax": "City tax and shareholder payout",
+  "bulletin.title": "Securities Board",
+  "bulletin.intro":
+    "An envelope arrived before press time. Turning it in earns a reward. Acting on the news could cost your trading privileges.",
+  "bulletin.empty": "Files can only cover an operating company where you hold no shares, notes or open contracts.",
+  "bulletin.open": "Open sealed report",
+  "bulletin.news.award": "City contract awarded",
+  "bulletin.news.recall": "Product recall",
+  "bulletin.standing": "Board reputation {{ score }} / 2",
+  "bulletin.phase.sealed": "Confidential",
+  "bulletin.phase.exposed": "Insider position",
+  "bulletin.phase.disclosed": "Reported",
+  "bulletin.phase.released": "Public record",
+  "bulletin.phase.hearing": "Under investigation",
+  "bulletin.phase.confessed": "Settled voluntarily",
+  "bulletin.phase.cleared": "Case dismissed",
+  "bulletin.phase.banned": "Found liable",
+  "bulletin.info.sealed":
+    "News goes public in {{ count }} cycles. Regular orders for this firm are frozen until then. An insider trade triggers an investigation with a {{ chance }}% risk of losing {{ stake }} and a {{ risk }}-cycle suspension.",
+  "bulletin.info.exposed":
+    "{{ stake }} is held against the price change. Report due in {{ count }} cycles. The board will hold your proceeds for review.",
+  "bulletin.info.released": "Public trading has resumed. The announcement affects quotes for {{ period }} cycles.",
+  "bulletin.info.disclosed":
+    "The Board paid you {{ award }} and published the news. Better standing lowers the chance of a future sanction.",
+  "bulletin.info.hearing":
+    "New local positions are frozen. Your result is {{ gain }} before review. Accept a {{ loss }} loss now or wait {{ cycles }} cycles. A hearing carries a {{ chance }}% chance of losing the full {{ stake }} and a {{ risk }}-cycle suspension.",
+  "bulletin.info.confessed": "You returned the profits, paid {{ loss }} and kept your trading privileges.",
+  "bulletin.info.cleared":
+    "The hearing released your position. Net result {{ gain }}. Your standing fell by one point.",
+  "bulletin.info.banned":
+    "The Board seized the entire {{ stake }} deposit and any profit. You can still sell shares and close futures.",
+  "bulletin.trade": "Insider trade · {{ amount }}",
+  "bulletin.publish": "Report to board · +{{ amount }}",
+  "bulletin.confess": "Settle now · Recover {{ amount }}",
+  "bulletin.suspended": "New positions in local firms reopen in {{ count }} cycles.",
+  "bulletin.return": "Suspension served. You can take new positions again.",
+  "bulletin.next": "Next report in {{ count }} cycles",
+  "bulletin.position": "Entry {{ entry }} · Mark {{ mark }}",
   "bank.title": "Union Savings & Trust",
   "bank.branch": "First Avenue · Main branch",
   "bank.intro":
