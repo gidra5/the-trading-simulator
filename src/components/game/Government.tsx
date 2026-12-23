@@ -35,6 +35,9 @@ function Ballot() {
         }
         description={returns() ? t(won() ? "council.won" : "council.lost") : t("council.intro")}
       />
+      <Show when={office().laborMarket}>
+        <PactResult />
+      </Show>
       <Show when={council.canRestructure()}>
         <div class="ward-deliberation">
           <div>
@@ -105,6 +108,20 @@ function Statutes() {
           </div>
         )}
       </For>
+      <Show when={office().laborMarket}>
+        <For each={blocs}>
+          {(b) => (
+            <Show when={office().laborMarket!.projects[b]}>
+              <div class="ward-statute">
+                <b>
+                  {t(`council.project.${b}`)} × {office().laborMarket!.projects[b]}
+                </b>
+                <p>{t("council.pacts.each", { effect: t(`council.return.${b}`) })}</p>
+              </div>
+            </Show>
+          )}
+        </For>
+      </Show>
     </Collapse>
   );
 }
@@ -130,6 +147,140 @@ function Constituencies() {
         }}
       </For>
     </div>
+  );
+}
+
+function PactResult() {
+  const result = () => office().laborMarket?.last;
+  return (
+    <Show
+      when={result()}
+      keyed
+      fallback={
+        <p class="ward-guide">
+          <Handshake size={18} />
+          {t("council.pacts.available")}
+        </p>
+      }
+    >
+      {(r) => (
+        <div class="ward-pledge" classList={{ "ward-kept": r.kept }}>
+          <b>
+            {t(r.kept ? "council.pacts.completed" : "council.pacts.broken", {
+              project: t(`council.project.${r.bloc}`),
+            })}
+          </b>
+          <span>{t(r.kept ? `council.return.${r.bloc}` : `council.protest.${r.bloc}`)}</span>
+        </div>
+      )}
+    </Show>
+  );
+}
+
+function Conditions(props: { sponsor: Bloc }) {
+  return (
+    <ul class="ward-conditions">
+      <For each={council.offer(props.sponsor).terms}>
+        {({ law, target, met }) => (
+          <li classList={{ "ward-met": met }}>
+            <span role="img" aria-label={t(met ? "council.pacts.met" : "council.pacts.unmet")}>
+              {met ? "✓" : "○"}
+            </span>
+            {t(`council.demand.${law}.${target === 1 ? "first" : "next"}`)}
+          </li>
+        )}
+      </For>
+    </ul>
+  );
+}
+
+function PactOptions() {
+  return (
+    <Collapse title={t("council.pacts.title")} class="ward-laws">
+      <p>{t("council.pacts.explain")}</p>
+      <div class="ward-pacts">
+        <For each={blocs}>
+          {(b) => {
+            const Icon = icons[b];
+            const quote = createMemo(() => council.offer(b));
+            const label = () => t("council.pacts.sign", { bloc: bloc(b), cost: formatMoney(quote().cost) });
+            return (
+              <article data-bloc={b}>
+                <h3>
+                  <Icon size={18} />
+                  {t(`council.project.${b}`)}
+                </h3>
+                <p>{t(`council.return.${b}`)}</p>
+                <Conditions sponsor={b} />
+                <Button size="sm" disabled={!!quote().reason} onClick={() => council.sign(b)}>
+                  {label()}
+                </Button>
+                <Show when={quote().reason} keyed>
+                  {(reason) => <small>{t(`council.barrier.${reason}`)}</small>}
+                </Show>
+              </article>
+            );
+          }}
+        </For>
+      </div>
+      <small>{t("council.pacts.enforce")}</small>
+    </Collapse>
+  );
+}
+
+function LaborBoard(props: { impact: number }) {
+  const first = () => !office().hearing && !council.working();
+  return (
+    <>
+      <Show when={council.protest()} keyed>
+        {(b) => (
+          <div class="ward-pledge">
+            <b>{t("council.pacts.walkout", { bloc: bloc(b) })}</b>
+            <span>{t(`council.protest.${b}`)}</span>
+          </div>
+        )}
+      </Show>
+      <Show
+        when={office().laborMarket?.pact}
+        keyed
+        fallback={
+          <Show when={first()}>
+            <PactOptions />
+          </Show>
+        }
+      >
+        {(b) => (
+          <div class="ward-pledge ward-contract" classList={{ "ward-kept": props.impact > 0 }}>
+            <b>{t(`council.project.${b}`)}</b>
+            <Conditions sponsor={b} />
+            <strong>{t(props.impact > 0 ? "council.pacts.keep" : "council.pacts.risk")}</strong>
+          </div>
+        )}
+      </Show>
+    </>
+  );
+}
+
+function LaborAccounts(props: { report: NonNullable<ReturnType<typeof council.budget>["labor"]> }) {
+  const jobs = () => props.report;
+  return (
+    <Collapse class="ward-jobs" title={t("council.jobs", { n: jobs().employed, total: jobs().workers })}>
+      <div class="ward-groups">
+        <div data-bloc="labor">
+          <b>{t("council.jobs.skilled", { n: jobs().specialists })}</b>
+          <p>{t("council.jobs.workers")}</p>
+        </div>
+        <div data-bloc="mainStreet">
+          <b>{t("council.jobs.shops", { n: jobs().shops })}</b>
+          <p>{t("council.jobs.owners", { n: jobs().extra })}</p>
+        </div>
+        <div data-bloc="industry">
+          <b>{t("council.jobs.mills", { n: jobs().filled, total: jobs().mills })}</b>
+          <p>{t("council.jobs.employers")}</p>
+        </div>
+      </div>
+      <p>{t("council.jobs.costs", { fees: formatMoney(jobs().fees), cost: formatMoney(jobs().relief) })}</p>
+    </Collapse>
   );
 }
 
@@ -206,11 +357,12 @@ function CityAccounts() {
           <small>{t("council.face", { amount: formatMoney(council.bondCost()) })}</small>
         </Show>
       </div>
+      <Show when={ledger().labor}>{(report) => <LaborAccounts report={report()} />}</Show>
     </div>
   );
 }
 
-function Bill(props: { issue: Law; level: Level }) {
+function Bill(props: { issue: Law; level: Level; pact: number }) {
   const draft = createMemo(() => council.preview(props.issue, props.level));
   const price = () => draft().price;
   const direction = () => t(props.level > code()[props.issue] ? "council.up" : "council.down");
@@ -222,7 +374,14 @@ function Bill(props: { issue: Law; level: Level }) {
           {direction()} · {name(props.issue)}
         </h3>
         <p>{effect(props.issue, props.level)}</p>
-        <small>{t("council.seats", { supporters: draft().allies.map(bloc).join(" + ") })}</small>
+        <small>
+          {t("council.seats", { supporters: draft().allies.map(bloc).join(" + ") || t("council.pacts.none") })}
+        </small>
+        <Show when={draft().pact && draft().pact !== props.pact}>
+          <strong class="ward-pact-impact" classList={{ "ward-met": draft().pact > 0 }}>
+            {t(draft().pact > 0 ? "council.pacts.keep" : "council.pacts.risk")}
+          </strong>
+        </Show>
         <div class="ward-estimate">
           <b>{t("council.vote", { n: draft().votes })}</b>
           <span>
@@ -247,7 +406,7 @@ function Bill(props: { issue: Law; level: Level }) {
   );
 }
 
-function Hearing() {
+function Hearing(props: { pact: number }) {
   const hearing = () => office().hearing as 0 | 1 | 2;
   const levels = [2, 1, 0] as const;
   return (
@@ -261,7 +420,7 @@ function Hearing() {
         <For each={council.choices()}>
           {(issue) => (
             <For each={levels.filter((n) => Math.abs(n - code()[issue]) === 1)}>
-              {(level) => <Bill issue={issue} level={level} />}
+              {(level) => <Bill issue={issue} level={level} pact={props.pact} />}
             </For>
           )}
         </For>
@@ -338,12 +497,15 @@ function Chamber(props: { ticket: Bloc }) {
         </strong>
       </div>
       <Constituencies />
+      <Show when={office().laborMarket}>
+        <LaborBoard impact={poll().pact} />
+      </Show>
       <Switch>
         <Match when={council.working()}>
           <Deliberation />
         </Match>
         <Match when={office().hearing < 3}>
-          <Hearing />
+          <Hearing pact={poll().pact} />
         </Match>
         <Match when={office().hearing === 3}>
           <CityBanner

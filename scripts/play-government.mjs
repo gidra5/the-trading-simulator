@@ -13,7 +13,7 @@ page.setDefaultNavigationTimeout(120000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const { button, click, cash, tab, skip } = controls(page);
-const photo = (name) => page.screenshot({ path: output + "/" + name + ".png" });
+const photo = (name) => page.screenshot({ path: output + "/" + name + ".png", animations: "disabled" });
 const act = async (bill) => {
   await click(bill ? "Pass " + bill + " · Raise" : "Hold a town meeting");
   await skip(18);
@@ -43,6 +43,7 @@ try {
   await click("Stand with Workers");
   await page.getByText("Outstanding · −9 at the polls", { exact: true }).waitFor();
   await photo("first-hearing");
+  assert.equal(await button("Labor agreements · Before the first vote").count(), 0);
   await page.setViewportSize({ width: 390, height: 844 });
   await photo("mobile-hearing");
   const noOverflow = await page.locator(".city-hall").evaluate((hall) => hall.scrollWidth <= hall.clientWidth);
@@ -65,6 +66,19 @@ try {
   await page.getByText("3 / 3", { exact: true }).first().waitFor();
   const wallet = await cash();
   await click("Issue a $30 bond");
+  await click("Labor agreements · Before the first vote");
+  await button("Sign with Industry · $12.00").waitFor();
+  await photo("agreements");
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await page.locator(".city-hall").evaluate((hall) => hall.scrollWidth <= hall.clientWidth));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await click("Sign with Industry · $12.00");
+  await page.locator(".ward-contract").getByText("Agreement at risk · −12 at the polls").waitFor();
+  await click("Ward jobs · 10 of 12 workers employed");
+  await page.getByText("9 of 9 mill jobs filled", { exact: true }).waitFor();
+  await photo("employment");
+  await reload();
+  await page.locator(".ward-contract").getByText("Mill expansion").waitFor();
   await click("Community grants · $12.00 from the treasury");
   await click("Night classes");
   await page.getByText("12 cycles left", { exact: true }).waitFor();
@@ -72,13 +86,28 @@ try {
   await act("Immigration");
   await act("Sales tax");
   await act("Foreign exchange");
+  await page.locator(".ward-contract").getByText("Agreement met · +5 at the polls").waitFor();
   await vote(true);
+  await page.getByText("Mill expansion opened", { exact: true }).waitFor();
   await click("Stand with Workers");
   await act("Minimum wage");
   await act("Sales tax");
   await act(null);
   await photo("election");
+  await vote(false);
+  await photo("settlement");
+  const savings = await cash();
+  await click("Accept the settlement");
+  assert.equal(await cash(), savings);
+  await click("Stand with Workers");
+  await button("Ward jobs · 12 of 12 workers employed").waitFor();
+  await click("Labor agreements · Before the first vote");
+  await click("Sign with Workers · $12.00");
+  await act("Minimum wage");
+  await act("Public clinics");
+  await act(null);
   await vote(true);
+  await page.getByText("Trade school opened", { exact: true }).waitFor();
   await click("Collect honor");
   await photo("honor");
   await reload();
@@ -94,7 +123,7 @@ try {
   assert.equal(await page.locator(".city-map").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
-    "Government passed defeat, recovery, three wins, fiscal and social policy, mid-hearing reload, honor and succession",
+    "Government passed defeat, recovery, three wins, two labor agreements, a debt settlement, fiscal and social policy, mid-hearing and pact reloads, honor and succession",
   );
 } catch (error) {
   console.error(errors, (await page.locator("body").innerText()).slice(0, 3500));

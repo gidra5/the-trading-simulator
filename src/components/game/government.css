@@ -325,3 +325,79 @@
     margin-left: 0;
   }
 }
+
+.ward-pacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 8px;
+}
+.ward-pacts article {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  align-content: start;
+  gap: 10px;
+  padding: 14px;
+  border-top: 2px solid var(--bloc);
+  border-radius: 4px;
+  background: #112634;
+}
+.ward-pacts h3,
+.ward-jobs b {
+  color: var(--bloc);
+}
+.ward-pacts p,
+.ward-conditions,
+.ward-jobs b {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.ward-pacts button {
+  white-space: normal;
+  padding-inline: 8px;
+}
+.ward-pacts article small {
+  color: var(--gold);
+}
+.ward-conditions {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+  color: var(--gold);
+}
+.ward-conditions li {
+  display: flex;
+  gap: 6px;
+}
+.ward-pact-impact {
+  color: var(--gold);
+  font-size: 13px;
+}
+.ward-pact-impact.ward-met,
+.ward-conditions .ward-met {
+  color: var(--jade);
+}
+.ward-contract .ward-conditions {
+  display: flex;
+  column-gap: 16px;
+  flex-wrap: wrap;
+}
+.ward-jobs {
+  grid-column: 1 / -1;
+  background: #112634;
+}
+.ward-jobs .ward-groups {
+  padding: 0 0 12px;
+}
+.ward-jobs p {
+  max-width: none;
+}
+@container (max-width: 760px) {
+  .ward-pacts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ward-pacts article {
+    grid-template-rows: auto;
+  }
+}

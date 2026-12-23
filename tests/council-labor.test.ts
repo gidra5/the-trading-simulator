@@ -2,13 +2,13 @@ import { expect, test } from "vitest";
 import { createCouncil, newCouncil, validCouncil } from "../src/economy/council";
 import { district } from "../src/routes/game/state";
 
-function chamber() {
+function chamber(seed = 1729) {
   const d = structuredClone(district.state());
   d.council = newCouncil();
   const council = createCouncil(
     () => d,
     (c) => (d.council = c),
-    () => 1729,
+    () => seed,
     () => true,
   );
   const close = () => {
@@ -173,3 +173,45 @@ test("specialist shortages, impossible demands and project limits block new agre
   market.projects.mainStreet = 4;
   expect(validCouncil(d.council)).toBe(false);
 });
+
+test.each([0, 1, 2])(
+  "a funded mill survives insolvency and a trade school restores the mandate (opposition %i)",
+  (seed) => {
+    const { d, council, win, act, labor } = chamber(seed);
+    council.stand("labor");
+    for (let i = 0; i < 3; i++) act("forum", 0);
+    council.election();
+    expect(d.council.laborMarket).toBeNull();
+    win();
+    d.work.deals.Government = "partner";
+    council.stand("industry");
+    council.bond();
+    council.sign("industry");
+    council.fund("mainStreet");
+    act("immigration", 1);
+    act("tax", 1);
+    act("exchange", 1);
+    council.election();
+    expect(d.council.wins).toBe(2);
+    expect(labor()).toMatchObject({ mills: 11, workers: 14 });
+    council.stand("labor");
+    act("wages", 2);
+    act("tax", 2);
+    act("forum", 0);
+    expect(council.forecast().deficit).toBe(9);
+    council.election();
+    expect(council.canRestructure()).toBe(true);
+    council.restructure();
+    expect(labor()).toMatchObject({ mills: 11, workers: 12, employed: 12 });
+    expect(council.tradeFactor(false)).toBe(1.03);
+    council.stand("labor");
+    council.sign("labor");
+    act("wages", 1);
+    act("services", 1);
+    act("forum", 0);
+    council.election();
+    expect(d.council).toMatchObject({ wins: 3, defeats: 2, bond: 0 });
+    expect(council.wageFactor()).toBe(1.25);
+    expect(validCouncil(d.council)).toBe(true);
+  },
+);
