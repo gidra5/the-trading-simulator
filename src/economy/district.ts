@@ -100,6 +100,7 @@ type Ledger = {
     | "award"
     | "refund"
     | "sale"
+    | "advert"
     | "order"
     | "route"
     | "purchase"

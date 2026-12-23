@@ -83,6 +83,7 @@ const applySave = (data: SaveFile, ask: boolean) => {
   if (data.district && !("fabrication" in data.district))
     Object.assign(data.district, { fabrication: newFabrication() });
   if (data.district?.fabrication) {
+    data.district.fabrication.brand ??= newFabrication().brand;
     data.district.fabrication.installed ??= [];
     data.district.fabrication.missions ??= { completed: 0 };
   }

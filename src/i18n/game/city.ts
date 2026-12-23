@@ -195,6 +195,7 @@ export const city = {
   "city.ledger.route": "Automatic export",
   "city.ledger.order": "Freight delivered",
   "city.ledger.purchase": "Supplies bought",
+  "city.ledger.advert": "Advertising",
   "city.ledger.project": "Tower investment",
   "city.goods": "Wholesale market",
   "city.demand":

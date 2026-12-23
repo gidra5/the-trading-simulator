@@ -1,4 +1,5 @@
 import { batch } from "solid-js";
+import { newBrand, opening, terms, validBrand, visit, type Channel, type Signature } from "./editions";
 import { goods, type Cargo, type DistrictSnapshot } from "./district";
 import { Resource, type InventoryState } from "./inventory";
 import type { Technology } from "./knowledge";
@@ -294,6 +295,7 @@ const commissions = [
 ] as const;
 type Lot = { units: number; grade: number; made: number };
 export const newFabrication = () => ({
+  brand: newBrand(),
   installed: [] as Machine[],
   missions: { completed: 0 },
   lots: {} as Partial<Record<Item, Lot>>,
@@ -308,6 +310,7 @@ export const validFabrication = (b: Fabrication) => {
   const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
   return (
     count(b.sold) &&
+    validBrand(b.brand) &&
     count(b.missions.completed) &&
     new Set(b.installed).size === b.installed.length &&
     b.installed.every((i) => machines.includes(i)) &&
@@ -325,7 +328,7 @@ export function createFabrication(
   read: () => DistrictSnapshot,
   write: (b: Fabrication) => void,
   inventory: InventoryState,
-  log: (kind: "sale", amount: number) => void,
+  log: (kind: "sale" | "advert", amount: number) => void,
   unlocked: () => boolean,
   capacity: () => number,
   canAutomate: () => boolean,
@@ -398,9 +401,10 @@ export function createFabrication(
       if (!automated && read().academy.mastery.Handwork === "mentor") study(1);
     });
   const demand = () => items[Math.floor(read().cycle / 12) % items.length];
+  const brand = () => bench().brand;
   const price = (i: Item) => {
     const premium = { apprentice: 0, skilled: 0.1, master: 0.2 }[mastery(recipes[i].trade)];
-    const factor = 1 + premium + (installed("atlas") ? 0.1 : 0) + (demand() === i ? 0.35 : 0);
+    const factor = 1 + premium + brand().loyalty * 0.02 + (installed("atlas") ? 0.1 : 0) + (demand() === i ? 0.35 : 0);
     return Math.round((recipes[i].price * lot(i).grade * factor) / 100);
   };
   const take = (i: Item, units: number) =>
@@ -429,6 +433,35 @@ export function createFabrication(
   const recordSale = (qty: number, amount: number) => {
     change({ sold: bench().sold + qty, revenue: bench().revenue + amount });
     log("sale", amount);
+  };
+  const hasBrand = () => unlocked() && (bench().revenue >= 2000 || trades.some((t) => mastery(t) === "master"));
+  const preview = (item: Signature, channel: Channel) =>
+    opening(item, channel, lot(item).grade, price(item), read().cycle);
+  const quote = (issue: ReturnType<typeof opening>) => terms(issue, brand().loyalty, demand() === issue.item);
+  const launch = (item: Signature, channel: Channel) =>
+    batch(() => {
+      const current = preview(item, channel);
+      const { cost, size } = quote(current);
+      if (
+        !hasBrand() ||
+        brand().current ||
+        !known(item) ||
+        lot(item).units < size ||
+        inventory.resources().Money < cost
+      )
+        return;
+      if (cost) log("advert", -cost);
+      take(item, size);
+      change({ brand: { ...brand(), serial: brand().serial + 1, current } });
+    });
+  const markdown = () => {
+    const issue = brand().current;
+    if (!issue || issue.markedDown || quote(issue).closed) return;
+    change({ brand: { ...brand(), current: { ...issue, markedDown: true } } });
+  };
+  const archive = () => {
+    const issue = brand().current;
+    if (issue && quote(issue).closed) change({ brand: { ...brand(), current: null } });
   };
   const sell = (i: Item) =>
     batch(() => {
@@ -495,6 +528,11 @@ export function createFabrication(
   };
   const speed = () => 1 + Number(installed("dynamo")) + Number(installed("robot"));
   const tick = () => {
+    const result = visit(brand(), read().cycle, brand().current?.item === demand());
+    if (result) {
+      change({ brand: result.brand });
+      if (result.units) recordSale(result.units, result.amount);
+    }
     const i = bench().line;
     if (!i || !canAutomate()) return;
     for (let n = 0; n < speed() && !full(i); n++) {
@@ -505,6 +543,7 @@ export function createFabrication(
   };
   return {
     bench,
+    editions: { brand, hasBrand, preview, quote, launch, markdown, archive },
     lot,
     requiredTech,
     possible,
