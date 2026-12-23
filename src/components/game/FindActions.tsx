@@ -1,3 +1,4 @@
+import { online } from "../../partners/online";
 import { ArrowRight, CornerDownLeft, Search, X } from "lucide-solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { t } from "../../i18n/game";
@@ -72,7 +73,7 @@ export function FindActions(props: {
           <X size={19} />
         </Button>
       </div>
-      <p>{t("find.guide")}</p>
+      <p>{t(online.seat() ? "partners.search" : "find.guide")}</p>
       <TextInput
         autofocus
         autocomplete="off"

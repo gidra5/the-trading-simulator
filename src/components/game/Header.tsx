@@ -1,3 +1,4 @@
+import { online } from "../../partners/online";
 import { Skyline } from "../../ui-kit/CityPoster";
 import { ChartColumn, FastForward, Gauge, Search, Pause, Play, Settings } from "lucide-solid";
 import { createMemo, createSignal, For, Show, type Component } from "solid-js";
@@ -76,87 +77,89 @@ export const Header: Component<HeaderProps> = (props) => {
         >
           <Search size={18} />
         </Button>
-        <Button
-          variant="icon"
-          aria-label={t(settings.isSimulationPaused() ? "header.resume" : "header.pause")}
-          title={t(settings.isSimulationPaused() ? "header.resume" : "header.pause")}
-          onClick={() => settings.setIsSimulationPaused(!settings.isSimulationPaused())}
-        >
-          <Show when={settings.isSimulationPaused()} fallback={<Pause size={17} />}>
-            <Play size={17} />
-          </Show>
-        </Button>
-        <div
-          class="speed-controls"
-          onFocusOut={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsSpeedOpen(false);
-          }}
-        >
-          <Popover
-            open={isSpeedOpen()}
-            trigger={
-              <Button
-                aria-expanded={isSpeedOpen()}
-                aria-label={t("header.speed")}
-                title={t("header.speed")}
-                variant="ghost"
-                class="px-2! py-1!"
-                onClick={() => setIsSpeedOpen((open) => !open)}
-              >
-                <Gauge aria-hidden="true" class="h-4 w-4" strokeWidth={1.8} />
-                <span>{speedLabel()}</span>
-              </Button>
-            }
-            onOpenChange={setIsSpeedOpen}
+        <Show when={!online.seat()}>
+          <Button
+            variant="icon"
+            aria-label={t(settings.isSimulationPaused() ? "header.resume" : "header.pause")}
+            title={t(settings.isSimulationPaused() ? "header.resume" : "header.pause")}
+            onClick={() => settings.setIsSimulationPaused(!settings.isSimulationPaused())}
           >
-            <div class="flex flex-col gap-3">
-              <span class="font-body-primary-xs-semi text-text-secondary uppercase">{t("header.speed")}</span>
-              <div class="grid grid-cols-4 gap-2">
-                <For each={simulationSpeedOptions}>
-                  {(speed) => (
-                    <Button
-                      aria-pressed={settings.simulationSpeed() === speed}
-                      active={settings.simulationSpeed() === speed}
-                      disabled={props.isTimeSkipRunning}
-                      size="sm"
-                      variant={settings.simulationSpeed() === speed ? "primary" : "ghost"}
-                      onClick={() => {
-                        settings.setSimulationSpeed(speed);
-                        setIsSpeedOpen(false);
-                      }}
-                    >
-                      {speed}x
-                    </Button>
-                  )}
-                </For>
-              </div>
-              <form
-                class="grid gap-2 pt-3"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  submitTimeSkip();
-                }}
-              >
-                <Field label={t("header.timeSkip.duration")}>
-                  <TextInput
-                    disabled={props.isTimeSkipRunning}
-                    inputMode="text"
-                    placeholder={t("header.timeSkip.placeholder")}
-                    value={timeSkipInput()}
-                    onInput={(event) => setTimeSkipInput(event.currentTarget.value)}
-                  />
-                </Field>
-                <Show when={timeSkipInput().trim() !== "" && timeSkipDuration() === null}>
-                  <span class="font-body-primary-xs-rg text-danger">{t("header.timeSkip.invalid")}</span>
-                </Show>
-                <Button disabled={props.isTimeSkipRunning || timeSkipDuration() === null} size="sm" type="submit">
-                  <FastForward aria-hidden="true" class="h-4 w-4" strokeWidth={1.8} />
-                  <span>{t("header.timeSkip.submit")}</span>
+            <Show when={settings.isSimulationPaused()} fallback={<Pause size={17} />}>
+              <Play size={17} />
+            </Show>
+          </Button>
+          <div
+            class="speed-controls"
+            onFocusOut={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsSpeedOpen(false);
+            }}
+          >
+            <Popover
+              open={isSpeedOpen()}
+              trigger={
+                <Button
+                  aria-expanded={isSpeedOpen()}
+                  aria-label={t("header.speed")}
+                  title={t("header.speed")}
+                  variant="ghost"
+                  class="px-2! py-1!"
+                  onClick={() => setIsSpeedOpen((open) => !open)}
+                >
+                  <Gauge aria-hidden="true" class="h-4 w-4" strokeWidth={1.8} />
+                  <span>{speedLabel()}</span>
                 </Button>
-              </form>
-            </div>
-          </Popover>
-        </div>
+              }
+              onOpenChange={setIsSpeedOpen}
+            >
+              <div class="flex flex-col gap-3">
+                <span class="font-body-primary-xs-semi text-text-secondary uppercase">{t("header.speed")}</span>
+                <div class="grid grid-cols-4 gap-2">
+                  <For each={simulationSpeedOptions}>
+                    {(speed) => (
+                      <Button
+                        aria-pressed={settings.simulationSpeed() === speed}
+                        active={settings.simulationSpeed() === speed}
+                        disabled={props.isTimeSkipRunning}
+                        size="sm"
+                        variant={settings.simulationSpeed() === speed ? "primary" : "ghost"}
+                        onClick={() => {
+                          settings.setSimulationSpeed(speed);
+                          setIsSpeedOpen(false);
+                        }}
+                      >
+                        {speed}x
+                      </Button>
+                    )}
+                  </For>
+                </div>
+                <form
+                  class="grid gap-2 pt-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    submitTimeSkip();
+                  }}
+                >
+                  <Field label={t("header.timeSkip.duration")}>
+                    <TextInput
+                      disabled={props.isTimeSkipRunning}
+                      inputMode="text"
+                      placeholder={t("header.timeSkip.placeholder")}
+                      value={timeSkipInput()}
+                      onInput={(event) => setTimeSkipInput(event.currentTarget.value)}
+                    />
+                  </Field>
+                  <Show when={timeSkipInput().trim() !== "" && timeSkipDuration() === null}>
+                    <span class="font-body-primary-xs-rg text-danger">{t("header.timeSkip.invalid")}</span>
+                  </Show>
+                  <Button disabled={props.isTimeSkipRunning || timeSkipDuration() === null} size="sm" type="submit">
+                    <FastForward aria-hidden="true" class="h-4 w-4" strokeWidth={1.8} />
+                    <span>{t("header.timeSkip.submit")}</span>
+                  </Button>
+                </form>
+              </div>
+            </Popover>
+          </div>
+        </Show>
         <Show when={props.tabs.includes("market")}>
           <Button
             active={props.activeTab === "account"}

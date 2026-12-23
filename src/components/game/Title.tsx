@@ -12,7 +12,11 @@ import "./title.css";
 
 const campaign = () => district.state().campaign;
 
-export function Title(props: { resume: () => void; start: (mode: Mode, seed: number, name: string) => void }) {
+export function Title(props: {
+  worlds: () => void;
+  resume: () => void;
+  start: (mode: Mode, seed: number, name: string) => void;
+}) {
   const [page, go] = createSignal<"main" | "setup" | "guide">("main");
   const [mode, select] = createSignal<Mode>("classic");
   const [name, rename] = createSignal(t("home.default"));
@@ -71,7 +75,7 @@ export function Title(props: { resume: () => void; start: (mode: Mode, seed: num
                   onClick={() =>
                     location.protocol === "file:"
                       ? window.open("https://vmi3395973.contaboserver.net/partners", "_blank", "noopener,noreferrer")
-                      : location.assign("/partners")
+                      : props.worlds()
                   }
                 >
                   <UsersRound size={19} />

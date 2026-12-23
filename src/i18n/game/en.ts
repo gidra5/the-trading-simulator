@@ -1,3 +1,5 @@
+import { contracts } from "./contracts";
+import { sharedMap } from "./sharedMap";
 import { residents } from "./residents";
 import { partners } from "./partners";
 import { feedback } from "./feedback";
@@ -15,6 +17,8 @@ import { city } from "./city";
 import { exchange } from "./exchange";
 import { saves } from "./saves";
 export const dict = {
+  ...contracts,
+  ...sharedMap,
   ...residents,
   ...partners,
   "find.title": "Find an action",

@@ -1,3 +1,5 @@
+import { WorldSettings } from "../../partners/WorldSettings";
+import { online } from "../../partners/online";
 import { Download, FolderOpen, RotateCcw, Save, Upload } from "lucide-solid";
 import { For, Show, type Component } from "solid-js";
 import { locale, t } from "../../i18n/game";
@@ -48,110 +50,119 @@ export const SettingsBody: Component = () => {
   return (
     <div class="h-full overflow-auto p-4">
       <div class="mx-auto grid max-w-5xl gap-4">
-        <Panel title={t("saves.title")} bodyClass="grid gap-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="grid gap-1">
-              <strong>{t("saves.checkpoint")}</strong>
-              <p class={help}>{t("saves.checkpointHint")}</p>
+        <WorldSettings />
+        <Show when={!online.seat()}>
+          <Panel title={t("saves.title")} bodyClass="grid gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="grid gap-1">
+                <strong>{t("saves.checkpoint")}</strong>
+                <p class={help}>{t("saves.checkpointHint")}</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <Button
+                  variant="primary"
+                  onClick={gameSaves.save}
+                  disabled={!gameSaves.checkpoint() || gameSaves.busy()}
+                >
+                  <Save aria-hidden="true" class="h-4 w-4" />
+                  {t("settings.saveLoad.save")}
+                </Button>
+                <Button onClick={gameSaves.load} disabled={!gameSaves.checkpoint() || gameSaves.busy()}>
+                  <FolderOpen aria-hidden="true" class="h-4 w-4" />
+                  {t("settings.saveLoad.load")}
+                </Button>
+              </div>
             </div>
-            <div class="flex flex-wrap gap-2">
-              <Button variant="primary" onClick={gameSaves.save} disabled={!gameSaves.checkpoint() || gameSaves.busy()}>
-                <Save aria-hidden="true" class="h-4 w-4" />
-                {t("settings.saveLoad.save")}
-              </Button>
-              <Button onClick={gameSaves.load} disabled={!gameSaves.checkpoint() || gameSaves.busy()}>
-                <FolderOpen aria-hidden="true" class="h-4 w-4" />
-                {t("settings.saveLoad.load")}
-              </Button>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-4 rounded bg-surface-secondary p-3">
-            <Field label={t("settings.features.autosave")} class={checkboxFieldClass}>
-              <Checkbox
-                checked={settings.autosaveEnabled()}
-                onInput={(e) => gameSaves.toggle(e.currentTarget.checked)}
-              />
-            </Field>
-            <Show when={settings.autosaveEnabled()}>
-              <Field class={checkboxFieldClass} label={t("saves.every")}>
-                <Select
-                  value={String(settings.autosaveIntervalMinutes() * 60)}
-                  options={intervals.map((seconds) => ({
-                    value: String(seconds),
-                    label: t(`saves.interval.${seconds}`),
-                  }))}
-                  onChange={(e) => settings.setAutosaveIntervalMinutes(Number(e.currentTarget.value) / 60)}
+            <div class="flex flex-wrap items-center gap-4 rounded bg-surface-secondary p-3">
+              <Field label={t("settings.features.autosave")} class={checkboxFieldClass}>
+                <Checkbox
+                  checked={settings.autosaveEnabled()}
+                  onInput={(e) => gameSaves.toggle(e.currentTarget.checked)}
                 />
               </Field>
-            </Show>
-            <span class={help}>{t("settings.saveLoad.lastSaved", { date: lastSaved() })}</span>
-          </div>
-          <Show when={gameSaves.warning()}>
-            <div role="alert" class="flex flex-wrap items-center gap-3 text-warning">
-              {gameSaves.warning()}
-              <Show when={gameSaves.damaged()}>
-                <Button variant="danger" onClick={gameSaves.recover}>
-                  {t("saves.resume")}
-                </Button>
+              <Show when={settings.autosaveEnabled()}>
+                <Field class={checkboxFieldClass} label={t("saves.every")}>
+                  <Select
+                    value={String(settings.autosaveIntervalMinutes() * 60)}
+                    options={intervals.map((seconds) => ({
+                      value: String(seconds),
+                      label: t(`saves.interval.${seconds}`),
+                    }))}
+                    onChange={(e) => settings.setAutosaveIntervalMinutes(Number(e.currentTarget.value) / 60)}
+                  />
+                </Field>
               </Show>
+              <span class={help}>{t("settings.saveLoad.lastSaved", { date: lastSaved() })}</span>
             </div>
-          </Show>
-          <Show when={gameSaves.message()}>
-            <p class="font-body-primary-sm-rg break-words text-accent-primary" role="status">
-              {gameSaves.message()}
-            </p>
-          </Show>
-        </Panel>
+            <Show when={gameSaves.warning()}>
+              <div role="alert" class="flex flex-wrap items-center gap-3 text-warning">
+                {gameSaves.warning()}
+                <Show when={gameSaves.damaged()}>
+                  <Button variant="danger" onClick={gameSaves.recover}>
+                    {t("saves.resume")}
+                  </Button>
+                </Show>
+              </div>
+            </Show>
+            <Show when={gameSaves.message()}>
+              <p class="font-body-primary-sm-rg break-words text-accent-primary" role="status">
+                {gameSaves.message()}
+              </p>
+            </Show>
+          </Panel>
+        </Show>
         <div
           class="grid items-start gap-4"
           style={{ "grid-template-columns": "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))" }}
         >
-          <Panel title={t("saves.files")} bodyClass="grid gap-3">
-            <p class={help}>{t("saves.fileHelp")}</p>
-            <div class="flex flex-wrap gap-2">
-              <Button disabled={gameSaves.busy()} onClick={gameSaves.exportFile}>
-                <Download aria-hidden="true" class="h-4 w-4" />
-                {t("settings.importExport.export")}
-              </Button>
-              <Button disabled={gameSaves.busy()} onClick={gameSaves.importFile}>
-                <Upload aria-hidden="true" class="h-4 w-4" />
-                {t("settings.importExport.import")}
-              </Button>
-            </div>
-            <Collapse title={t("saves.options")} class="bg-surface-secondary">
-              <div class="grid gap-3">
-                <Field label={t("settings.autosave.fileName")}>
-                  <TextInput
-                    value={settings.autosaveFileName()}
-                    onChange={(e) => {
-                      const name = e.currentTarget.value.trim().replace(/[\\/]/g, "-") || "capital-city";
-                      settings.setAutosaveFileName(name);
-                      setEncoding(settings.autosaveEncoding());
-                      e.currentTarget.value = settings.autosaveFileName();
-                    }}
-                  />
-                </Field>
-                <Field label={t("settings.autosave.encoding")}>
-                  <Select
-                    options={encodings.map((value) => ({ value, label: t(`storage.serializer.${value}`) }))}
-                    value={settings.autosaveEncoding()}
-                    onChange={(e) => setEncoding(e.currentTarget.value as StoreEncoding)}
-                  />
-                </Field>
-                <Show when={"showDirectoryPicker" in window}>
-                  <div class="flex flex-wrap gap-2">
-                    <For each={["write", "read"] as const}>
-                      {(action) => (
-                        <Button disabled={gameSaves.busy()} onClick={() => void gameSaves.folder(action)}>
-                          {t(`saves.folder.${action}`)}
-                        </Button>
-                      )}
-                    </For>
-                  </div>
-                </Show>
+          <Show when={!online.seat()}>
+            <Panel title={t("saves.files")} bodyClass="grid gap-3">
+              <p class={help}>{t("saves.fileHelp")}</p>
+              <div class="flex flex-wrap gap-2">
+                <Button disabled={gameSaves.busy()} onClick={gameSaves.exportFile}>
+                  <Download aria-hidden="true" class="h-4 w-4" />
+                  {t("settings.importExport.export")}
+                </Button>
+                <Button disabled={gameSaves.busy()} onClick={gameSaves.importFile}>
+                  <Upload aria-hidden="true" class="h-4 w-4" />
+                  {t("settings.importExport.import")}
+                </Button>
               </div>
-            </Collapse>
-          </Panel>
+              <Collapse title={t("saves.options")} class="bg-surface-secondary">
+                <div class="grid gap-3">
+                  <Field label={t("settings.autosave.fileName")}>
+                    <TextInput
+                      value={settings.autosaveFileName()}
+                      onChange={(e) => {
+                        const name = e.currentTarget.value.trim().replace(/[\\/]/g, "-") || "capital-city";
+                        settings.setAutosaveFileName(name);
+                        setEncoding(settings.autosaveEncoding());
+                        e.currentTarget.value = settings.autosaveFileName();
+                      }}
+                    />
+                  </Field>
+                  <Field label={t("settings.autosave.encoding")}>
+                    <Select
+                      options={encodings.map((value) => ({ value, label: t(`storage.serializer.${value}`) }))}
+                      value={settings.autosaveEncoding()}
+                      onChange={(e) => setEncoding(e.currentTarget.value as StoreEncoding)}
+                    />
+                  </Field>
+                  <Show when={"showDirectoryPicker" in window}>
+                    <div class="flex flex-wrap gap-2">
+                      <For each={["write", "read"] as const}>
+                        {(action) => (
+                          <Button disabled={gameSaves.busy()} onClick={() => void gameSaves.folder(action)}>
+                            {t(`saves.folder.${action}`)}
+                          </Button>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
+                </div>
+              </Collapse>
+            </Panel>
+          </Show>
           <Panel title={t("settings.panels.audio")} bodyClass="grid gap-4">
             <For each={volumeControls}>
               {(item) => (
@@ -260,15 +271,17 @@ export const SettingsBody: Component = () => {
             </div>
           </Panel>
         </Show>
-        <Panel title={t("saves.reset")}>
-          <div class="flex flex-wrap items-center justify-between gap-4">
-            <p class={help}>{t("saves.resetHint")}</p>
-            <Button variant="danger" onClick={reset} disabled={gameSaves.busy()}>
-              <RotateCcw aria-hidden="true" class="h-4 w-4" />
-              {t("settings.saveLoad.reset")}
-            </Button>
-          </div>
-        </Panel>
+        <Show when={!online.seat()}>
+          <Panel title={t("saves.reset")}>
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <p class={help}>{t("saves.resetHint")}</p>
+              <Button variant="danger" onClick={reset} disabled={gameSaves.busy()}>
+                <RotateCcw aria-hidden="true" class="h-4 w-4" />
+                {t("settings.saveLoad.reset")}
+              </Button>
+            </div>
+          </Panel>
+        </Show>
       </div>
     </div>
   );

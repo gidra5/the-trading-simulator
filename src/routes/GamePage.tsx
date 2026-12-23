@@ -1,3 +1,5 @@
+import { online } from "../partners/online";
+import { WorldSettings } from "../partners/WorldSettings";
 import { FindActions } from "../components/game/FindActions";
 import { ActionReceipt } from "../components/game/ActionReceipt";
 import { Work, TimeCard } from "../components/game/Work";
@@ -179,8 +181,28 @@ export default function GamePage() {
   });
   const [feedback, showFeedback] = createSignal(false);
   const [menu, openMenu] = createSignal(false);
+  const [gateway, showWorlds] = createSignal(location.pathname === "/partners");
+  createEffect(
+    on(online.seat, (current, prior) => {
+      if (current === (prior ?? null)) return;
+      if (current) {
+        showWorlds(false);
+        openMenu(false);
+        saves.dismissAway();
+        if (location.pathname === "/partners") history.replaceState(null, "", "/game");
+      }
+      setWon(false);
+      setActiveTab(current === "red" ? "settings" : home());
+      resetNextAnimationFrameElapsed = true;
+    }),
+  );
+  onMount(() => {
+    const board = () => setActiveTab("neighbors");
+    window.addEventListener("open-neighbors", board);
+    onCleanup(() => window.removeEventListener("open-neighbors", board));
+  });
   const [succession, showSuccession] = createSignal(false);
-  const title = () => menu() || !district.state().campaign.started;
+  const title = () => !online.seat() && (gateway() || menu() || !district.state().campaign.started);
   const legacy = () => {
     if (!district.builder()) economy.office.award(ProgressionNode.Entrepreneur);
     showSuccession(true);
@@ -239,7 +261,8 @@ export default function GamePage() {
       if (district.government()) tabs.push("government");
       if (district.investor()) tabs.push("invest");
       if (district.permits() >= 4 || district.management()) tabs.push("company");
-      if (district.permits() >= 3 || district.investor() || district.management()) tabs.push("neighbors");
+      if (online.seat() || district.permits() >= 3 || district.investor() || district.management())
+        tabs.push("neighbors");
       return tabs;
     },
     [] as Tab[],
@@ -258,7 +281,7 @@ export default function GamePage() {
   const marketState = createMarketGameState({ market, time: time.time, active: () => activeTab() === "market" });
 
   const timeSkip = (durationMs: number, rest: "none" | "break" | "comfort" = "none"): void => {
-    if (isTimeSkipRunning()) return;
+    if (online.seat() || isTimeSkipRunning()) return;
     const runId = timeSkipRunId + 1;
     timeSkipRunId = runId;
 
@@ -298,9 +321,11 @@ export default function GamePage() {
     setIsTimeSkipRunning(false);
   };
   const sleep = (durationMs: number): void => {
+    if (online.seat()) return online.personal("sleep");
     actor.sleep.start(durationMs);
   };
   const interruptSleep = (): void => {
+    if (online.seat()) return online.personal("interrupt");
     batch(() => {
       actor.sleep.interrupt();
       cancelTimeSkip();
@@ -312,7 +337,7 @@ export default function GamePage() {
       setActiveTab(home());
   });
   createEffect(() => {
-    if (saves.ready() && actor.sleep.sleeping() && !actor.needs.dead() && !isTimeSkipRunning())
+    if (!online.seat() && saves.ready() && actor.sleep.sleeping() && !actor.needs.dead() && !isTimeSkipRunning())
       timeSkip(actor.sleep.wakeAt() - time.time());
   });
   const [search, find] = createSignal(false);
@@ -323,7 +348,7 @@ export default function GamePage() {
     saves.away() > 0 ||
     title() ||
     succession() ||
-    won() ||
+    (!online.seat() && won()) ||
     actor.needs.dead();
   onMount(() => {
     const keys = (event: KeyboardEvent) => {
@@ -334,7 +359,7 @@ export default function GamePage() {
         find(true);
         return;
       }
-      if (event.code === "Space" && !(event.target as Element).closest("button,[role=button]")) {
+      if (!online.seat() && event.code === "Space" && !(event.target as Element).closest("button,[role=button]")) {
         event.preventDefault();
         settings.setIsSimulationPaused(!settings.isSimulationPaused());
       }
@@ -360,6 +385,8 @@ export default function GamePage() {
         resetNextAnimationFrameElapsed = false;
       } else if (
         elapsed > 0 &&
+        !online.seat() &&
+        !online.starting() &&
         !blocked() &&
         !document.hidden &&
         !district.waiting() &&
@@ -380,16 +407,21 @@ export default function GamePage() {
   });
 
   const recover = () =>
-    batch(() => {
-      actor.sleep.interrupt();
-      actor.inventory.removeResource(Resource.Money, actor.inventory.resources().Money * 0.1);
-      actor.needs.restore({ needs: { Food: 90, Stress: 90, Sleep: 90, Health: 100 } });
-    });
+    online.seat()
+      ? online.personal("recover")
+      : batch(() => {
+          actor.sleep.interrupt();
+          actor.inventory.removeResource(Resource.Money, actor.inventory.resources().Money * 0.1);
+          actor.needs.restore({ needs: { Food: 90, Stress: 90, Sleep: 90, Health: 100 } });
+        });
   return (
     <Show when={saves.ready()} fallback={<div class="game-shell">{t("saves.opening")}</div>}>
-      <div class="game-shell" inert={blocked() || isTimeSkipRunning() || actor.sleep.sleeping()}>
+      <div
+        class="game-shell"
+        inert={blocked() || isTimeSkipRunning() || online.breakUntil() > 0 || actor.sleep.sleeping()}
+      >
         <Header
-          menu={() => openMenu(true)}
+          menu={() => (online.seat() ? setActiveTab("settings") : openMenu(true))}
           search={() => find(true)}
           activeTab={activeTab()}
           isTimeSkipRunning={isTimeSkipRunning()}
@@ -460,6 +492,7 @@ export default function GamePage() {
                 <Life
                   sleep={() => sleep(60_000)}
                   rest={(timber: boolean) => {
+                    if (online.seat()) return online.personal(timber ? "comfort" : "break");
                     if (timber) actor.inventory.removeResource(Resource.Commodities, 1);
                     timeSkip(12000, timber ? "comfort" : "break");
                   }}
@@ -521,7 +554,7 @@ export default function GamePage() {
           onSettings={() => setActiveTab("settings")}
         />
       </div>
-      <Dialog class="w-96" open={saves.away() > 0} onOpenChange={saves.dismissAway}>
+      <Dialog class="w-96" open={!gateway() && saves.away() > 0} onOpenChange={saves.dismissAway}>
         <h2>{t("time.welcome")}</h2>
         <p>{t("time.choice", { seconds: saves.away() / 1000 })}</p>
         <div class="grid gap-3">
@@ -543,7 +576,13 @@ export default function GamePage() {
         <FindActions tabs={mainTabs()} workspace={workspace} close={() => find(false)} go={setActiveTab} />
       </Show>
       <Show when={title()}>
-        <Title resume={() => openMenu(false)} start={found} />
+        <Title resume={() => openMenu(false)} start={found} worlds={() => showWorlds(true)} />
+        <Dialog open={gateway()} onOpenChange={showWorlds} class="world-sheet">
+          <WorldSettings />
+          <Button variant="ghost" onClick={() => showWorlds(false)}>
+            {t("city.cancel")}
+          </Button>
+        </Dialog>
       </Show>
       <Show when={succession()}>
         <Successor
@@ -556,7 +595,7 @@ export default function GamePage() {
           }
         />
       </Show>
-      <Dialog open={won() && !succession()} onOpenChange={setWon} class="w-96">
+      <Dialog open={!online.seat() && won() && !succession()} onOpenChange={setWon} class="w-96">
         <Show
           when={metropolisComplete(district.state())}
           fallback={
@@ -592,7 +631,7 @@ export default function GamePage() {
       </Dialog>
       <Dialog
         class="w-80"
-        open={(isTimeSkipRunning() || actor.sleep.sleeping()) && !actor.needs.dead()}
+        open={(isTimeSkipRunning() || online.breakUntil() > 0 || actor.sleep.sleeping()) && !actor.needs.dead()}
         onOpenChange={() => {}}
       >
         <div class="grid gap-4">
@@ -607,7 +646,11 @@ export default function GamePage() {
                 {t(actor.sleep.sleeping() ? "economy.sleep.modal.title" : "timeSkip.modal.title")}
               </span>
               <span class="font-body-primary-xs-rg text-text-secondary">
-                {t(actor.sleep.sleeping() ? "economy.sleep.modal.description" : "timeSkip.modal.description")}
+                {online.seat()
+                  ? t("partners.timer", {
+                      count: Math.ceil((Math.max(online.breakUntil(), actor.sleep.wakeAt()) - time.time()) / 1000),
+                    })
+                  : t(actor.sleep.sleeping() ? "economy.sleep.modal.description" : "timeSkip.modal.description")}
               </span>
             </div>
           </div>

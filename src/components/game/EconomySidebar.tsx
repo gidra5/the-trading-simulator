@@ -1,3 +1,4 @@
+import { online } from "../../partners/online";
 import { railRush } from "../../economy/campaign";
 import { LocalWorks } from "./Directory";
 import { levelOf, type Expansion } from "../../economy/metropolis";
@@ -345,7 +346,7 @@ export function EconomySidebar(props: {
                       revenue: formatMoney(state().earned),
                     })}
                   </p>
-                  <Show when={!district.builder()}>
+                  <Show when={!online.seat() && !district.builder()}>
                     <Button size="sm" onClick={props.onLegacy}>
                       {t("city.legacy", { price: formatMoney(50 * district.nextLegacy()) })}
                     </Button>

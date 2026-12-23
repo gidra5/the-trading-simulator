@@ -1200,3 +1200,32 @@ button:focus-visible {
   color: #9cdbc4;
   font-variant-numeric: tabular-nums;
 }
+
+.world-sheet {
+  width: min(94vw, 42rem);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.game-shell > footer .world-status {
+  min-height: 30px;
+  padding: 3px 4px;
+  gap: 6px;
+}
+@media (max-width: 1030px) {
+  .world-status span {
+    display: none;
+  }
+}
+@media (max-width: 530px) {
+  .game-shell > footer {
+    gap: 5px;
+  }
+  .game-shell > footer .world-status,
+  .game-shell > footer .feedback-trigger {
+    padding: 2px;
+    min-width: 22px;
+  }
+  .game-shell > footer .vitals button {
+    gap: 2px !important;
+  }
+}

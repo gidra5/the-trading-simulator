@@ -34,7 +34,7 @@ const errors = [];
 const players = await Promise.all(
   [1440, 1120].map(async (width) => {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
-    page.setDefaultTimeout(50000);
+    page.setDefaultTimeout(35000);
     page.on("pageerror", (e) => {
       errors.push(e.message);
       console.error(e.stack?.slice(0, 440));
@@ -48,7 +48,7 @@ const players = await Promise.all(
       const wait = page.waitForResponse(
         (r) =>
           r.url().endsWith("/api/partners") &&
-          ["create", "join", "act", "leave"].includes(r.request().postDataJSON()?.op),
+          ["open", "join", "act", "leave"].includes(r.request().postDataJSON()?.op),
       );
       const [response] = await Promise.all([wait, fn()]);
       assert.equal(response.status(), 200);
@@ -60,65 +60,125 @@ const players = await Promise.all(
   }),
 );
 const [a, b] = players;
-async function remove() {
-  if (await a.page.locator(".union-screen").isVisible()) {
-    await a.tab("Team");
-    a.page.once("dialog", (dialog) => dialog.accept());
-    await a.button("Delete shared city").click({ timeout: 4000 });
-    await a.button("Start a shared city").waitFor();
+let id;
+const world = async (p) =>
+  p.page.evaluate(
+    async (id) =>
+      (
+        await (
+          await fetch("/api/partners", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ op: "sync", id, version: -1 }),
+          })
+        ).json()
+      ).city,
+    id,
+  );
+const settle = async (p, ready) => {
+  let last;
+  for (let i = 0; i < 60; i++) {
+    last = await world(p);
+    if (last && ready(last)) return last;
+    await p.page.waitForTimeout(300);
   }
+  throw Error("City did not settle: " + JSON.stringify(last?.player?.actor.inventory.resources));
+};
+const wage = async (p, count) => {
+  const button = p.page.locator('[data-job="papers"] button').last();
+  for (let i = 0; i < count; i++) await button.click();
+};
+const money = async (p) => Number((await p.page.locator(".stockbar .money").innerText()).replace(/[$,]/g, ""));
+const settings = async (p) => p.button("Settings").click();
+const plan = async (p, name, i) => {
+  await p.page.locator(".plan").filter({ hasText: name }).click();
+  await p.cell(i).click();
+};
+async function remove() {
+  if (!id) return;
+  await a.page.evaluate(
+    async (id) =>
+      fetch("/api/partners", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "leave", id }),
+      }),
+    id,
+  );
 }
 try {
   await a.page.goto(origin + "/game");
-  await a.button("Play together").click();
-  await a.button("Start a shared city").waitFor();
-  await a.photo("lobby");
-  await a.act(() => a.button("Start a shared city").click());
-  const speed = (n) => a.act(() => a.page.locator("select[aria-label='City speed']").selectOption(String(n)));
-  await speed(0);
-  await a.photo("start");
-  await a.tab("Team");
-  const code = await a.page.locator(".union-code input").inputValue();
-  assert.equal(code.length, 19);
+  await a.button("Start working").click();
+  await wage(a, 12);
+  await a.tab("Career");
+  await a.button("Learn Entrepreneurship · $5.00").click();
+  await plan(a, "Market garden", 274);
+  const before = await money(a);
+  await settings(a);
+  await a.page.getByLabel("Your name", { exact: true }).fill("Arden");
+  await a.photo("settings");
+  const city = await a.act(() => a.button("Open this world").click());
+  id = city.id;
+  assert.equal(city.city.player.district.plots[274].kind, "farm");
+  await a.page.locator("#world-code").waitFor();
+  const code = await a.page.locator("#world-code").inputValue();
+  assert.equal(code.length, 16);
   await b.page.goto(origin + "/partners");
-  await b.page.locator(".union-lobby input").fill(code);
-  await b.act(() => b.button("Join").click());
-  await a.synced("Blue");
-  await b.tab("Team");
-  assert.equal(await b.page.locator(".union-code input").count(), 0);
-  assert.equal(await b.page.locator("select[aria-label='City speed']").count(), 0);
-  await a.tab("Freight");
-  await a.page.locator(".union-plan").filter({ hasText: "Market garden" }).click();
-  await a.act(() => a.cell(274).click());
-  await b.button("Lot 275 · Market garden").waitFor();
-  await b.tab("Freight");
-  await b.page.locator(".union-plan").filter({ hasText: "Sawmill" }).click();
-  await b.act(() => b.cell(275).click());
-  await b.act(() => b.page.getByRole("button", { name: /^Hire/ }).first().click());
-  await b.button("Send a signal").click();
-  await b.act(() => b.button("Send supplies").click());
-  await a.page.locator(".union-ping").click();
-  await a.synced("Sawmill");
-  await a.act(() => a.button("Earn $8").click());
-  await speed(4);
-  await b.page.locator(".union-card.ready").first().waitFor();
-  await b.act(() => b.button("Send materials").first().click());
-  await a.synced("1 delivered");
-  await speed(0);
-  await a.photo("city");
-  await b.tab("Goods");
+  const dialog = b.page.locator("dialog");
+  await dialog.getByLabel("Your name", { exact: true }).fill("Morgan");
+  await dialog.getByLabel("Private invite code").fill(code);
+  await b.act(() => b.button("Join world").click());
+  await a.synced("Morgan");
+  await b.page.locator('[data-job="papers"]').waitFor();
+  assert.equal(await money(b), 0);
+  assert.equal(await b.button("Pause").count(), 0);
+  assert.equal(await b.page.locator(".city-map").count(), 0);
+  await wage(b, 12);
+  await settle(b, (w) => w.player.actor.inventory.resources.Money >= 6);
+  await b.tab("Career");
+  await b.button("Learn Entrepreneurship · $5.00").click();
+  await b.cell(274).click();
+  await b.synced("Owned by Arden");
+  await b.photo("street");
+  await b.button("Close").click();
+  await plan(b, "Sawmill", 275);
+  await settle(a, (w) => w.peers[0].plots[275]?.kind === "mill");
+  await a.tab("City");
+  await a.cell(275).click();
+  await a.synced("Owned by Morgan");
+  await a.tab("Neighbors");
+  await a.button("Post an offer").click();
+  await a.page.getByLabel("Units", { exact: true }).fill("1");
+  await a.page.getByLabel("Price per unit ($)", { exact: true }).fill("0.25");
+  await a.button("Offer supply").click();
+  await b.tab("Neighbors");
+  await b.button("Buy now").waitFor();
+  await b.photo("contract");
+  const payment = await b.act(() => b.button("Buy now").click());
+  assert.equal(payment.city.contracts.history[0].paid, 25);
+  const final = await settle(a, (w) => w.contracts.history.length === 1);
+  assert.equal(final.contracts.history[0].paid, 25);
   await b.page.setViewportSize({ width: 390, height: 844 });
   await b.photo("phone");
   assert.ok(await b.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await b.page.setViewportSize({ width: 1120, height: 900 });
   await b.page.reload();
-  await b.page.locator(".union-resume button").first().click();
-  await b.button("Lot 275 · Market garden").waitFor();
-  await b.tab("Projects");
-  await b.synced("Exchange Tower");
+  await b.button("Play together").click();
+  await b.page.getByRole("button", { name: /^Resume Arden/ }).click();
+  await b.page.locator(".city-map").waitFor();
+  assert.equal((await world(b)).player.district.plots[275].kind, "mill");
+  await settings(a);
+  await a.button("Return to solo").click();
+  await a.button("Solo").waitFor();
+  assert.equal(await money(a), before);
+  await a.tab("City");
+  await a.button("Lot 276 · Vacant lot").waitFor();
   await remove();
-  await b.synced("This seat is no longer available.");
+  id = null;
   assert.deepEqual(errors, []);
-  console.log("Created, joined, built, hired, signalled, shipped, resumed and retired one private city.");
+  console.log(
+    "Opened an existing career, joined at zero, built neighboring businesses, traded, resumed and returned to an unchanged solo city.",
+  );
 } catch (e) {
   console.error(
     await Promise.all(

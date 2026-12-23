@@ -1,4 +1,5 @@
-import { Apple, Brain, HeartPulse, Moon } from "lucide-solid";
+import { online } from "../../partners/online";
+import { UsersRound, CloudCheck, CloudOff, Apple, Brain, HeartPulse, Moon } from "lucide-solid";
 import { createMemo, For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Need } from "../../economy/needs";
@@ -13,6 +14,11 @@ import { autosaveIconConfig, autosaveStatusTitle, autosaveTooltipMessage } from 
 const needIcons = { Food: Apple, Health: HeartPulse, Sleep: Moon, Stress: Brain };
 export function Footer(props: { onLife: () => void; onSettings: () => void; onFeedback: (open: boolean) => void }) {
   const save = settings.autosaveStatus;
+  const presence = () =>
+    online.error() === "offline" || online.error() === "rates"
+      ? t("partners.sync")
+      : t("partners.footer", { count: online.room()?.members.filter((m) => m.online).length ?? 1 });
+  const status = () => (online.seat() ? presence() : t("partners.one"));
   const seconds = createMemo(() => Math.floor(time.time() / 1000));
   const balance = createMemo(() => district.bank.netWorth() + actor.account.netWorth());
   const clock = () => [Math.floor(seconds() / 60), seconds() % 60].map((n) => String(n).padStart(2, "0")).join(":");
@@ -53,22 +59,51 @@ export function Footer(props: { onLife: () => void; onSettings: () => void; onFe
       <Show when={district.state().charter}>{(charter) => <span class="license">{t(`city.${charter()}`)}</span>}</Show>
       <Feedback onOpenChange={props.onFeedback} />
       <Button
-        class="save-status"
+        class="world-status"
         size="sm"
         variant="ghost"
-        title={autosaveTooltipMessage(save().reason)}
-        aria-label={t("autosave.status.aria", { status: autosaveStatusTitle(save().reason) })}
+        title={status()}
+        aria-label={status()}
         onClick={props.onSettings}
       >
-        <Dynamic
-          component={autosaveIconConfig[save().variant].Icon}
-          size={16}
-          class={autosaveIconConfig[save().variant].toneClass}
-        />
-        <span>
-          {t("autosave.status.label")} · {autosaveStatusTitle(save().reason)}
-        </span>
+        <UsersRound size={16} class={online.seat() ? "met" : ""} />
+        <span>{status()}</span>
       </Button>
+      <Show
+        when={!online.seat()}
+        fallback={
+          <Button
+            variant="ghost"
+            size="sm"
+            class="save-status"
+            title={online.error() ? t(`partners.error.${online.error()!}`) : t("partners.synced")}
+            aria-label={online.error() ? t(`partners.error.${online.error()!}`) : t("partners.synced")}
+            onClick={props.onSettings}
+          >
+            <Show when={online.error()} fallback={<CloudCheck size={16} class="met" />}>
+              <CloudOff size={16} class="text-warning" />
+            </Show>
+          </Button>
+        }
+      >
+        <Button
+          class="save-status"
+          size="sm"
+          variant="ghost"
+          title={autosaveTooltipMessage(save().reason)}
+          aria-label={t("autosave.status.aria", { status: autosaveStatusTitle(save().reason) })}
+          onClick={props.onSettings}
+        >
+          <Dynamic
+            component={autosaveIconConfig[save().variant].Icon}
+            size={16}
+            class={autosaveIconConfig[save().variant].toneClass}
+          />
+          <span>
+            {t("autosave.status.label")} · {autosaveStatusTitle(save().reason)}
+          </span>
+        </Button>
+      </Show>
     </footer>
   );
 }

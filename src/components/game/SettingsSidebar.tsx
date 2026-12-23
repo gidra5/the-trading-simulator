@@ -1,4 +1,5 @@
-import { For } from "solid-js";
+import { online } from "../../partners/online";
+import { For, Show } from "solid-js";
 import { gameSaves } from "../../routes/game/saves";
 import { Button } from "../../ui-kit/Button";
 import { FamilyAlbum } from "./Family";
@@ -19,20 +20,22 @@ export const SettingsSidebar: Component = () => (
         <SideValue label={t("saves.worldSeed")} value={String(settings.seed())} />
       </div>
     </Panel>
-    <Panel title={t("time.rewind")} bodyClass="grid gap-3">
-      <small>{t("time.rewindHint")}</small>
-      <For each={gameSaves.history()} fallback={<small>{t("time.wait")}</small>}>
-        {(frame) => (
-          <Button disabled={gameSaves.busy()} onClick={() => void gameSaves.rewind(frame)}>
-            {t("time.return", {
-              cycle: frame.district.cycle,
-              amount: formatMoney(frame.actor.inventory.resources.Money * 0.95),
-            })}
-          </Button>
-        )}
-      </For>
-    </Panel>
-    <FamilyAlbum />
+    <Show when={!online.seat()}>
+      <Panel title={t("time.rewind")} bodyClass="grid gap-3">
+        <small>{t("time.rewindHint")}</small>
+        <For each={gameSaves.history()} fallback={<small>{t("time.wait")}</small>}>
+          {(frame) => (
+            <Button disabled={gameSaves.busy()} onClick={() => void gameSaves.rewind(frame)}>
+              {t("time.return", {
+                cycle: frame.district.cycle,
+                amount: formatMoney(frame.actor.inventory.resources.Money * 0.95),
+              })}
+            </Button>
+          )}
+        </For>
+      </Panel>
+      <FamilyAlbum />
+    </Show>
   </div>
 );
 

@@ -1,3 +1,4 @@
+import { online } from "../../partners/online";
 import { openBooks } from "../../economy/opening";
 import { newHousehold } from "../../economy/household";
 import { newStory } from "../../economy/story";
@@ -126,6 +127,7 @@ const applySave = (data: SaveFile, ask: boolean) => {
 };
 
 const saveResume = async () => {
+  if (online.seat()) return true;
   if (!ready() || !resume || damaged()) return false;
   try {
     await saveSnapshot(versionedStore(resume));
@@ -140,6 +142,7 @@ const saveResume = async () => {
 const autosave = async () => !ready() || !settings.autosaveEnabled() || saveResume();
 
 const reset = async (initialize: () => void = () => {}) => {
+  if (online.seat()) return false;
   batch(() => {
     clearTimeline();
     resetProgress();
@@ -153,7 +156,7 @@ const reset = async (initialize: () => void = () => {}) => {
 };
 
 const transfer = async (operation: () => Promise<string>) => {
-  if (busy()) return;
+  if (busy() || online.seat()) return;
   setBusy(true);
   setMessage("");
   try {
