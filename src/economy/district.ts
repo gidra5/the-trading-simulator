@@ -168,6 +168,7 @@ export const createDistrict = (
   const waiting = () => !builder() && !rush() && !hasCareer() && !state().work.duty;
   const settling = () => !builder() && !rush() && state().orientation < 20;
   const engineer = () => trained(ProgressionNode.Engineering);
+  const trader = () => trained(ProgressionNode.Trading);
   const management = () => trained(ProgressionNode.Management);
   const investor = () => trained(ProgressionNode.Investment);
   const science = () => trained(ProgressionNode.Science) || permits() >= 5;
@@ -265,6 +266,13 @@ export const createDistrict = (
     seed,
     capacity,
     engineer,
+    {
+      trader,
+      index: quote,
+      demand: () => event().good,
+      quote: (g, n, kind) => quoteTrade(g, n, kind).price,
+      execute: (g, n, kind) => trade(g, n, kind),
+    },
   );
   const { respond, resolveInvoice, creditTerms } = createResponse(
     () => state().neighbors,
@@ -299,7 +307,7 @@ export const createDistrict = (
       updateSchool({ tutorUntil: state().cycle + 20 });
     });
   const unlocked = (g: Good) =>
-    engineer() || management() || buildings.some((b) => plans[b].output === g && plans[b].unlock <= permits());
+    engineer() || trader() || management() || buildings.some((b) => plans[b].output === g && plans[b].unlock <= permits());
   const tide = createMemo(() => Math.floor(state().cycle / cyclesPerTide));
   const event = createMemo(() => {
     const available = goods.filter(unlocked);

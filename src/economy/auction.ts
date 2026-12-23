@@ -2,6 +2,7 @@ import { batch } from "solid-js";
 import { createRng } from "../rng";
 import { basePrice, goods, type Cargo, type DistrictSnapshot, type Good } from "./district";
 import type { InventoryState } from "./inventory";
+import { createTradeDesk, newBook, validBook, type Exchange } from "./tradeDesk";
 import { neighborPrice } from "./neighbors";
 
 export const products = ["radio", "tonic", "express"] as const;
@@ -23,6 +24,7 @@ export const newAuction = () => ({
   recent: [] as Sale[],
   nextSwap: 0,
   swaps: 0,
+  book: newBook(),
 });
 type Auction = ReturnType<typeof newAuction>;
 
@@ -35,6 +37,7 @@ export function validAuction(state: Auction) {
     sold.express + Number(live?.product === "express") <= 4 &&
     count(state.nextSwap) &&
     count(state.swaps) &&
+    validBook(state.book) &&
     recent.length === Math.min(4, sold.radio + sold.tonic + sold.express) &&
     recent.every(
       (s) => validBid(s) && products.includes(s.product) && sold[s.product] > 0 && typeof s.promoted === "boolean",
@@ -66,10 +69,12 @@ export function createAuction(
   seed: () => number,
   capacity: () => number,
   engineer: () => boolean,
+  exchange: Exchange,
 ) {
   const { resources, addResource, removeResource } = inventory;
   const current = () => read().auction;
   const unlocked = () => read().deliveries >= 8 || read().campaign.mode === "builder" || engineer();
+  const deskOpen = () => unlocked() || exchange.trader();
   const paperRate = () => (read().charter === "merchant" ? 40 : 60);
   const editions = () => (read().charter === "maker" ? 4 : 3);
   const nextShow = () => (Math.floor(read().cycle / 12) + 1) * 12;
@@ -122,7 +127,7 @@ export function createAuction(
 
   // One binding bid at opening. Each round a different house may raise it.
   // Draw from the city seed and clock so closing a save cannot reroll the room.
-  const tick = () => {
+  const bidding = () => {
     const { live } = current();
     if (!live) return;
     const { cycle } = read();
@@ -148,7 +153,7 @@ export function createAuction(
     Math.round(100 * basePrice[g] * (1 + read().pressure[g]) * neighborPrice(read().neighbors, g));
   const quote = (give: Good, take: Good, units: number) => {
     const cost = Math.ceil((units * value(take) * (read().charter === "broker" ? 10 : 11)) / (10 * value(give)));
-    if (!unlocked() || read().cycle < current().nextSwap) return { cost, status: "closed" } as const;
+    if (!deskOpen() || read().cycle < current().nextSwap) return { cost, status: "closed" } as const;
     if (give === take) return { cost, status: "same" } as const;
     if (!Number.isInteger(units) || units < 1 || units > 10) return { cost, status: "invalid" } as const;
     if (resources()[give] < cost) return { cost, status: "short" } as const;
@@ -163,8 +168,22 @@ export function createAuction(
       addResource(take, units);
       write({ ...current(), nextSwap: read().cycle + 4, swaps: current().swaps + 1 });
     });
+  const desk = createTradeDesk(
+    read,
+    (book) => write({ ...current(), book }),
+    inventory,
+    capacity,
+    deskOpen,
+    quote,
+    swap,
+    exchange,
+  );
   return {
-    tick,
+    desk,
+    tick() {
+      bidding();
+      desk.tick();
+    },
     paperRate,
     editions,
     featured,
