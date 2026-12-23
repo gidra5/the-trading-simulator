@@ -67,7 +67,7 @@ test("online founders can earn a license, plan a shop, fill its first contract a
   expect(district.canDispatch(contract)).toBe(true);
   district.dispatch(contract);
   const dispatch = sent[0];
-  expect(dispatch).toEqual({ group: "district", method: "dispatch", args: ["orchard:0"] });
+  expect(dispatch).toEqual({ group: "district", method: "dispatch", args: ["orchard:0:0"] });
   sync();
   expect(applyCommand(server, dispatch)).toBe(false);
   district.build(277, "mill");
@@ -75,6 +75,9 @@ test("online founders can earn a license, plan a shop, fill its first contract a
   district.logistics.recruit();
   expect(district.logistics.shop(277).shift).toBe("home");
   sync();
+  server.district.advance(10 * cycleMs);
+  expect(server.district.canDispatch(server.district.state().contracts[0])).toBe(true);
+  expect(applyCommand(server, dispatch)).toBe(false);
   stop();
   economy.office.shift("papers");
   expect(sent).toEqual([]);

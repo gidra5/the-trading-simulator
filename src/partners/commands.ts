@@ -116,6 +116,10 @@ function registry(game: Game) {
     d.government() ||
     (skill(ProgressionNode.Handwork) && office.progress() >= 30);
   const bindings = new Map<string, Binding>();
+  // The first two orchard orders both have an open deadline. The town's
+  // completed deliveries distinguish them even if the truck has returned.
+  const contractId = (c: Contract) => c.town + ":" + c.due + ":" + state().relationships[c.town];
+  const invoiceId = (i: Invoice) => i.borough + ":" + i.phase + ":" + state().neighbors.firms[i.borough].deals;
 
   // Only names supplied here can become a method reference. Client keys
   // select a binding, never a property on an actor or a district.
@@ -472,9 +476,7 @@ type Offer = Parameters<District["respond"]>[0];
 type Invoice = Parameters<District["resolveInvoice"]>[0];
 type Bulletin = Parameters<District["bank"]["disclosures"]["answer"]>[0];
 const contractKey: Check = (v) => typeof v === "string" && v.length <= 80;
-const contractId = (c: Contract) => c.town + ":" + c.due;
 const offerId = (o: Offer) => o.borough + ":" + o.closes;
-const invoiceId = (i: Invoice) => i.borough + ":" + i.phase + ":" + i.face;
 const bulletinId = (b: Bulletin) => b.borough + ":" + b.release + ":" + b.phase;
 const registries = new WeakMap<Game, ReturnType<typeof registry>>();
 const replaying = new WeakSet<Game>();
@@ -522,18 +524,19 @@ export function recordCommands(game: Game, emit: (command: Command) => void): ()
       if (depth || replaying.has(game)) return Reflect.apply(original, this, args);
       depth++;
       try {
+        // A broker license is included in the charter. Map focus effects
+        // also run on mount, even when the camera didn't move.
+        const broker =
+          action?.group === "progression" &&
+          args[0] === ProgressionNode.Trading &&
+          game.district.state().charter === "broker";
+        const stationary =
+          action?.group === "district" && method === "center" && args[0] === game.district.state().metro.center;
+        // Capture the identity before the action replaces an order or offer.
+        const command =
+          action && !broker && !stationary ? { group: action.group, method, args: action.encode(args) } : null;
         const result = Reflect.apply(original, this, args);
-        // The broker charter includes the license at no extra cost.
-        if (
-          action &&
-          !(
-            action.group === "progression" &&
-            args[0] === ProgressionNode.Trading &&
-            game.district.state().charter === "broker"
-          )
-        ) {
-          emit({ group: action.group, method, args: action.encode(args) });
-        }
+        if (command) emit(command);
         return result;
       } finally {
         depth--;
