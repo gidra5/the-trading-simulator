@@ -22,7 +22,7 @@ type FeedbackItem = {
   createdAt: string;
   updatedAt: string;
 };
-type Failure = "invalid" | "limited" | "unavailable";
+type Failure = "cookies" | "invalid" | "limited" | "unavailable";
 const live = "https://vmi3395973.contaboserver.net/game";
 const endpoint = "/api/feedback";
 
@@ -93,7 +93,7 @@ export function Feedback() {
         mode: "same-origin",
         credentials: "same-origin",
         cache: "no-store",
-        referrerPolicy: "same-origin",
+        referrerPolicy: "no-referrer",
         redirect: "error",
         signal: controller.signal,
         headers: post ? { "Content-Type": "application/json" } : {},
@@ -108,7 +108,16 @@ export function Feedback() {
         return;
       }
       if (!response.ok) {
-        if (post) setError(response.status === 429 ? "limited" : response.status === 400 ? "invalid" : "unavailable");
+        if (post)
+          setError(
+            response.status === 428
+              ? "cookies"
+              : response.status === 429
+                ? "limited"
+                : response.status === 400
+                  ? "invalid"
+                  : "unavailable",
+          );
         else setState("unavailable");
         return;
       }

@@ -4,7 +4,7 @@ export const feedback = {
   "feedback.history": "My feedback",
   "feedback.close": "Close feedback",
   "feedback.private":
-    "Only your category and message are sent. Return in this browser to see replies. Clearing site cookies removes access to your messages.",
+    "The server keeps your category, message and replies. A one-year cookie lets anyone using this browser profile see the latest 50 reports. Clearing cookies removes access.",
   "feedback.category": "Category",
   "feedback.kind.bug": "Bug report",
   "feedback.kind.feature": "Feature request",
@@ -26,6 +26,7 @@ export const feedback = {
   "feedback.status.resolved": "Resolved",
   "feedback.status.declined": "Declined",
   "feedback.status.answered": "Answered",
+  "feedback.error.cookies": "Your message was not sent. Allow site cookies and reopen Feedback to receive replies.",
   "feedback.error.invalid": "Check the category and enter 5 to 2,000 characters.",
   "feedback.error.limited": "Please wait a few minutes before sending more feedback.",
   "feedback.error.unavailable":

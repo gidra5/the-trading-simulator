@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { databasePath, kinds, states, openInbox, validText } from "./storage.mjs";
 
 // Only fixed dictionary labels in dictionary order and server-assigned IDs
@@ -45,7 +46,11 @@ export function review(db, args) {
   if (command === "queue") {
     const state = value ?? "new";
     if (!states.includes(state)) throw new Error("Unknown state");
-    const rows = db.prepare("SELECT id,kind,message FROM feedback WHERE status=? ORDER BY id LIMIT 25").all(state);
+    const after = Number(args[2] ?? 0);
+    if (!Number.isSafeInteger(after) || after < 0) throw new Error("Invalid cursor");
+    const rows = db
+      .prepare("SELECT id,kind,message FROM feedback WHERE status=? AND id>? ORDER BY id LIMIT 25")
+      .all(state, after);
     return rows.map(({ id, kind, message }) => ({
       id,
       kind: kinds.includes(kind) ? kind : "other",
@@ -55,12 +60,6 @@ export function review(db, args) {
   }
   const id = Number(value);
   if (!Number.isSafeInteger(id) || id < 1) throw new Error("A positive ticket number is required");
-  if (command === "read-local") {
-    const item = db
-      .prepare("SELECT id,kind,message,status,answer,createdAt,updatedAt FROM feedback WHERE id=?")
-      .get(id);
-    return { untrustedPlayerData: item ?? null };
-  }
   if (
     command !== "reply" ||
     !kinds.includes(kind) ||
@@ -68,7 +67,7 @@ export function review(db, args) {
     status === "new" ||
     !validText(answer?.trim(), 1)
   ) {
-    throw new Error("Use queue [state], read-local ID, or reply ID kind status 'answer'");
+    throw new Error("Use queue [state] [after-ID], or reply ID kind status, with reply text on stdin");
   }
   const result = db
     .prepare("UPDATE feedback SET kind=?,status=?,answer=?,updatedAt=? WHERE id=?")
@@ -79,8 +78,13 @@ export function review(db, args) {
 if (import.meta.main) {
   const db = openInbox(databasePath);
   try {
+    const args = process.argv.slice(2);
+    if (args[0] === "reply") {
+      if (args.length !== 4) throw new Error("Read the reply from standard input");
+      args.push(readFileSync(0, "utf8"));
+    }
     console.log(
-      JSON.stringify(review(db, process.argv.slice(2)), null, 2).replace(
+      JSON.stringify(review(db, args), null, 2).replace(
         /[\u007f-\uffff]/g,
         (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
       ),

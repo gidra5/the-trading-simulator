@@ -24,9 +24,15 @@ function limits() {
       reset = now + 600000;
     }
     const bucket = counts.get(key) ?? { all: 0, writes: 0 };
-    if (++total > 6000 || ++bucket.all > 160) return false;
+    if (total >= 6000 || bucket.all >= 160 || (post && (bucket.writes >= 8 || posts >= 180))) return false;
+    total++;
+    bucket.all++;
+    if (post) {
+      bucket.writes++;
+      posts++;
+    }
     counts.set(key, bucket);
-    return !post || (++bucket.writes <= 8 && ++posts <= 180);
+    return true;
   };
 }
 async function submission(request) {
@@ -85,6 +91,9 @@ export function feedbackServer(path, origin) {
           .find((c) => c.startsWith(cookieName + "="))
           ?.slice(cookieName.length + 1);
         const known = /^[a-zA-Z0-9_-]{43}$/.test(key ?? "");
+        // The form starts with a GET. Without its cookie the player cannot
+        // recover a reply, so keep their draft on the device.
+        if (post && !known) return reply(428);
         const secret = known ? key : token();
         const owner = digest(secret);
         if (post) {

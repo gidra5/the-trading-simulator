@@ -25,7 +25,13 @@ async function setup(t) {
   const call = (method, body, headers = {}, path = "/api/feedback") =>
     fetch("http://127.0.0.1:" + server.address().port + path, {
       method,
-      headers: { origin, "X-Game-Address": "127.0.0.1", "content-type": "application/json", ...headers },
+      headers: {
+        origin,
+        "X-Game-Address": "127.0.0.1",
+        "content-type": "application/json",
+        ...(method === "POST" ? { cookie: "__Host-cc_feedback=" + "a".repeat(43) } : {}),
+        ...headers,
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   return { call, db };
@@ -67,10 +73,12 @@ test("Plain text stays inert, is bound as a value and cannot reach the automated
   assert.equal((await stored.json()).items[0].message, message);
   assert.deepEqual(review(db, ["queue"]), [{ id: 1, kind: "feature", topics: ["construction"], signals: [] }]);
   assert.throws(() => review(db, ["reply", "1", "unknown", "planned", "invalid"]));
-  assert.equal(review(db, ["read-local", "1"]).untrustedPlayerData.message, message);
+  assert.throws(() => review(db, ["read-local", "1"]));
+  assert.deepEqual(review(db, ["queue", "new", "1"]), []);
 });
 test("The public interface rejects cross-origin writes, staff fields, invalid text, unsupported methods and other paths", async (t) => {
   const { call, db } = await setup(t);
+  assert.equal((await call("POST", example, { cookie: "" })).status, 428);
   assert.equal((await call("POST", example, { origin: "null" })).status, 403);
   assert.equal((await call("POST", example, { origin: "https://another.example" })).status, 403);
   assert.equal((await call("POST", example, { "Content-Type": "text/plain" })).status, 415);
@@ -85,13 +93,24 @@ test("The public interface rejects cross-origin writes, staff fields, invalid te
     { ...example, message: ["not text"] },
     null,
   ]) {
-    assert.equal((await call("POST", body)).status, 400);
+    assert.equal((await call("POST", body, { "X-Game-Address": "127.0.0.2" })).status, 400);
   }
   assert.deepEqual(review(db, ["queue"]), []);
 });
 test("Post limit applies across fresh cookies without preventing reads", async (t) => {
   const { call } = await setup(t);
-  for (let i = 0; i < 8; i++) assert.equal((await call("POST", example)).status, 201);
+  for (let i = 0; i < 8; i++)
+    assert.equal((await call("POST", example, { cookie: "__Host-cc_feedback=" + String(i).repeat(43) })).status, 201);
   assert.equal((await call("POST", example)).status, 429);
+  assert.equal((await call("POST", example, { "X-Game-Address": "127.0.0.2" })).status, 201);
   assert.equal((await call("GET")).status, 200);
+});
+
+test("One visitor exhausting their limit cannot exhaust everyone else's quota", async (t) => {
+  const { call } = await setup(t);
+  for (let i = 0; i < 185; i++) {
+    const response = await call("POST", example);
+    assert.equal(response.status, i < 8 ? 201 : 429);
+  }
+  assert.equal((await call("POST", example, { "X-Game-Address": "127.0.0.2" })).status, 201);
 });

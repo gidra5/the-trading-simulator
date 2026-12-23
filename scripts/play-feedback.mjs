@@ -72,6 +72,7 @@ try {
     if (!real) {
       for (const [code, error] of [
         [400, /Check the category/],
+        [428, /Allow site cookies/],
         [429, /wait a few minutes/],
         [503, /confirm delivery/],
       ]) {
@@ -91,7 +92,7 @@ try {
       assert.equal(method, "POST");
       assert.deepEqual(JSON.parse(body), { kind: "feature", message });
     }
-    assert.equal(calls.filter(([m]) => m === "POST").length, real ? 1 : 4);
+    assert.equal(calls.filter(([m]) => m === "POST").length, real ? 1 : 5);
     await close();
     if (!real) Object.assign(items[0], { status: "planned", answer: reply });
     await page.setViewportSize({ width: 390, height: 844 });
