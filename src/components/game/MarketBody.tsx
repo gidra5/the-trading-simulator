@@ -1,13 +1,15 @@
 import { createEffect, createMemo, createSignal, For, Show, untrack, type Component } from "solid-js";
-import { ChartCandlestick, Radio } from "lucide-solid";
+import { Landmark, Radio } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
 import { formatNumber } from "../../utils";
-import { digits, formatAmount, formatMoney, signedPercent } from "./format";
+import { digits, formatAmount, signedPercent } from "./format";
+import { tradingProfit } from "./AccountBody";
 import type { OrderBookHeatmapEntry, OrderBookHistogramEntry, PriceCandle } from "../../market";
 import { Panel } from "../../ui-kit/Panel";
 import { Chart, type ChartViewport } from "../Chart";
 import { actor, district, market, settings } from "../../routes/game/state";
+import "./exchange.css";
 
 type MarketBodyProps = {
   histogram: OrderBookHistogramEntry[] | null;
@@ -19,6 +21,9 @@ type MarketBodyProps = {
 
 export const MarketBody: Component<MarketBodyProps> = (props) => {
   const [following, setFollowing] = createSignal(true);
+  const bid = () => market.orderBook().buy.at(-1);
+  const ask = () => market.orderBook().sell.at(-1);
+  const bidShare = () => (bid()?.size ?? 0) / ((bid()?.size ?? 0) + (ask()?.size ?? 0) || 1);
   const move = (next: ChartViewport) => {
     const { time, price } = props.viewport;
     if (
@@ -63,13 +68,17 @@ export const MarketBody: Component<MarketBodyProps> = (props) => {
   });
 
   return (
-    <div class="flex h-full min-h-[360px] flex-col gap-3 p-3">
-      <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-primary p-3">
-        <div class="flex items-center gap-3">
-          <ChartCandlestick size={26} class="text-accent-primary" aria-hidden="true" />
+    <div class="exchange-floor flex h-full flex-col">
+      <header class="exchange-board">
+        <div class="exchange-mast">
+          <span aria-hidden="true">
+            <Landmark size={26} />
+          </span>
           <div>
-            <h2 class="font-body-primary-base-semi">{t("exchange.name")}</h2>
-            <span class="font-mono-primary-xs-rg text-text-secondary">{t("exchange.symbol")}</span>
+            <small>
+              {t("exchange.board")} · {t("exchange.symbol")}
+            </small>
+            <h2>{t("exchange.name")}</h2>
           </div>
         </div>
         <For each={["sell", "buy"] as const}>
@@ -97,7 +106,7 @@ export const MarketBody: Component<MarketBodyProps> = (props) => {
                 : "font-mono-primary-base-rg text-success"
             }
           >
-            {formatMoney(actor.account.profit())}
+            {tradingProfit()}
           </span>
         </div>
         <Button
@@ -110,7 +119,7 @@ export const MarketBody: Component<MarketBodyProps> = (props) => {
           <Radio size={14} aria-hidden="true" />
           {following() ? t("exchange.following") : t("exchange.live")}
         </Button>
-      </div>
+      </header>
       <div class="flex flex-1 min-h-0">
         <Panel bodyClass="min-h-0 flex-1 p-0" class="min-w-0 flex-1">
           <Chart
@@ -142,7 +151,17 @@ export const MarketBody: Component<MarketBodyProps> = (props) => {
           />
         </Panel>
       </div>
-      <div class="font-body-primary-sm-rg text-text-secondary">
+      <div class="exchange-depth">
+        <span>{t("exchange.buyDepth", { size: formatAmount(bid()?.size ?? 0) })}</span>
+        <strong>
+          {t("exchange.spread")} {bid() && ask() ? formatNumber(ask()!.price - bid()!.price, digits) : "—"}
+        </strong>
+        <span>{t("exchange.sellDepth", { size: formatAmount(ask()?.size ?? 0) })}</span>
+        <div aria-hidden="true" hidden={!bid() && !ask()}>
+          <i style={{ width: bidShare() * 100 + "%" }} />
+        </div>
+      </div>
+      <div class="exchange-guide font-body-primary-sm-rg text-text-secondary">
         <Show when={district.state().deliveries}>
           <div class="mb-1" title={t("city.influence")}>
             <strong class={district.state().sentiment < 0 ? "text-warning" : "text-success"}>

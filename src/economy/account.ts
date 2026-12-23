@@ -165,7 +165,7 @@ export const createAccount = (options: AccountStateOptions) => {
   const cancelRecurring = () => {
     if (recurringActive()) setRecurring({ ...recurring()!, status: "canceled" });
   };
-  const recurringIssue = (options: RecurringOptions) => {
+  const recurringIssue = (options: RecurringOptions): "locked" | "exit" | "short" | "invalid" | "cash" | null => {
     if (!advanced() || recurringActive()) return "locked";
     if (exitPlan()) return "exit";
     if (portfolio().Stock < 0) return "short";
