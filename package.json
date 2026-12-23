@@ -1,6 +1,6 @@
 {
   "name": "capital-city",
-  "version": "1.0.0-rc.2",
+  "version": "1.0.0-rc.3",
   "description": "Build a career, grow a family and shape an American metropolis",
   "type": "module",
   "scripts": {
@@ -17,6 +17,14 @@
     "test:government": "node scripts/play-government.mjs",
     "test:family": "node scripts/play-family.mjs",
     "test:campaign": "node scripts/play-campaign.mjs",
+    "test:world": "node scripts/play-world.mjs",
+    "test:first-shift": "node scripts/play-first-shift.mjs",
+    "test:workshop": "node scripts/play-workshop.mjs",
+    "test:logistics": "node scripts/play-logistics.mjs",
+    "test:feedback": "node scripts/play-feedback.mjs",
+    "test:lifetimes": "node scripts/play-lifetimes.mjs",
+    "test:metropolis": "node scripts/play-metropolis.mjs",
+    "test:inbox": "node --test server/feedback/feedback.check.mjs",
     "test:desktop": "node scripts/play-desktop.mjs",
     "measure:cancellation-sampling": "vitest run tests/cancellation-sampling-report.test.ts --reporter=verbose",
     "profile:page": "node scripts/profile-page-heatmap.mjs",

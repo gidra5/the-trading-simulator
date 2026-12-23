@@ -38,6 +38,6 @@ Maintainer: Capital City Developers <capital-city@localhost>
 Depends: libgtk-3-0, libnss3, libasound2, libgbm1, libxkbcommon0, libxss1, libdrm2, libxshmfence1
 Description: Single-player city building and economic simulation
  Start with a newsstand job and choose a career in an American metropolis.
- Includes the offline game, local saves, eight careers and four districts.
+ Includes the offline game, local saves, nine careers and one shared city.
 """)
     subprocess.run(["dpkg-deb", "--build", "--root-owner-group", "-Zgzip", "-z2", root, destination], check=True)
