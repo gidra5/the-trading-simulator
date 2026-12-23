@@ -1,5 +1,11 @@
 # Capital City • Roadmap progress
 
+## 2026-12-23 · Final package checks
+
+After the Open City succession fix, **all 171 tests in 29 files passed again**. The final standalone campaign reached Exchange Tower from an empty profile. All eight first-career playthroughs passed on the same standalone build. The repackaged Linux executable passed all three automated desktop sessions. The restricted-user launch routed to the packaged offline file, and the family test passed against that file.
+
+The [release checker](../scripts/check-release.py) compared both portable packages and the Debian installer with the offline game, checked the installer’s file modes and verified the exported 119-site neighborhood. All five deliverables have a SHA-256 entry in `release/SHA256SUMS`. The external validation limits listed below still apply.
+
 ## 2026-12-23 · Release candidate 2 verification
 
 - The automated suite passed 171 tests in 29 files. Type checking and formatting checks passed. The full suite preceded the final change to hide family succession in Open City. The final game passed separate browser regressions for both creative and ordinary succession.
