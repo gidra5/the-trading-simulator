@@ -200,6 +200,7 @@ const createEconomyGameState = (remember: () => void) => {
 };
 
 export default function GamePage() {
+  let selectedSite: number | null = null;
   const [activeTab, setActiveTab] = createSignal<Tab>("work");
   const [isTimeSkipRunning, setIsTimeSkipRunning] = createSignal(false);
   let resetNextAnimationFrameElapsed = false;
@@ -472,11 +473,20 @@ export default function GamePage() {
               </Match>
               <Match when={activeTab() === "economy" && gates.city()}>
                 <Show keyed when={settings.seed() + 1}>
-                  {(_legacy) => <EconomyBody />}
+                  {(_legacy) => {
+                    const initial = selectedSite;
+                    selectedSite = null;
+                    return <EconomyBody initial={initial} />;
+                  }}
                 </Show>
               </Match>
               <Match when={activeTab() === "neighbors"}>
-                <Neighbors />
+                <Neighbors
+                  inspect={(i) => {
+                    selectedSite = i;
+                    setActiveTab("economy");
+                  }}
+                />
               </Match>
               <Match when={activeTab() === "company"}>
                 <Company />

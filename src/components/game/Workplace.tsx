@@ -1,0 +1,202 @@
+import { ArrowRight, Truck, UsersRound, X } from "lucide-solid";
+import { For, Show, createMemo } from "solid-js";
+import { goods, plans } from "../../economy/district";
+import { boroughOf, offsetOf, type Borough } from "../../economy/metropolis";
+import { neighborsByBorough } from "../../economy/neighbors";
+import { t } from "../../i18n/game";
+import { actor, district } from "../../routes/game/state";
+import { Button } from "../../ui-kit/Button";
+import { formatMoney } from "./format";
+import "./workplace.css";
+
+const { logistics: ops, state } = district;
+const network = () => state().network;
+const lot = (i: number) => i - offsetOf(boroughOf(i)) + 1;
+const label = (i: number) => {
+  const neighbor = ops.site(i);
+  return neighbor ? t(`neighbor.${neighbor.firm}.firm`) : t(`building.${state().plots[i]!.kind}`);
+};
+const destination = (i: number) => t("industry.send", { name: label(i), number: lot(i) });
+
+export function HiringHall(props: { area: Borough; inspect: (i: number) => void }) {
+  const vacancies = createMemo(() =>
+    Object.entries(network().shops)
+      .filter(([i, s]) => boroughOf(+i) === props.area && s.shift === "vacant")
+      .map(([i]) => +i),
+  );
+  return (
+    <Show when={vacancies().length || network().recruiting}>
+      <div class="hiring-hall">
+        <Show when={vacancies().length}>
+          <Button size="sm" variant="ghost" title={t("industry.help")} onClick={() => props.inspect(vacancies()[0])}>
+            <UsersRound size={16} /> {t("industry.needs", { count: vacancies().length })}
+          </Button>
+        </Show>
+        <Button size="sm" onClick={ops.recruit}>
+          {t(network().recruiting ? "industry.manual" : "industry.recruit")}
+        </Button>
+      </div>
+    </Show>
+  );
+}
+
+export function SupplyLine(props: {
+  i: number;
+  picking: boolean;
+  invalid: boolean;
+  pick: (p: boolean) => void;
+  place: (i: number) => void;
+}) {
+  const origin = () => props.i;
+  const firm = () => ops.site(origin());
+  const output = () =>
+    firm() ? neighborsByBorough[firm()!.firm].output : plans[state().plots[origin()]!.kind].output!;
+  const route = () => ops.line(origin());
+  const targets = createMemo(() => ops.targets(origin()));
+  return (
+    <div class="supply-line">
+      <Show
+        when={!props.picking}
+        fallback={
+          <>
+            <Button size="sm" onClick={() => props.pick(false)}>
+              <X size={14} />
+              {t("city.cancel")}
+            </Button>
+            <Show
+              when={targets().length}
+              fallback={<small>{t("industry.wait", { item: t(`resource.${output()}`) })}</small>}
+            >
+              <small aria-live="polite">{t(props.invalid ? "industry.invalid" : "industry.route")}</small>
+              <div class="route-targets">
+                <For each={targets()}>
+                  {(to) => (
+                    <Button size="sm" onClick={() => props.place(to)}>
+                      {destination(to)}
+                    </Button>
+                  )}
+                </For>
+              </div>
+            </Show>
+          </>
+        }
+      >
+        <Show
+          when={route()}
+          fallback={
+            <Show when={!firm()}>
+              <small title={t("industry.store")}>
+                <Truck size={15} />
+                {t("industry.storage")}
+              </small>
+            </Show>
+          }
+        >
+          {(l) => (
+            <>
+              <b>
+                <ArrowRight size={15} />
+                {destination(l().to)}
+              </b>
+              <Button variant="ghost" size="sm" onClick={() => ops.connect(origin(), null)}>
+                {t("industry.unlink")}
+              </Button>
+            </>
+          )}
+        </Show>
+        <Button size="sm" onClick={() => props.pick(true)}>
+          {t(firm() ? "industry.sign" : "industry.link")}
+        </Button>
+      </Show>
+    </div>
+  );
+}
+
+export function FirmSite(props: { i: number; close: () => void }) {
+  const id = () => ops.site(props.i)!.firm;
+  const firm = () => state().neighbors.firms[id()];
+  const plan = () => neighborsByBorough[id()];
+  return (
+    <>
+      <div class="line">
+        <strong>
+          {label(props.i)} · {t("industry.lot", { number: lot(props.i) })}
+        </strong>
+        <Button size="sm" variant="icon" aria-label={t("city.close")} onClick={props.close}>
+          <X size={18} />
+        </Button>
+      </div>
+      <div class="workplace-meta">
+        <b>{t("industry.ready", { amount: firm().stock, item: t(`resource.${plan().output}`) })}</b>
+        <span>
+          {t("industry.terms", {
+            input: t(`resource.${plan().input}`),
+            output: t(`resource.${plan().output}`),
+            bid: formatMoney(ops.price(id(), false)),
+            ask: formatMoney(ops.price(id(), true)),
+          })}
+        </span>
+      </div>
+      <small>{t("industry.sales")}</small>
+    </>
+  );
+}
+
+export function WorkshopStaff(props: { i: number }) {
+  const shop = () => ops.shop(props.i);
+  const reason = () => district.production(props.i)!.reason;
+  const available = () => ops.available(boroughOf(props.i));
+  const idle = () => shop().shift === "vacant";
+  const inbound = () =>
+    network()
+      .trips.filter((t) => t.destination === props.i && t.good)
+      .reduce((a, t) => a + t.units, 0);
+  return (
+    <div class="workplace-meta">
+      <strong>
+        <UsersRound size={16} /> {t(`industry.${shop().shift}`)}
+      </strong>
+      <Show when={shop().until > state().cycle}>
+        <small>{t("industry.clock", { count: shop().until - state().cycle })}</small>
+      </Show>
+      <Show when={shop().shift !== "owner" && shop().shift !== "machine"}>
+        <Button
+          size="sm"
+          variant={idle() ? "primary" : "ghost"}
+          disabled={idle() && !available()}
+          onClick={() => ops.employ(props.i)}
+        >
+          {idle() ? t("industry.hire", { amount: formatMoney(district.council.wageFactor()) }) : t("industry.release")}
+        </Button>
+        <Show when={idle()}>
+          <small>{t("industry.pool", { count: available() })}</small>
+        </Show>
+      </Show>
+      <Show when={shop().shift !== "machine" && ops.canAutomate()}>
+        <Button
+          size="sm"
+          disabled={actor.inventory.resources().Engines < 2 || actor.inventory.resources().Money < 150}
+          onClick={() => ops.automate(props.i)}
+        >
+          {t("industry.auto")}
+        </Button>
+      </Show>
+      <Show when={["wages", "inputs", "blocked"].includes(reason())}>
+        <small class="text-warning">{t(`industry.${reason()}`)}</small>
+      </Show>
+      <For each={goods}>
+        {(g) => (
+          <Show when={shop().input[g]}>
+            <small>{t("industry.onhand", { amount: shop().input[g]!, item: t(`resource.${g}`) })}</small>
+          </Show>
+        )}
+      </For>
+      <Show when={inbound()}>
+        <small>{t("industry.arriving", { amount: inbound() })}</small>
+      </Show>
+      <Show when={shop().output}>
+        <small>{t("industry.stock", { amount: shop().output })}</small>
+      </Show>
+    </div>
+  );
+}

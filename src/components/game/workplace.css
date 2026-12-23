@@ -1,0 +1,66 @@
+.hiring-hall,
+.workplace-meta,
+.supply-line,
+.route-targets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.hiring-hall {
+  position: absolute;
+  z-index: 4;
+  inset: auto auto 12px 12px;
+  padding: 4px;
+  border: 1px solid var(--edge);
+  background: #102132f5;
+  border-radius: 9px;
+  box-shadow: 0 2px 6px #05131e55;
+  max-width: calc(100% - 24px);
+}
+.hiring-hall button:first-child,
+.supply-line b {
+  color: #ffd074;
+}
+.workplace-meta,
+.supply-line {
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.workplace-meta strong,
+.supply-line small,
+.supply-line b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.workplace-meta small,
+.supply-line small {
+  color: #bacfdb;
+}
+.workplace-meta small.text-warning {
+  color: #ffd074;
+}
+.route-targets {
+  flex: 1 1 270px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.route-targets button {
+  flex: none;
+}
+.construction-bar:has(.workplace-meta) {
+  max-height: 47%;
+  overflow: auto;
+  align-content: start;
+  gap: 7px;
+}
+@media (max-width: 760px) {
+  .hiring-hall {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .construction-bar:has(.workplace-meta) {
+    max-height: 50%;
+  }
+}

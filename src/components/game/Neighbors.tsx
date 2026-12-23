@@ -14,6 +14,7 @@ import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js"
 import { cycleMs, type Good } from "../../economy/district";
 import { boroughs, type Borough } from "../../economy/metropolis";
 import { neighborPrice, neighborsByBorough, residents } from "../../economy/neighbors";
+import { ProgressionNode } from "../../progression/data";
 import { t } from "../../i18n/game";
 import { actor, district, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
@@ -190,7 +191,8 @@ function Letter() {
   );
 }
 
-function Directory() {
+type Visit = { inspect: (i: number) => void };
+function Directory(props: Visit) {
   const [picked, pick] = createSignal<Borough>("riverside");
   const invitation = createMemo(() => neighborhood().offer?.borough);
   createEffect(
@@ -198,6 +200,7 @@ function Directory() {
       if (id) pick(id);
     }),
   );
+  const stateSite = () => district.state().network.sites.find((s) => s.firm === picked());
   const selected = () => firm(picked());
   const plan = () => neighborsByBorough[picked()];
   const move = (g: Good) => signedPercent(neighborPrice(neighborhood(), g) - 1);
@@ -243,6 +246,20 @@ function Directory() {
             {t("neighbor.rival")} · {t("neighbor.level", { level: selected().level })}
           </small>
           <h3>{rival(picked())}</h3>
+          <Show when={actor.progression.isComplete(ProgressionNode.Entrepreneur) && stateSite()}>
+            {(s) => (
+              <Button
+                size="sm"
+                onClick={() => {
+                  district.visit(picked());
+                  props.inspect(s().i);
+                }}
+              >
+                <MapPin size={14} />
+                {t("industry.find")}
+              </Button>
+            )}
+          </Show>
           <p>
             {t(`neighbor.action.${selected().action}`, {
               amount: selected().quantity,
@@ -286,11 +303,11 @@ function Directory() {
   );
 }
 
-export function Neighbors() {
+export function Neighbors(props: Visit) {
   return (
     <div class="neighbors-page">
       <Letter />
-      <Directory />
+      <Directory inspect={props.inspect} />
     </div>
   );
 }

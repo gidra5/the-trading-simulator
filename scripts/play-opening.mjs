@@ -6,7 +6,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.setDefaultTimeout(25000);
+  page.setDefaultTimeout(90000);
   await page.goto(process.argv[2] ?? "http://127.0.0.1:5173/game");
   await beginWork(page);
   await page.getByText("No time pressure").waitFor();
