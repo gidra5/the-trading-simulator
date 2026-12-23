@@ -83,11 +83,11 @@
 @keyframes rail {
   0%,
   100% {
-    transform: translate(1390px, -695px);
+    transform: translate(2410px, -1205px);
   }
   40%,
   60% {
-    transform: translate(75px, -37.5px);
+    transform: translate(-210px, 105px);
   }
 }
 @keyframes bob {

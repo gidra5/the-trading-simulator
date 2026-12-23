@@ -1,11 +1,10 @@
 import { For, Show, createMemo, Switch, Match } from "solid-js";
 import type { Borough } from "../economy/metropolis";
-import { side, adjoining, type Terrain } from "../economy/terrain";
+import { side, type Terrain } from "../economy/terrain";
 import { BoroughBlock, BoroughFront } from "./BoroughScenery";
 import { CityTree, Fountain } from "./CivicBuildings";
 import { positions } from "./mapCamera";
 import { CityLandmark } from "./CityLandmark";
-import { Workshop } from "./Workshop";
 
 const palette = [
   ["#d5845c", "#884c41", "#ffdaa0"],
@@ -111,10 +110,10 @@ function Waterfront(props: { deliveries: number; bridge: boolean }) {
   );
 }
 
-const green = ["#87b469", "#92b965", "#98bf69", "#9ebf6e", "#a1c171"];
+const green = ["#96b968", "#99bb69", "#9cbd6c", "#9ebe6e", "#a1c071"];
 const timber = ["#77a65e", "#82ad59", "#8ab461", "#7aa859", "#85ad57"];
-const soil = ["#cfa357", "#d7ac65", "#d8a85a", "#dba957", "#d7ae5e"];
-const stone = ["#a8a980", "#9fa884", "#a6ac89", "#aeb18d", "#b8b695"];
+const soil = ["#c7ab61", "#cdb16a", "#d2ae66", "#d6b36b", "#d2b368"];
+const stone = ["#a4ac7a", "#a2af80", "#a9b083", "#aab080", "#adb588"];
 const colors: Record<Terrain, readonly string[]> = {
   grass: green,
   grove: timber,
@@ -131,30 +130,41 @@ const block = (i: number) => {
   return `M${left - 100} ${top}l100-50 100 50-100 50Z`;
 };
 
-// One path per color instead of hundreds of individually painted polygons.
+// Each column has a contiguous run of river tiles. Round only the bends so
+// the channel still follows the lots and every water tile has a wet center.
+function bank(rows: number[], direction: 1 | -1) {
+  const point = (x: number, y: number) => `${x - y} ${(x + y) / 2 - side * 50}`;
+  if (direction === -1) rows.reverse();
+  const first = direction === 1 ? 0 : side * 100;
+  let path = point(first - direction * 3600, rows[0]);
+  for (let i = 1; i < side; i++) {
+    if (rows[i] === rows[i - 1]) continue;
+    const x = first + i * direction * 100;
+    const a = rows[i - 1],
+      b = rows[i];
+    const radius = Math.sign(b - a) * 38;
+    path += `L${point(x - 38 * direction, a)}Q${point(x, a)} ${point(x, a + radius)}`;
+    path += `L${point(x, b - radius)}Q${point(x, b)} ${point(x + 38 * direction, b)}`;
+  }
+  return path + "L" + point(first + direction * (side * 100 + 3600), rows[side - 1]);
+}
+
 export function drawSurvey(land: Terrain[], seed: number) {
   const groups = new Map<string, string>();
-  let shore = "";
-  let outflow = "";
-  for (const { i, left, top, x, y } of positions) {
+  const near: number[] = [];
+  const far: number[] = [];
+  for (const { i, x, y } of positions) {
     const kind = land[i],
       swatches = colors[kind];
     const tone = swatches[(seed + Math.floor(x / 2) * 17 + Math.floor(y / 3) * 31 + x * y) % swatches.length];
     groups.set(tone, (groups.get(tone) ?? "") + block(i));
     if (kind !== "water") continue;
-    // Keep the channel running beyond the two edges of the survey.
-    if (x === 0 || x === side - 1) {
-      const sign = x === 0 ? -1 : 1;
-      outflow += `M${left + 100 * sign} ${top}l${sign * 3400} ${sign * 1700} ${-100 * sign} ${50 * sign} ${-3400 * sign} ${-1700 * sign}Z`;
-    }
-    for (const j of adjoining(i)) {
-      if (land[j] === "water") continue;
-      const dx = (positions[j].left - left) / 2,
-        dy = (positions[j].top - top) / 2;
-      shore += `M${left + dx * 2} ${top}l${-dx * 2} ${dy * 2}`;
-    }
+    near[x] ??= y * 100;
+    far[x] = (y + 1) * 100;
   }
-  return { paths: Array.from(groups), shore, water: groups.get(colors.water[0]), outflow };
+  const a = bank(near, 1),
+    b = bank(far, -1);
+  return { paths: Array.from(groups), shore: `M${a}M${b}`, water: `M${a}L${b}Z` };
 }
 
 function Fir() {
@@ -192,7 +202,27 @@ function Quartz(props: { ridge: boolean }) {
     </g>
   );
 }
-const fringe = Array.from({ length: side * 2 }, (_, i) => i);
+// A belt of buildings follows the same projection as the lots. The outside
+// blocks stop at the two banks so no tower gets sliced in half by the river.
+function cityBlocks(land: Terrain[]) {
+  const blocks = [];
+  for (let y = -8; y < side; y++) {
+    for (let x = -8; x < side + 8; x++) {
+      if (x >= 0 && x <= side && y >= 0) continue;
+      const column = x < 0 ? 0 : side - 1;
+      if (land[column + y * side] === "water" || land[column + (y - 1) * side] === "water") continue;
+      const edge = (x === -1 && y >= 0) || (y === -1 && x >= 0 && x < side);
+      const n = Math.abs(x * 31 + y * 17 + x * y * 7);
+      if (!edge && (n % 4 === 1 || x % 4 === 0 || y % 4 === 0)) continue;
+      const left = (x - y) * 100;
+      const top = (x + y - side + 1) * 50;
+      const scale = edge ? 0.9 : 0.65 + (n % 5) * 0.06;
+      blocks.push({ at: `translate(${left} ${top}) scale(${scale})`, top, variant: (n + Math.floor(n / 7)) % 4 });
+    }
+  }
+  return blocks.sort((a, b) => a.top - b.top);
+}
+
 export function Landscape(props: {
   id: string;
   borough: Borough;
@@ -202,6 +232,7 @@ export function Landscape(props: {
   bridge: boolean;
 }) {
   const tree = "#tree" + props.id;
+  const blocks = createMemo(() => cityBlocks(props.land));
   const waterway = createMemo(() => positions.filter((p) => p.x === 10 && props.land[p.i] === "water"));
   const docks = () => waterway()[0];
   return (
@@ -220,9 +251,17 @@ export function Landscape(props: {
           <Quartz ridge={true} />
         </g>
         <g id={"loam" + props.id}>
-          <path d="M-69 0L-12-29 47 0-10 29Z" fill="#bd8345" />
-          <path d="M-57 0l44-22M-45 6l44-22M-33 12l44-22M-21 18l44-22M-9 24l44-22" stroke="#f1ca73" stroke-width="5" />
-          <path d="M34 14v-12m0 7l12-10m-12 7l-6-9M48 9V-5m0 6l8-5" stroke="#77873e" stroke-width="3" />
+          <path d="M-79 0L-7-36 56-5-16 31Z" fill="#98613e" />
+          <path d="M-79-3L-7-39 56-8-16 28Z" fill="#b78143" />
+          <path d="M-71-3l62-31M-59 3l62-31M-47 9l62-31M-35 15l62-31M-23 21l62-31" stroke="#ddae57" stroke-width="4" />
+          <path
+            d="M-71-5l62-31M-59 1l62-31M-47 7l62-31M-35 13l62-31M-23 19l62-31"
+            stroke="#ffda79"
+            stroke-width="2.5"
+          />
+          <path d="M12 25L67-3M19 27V14M43 15V2M62 5V-8" stroke="#84582e" stroke-width="3" fill="none" />
+          <path d="M12 23L67-5" stroke="#ffe0a2" stroke-width="1.8" />
+          <path d="M28 22v-12m0 7l8-10m-8 7l-6-9M52 11V-3m0 6l8-5" stroke="#6b8844" stroke-width="3" />
         </g>
         <For each={[0, 1, 2, 3]}>
           {(n) => (
@@ -238,6 +277,7 @@ export function Landscape(props: {
         <For each={[0, 1, 2, 3]}>
           {(n) => (
             <g id={"skyline" + props.id + n}>
+              <path d="M-90 0L0-45 90 0 0 45Z" fill="#b9ac8d" stroke="#d4c7a2" stroke-width="4" />
               <Show
                 when={props.borough === "riverside"}
                 fallback={<BoroughBlock borough={props.borough} tree={tree} variant={n} />}
@@ -248,28 +288,25 @@ export function Landscape(props: {
             </g>
           )}
         </For>
-        <pattern id={"suburb" + props.id} patternUnits="userSpaceOnUse" width="400" height="200">
-          <path d="M0 0H400V200H0Z" fill="#708e78" />
-          <path d="M0 0L400 200M0 200L400 0" stroke="#517168" stroke-width="28" fill="none" />
-          <path d="M0 0L400 200M0 200L400 0" stroke="#f3edc7" stroke-width="2" opacity=".5" stroke-dasharray="12 11" />
+        <pattern
+          id={"town" + props.id}
+          patternUnits="userSpaceOnUse"
+          width="800"
+          height="400"
+          patternTransform="translate(0 50)"
+        >
+          <path d="M0 0H800V400H0Z" fill="#739275" />
+          <path d="M0 0L800 400M0 400L800 0" stroke="#adad89" stroke-width="46" fill="none" />
+          <path d="M0 0L800 400M0 400L800 0" stroke="#465b64" stroke-width="33" fill="none" />
+          <path d="M0 0L800 400M0 400L800 0" stroke="#f3edc7" stroke-width="2" opacity=".5" stroke-dasharray="12 11" />
           <use href={tree} x="97" y="130" />
           <use href={tree} x="131" y="117" />
           <use href={"#fir" + props.id} x="285" y="116" />
-        </pattern>
-        <pattern id={"town" + props.id} patternUnits="userSpaceOnUse" width="800" height="400">
-          <path d="M0 0H800V400H0Z" fill={`url(#suburb${props.id})`} />
-          <For
-            each={[
-              [190, 137, 0],
-              [280, 175, 2],
-              [509, 115, 3],
-              [177, 343, 1],
-              [677, 317, 0],
-            ]}
-          >
-            {([x, y, n]) => <use href={"#skyline" + props.id + n} transform={`translate(${x} ${y}) scale(.78)`} />}
-          </For>
-          <path d="M0 0H800V400H0Z" fill="#20435750" />
+          <use href={tree} x="442" y="314" />
+          <use href={"#fir" + props.id} x="479" y="326" />
+          <use href={tree} x="538" y="213" />
+          <use href={tree} x="486" y="232" />
+          <use href={tree} x="725" y="178" />
         </pattern>
         <pattern width="196" height="88" id={"ripples" + props.id} patternUnits="userSpaceOnUse">
           <path
@@ -289,9 +326,9 @@ export function Landscape(props: {
         </pattern>
         <pattern id={"meadow" + props.id} width="363" height="244" patternUnits="userSpaceOnUse">
           <path
-            d="M22 51l37-19 33 16-12 2-23-10-23 12ZM151 101l52-26 44 24-37-15-42 21ZM280 165l48-22 25 14-24-4-23 13Z"
-            fill="#ecf29c"
-            opacity=".26"
+            d="M19 42l22-11 38 1-30 6-14 8ZM187 100l21-10 24 11-27-6ZM280 165l48-22-9 9-24 13Z"
+            fill="#eef59f"
+            opacity=".23"
           />
           <path
             d="M50 72l1-7m1 4 5-7m4 8 2-4M257 13l-2-7m7 6 3-8M138 179l-5-8m9 8 1-13m4 12 5-9M339 86l-2-9m6 11 5-11"
@@ -315,6 +352,8 @@ export function Landscape(props: {
         </pattern>
       </defs>
       <path d="M-7500-5000H7500V5000H-7500Z" fill={`url(#town${props.id})`} />
+      <For each={blocks()}>{({ at, variant }) => <use href={"#skyline" + props.id + variant} transform={at} />}</For>
+      <path d="M-7500-5000H7500V5000H-7500Z" fill="#1e3f505c" />
       <Show
         when={props.borough === "riverside"}
         fallback={
@@ -325,42 +364,28 @@ export function Landscape(props: {
       >
         <path d="M-7000-2300L7000 4700V5000H-7000Z" fill="#309aae" />
         <path d="M-7000-2300L7000 4700V5000H-7000Z" fill={`url(#ripples${props.id})`} />
-        <g transform="translate(-490 675)">
+        <g transform="translate(-780 552)">
           <Waterfront deliveries={props.deliveries} bridge={props.bridge} />
         </g>
       </Show>
-      <For each={fringe}>
-        {(i) => {
-          const a = i % side,
-            sign = i < side ? 1 : -1;
-          return (
-            <g transform={`translate(${(a + 1) * 100 * sign} ${a * 50 - 1200})`}>
-              <path d={outline} fill="#bcb197" stroke="#f0ddba" stroke-width="5" />
-              <use href={"#skyline" + props.id + ((i * 3 + Math.floor(i / 4)) % 4)} />
-            </g>
-          );
-        }}
+      <path d="M0-1200L2400 0 0 1200-2400 0Z" fill="#98b66e" stroke="#554938" stroke-width="25" />
+      <path d="M0-1200L2400 0 0 1200-2400 0Z" stroke="#f6d590" stroke-width="15" fill="none" />
+      <For each={props.survey.paths}>
+        {([fill, d]) => fill !== colors.water[0] && <path d={d} fill={fill} stroke={fill} stroke-width="1.3" />}
       </For>
-      <path d={props.survey.outflow} fill="#36899d" stroke="#36899d" stroke-width="2" />
-      <path d={props.survey.outflow} fill={`url(#ripples${props.id})`} />
-      <path d="M0-1200L2400 0 0 1200-2400 0Z" fill="#98b66e" stroke="#324b45" stroke-width="20" />
-      <For each={props.survey.paths}>{([fill, d]) => <path d={d} fill={fill} stroke={fill} stroke-width="1.1" />}</For>
       <path d="M0-1200L2400 0 0 1200-2400 0Z" class="seasonal-ground" fill="transparent" />
       <path d="M0-1200L2400 0 0 1200-2400 0Z" fill={`url(#meadow${props.id})`} />
-      <path d={props.survey.water} fill="#369fb3" />
+      <path d={props.survey.water} fill="#2b94a9" />
+      <path d={props.survey.shore} stroke="#51bbbe" fill="none" stroke-width="43" opacity=".55" />
+      <path d={props.survey.shore} stroke="#77d1c5" fill="none" stroke-width="27" />
       <path d={props.survey.water} fill={`url(#ripples${props.id})`} />
       <g fill="none" stroke-linecap="round">
-        <path d={props.survey.shore} stroke="#3b775d" stroke-width="18" />
-        <path d={props.survey.shore} stroke="#e5c27b" stroke-width="12" />
-        <path d={props.survey.shore} stroke="#ecdeaa" stroke-width="5" />
-        <path
-          d={props.survey.shore}
-          stroke="#bcebd2"
-          stroke-width="3"
-          stroke-dasharray="27 9"
-          transform="translate(0 6)"
-        />
+        <path d={props.survey.shore} stroke="#647a48" stroke-width="19" />
+        <path d={props.survey.shore} stroke="#bd8653" stroke-width="14" />
+        <path d={props.survey.shore} stroke="#ecd191" stroke-width="10" transform="translate(0 -3)" />
+        <path d={props.survey.shore} stroke="#fff0b0" stroke-width="3" transform="translate(0 -6)" />
       </g>
+      <RailLine />
       <Show when={docks()}>
         {(dock) => (
           <g transform={dock().at}>
@@ -413,21 +438,39 @@ export function Scenery(props: {
   return (
     <Switch>
       <Match when={props.terrain === "station"}>
-        <path d={outline} fill="#d2bb92" stroke="#f7e3bb" stroke-width="5" />
-        <use href={"#skyline" + props.id + 1} transform="translate(-12 -22) scale(.62)" />
-        <g transform="translate(18 8) scale(.73)">
-          <Workshop kind="depot" level={1} active={true} />
+        <path d={outline} fill="#cab893" stroke="#ffedc5" stroke-width="4" />
+        <path d="M-76 6L-7-29 81 0 18 32Z" fill="#866d55" opacity=".43" />
+        <path d="M-64-6V-42L-2-73 63-41V-5L2 26Z" fill="#e6ab62" />
+        <path d="M2 26V-10L63-41V-5Z" fill="#99503c" />
+        <path d="M-64-42L-2-73 63-41 2-10Z" fill="#467878" stroke="#ffdf94" stroke-width="3" />
+        <path d="M-51-43L-2-67 51-41 2-17Z" fill="#294957" />
+        <path d="M-38-44L5-23M-23-51L20-30M-8-58L35-37" stroke="#719498" stroke-width="10" />
+        <path d="M-59-22L-4 5M8 5L59-21" stroke="var(--glass,#283f4d)" stroke-width="26" stroke-dasharray="9 5" />
+        <path d="M-65-22L2 11 64-20M-65-39L2-6 64-37" stroke="#ffe2a6" stroke-width="3" fill="none" />
+        <path d="M-42 5v-61L-20-45V16Z" fill="#f3cf86" />
+        <path d="M-20 16V-45L0-55V6Z" fill="#a96c45" />
+        <path d="M-46-56L-22-97 4-55-20-43Z" fill="#27616b" />
+        <path d="M-46-56L-22-97-20-43Z" fill="#4a9090" />
+        <path d="M-22-91V-107M-46-56L-20-43 4-55" stroke="#ffda91" stroke-width="3.5" fill="none" />
+        <g transform="matrix(1 .5 0 1 -31 -35)">
+          <circle r="8" fill="#fff3bf" stroke="#343e4a" stroke-width="2" />
+          <path d="M0-5V0L5 2" stroke="#343e4a" stroke-width="1.8" fill="none" />
         </g>
-        <path d="M-51 8v-52M-63-41h30" fill="none" stroke="#344754" stroke-width="5" />
-        <circle
-          cx="-50"
-          cy="-34"
-          r="13"
-          fill={props.metro ? "#315aaf" : "#294052"}
-          stroke="#ffe485"
-          stroke-width="3.5"
-        />
-        <path d="M-55-37h10v7h-10ZM-56-28l2-2m10 2-2-2" stroke="#fff4d5" stroke-width="2.3" fill="none" />
+        <path d="M-38 7V-7Q-38-21-26-10V13Z" fill="#284a57" />
+        <path d="M-14 13V-5L-5-10V8Z" fill="#30495c" />
+        <path d="M-43 8L-26 17-35 22-52 13Z" fill="#f4d69e" />
+        <g transform="translate(-12 14) scale(.82)">
+          <path d="M-51 8v-52M-63-41h30" fill="none" stroke="#344754" stroke-width="5" />
+          <circle
+            cx="-50"
+            cy="-34"
+            r="13"
+            fill={props.metro ? "#315aaf" : "#294052"}
+            stroke="#ffe485"
+            stroke-width="3.5"
+          />
+          <path d="M-55-37h10v7h-10ZM-56-28l2-2m10 2-2-2" stroke="#fff4d5" stroke-width="2.3" fill="none" />
+        </g>
       </Match>
       <Match when={props.terrain === "landmark"}>
         <path d={outline} fill="#e2c99e" stroke="#ffedc5" stroke-width="6" />
@@ -435,7 +478,12 @@ export function Scenery(props: {
           when={props.stage}
           fallback={
             <>
-              <use href={"#skyline" + props.id + 2} transform="translate(1 -14) scale(.79)" />
+              <path d="M-83 0L0-41 83 0 0 41Z" fill="#a5ab63" />
+              <path d="M-68-2L7 35M-20 27L55-11" stroke="#eed599" stroke-width="12" />
+              <g transform="translate(1 -13) scale(.84)">
+                <Tower x={0} y={0} h={78} style={3} />
+              </g>
+              <use href={tree} x="47" y="5" />
               <use href={tree} x="-48" y="12" />
               <g transform="translate(8 19) scale(.75)">
                 <Fountain />
@@ -464,6 +512,15 @@ export function Scenery(props: {
           <use href={"#ore" + props.id} transform={`translate(${props.variant % 2 ? 34 : -32} -13) scale(.53)`} />
         </Show>
       </Match>
+      <Match when={props.terrain === "ridge"}>
+        <use
+          href={"#ridge" + props.id}
+          transform={`translate(0 ${(props.variant % 11) - 6}) scale(${0.82 + (props.variant % 5) * 0.05} ${0.64 + (props.variant % 7) * 0.09})`}
+        />
+        <Show when={props.variant % 3 === 0}>
+          <use href={"#fir" + props.id} transform="translate(43 20) scale(.73)" />
+        </Show>
+      </Match>
       <Match when={props.terrain !== "water"}>
         <use
           href={"#" + props.terrain + props.id + (props.terrain === "grove" ? props.variant % 4 : "")}
@@ -474,14 +531,14 @@ export function Scenery(props: {
   );
 }
 
-export function RailLine() {
+// The intercity train runs on the embankment outside the surveyed lots.
+function RailLine() {
   return (
-    <g transform="translate(550 212)">
-      <path d="M-45 33L1390-683" stroke="#432e2b" stroke-width="39" />
-      <path d="M-45 29L1390-687" stroke="#504c46" stroke-width="39" />
-      <path d="M-45 21L1390-695" stroke="#463e3b" stroke-width="39" />
-      <path d="M-45 21L1390-695" stroke="#c4864c" stroke-dasharray="5 6" stroke-width="34" />
-      <path d="M-45 11L1390-705M-45 31L1390-685" stroke="#ffe0a6" stroke-width="3" />
+    <g transform="translate(-2450 -4)">
+      <path d="M-3200 1608L5600-2792" stroke="#432e2b" stroke-width="39" />
+      <path d="M-3200 1600L5600-2800" stroke="#504c46" stroke-width="39" />
+      <path d="M-3200 1600L5600-2800" stroke="#bb8858" stroke-dasharray="5 6" stroke-width="34" />
+      <path d="M-3200 1590L5600-2810M-3200 1610L5600-2790" stroke="#ffe0a6" stroke-width="3" />
       <g class="rail">
         <For each={[0, 1, 2, 3]}>
           {(i) => (

@@ -7,7 +7,7 @@ import { forecast } from "../economy/weather";
 import { t } from "../i18n/game";
 import { Button } from "./Button";
 import { Atmosphere, Forecast } from "./CityWeather";
-import { Landscape, RailLine, Scenery, drawSurvey } from "./CityLandscape";
+import { Landscape, Scenery, drawSurvey } from "./CityLandscape";
 import { createMapCamera, homeCell, positions } from "./mapCamera";
 import { StreetLife } from "./StreetLife";
 import { Workshop } from "./Workshop";
@@ -298,7 +298,6 @@ export function CityMap(props: CityMapProps) {
               );
             }}
           </For>
-          <RailLine />
         </g>
         <path class="light-wash" d="M-7500-5000H7500V5000H-7500Z" pointer-events="none" />
         <For each={camera.visible()}>
