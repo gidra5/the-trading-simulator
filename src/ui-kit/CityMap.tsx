@@ -1,4 +1,4 @@
-import { Crosshair, Minus, Plus } from "lucide-solid";
+import { Crosshair, Layers, Minus, Plus, ScanSearch, X } from "lucide-solid";
 import { For, Show, createMemo, createSignal, createUniqueId, createEffect, on } from "solid-js";
 import { plans, type DistrictSnapshot, type Building, type Plan } from "../economy/district";
 import { lotNumber } from "../components/game/location";
@@ -8,6 +8,7 @@ import { validCell, worldId, worldPosition } from "../economy/world";
 import { forecast } from "../economy/weather";
 import { t } from "../i18n/game";
 import { Button } from "./Button";
+import { Radio } from "./Radio";
 import { Atmosphere, Forecast } from "./CityWeather";
 import { Landscape, Scenery, drawSurvey, overviewTerrain } from "./CityLandscape";
 import { createMapCamera, homeCell } from "./mapCamera";
@@ -15,6 +16,13 @@ import { StreetLife, TripTraffic } from "./StreetLife";
 import { Workshop } from "./Workshop";
 import "./city-map.css";
 
+const layers = ["resources", "staff", "freight"] as const;
+const fields = {
+  resources: { loam: "#ffd85c", grove: "#72eac4", ore: "#ff9069" },
+  staff: { vacant: "#ff9069", commuting: "#ffdc70", staffed: "#72eac4" },
+  freight: { full: "#ff9069", waiting: "#ffdc70", running: "#72eac4" },
+};
+type Legend = keyof typeof fields.resources | keyof typeof fields.staff | keyof typeof fields.freight;
 const diamond = "M-100 0L0-50 100 0 0 50Z";
 const timeOfDay = (cycle: number) => {
   const hour = cycle % 96;
@@ -264,6 +272,58 @@ export function CityMap(props: CityMapProps) {
       labels.push(t(`city.${state}`));
     return labels.join(" · ");
   }
+  const [layer, setLayer] = createSignal<(typeof layers)[number]>("resources");
+  const [showLayers, toggleLayers] = createSignal(false);
+  const lens = () => showLayers() && layer();
+  function color(i: number) {
+    if (lens() === "resources") {
+      const field = land(i);
+      if ((field === "loam" || field === "grove" || field === "ore") && !kind(i)) return fields.resources[field];
+    } else if (shift(i) && !plots()[i]?.paused) {
+      const state = marker(i);
+      if (lens() === "staff") {
+        return fields.staff[state === "commuting" || state === "vacant" ? state : "staffed"];
+      }
+      if (lens() === "freight" && (state === "running" || state === "full" || state === "waiting"))
+        return fields.freight[state];
+    }
+    return null;
+  }
+  const highlights = createMemo(() => (lens() ? camera.visible().filter((i) => color(i)) : []));
+  const lines = createMemo(() =>
+    lens() === "freight"
+      ? props.network.lines.filter((line) => camera.inView().has(line.from) || camera.inView().has(line.to))
+      : [],
+  );
+  function connection(from: number, to: number) {
+    // Limit off-screen extensions so rail routes to the edge of the world
+    // retain precise coordinates in the local SVG coordinate system.
+    const a = camera.position(from),
+      b = camera.position(to);
+    const dx = b.left - a.left,
+      dy = b.top - a.top;
+    const length = Math.hypot(dx, dy);
+    const x = dx / length,
+      y = dy / length;
+    const start = camera.inView().has(from) ? [a.left + x * 26, a.top + y * 26] : [b.left - x * 9000, b.top - y * 9000];
+    const end = camera.inView().has(to) ? [b.left - x * 26, b.top - y * 26] : [a.left + x * 9000, a.top + y * 9000];
+    return "M" + start.join(" ") + "L" + end.join(" ");
+  }
+  const trouble = createMemo(() => {
+    if (!showLayers() || layer() === "resources") return [];
+    return Object.keys(props.network.shops)
+      .map(Number)
+      .filter((i) => {
+        const state = marker(i);
+        return layer() === "staff" ? state === "vacant" : state === "full" || state === "waiting";
+      });
+  });
+  const locateProblem = () => {
+    const choices = trouble();
+    const i = choices[(choices.indexOf(camera.center()) + 1) % choices.length];
+    camera.focus(i);
+    jumpTo(i);
+  };
   const readout = createMemo(() => {
     const i = target();
     if (i === null) return "";
@@ -296,6 +356,7 @@ export function CityMap(props: CityMapProps) {
         aria-label={t(`borough.${props.borough}`)}
         aria-description={t("map.controls")}
         data-borough={props.borough}
+        data-layer={lens() || undefined}
         data-time={timeOfDay(props.cycle)}
         data-season={weather().season}
         data-weather={weather().sky}
@@ -474,6 +535,56 @@ export function CityMap(props: CityMapProps) {
         </g>
         <path d={survey().locked} pointer-events="none" fill="#192c4940" />
         <path class="light-wash" d="M-7500-5000H7500V5000H-7500Z" pointer-events="none" />
+        <Show when={showLayers()}>
+          <g class="map-survey" aria-hidden="true" pointer-events="none">
+            <path d="M-7500-5000H7500V5000H-7500Z" fill="#051d32" opacity=".35" />
+            <For each={highlights()}>
+              {(i) => (
+                <g transform={camera.position(i).at}>
+                  <path d={diamond} stroke={color(i)!} fill={color(i)!} stroke-width="5" fill-opacity=".29" />
+                  <Show when={layer() !== "resources"}>
+                    <circle r="16" stroke="#092639" stroke-width="4" fill={color(i)!} />
+                    <Show when={layer() === "freight"}>
+                      <text text-anchor="middle" y="6" fill="#092639" font-size="17" font-weight="850">
+                        {props.network.shops[i]?.output}
+                      </text>
+                    </Show>
+                  </Show>
+                </g>
+              )}
+            </For>
+            <Show when={lines().length}>
+              <defs>
+                <marker
+                  id={id + "flow"}
+                  viewBox="0 0 10 10"
+                  markerWidth="4"
+                  markerHeight="4"
+                  refX="8"
+                  refY="5"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M0 0L10 5 0 10Z" fill="#c6fff4" stroke="#0f4950" stroke-width=".7" />
+                </marker>
+              </defs>
+              <For each={lines()}>
+                {(line) => (
+                  <g fill="none">
+                    <path d={connection(line.from, line.to)} stroke="#113944" stroke-width="11" />
+                    <path
+                      class="survey-line"
+                      d={connection(line.from, line.to)}
+                      stroke="#c6fff4"
+                      stroke-width="6"
+                      stroke-dasharray="12 6"
+                      marker-end={"url(#" + id + "flow)"}
+                    />
+                  </g>
+                )}
+              </For>
+            </Show>
+          </g>
+        </Show>
         <For each={camera.visible()}>
           {(i) => {
             const terrain = () => land(i);
@@ -550,6 +661,32 @@ export function CityMap(props: CityMapProps) {
         </div>
       </Show>
       <div class="map-camera">
+        <Show when={showLayers()}>
+          <div class="map-key">
+            <Radio
+              value={layer()}
+              onChange={setLayer}
+              options={layers.map((value) => ({ value, label: t(`map.layer.${value}`) }))}
+            />
+            <div class="map-swatch">
+              <For each={Object.entries(fields[layer()])}>
+                {([k, fill]) => (
+                  <span>
+                    <i style={{ background: fill }} />
+                    {t(`map.key.${k as Legend}`)}
+                  </span>
+                )}
+              </For>
+            </div>
+            <small>{t(`map.legend.${layer()}`)}</small>
+            <Show when={trouble().length}>
+              <Button size="sm" onClick={locateProblem}>
+                <ScanSearch size={16} />
+                {t("map.nextIssue", { count: trouble().length })}
+              </Button>
+            </Show>
+          </div>
+        </Show>
         <Button
           class="overview"
           variant="ghost"
@@ -588,6 +725,17 @@ export function CityMap(props: CityMapProps) {
           </svg>
         </Button>
         <div class="camera-controls">
+          <Button
+            variant="icon"
+            aria-label={t("map.layers")}
+            aria-expanded={showLayers()}
+            title={t("map.layers")}
+            onClick={() => toggleLayers(!showLayers())}
+          >
+            <Show when={showLayers()} fallback={<Layers size={17} />}>
+              <X size={17} />
+            </Show>
+          </Button>
           <Button
             variant="icon"
             aria-label={t("map.zoomOut")}

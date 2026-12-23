@@ -560,3 +560,121 @@
     transform: rotate(55deg);
   }
 }
+.city-view .map-key {
+  width: min(268px, calc(100cqw - 24px));
+  border: 1px solid #ffe4a95c;
+  box-shadow: 0 2px 6px #19303840;
+  background: #10212ef7;
+  border-radius: 8px;
+  padding: 10px;
+  display: grid;
+  gap: 9px;
+  max-height: calc(100cqh - 118px);
+  overflow: auto;
+}
+.map-camera:has(.map-key) .overview {
+  display: none;
+}
+.map-camera {
+  pointer-events: none;
+}
+.map-camera > * {
+  pointer-events: auto;
+}
+.map-key [role="radio"] {
+  padding: 5px 8px;
+  flex: 1;
+  font-size: 13px;
+}
+.map-key small {
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 450;
+  color: #c3d6e0;
+}
+.map-swatch,
+.map-swatch span {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  gap: 6px;
+}
+.map-swatch {
+  justify-content: space-between;
+}
+.map-swatch i {
+  border-radius: 2px;
+  width: 10px;
+  height: 10px;
+}
+.city-view .camera-controls button[aria-expanded="true"] {
+  background: #325568;
+  color: #fff4ce;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .city-map:not(.stopped) .survey-line {
+    animation: freight-flow 1s linear infinite;
+  }
+  @keyframes freight-flow {
+    to {
+      stroke-dashoffset: -36;
+    }
+  }
+}
+@container (max-width:530px) {
+  .map-key small {
+    display: none;
+  }
+  .map-key [role="radio"] {
+    min-height: 32px;
+  }
+}
+@media (max-width: 740px) {
+  .map-frame:has(.map-key) {
+    min-height: 450px;
+    background: #0f2231;
+  }
+  .map-frame .city-view:has(.map-key) {
+    height: calc(100% - 94px);
+    overflow: visible;
+  }
+  .map-frame:has(.map-key) > .hiring-hall {
+    bottom: 104px;
+  }
+  .map-frame .map-camera:has(.map-key) {
+    left: 7px;
+    right: 7px;
+  }
+  .map-frame .map-camera .map-key {
+    position: absolute;
+    top: calc(100% + 12px);
+    left: 0;
+    right: 0;
+    width: auto;
+    padding: 6px 8px;
+    min-height: 80px;
+    gap: 6px;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .map-frame .map-key small {
+    display: none;
+  }
+  .map-key [role="radiogroup"] {
+    grid-column: 1/-1;
+  }
+  .map-frame .map-key > button {
+    font-size: 11px;
+    padding: 4px 7px;
+  }
+  .map-frame .map-swatch span {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .map-frame:has(> .hiring-hall) .map-camera .map-key {
+    top: calc(100% + 67px);
+  }
+  .map-frame:has(> .hiring-hall) .map-camera:has(.map-key) {
+    bottom: 62px;
+  }
+}
