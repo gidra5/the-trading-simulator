@@ -58,7 +58,7 @@ export const work = {
   "work.job.library": "Sort library books",
   "work.hint.papers": "The newsstand buys you lunch every fourth shift.",
   "work.hint.freight": "One timber every fourth shift. Heavy work costs calm.",
-  "work.hint.library": "Earn four study points each shift. Spend them on research.",
+  "work.hint.library": "Earn {{ points }} study points each shift. Spend them on research.",
   "work.duty": "Clock in",
   "work.leave": "Clock out",
   "work.clocked": "On duty · {{ job }}",
@@ -85,7 +85,8 @@ export const work = {
   "work.honor.Science": "Research and publish five handbooks.",
   "work.honor.Engineering": "Sell 12 inventions at auction.",
   "work.honor.PersonalDevelopment": "Spend 96 waking cycles with every need at 80% or higher.",
-  "work.honor.Investment": "Earn $100 in net returns. Interest, dividends, settled notes, options and share sales count.",
+  "work.honor.Investment":
+    "Earn $100 in net returns. Interest, dividends, settled notes, options and share sales count.",
   "work.master": "Mastered",
   "work.collect": "Collect honor",
   "work.won": "{{ title }} mastered. Collect your honor in Work.",

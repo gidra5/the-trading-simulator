@@ -2,7 +2,16 @@ export const knowledge = {
   "school.title": "Research & publishing",
   "school.points": "{{ count }} study points",
   "school.hint":
-    "Earn one point per shift or handmade batch and two per institute each cycle. Hire a tutor for three extra points a cycle for 20 cycles.",
+    "Library shift · {{ library }} pts. Other shifts and handmade batches · {{ base }} pts. A tutor adds 3 points each cycle for 20 cycles.",
+  "school.path": "Publishing desk",
+  "school.first":
+    "Start with Apprenticeships to double study income. Then research the Printing press to publish your own books.",
+  "school.press":
+    "Research the Printing press, then spend 40 points to publish your first handbook on any subject you know.",
+  "school.distance": "Library shifts to go · {{ count }}",
+  "school.catalog": "Research completed · {{ current }} / {{ total }}",
+  "school.expand": "Show future subjects · {{ count }}",
+  "school.collapse": "Hide future subjects",
   "school.tutor": "Hire tutor · $250",
   "school.session": "Tutor · {{ count }} cycles left",
   "school.need": "Study {{ name }} first",

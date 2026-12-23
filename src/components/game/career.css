@@ -1,3 +1,14 @@
+.study-path {
+  display: grid;
+  gap: 5px;
+  border-left: 3px solid #e7b45b;
+  background: #243844;
+  padding: 12px 15px;
+  font-size: 14px;
+}
+.study-path strong {
+  color: #ffcd73;
+}
 .training,
 .hand-bench {
   display: grid;

@@ -1,6 +1,6 @@
 import { Mail, BadgeCheck, BookOpen, Box, BriefcaseBusiness, Check, Clock3, Newspaper, Star } from "lucide-solid";
 import { createMemo, For, Show } from "solid-js";
-import { createJobs, invitations, jobs, requiredShifts } from "../../economy/jobs";
+import { createJobs, invitations, jobs, requiredShifts, shiftStudy } from "../../economy/jobs";
 import { careerPaths } from "../../progression/data";
 import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
@@ -79,7 +79,7 @@ export function Work(props: WorkProps) {
                         </span>
                       </Show>
                     </h3>
-                    <p>{t(`work.hint.${job}`)}</p>
+                    <p>{t(`work.hint.${job}`, { points: shiftStudy(job, district) })}</p>
                   </div>
                   <div class="job-actions">
                     <Show when={shifts() >= 3}>

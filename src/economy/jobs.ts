@@ -10,6 +10,9 @@ import { Need } from "./needs";
 export const jobs = ["papers", "freight", "library"] as const;
 export type Job = (typeof jobs)[number];
 export const requiredShifts = { papers: 0, freight: 3, library: 6 };
+export const shiftStudy = (job: Job, district: ReturnType<typeof createDistrict>) =>
+  (job === "library" ? (district.state().work.deals.Science === "partner" ? 8 : 4) : 1) *
+  (district.learned("apprentices") ? 2 : 1);
 // A branch sends its one-time invitation after the player has used its central mechanic.
 export const invitations = {
   Government: { threshold: 1, check: 30 },
@@ -61,10 +64,7 @@ export function createJobs(
       const count = work().shifts[job] + 1;
       inventory.addResource(Resource.Money, earned);
       progression.addMetric(ProgressionMetric.Handwork, 1);
-      district.study(
-        (job === "library" ? (work().deals.Science === "partner" ? 8 : 4) : 1) *
-          (district.learned("apprentices") ? 2 : 1),
-      );
+      district.study(shiftStudy(job, district));
       if (job === "freight")
         needs.consumeNeed(Need.Stress, progression.isComplete(ProgressionNode.PersonalDevelopment) ? 0.5 : 1);
       const item = job === "freight" ? Resource.Commodities : Resource.Food;

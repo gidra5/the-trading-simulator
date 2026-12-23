@@ -1,7 +1,8 @@
 import { BookOpen, GraduationCap, Check, Award, ChevronRight } from "lucide-solid";
-import { For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { district, actor } from "../../routes/game/state";
 import { research, techs, thresholds } from "../../economy/knowledge";
+import { shiftStudy } from "../../economy/jobs";
 import { t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
 import { formatMoney } from "./format";
@@ -9,6 +10,15 @@ const { academy, learned, offered } = district;
 
 export function Academy() {
   const tutorLeft = () => academy().tutorUntil - district.state().cycle;
+  const [showCatalog, setCatalog] = createSignal(false);
+  const available = createMemo(() =>
+    techs.filter((tech) => {
+      const { prior } = research[tech];
+      return !prior || learned(prior) || learned(tech);
+    }),
+  );
+  const libraryRate = () => shiftStudy("library", district);
+  const shiftsNeeded = (price: number) => Math.ceil((price - academy().points) / libraryRate());
   return (
     <div class="academy">
       <Show when={offered().length}>
@@ -54,12 +64,29 @@ export function Academy() {
             {tutorLeft() > 0 ? t("school.session", { count: tutorLeft() }) : t("school.tutor")}
           </Button>
         </div>
-        <p>{t("school.hint")}</p>
-        <Show when={learned("library")}>
-          <p>{t("school.library", { amount: formatMoney(district.perk("endowment") ? 28 : 14) })}</p>
+        <p>{t("school.hint", { library: libraryRate(), base: shiftStudy("papers", district) })}</p>
+        <div class="study-path">
+          <strong>
+            <BookOpen size={16} />
+            {t("school.path")}
+          </strong>
+          <Show
+            when={learned("library")}
+            fallback={<p>{t(learned("apprentices") ? "school.press" : "school.first")}</p>}
+          >
+            <p>{t("school.library", { amount: formatMoney(district.perk("endowment") ? 28 : 14) })}</p>
+          </Show>
+        </div>
+        <Show when={available().length < techs.length}>
+          <div class="line flex-wrap">
+            <small>{t("school.catalog", { current: academy().tech.length, total: techs.length })}</small>
+            <Button size="sm" aria-expanded={showCatalog()} onClick={() => setCatalog(!showCatalog())}>
+              {showCatalog() ? t("school.collapse") : t("school.expand", { count: techs.length - available().length })}
+            </Button>
+          </div>
         </Show>
         <div class="tech-lines">
-          <For each={techs}>
+          <For each={showCatalog() ? techs : available()}>
             {(tech) => {
               const { prior, points } = research[tech];
               return (
@@ -95,9 +122,14 @@ export function Academy() {
                         </small>
                       }
                     >
-                      <Button size="sm" disabled={academy().points < points} onClick={() => district.learn(tech)}>
-                        {t("school.buy", { count: points })}
-                      </Button>
+                      <div class="grid gap-1">
+                        <Show when={shiftsNeeded(points) > 0}>
+                          <small>{t("school.distance", { count: shiftsNeeded(points) })}</small>
+                        </Show>
+                        <Button size="sm" disabled={academy().points < points} onClick={() => district.learn(tech)}>
+                          {t("school.buy", { count: points })}
+                        </Button>
+                      </div>
                     </Show>
                   </Show>
                 </article>
