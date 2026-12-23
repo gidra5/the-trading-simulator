@@ -1,4 +1,10 @@
 export const industry = {
+  "hall.view.network": "Logistics",
+  "industry.overview": "Inspect deliveries and payroll, then go straight to a site to hire or change its route.",
+  "industry.independent": "Local firm",
+  "industry.market": "Open market",
+  "industry.buffers": "{{ local }} on site · {{ units }} in transit",
+  "industry.stopped": "Idle",
   "industry.vacant": "Unstaffed",
   "industry.home": "Leaving home next cycle",
   "industry.commute": "On the way to work",
@@ -17,6 +23,7 @@ export const industry = {
     "Select an unstaffed workshop to hire a worker, or let the hiring hall fill current and future vacancies.",
   "industry.pool": "{{ count }} workers available · Build homes to attract more",
   "industry.clock": "{{ count }} cycles",
+  "industry.oneCycle": "1 cycle",
   "industry.recruit": "Hire for all sites",
   "industry.manual": "Stop automatic hiring",
   "industry.needs": "{{ count }} unstaffed",

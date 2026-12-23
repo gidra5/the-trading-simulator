@@ -59,6 +59,7 @@ try {
         plan.click();
         choose(index);
       }
+      press(".hiring-hall button", /^Hire for all sites/);
       if (lot(9).getAttribute("aria-label").endsWith("Motor works")) {
         choose(11);
         press(".construction-bar button", /^Upgrade · \$250/);

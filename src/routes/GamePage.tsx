@@ -202,6 +202,10 @@ const createEconomyGameState = (remember: () => void) => {
 export default function GamePage() {
   let selectedSite: number | null = null;
   const [activeTab, setActiveTab] = createSignal<Tab>("work");
+  const inspectSite = (i: number) => {
+    selectedSite = i;
+    setActiveTab("economy");
+  };
   const [isTimeSkipRunning, setIsTimeSkipRunning] = createSignal(false);
   let resetNextAnimationFrameElapsed = false;
   let timeSkipRunId = 0;
@@ -481,18 +485,13 @@ export default function GamePage() {
                 </Show>
               </Match>
               <Match when={activeTab() === "neighbors"}>
-                <Neighbors
-                  inspect={(i) => {
-                    selectedSite = i;
-                    setActiveTab("economy");
-                  }}
-                />
+                <Neighbors inspect={inspectSite} />
               </Match>
               <Match when={activeTab() === "company"}>
                 <Company />
               </Match>
               <Match when={activeTab() === "goods"}>
-                <Goods />
+                <Goods inspect={inspectSite} />
               </Match>
               <Match when={activeTab() === "skills"}>
                 <Career onLearn={onLearn} />

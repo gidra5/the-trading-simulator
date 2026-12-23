@@ -377,7 +377,9 @@ export function EconomyBody(props: { initial: number | null }) {
                   <Show when={run()} fallback={<small>{t(`plan.${p().kind}`)}</small>}>
                     {(r) => (
                       <>
-                        <b class={r().status === "running" ? "met" : "text-warning"}>{t(`city.${r().status}`)}</b>
+                        <b class={r().status === "running" ? "met" : "text-warning"}>
+                          {r().status === "waiting" ? t("industry.stopped") : t(`city.${r().status}`)}
+                        </b>
                         <For each={goods.filter((g) => r().cargo[g])}>
                           {(g) => (
                             <span>

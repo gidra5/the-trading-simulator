@@ -157,7 +157,11 @@ export function WorkshopStaff(props: { i: number }) {
         <UsersRound size={16} /> {t(`industry.${shop().shift}`)}
       </strong>
       <Show when={shop().until > state().cycle}>
-        <small>{t("industry.clock", { count: shop().until - state().cycle })}</small>
+        <small>
+          {shop().until - state().cycle === 1
+            ? t("industry.oneCycle")
+            : t("industry.clock", { count: shop().until - state().cycle })}
+        </small>
       </Show>
       <Show when={shop().shift !== "owner" && shop().shift !== "machine"}>
         <Button
@@ -197,6 +201,136 @@ export function WorkshopStaff(props: { i: number }) {
       <Show when={shop().output}>
         <small>{t("industry.stock", { amount: shop().output })}</small>
       </Show>
+    </div>
+  );
+}
+
+export function DispatchOffice(props: { inspect: (i: number) => void }) {
+  const indices = createMemo(() => Object.keys(network().shops).map(Number));
+  const open = (i: number) => {
+    district.visit(boroughOf(i));
+    props.inspect(i);
+  };
+  const endpoints = createMemo(() => [...indices(), ...network().sites.map((s) => s.i)]);
+  const freight = () => network().trips.filter((t) => t.good !== null);
+  return (
+    <div class="dispatch-office">
+      <div class="article-title">
+        <h2>
+          <Truck size={20} />
+          {t("industry.all")}
+        </h2>
+        <Button size="sm" onClick={ops.recruit}>
+          {t(network().recruiting ? "industry.manual" : "industry.recruit")}
+        </Button>
+      </div>
+      <div class="dispatch-totals">
+        <span>{t("industry.schedule", { count: indices().length, pay: formatMoney(network().wages) })}</span>
+        <span>{t("industry.fleet", { orders: network().trips.length, units: network().hauled })}</span>
+      </div>
+      <div class="dispatch-stock">
+        <For each={goods}>
+          {(g) => {
+            const local = () =>
+              indices().reduce(
+                (total, i) =>
+                  total + (ops.shop(i).input[g] ?? 0) + (district.production(i)?.output === g ? ops.shop(i).output : 0),
+                0,
+              );
+            const travel = () =>
+              freight()
+                .filter((t) => t.good === g)
+                .reduce((total, t) => total + t.units, 0);
+            return (
+              <Show when={district.unlocked(g) || local() || travel()}>
+                <article>
+                  <b>{t(`resource.${g}`)}</b>
+                  <strong>
+                    {Math.floor(actor.inventory.resources()[g])} / {district.capacity()}
+                  </strong>
+                  <small>{t("industry.buffers", { local: local(), units: travel() })}</small>
+                </article>
+              </Show>
+            );
+          }}
+        </For>
+      </div>
+      <small>
+        {t("industry.store")} {t("industry.automation")}
+      </small>
+      <For each={state().metro.open}>
+        {(area) => {
+          const sites = createMemo(() => endpoints().filter((i) => boroughOf(i) === area));
+          return (
+            <Show when={sites().length}>
+              <h3>
+                {t(`borough.${area}`)} <small>{t("industry.pool", { count: ops.available(area) })}</small>
+              </h3>
+              <div class="dispatch-ledger">
+                <For each={sites()}>
+                  {(i) => {
+                    const run = () => district.production(i);
+                    const stop = () => state().plots[i]?.paused;
+                    const source = () => ops.site(i);
+                    const route = () => ops.line(i);
+                    const inbound = () =>
+                      freight()
+                        .filter((t) => t.destination === i)
+                        .reduce((a, t) => a + t.units, 0);
+                    return (
+                      <article>
+                        <div>
+                          <b>{label(i)}</b>
+                          <small>
+                            {t("industry.lot", { number: lot(i) })} ·{" "}
+                            {source() ? t("industry.independent") : t(`industry.${ops.shop(i).shift}`)}
+                          </small>
+                        </div>
+                        <div>
+                          <Show
+                            when={run()}
+                            fallback={
+                              <span>
+                                {t(`neighbor.action.${state().neighbors.firms[area].action}`, {
+                                  amount: state().neighbors.firms[area].quantity,
+                                  input: t(`resource.${neighborsByBorough[area].input}`),
+                                  output: t(`resource.${neighborsByBorough[area].output}`),
+                                })}
+                              </span>
+                            }
+                          >
+                            {(r) => (
+                              <span
+                                classList={{ met: r().status === "running", "text-warning": r().status !== "running" }}
+                              >
+                                {stop() ? t("city.paused") : t(`industry.${r().reason}`)}
+                              </span>
+                            )}
+                          </Show>
+                          <Show when={inbound()}>
+                            <small>{t("industry.arriving", { amount: inbound() })}</small>
+                          </Show>
+                        </div>
+                        <div>
+                          <Show
+                            when={route()}
+                            fallback={<small>{t(source() ? "industry.market" : "industry.storage")}</small>}
+                          >
+                            {(l) => <small>{destination(l().to)}</small>}
+                          </Show>
+                        </div>
+                        <Button size="sm" onClick={() => open(i)}>
+                          {t("industry.find")}
+                        </Button>
+                      </article>
+                    );
+                  }}
+                </For>
+              </div>
+            </Show>
+          );
+        }}
+      </For>
     </div>
   );
 }

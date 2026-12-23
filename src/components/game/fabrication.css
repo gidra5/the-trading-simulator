@@ -32,3 +32,21 @@
   max-width: 100%;
   overflow: auto;
 }
+.fabrication .article-title h2,
+.dispatch-office .article-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wholesale .course-picker [role="radiogroup"] {
+  overflow: auto;
+  max-width: 100%;
+  scrollbar-width: thin;
+}
+@container (max-width:500px) {
+  .wholesale .course-picker [role="radiogroup"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+}

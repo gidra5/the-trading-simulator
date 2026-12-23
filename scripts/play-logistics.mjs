@@ -12,7 +12,7 @@ page.on("pageerror", (e) => {
   errors.push(e.message);
   console.error(e.message);
 });
-const { click, skip, button } = controls(page);
+const { click, skip, button, tab } = controls(page);
 const cell = (i) => page.locator(`[data-cell="${i}"]`).click();
 const build = async (i, name) => {
   await cell(i);
@@ -48,6 +48,17 @@ try {
   await button("Disconnect").waitFor();
   await skip(60);
   await page.screenshot({ path: dst + "/supply.png" });
+  await tab("Goods");
+  await tab("Logistics");
+  await page.locator(".dispatch-ledger").first().waitFor();
+  await page.screenshot({ path: dst + "/dispatch.png" });
+  await page
+    .locator(".dispatch-ledger article")
+    .filter({ hasText: "Remedies" })
+    .first()
+    .getByRole("button", { name: "Find on map" })
+    .click();
+  await button("Disconnect").waitFor();
   await click("Settings");
   await click("Save");
   await page.getByText("Checkpoint saved on this device.").waitFor();

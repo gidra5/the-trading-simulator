@@ -20,6 +20,7 @@ import { CityBanner } from "../../ui-kit/CityBanner";
 import { TextInput } from "../../ui-kit/TextInput";
 import { Field } from "../../ui-kit/Field";
 import { Radio } from "../../ui-kit/Radio";
+import { DispatchOffice } from "./Workplace";
 import { Fabrication } from "./Fabrication";
 import { MarketHall } from "./MarketHall";
 import { Panel } from "../../ui-kit/Panel";
@@ -249,14 +250,20 @@ function Wholesale() {
     </>
   );
 }
-export function Goods() {
+export function Goods(props: { inspect: (i: number) => void }) {
+  const dispatch = () => Object.keys(district.state().network.shops).length >= 2;
   const hasHall = () => district.permits() >= 8 || district.engineer();
-  const [view, setView] = createSignal<"wholesale" | "hall" | "bench">("wholesale");
+  const [view, setView] = createSignal<"wholesale" | "hall" | "bench" | "network">("wholesale");
   const options = createMemo(() =>
-    (["wholesale", "hall", "bench"] as const)
-      .filter((v) => v === "wholesale" || (v === "hall" ? hasHall() : district.fabrication.unlocked()))
+    (["wholesale", "network", "hall", "bench"] as const)
+      .filter(
+        (v) =>
+          v === "wholesale" ||
+          (v === "network" ? dispatch() : v === "hall" ? hasHall() : district.fabrication.unlocked()),
+      )
       .map((value) => ({ value, label: t(`hall.view.${value}`) })),
   );
+  const network = () => view() === "network" && dispatch();
   const workshop = () => view() === "bench" && district.fabrication.unlocked();
   const hall = () => hasHall() && view() === "hall";
   return (
@@ -264,8 +271,12 @@ export function Goods() {
       <CityBanner
         scene="market"
         eyebrow={t("ops.market")}
-        title={t(workshop() ? "hall.view.bench" : hall() ? "hall.view.hall" : "city.goods")}
-        description={t(workshop() ? "bench.hint" : hall() ? "hall.hint" : "city.demand")}
+        title={t(
+          network() ? "hall.view.network" : workshop() ? "hall.view.bench" : hall() ? "hall.view.hall" : "city.goods",
+        )}
+        description={t(
+          network() ? "industry.overview" : workshop() ? "bench.hint" : hall() ? "hall.hint" : "city.demand",
+        )}
       />
       <Show when={options().length > 1}>
         <div class="course-picker">
@@ -285,7 +296,14 @@ export function Goods() {
       <Show
         when={hall()}
         fallback={
-          <Show when={workshop()} fallback={<Wholesale />}>
+          <Show
+            when={workshop()}
+            fallback={
+              <Show when={network()} fallback={<Wholesale />}>
+                <DispatchOffice inspect={props.inspect} />
+              </Show>
+            }
+          >
             <Fabrication />
           </Show>
         }

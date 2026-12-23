@@ -76,6 +76,7 @@ try {
   );
   assert.ok(count >= 100);
   await click("Build " + count + " · $0.00");
+  await click("Hire for all sites");
   await click("Simulation speed");
   await page.getByLabel("Skip interval").fill("72s");
   await click("Skip time");
@@ -91,6 +92,7 @@ try {
   assert.equal(city.plots.filter(Boolean).length + city.roads.length, count);
   assert.equal(new Set(city.plots.filter(Boolean).map((p) => p.kind)).size, 11);
   assert.ok(city.metro.population.riverside > 0 && city.produced > 0);
+  assert.ok(city.network.wages > 0 && city.network.hauled > 0);
   assert.ok(city.blueprint.length === 0);
   const chooser = page.waitForEvent("filechooser");
   await click("Import");
