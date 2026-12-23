@@ -182,7 +182,7 @@ function Staff() {
       <div class="staff-directory">
         <For each={roles}>
           {(role) => {
-            const wage = () => wages[role] + (district.perk("union") ? 3 : 0);
+            const wage = () => (wages[role] + (district.perk("union") ? 3 : 0)) * district.council.wageFactor();
             return (
               <div class="staff-file" classList={{ onShift: hired(role) }}>
                 <StaffPortrait role={role} />
