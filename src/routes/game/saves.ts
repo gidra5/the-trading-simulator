@@ -1,3 +1,5 @@
+import { newStory } from "../../economy/story";
+import { newAuction } from "../../economy/auction";
 import { offsetOf } from "../../economy/metropolis";
 import { batch, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { t } from "../../i18n/game";
@@ -83,6 +85,10 @@ const applySave = (data: SaveFile, ask: boolean) => {
   if (data.district?.finance) data.district.finance.future ??= null;
   if (data.district?.council) data.district.council.grant ??= null;
   if (data.district?.council) data.district.council.laborMarket ??= null;
+  if (data.district?.work) data.district.work.story ??= newStory();
+  if (data.district?.auction) data.district.auction.book ??= newAuction().book;
+  if (data.district?.finance) data.district.finance.bulletin ??= null;
+  if (data.district?.neighbors) data.district.neighbors.invoice ??= null;
   if (!validSave(data, shape)) throw new Error(t("saves.invalid"));
   if (ask && !window.confirm(t("saves.loadConfirm"))) return false;
   const previous = snapshot();

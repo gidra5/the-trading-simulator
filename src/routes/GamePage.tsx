@@ -297,7 +297,8 @@ export default function GamePage() {
       const tabs: Tab[] = ["work", "crafting", "life"];
       if (gates.skills()) tabs.push("skills");
       if (gates.city()) tabs.push("economy");
-      if (district.state().contracts.length || district.engineer() || district.management()) tabs.push("goods");
+      if (district.state().contracts.length || district.engineer() || district.management() || gates.market())
+        tabs.push("goods");
       if (gates.market()) tabs.push("market");
       if (district.government()) tabs.push("government");
       if (district.investor()) tabs.push("invest");
