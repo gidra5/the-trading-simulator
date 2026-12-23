@@ -1,3 +1,7 @@
+## 2026-12-23 · Terrain sampling on the continuous map
+
+Chromium at 1066 × 562, seed 1729 near (−79, 496). Sixteen stationary production updates went from 36,240 terrain samples and 16 redraws to zero of each. Sixteen one-cell camera moves went from 91,054 samples to 151. Median wall time for a move changed from 69 ms to 70 ms on the shared development host. Caching reduced calculation and redraws. The timing data does not show faster panning. A separate two-building example used 135 bytes for occupied lots compared with 11,521 bytes for the old mostly empty plot array. This measures the plot section alone.
+
 ## 2026-12-23 • Larger land survey
 
 A repeatable Riverside stress case on seed 903 filled all 466 buildable cells with gardens. Seven batches of ten six-second cycles each measured the economic model on this shared Linux host. The median time per cycle was 5.60 ms scanning every cell for counts and production and 5.04 ms with active locations and counts derived when the building list changes. Individual batches varied widely (1.94–6.68 ms and 1.13–7.66 ms). This is a capacity check. The difference is within host variability. The run excluded rendering, weather effects and the stock exchange.

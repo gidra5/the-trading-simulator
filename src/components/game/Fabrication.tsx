@@ -21,7 +21,7 @@ export function Fabrication() {
     <div class="fabrication">
       <div class="article-title">
         <h2>
-          <Dynamic component={icons[trade()]} size={20}/>
+          <Dynamic component={icons[trade()]} size={20} />
           {t("bench.title")}
         </h2>
         <span>{t("bench.cash", { units: f.bench().sold, amount: formatMoney(f.bench().revenue) })}</span>

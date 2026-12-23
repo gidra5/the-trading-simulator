@@ -1,5 +1,13 @@
 # Career playtests
 
+## 2026-12-23 · Nine paths and the shared world
+
+The continuous-city playtests repeated the seven non-government, non-builder careers in fresh browser profiles. Each founder earned the honor, saved and reloaded, then passed $50 and a license to Rose. Trading finished at $1.50, Investment at $193.45, Management at $1,126.50, Science at $91.65, Personal development at $0.50, Engineering at $5,434.50 and Handwork at $762.56. These are observed balances at collection, not payouts guaranteed by the game.
+
+[Government](../scripts/play-government.mjs) recovered from a defeat, won three elections, passed two labor agreements, settled public debt, reloaded a hearing and an agreement, and passed the honor on through the family. [First Avenue](../scripts/play-first-shift.mjs) also supported a no-wage opening in which the founder grew food, ate and recovered with timber.
+
+The original full Entrepreneurship browser run below reached the fourth landmark and handed the family business to Rose. The continuous version subsequently passed a fresh browser campaign to Exchange Tower, separate cross-border and rail journeys, and the [18 simulated campaigns](full-campaign.md). These separate runs do not constitute a second uninterrupted browser playthrough to Empire Spire.
+
 ## 2026-12-23 · Household supplies
 
 The [workshop playtest](../scripts/play-workshop.mjs) ran in Chromium against the integrated development server. Open City started with no household shelf. After baking eight loaves, I specialized in baking, took library shifts and researched refrigeration, sanitation and chemistry. Four rounds of handcrafting and two minutes of city time lowered the founder’s needs. I opened a jar of preserves, ate one loaf, washed up and used a first aid kit. Each action raised the expected meter and removed one item. The shelf fit a 390-pixel phone screen, and I sold the seven remaining loaves.
