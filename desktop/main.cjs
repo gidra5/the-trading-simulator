@@ -17,6 +17,7 @@ else {
       minWidth: 900,
       minHeight: 620,
       title: "Capital City",
+      icon: path.join(__dirname, "icon.png"),
       backgroundColor: "#101e2b",
       show: false,
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },

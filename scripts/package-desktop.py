@@ -52,11 +52,12 @@ def bundle(platform, digest):
             if info.filename == binary:
                 info.filename = title
             dst.writestr(info, data, compresslevel=2)
-        for file in ("main.cjs", "package.json"):
+        for file in ("main.cjs", "package.json", "icon.png"):
             dst.write(ROOT / "desktop" / file, "resources/app/" + file)
         dst.write(OUT / "Capital City.html", "resources/app/index.html")
         dst.write(DIST / "NOTICES.md", "GAME-NOTICES.md")
         dst.write(ROOT / "LICENSE", "GAME-LICENSE.txt")
+        dst.write(ROOT / "desktop" / "START-HERE.txt", "START-HERE.txt")
     print(output)
 
 

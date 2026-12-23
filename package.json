@@ -1,7 +1,7 @@
 {
   "name": "capital-city",
-  "version": "1.0.0-rc.1",
-  "description": "Build an industrial district and trade on a simulated stock exchange",
+  "version": "1.0.0-rc.2",
+  "description": "Build a career, grow a family and shape an American metropolis",
   "type": "module",
   "scripts": {
     "start": "vite",

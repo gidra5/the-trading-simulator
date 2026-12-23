@@ -1,0 +1,26 @@
+CAPITAL CITY
+An American metropolis, one career at a time
+
+Extract the entire archive to a folder. Keep its files together.
+Open Capital City.exe on Windows or capital-city on Linux.
+Press F11 to enter or leave full screen.
+
+FIRST AVENUE
+Take a newspaper shift. After three shifts you can clock in for steady work.
+Ten shifts open Career. Pick any of eight professions. More are available as
+you earn. Look for letters and career honors in Work.
+
+CITY BUILDING
+Learn Entrepreneurship to open Riverside. Select a market garden or sawmill
+and a patch of open land. The first workshop is free. Drag the map to move
+and scroll to zoom. Plan layout lets you try a whole block before paying.
+For free construction in every neighborhood choose Open City at the title.
+
+SAVING
+Your progress is stored locally. In Settings, Save keeps a separate checkpoint.
+Export a copy before moving to another machine or changing versions.
+Starting a new city replaces the autosave. Your checkpoint remains available.
+
+Space pauses while the game has focus and no control is selected.
+Use the heart for meals and rest, the gear for settings and saves,
+or the skyline to return to the title. No account or internet required.
