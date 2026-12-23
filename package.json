@@ -14,6 +14,7 @@
     "test:careers": "node scripts/play-careers.mjs",
     "test:planning": "node scripts/play-planning.mjs",
     "test:neighborhood": "node scripts/play-neighborhood.mjs",
+    "test:government": "node scripts/play-government.mjs",
     "test:family": "node scripts/play-family.mjs",
     "test:campaign": "node scripts/play-campaign.mjs",
     "test:desktop": "node scripts/play-desktop.mjs",

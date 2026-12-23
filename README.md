@@ -26,10 +26,17 @@ For a working example, import **Riverside.json** through **Settings → Import**
 | Science | Work at the library, research apprenticeships and start publishing | Write five handbooks |
 | Engineering | Make tools at home and auction finished inventions | Sell 12 inventions |
 | Personal development | Take a walk or study at the diner | Keep every need at 80% or higher for 96 waking cycles |
-| Trading | Deposit funds and trade a fraction of the freight index | Fill 50 trades |
+| Trading | Deposit funds and trade a fraction of the freight index | Close eight positions at a profit after fees |
 | Entrepreneurship | Choose a free garden or sawmill in Riverside | Finish Exchange Tower |
+| Government official | Represent workers, Main Street or industry in City Hall | Win three elections |
 
 Handwork costs $2. The first specialty costs $5. Additional specialties cost progressively more. Queue a license to buy it automatically when you can afford it. A career letter in **Work** offers a one-time check or a lasting partnership. Collect a career honor to start the next generation with a family grant and an optional apprenticeship. A published handbook also passes down a technology.
+
+### Serve on the council
+
+Open **City Hall** after learning Government official. Choose a constituency and chair three hearings. Bills show their projected support, treasury impact and political cost. Keep your pledge for seven extra points in the election. A tie goes to your challenger. You can leave between hearings and come back when you’re ready.
+
+Minimum wages affect paid shifts and payroll. Immigration expands the workforce. Clinics support health and calm. Taxes fund the city. Bank rates set the terms of new loans and bonds. Foreign exchange changes wholesale prices. The municipal treasury is separate from your wallet. After your first victory, use it for school meals, night classes or a trade mission.
 
 ### Build a neighborhood
 
@@ -72,7 +79,7 @@ pnpm build
 pnpm serve --host 127.0.0.1 --port 4182 --strictPort
 ```
 
-In a second terminal, run `pnpm test:city` for saves, trading, public works, the fair and phone layout. It imports an advanced city for late-game checks. Run `pnpm test:campaign` to play from a blank profile through Exchange Tower using only the interface. Run `pnpm test:careers` for the eight independent starting paths, `pnpm test:family` for an apprenticeship across generations and `pnpm test:planning` for planning, camera, sharing, checkpoint, catch-up and rewind. Run `pnpm test:neighborhood` to build a 119-site example, simulate 12 cycles and export and reload `test-results/capital-city/Riverside.json`. These scripts accept an alternative URL as their first argument and write screenshots under `test-results/capital-city/`.
+In a second terminal, run `pnpm test:city` for saves, trading, public works, the fair and phone layout. It imports an advanced city for late-game checks. Run `pnpm test:campaign` to play from a blank profile through Exchange Tower using only the interface. Run `pnpm test:government` for defeat, recovery, three elections and succession in City Hall. Run `pnpm test:careers` for the other eight starting paths, `pnpm test:family` for an apprenticeship across generations and `pnpm test:planning` for planning, camera, sharing, checkpoint, catch-up and rewind. Run `pnpm test:neighborhood` to build a 119-site example, simulate 12 cycles and export and reload `test-results/capital-city/Riverside.json`. These scripts accept an alternative URL as their first argument and write screenshots under `test-results/capital-city/`.
 
 The [market profile](docs/simulation-profiling.md) includes the command for reproducing the eight-hour model test.
 
