@@ -1,7 +1,8 @@
-import { For, Show } from "solid-js";
+import { adjoining, side } from "../economy/terrain";
+import { positions } from "./mapCamera";
+import { For, Show, createMemo } from "solid-js";
 
 const colors = ["#fad54f", "#ee6f46", "#7bb9c2", "#fff4d0", "#a576b4", "#9bae54"];
-const streets = [0, 1, 2, 3];
 
 function Pedestrian(props: { index: number }) {
   const tone = ["#91503e", "#f4b574", "#c57a53", "#f5c99b"][props.index % 4];
@@ -53,62 +54,72 @@ function Car(props: { index: number; truck: boolean }) {
   );
 }
 
-export function StreetLife(props: { residents: number; deliveries: number; glow: string }) {
-  const count = () => Math.min(18, 3 + Math.floor(props.residents / 28));
+export function StreetLife(props: {
+  residents: number;
+  deliveries: number;
+  glow: string;
+  roads: ReadonlySet<number>;
+  station: number;
+}) {
+  const segments = createMemo(() => {
+    const route: string[] = [];
+    const traffic: number[] = [];
+    for (const i of props.roads) {
+      const { left, top } = positions[i];
+      route.push(`M${left} ${top * 2}h.1`);
+      for (const j of adjoining(i)) {
+        if (!(j === props.station || (props.roads.has(j) && j > i))) continue;
+        route.push(`M${left} ${top * 2}L${positions[j].left} ${positions[j].top * 2}`);
+      }
+      if (traffic.length >= 16) continue;
+      if (props.roads.has(i + 1) && i % side < side - 1) traffic.push(i);
+      if (props.roads.has(i + side)) traffic.push(i + side * side);
+    }
+    return { path: route.join(""), traffic };
+  });
+  const count = () => Math.min(16, 2 + Math.floor(props.residents / 28));
   return (
     <g pointer-events="none" aria-hidden="true">
-      <For each={streets}>
-        {(row) => (
-          <g transform={`translate(0 ${-109 + row * 112})`}>
-            <g
-              class="traffic"
-              style={{ "animation-delay": `-${4 + row * 5.7}s`, "animation-duration": `${15 + row * 3}s` }}
-            >
-              <Car index={(row + 2) % 3} truck={row === 1 && !!props.deliveries} />
-            </g>
-            <Show when={props.residents > 70 || row === 3}>
-              <g class="traffic inbound" style={{ "animation-delay": `-${10 + row * 6.2}s` }}>
-                <g transform="matrix(-1 -1 0 1 0 -7)">
-                  <Car index={row + 3} truck={row % 2 === 0} />
-                </g>
-              </g>
-            </Show>
-          </g>
-        )}
-      </For>
-      <For each={streets}>
-        {(col) => (
-          <For each={streets}>
-            {(row) => (
-              <g transform={`translate(${444 + 112 * (col - row)} ${113 + 56 * (col + row)})`}>
-                <path d="M8 4l14 7M-8-4l-14-7" stroke="#eee3c5" opacity=".73" stroke-width="9" stroke-dasharray="2 3" />
-                <path d="M9-4l13-7M-9 4l-13 7" stroke="#eee3c5" opacity=".73" stroke-width="9" stroke-dasharray="2 3" />
-                <Show when={(col + row) % 2 === 0}>
-                  <path d="M0 10V-13H8" stroke="#33454d" stroke-width="2.3" fill="none" />
-                  <ellipse cx="7" cy="-13" rx="4.3" ry="2.5" fill="#ffdf94" />
-                  <circle class="lamp-halo" cx="7" cy="-13" r="21" fill={props.glow} />
-                </Show>
-              </g>
-            )}
-          </For>
-        )}
-      </For>
-      <For each={Array.from({ length: 18 }, (_, i) => i)}>
-        {(i) => {
-          const col = (i * 3 + 1) % 4;
-          const row = (i * 5 + 2) % 3;
-          const east = i % 2 === 0;
+      <g transform="scale(1 .5)" stroke-linecap="round" fill="none">
+        <path d={segments().path} stroke="#d3c7ac" stroke-width="92" />
+        <path d={segments().path} stroke="#495764" stroke-width="68" />
+        <path d={segments().path} stroke="#fff1bc" stroke-width="3" stroke-dasharray="14 12" />
+      </g>
+      <For each={segments().traffic}>
+        {(lane, order) => {
+          const i = lane % (side * side),
+            flip = lane !== i;
           return (
-            <Show when={count() > i}>
-              <g
-                transform={`translate(${444 + 112 * (col - row) + (east ? -72 : 72)} ${169 + 56 * (col + row) + 14}) scale(${east ? 1 : -1} 1)`}
-              >
-                <Pedestrian index={i} />
-              </g>
-            </Show>
+            <g transform={positions[i].at + (flip ? " scale(-1 1)" : "")}>
+              <path d="M22-14L-5 5" stroke="#f6ddb3" stroke-dasharray="2 3" stroke-width="8" />
+              <Show when={order() % 2 === 0}>
+                <path d="M-25 16v-25h10" stroke="#33454d" stroke-width="3" fill="none" />
+                <ellipse cx="-15" cy="-9" rx="4" ry="3" fill="#ffdf94" />
+                <circle class="lamp-halo" cx="-15" cy="-9" r="22" fill={props.glow} />
+              </Show>
+              <Show when={count() > order()}>
+                <g class="traffic" style={{ "animation-delay": `-${order() * 1.7}s` }}>
+                  <Car index={i} truck={!!props.deliveries && order() % 3 === 0} />
+                </g>
+                <g transform="translate(-19 20)">
+                  <Pedestrian index={order()} />
+                </g>
+              </Show>
+            </g>
           );
         }}
       </For>
+      <g transform={positions[props.station].at}>
+        <For each={[0, 1, 2, 3]}>
+          {(n) => (
+            <Show when={count() > n}>
+              <g transform={`translate(${-67 + 6 * n} ${7 - n * 4})`}>
+                <Pedestrian index={n} />
+              </g>
+            </Show>
+          )}
+        </For>
+      </g>
     </g>
   );
 }

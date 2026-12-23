@@ -2,7 +2,10 @@
   display: block;
   width: 100%;
   height: 100%;
-  overflow: visible;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  background: #68928a;
   user-select: none;
   isolation: isolate;
 }
@@ -29,14 +32,6 @@
 .lot[aria-pressed="true"] .lot-outline {
   stroke: #ffc342;
 }
-.lot .preview,
-.lot:has(.preview):hover .plus {
-  display: none;
-}
-.lot:is(:hover, :focus-visible) .preview {
-  display: block;
-  opacity: 0.8;
-}
 .working .rotor {
   animation: city-spin 6s linear infinite;
 }
@@ -48,7 +43,7 @@
   animation: smoke 2.5s ease-out infinite;
 }
 .city-map .traffic {
-  animation: traffic 17s linear infinite;
+  animation: traffic 3.8s ease-in-out alternate infinite;
 }
 .city-map .rail {
   animation: rail 26s ease-in-out -13s infinite;
@@ -79,20 +74,20 @@
 }
 @keyframes traffic {
   from {
-    transform: translate(-80px, -38px);
+    transform: translate(-5px, 5px);
   }
   to {
-    transform: translate(1150px, 577px);
+    transform: translate(95px, 55px);
   }
 }
 @keyframes rail {
   0%,
   100% {
-    transform: translate(500px, -250px);
+    transform: translate(1390px, -695px);
   }
   40%,
   60% {
-    transform: translate(-76px, 38px);
+    transform: translate(75px, -37.5px);
   }
 }
 @keyframes bob {
@@ -176,6 +171,7 @@
 }
 .city-map .light-wash {
   fill: var(--sky, transparent);
+  opacity: 0.75;
   transition: fill 2s;
 }
 .city-map .foreground-wash {
@@ -204,23 +200,28 @@
 .city-map .headlights {
   fill-opacity: 0.38;
 }
+.lot.preview-site .lot-outline {
+  stroke: #edf4bf88;
+  stroke-width: 2;
+}
+.lot.fertile .lot-outline {
+  fill: #fff09232;
+  stroke: #ffec80;
+  stroke-width: 3;
+}
 .lot.linked .lot-outline {
   stroke: #87ffc0;
   stroke-width: 6;
   stroke-dasharray: 10 5;
 }
-.lot.preview-site .lot-outline {
-  stroke: #ffed90;
-  stroke-width: 5;
-}
 .lot.preview-site:is(:hover, :focus-visible) .lot-outline {
-  stroke: #91ffd3;
+  stroke: #e6ffba;
+  stroke-width: 6;
 }
-.lot .workshop {
-  transition: translate 0.15s ease;
-}
-.lot:is(:hover, :focus-visible) .workshop {
-  translate: 0 -4px;
+.lot[aria-pressed="true"] .lot-outline {
+  stroke: #ffdf73;
+  stroke-width: 7;
+  fill: #fff39426;
 }
 .cycle-dot[data-tick="0"] {
   animation: cycle-light 1.4s ease-out;
@@ -240,5 +241,243 @@
   20% {
     r: 6;
     fill: #ffdfa3;
+  }
+}
+.city-view {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1.62;
+  overflow: hidden;
+  container-type: inline-size;
+  isolation: isolate;
+}
+.map-frame .city-view {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+}
+.map-frame .city-view .city-map {
+  width: 100%;
+  left: 0;
+}
+.city-map.panning,
+.city-map.panning .lot {
+  cursor: grabbing;
+}
+.city-map.panning .lot:hover .lot-outline {
+  stroke: transparent;
+  filter: none;
+}
+.city-map.planning .lot {
+  cursor: crosshair;
+}
+.city-map[data-season="fall"] {
+  --pine: #d5a845;
+}
+.city-map[data-season="winter"] {
+  --pine: #cee2d5;
+}
+.city-map[data-weather="wind"] .rotor {
+  animation-duration: 2.6s;
+}
+.map-camera,
+.city-view .map-forecast {
+  display: flex;
+  position: absolute;
+  z-index: 2;
+  bottom: 14px;
+  color: #fff1cf;
+  font:
+    600 13px/1.35 system-ui,
+    sans-serif;
+}
+.map-camera {
+  right: 14px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.city-view .map-forecast {
+  left: 14px;
+}
+.city-view .map-forecast > button,
+.city-view .camera-controls,
+.city-view .overview {
+  display: flex;
+  align-items: center;
+  border: 1px solid #ffe4a95c;
+  box-shadow: 0 2px 6px #19303840;
+  background: #10212ef2;
+  border-radius: 8px;
+  color: #ffedc8;
+}
+.city-view .overview {
+  width: 118px;
+  height: 68px;
+  padding: 4px 3px;
+  cursor: crosshair;
+}
+.overview svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.city-view .map-forecast > button {
+  min-height: 34px;
+  padding: 5px 11px;
+  gap: 4px;
+  font-size: 13px;
+}
+.city-view .map-forecast svg {
+  color: #ffd078;
+  margin-right: 3px;
+}
+.city-view .map-weather-report {
+  background: #122935;
+  color: #ecdcc1;
+  padding: 12px 14px;
+  border: 1px solid #e8ce977d;
+  border-radius: 8px;
+  width: min(268px, 82cqw);
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 400;
+}
+.map-weather-report strong {
+  font-size: 15px;
+  color: #ffd378;
+}
+.map-weather-report p {
+  margin: 5px 0 8px;
+}
+.map-weather-report b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #a8e7d4;
+}
+.city-view .camera-controls button {
+  width: 38px;
+  height: 35px;
+  color: #ffdea0;
+}
+.city-view .camera-controls button:not(:disabled):hover,
+.city-view .map-forecast > button:hover {
+  background: #294556;
+}
+.city-view .camera-controls button + button {
+  border-left: 1px solid #ffdfa637;
+}
+@container (max-width:680px) {
+  .city-view .overview {
+    display: none;
+  }
+  .map-camera {
+    right: 7px;
+    bottom: 7px;
+  }
+  .city-view .map-forecast {
+    left: 7px;
+    bottom: 7px;
+  }
+  .city-view .map-forecast > button {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+}
+@container (max-width:480px) {
+  .map-season {
+    display: none;
+  }
+  .city-view .camera-controls button {
+    width: 34px;
+    height: 32px;
+  }
+}
+.map-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: background 1.8s;
+}
+.map-sky[data-sky="heat"] {
+  background: linear-gradient(130deg, #ffe49335, transparent 70%);
+}
+.map-sky[data-sky="showers"] {
+  background: #2b567222;
+}
+.map-sky[data-sky="snow"] {
+  background: #cedeeb42;
+}
+.map-sky .drift {
+  animation: drizzle 1.35s linear infinite;
+  stroke: #d4ffff;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  fill: none;
+}
+.map-sky[data-sky="snow"] .drift {
+  stroke: white;
+  stroke-width: 4.5;
+  animation: snow-flurry 5s ease-in-out infinite;
+}
+.map-sky[data-sky="wind"] .drift {
+  stroke: #e7f8e9;
+  animation: breeze 5s ease-in-out infinite;
+}
+@keyframes drizzle {
+  0% {
+    transform: translate(24px, -80px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.67;
+  }
+  100% {
+    transform: translate(-28px, 102px);
+    opacity: 0;
+  }
+}
+@keyframes snow-flurry {
+  0% {
+    transform: translate(-18px, -90px);
+    opacity: 0;
+  }
+  50% {
+    transform: translate(10px, 20px);
+    opacity: 0.88;
+  }
+  100% {
+    transform: translate(-4px, 130px);
+    opacity: 0;
+  }
+}
+@keyframes breeze {
+  0%,
+  35% {
+    transform: translate(-170px, 5px);
+    opacity: 0;
+  }
+  65% {
+    opacity: 0.44;
+  }
+  100% {
+    transform: translate(120px, -10px);
+    opacity: 0;
+  }
+}
+.city-view .map-sky.stopped .drift {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-sky .drift {
+    animation: none !important;
+    opacity: 0.38;
+  }
+  .map-sky {
+    transition: none;
   }
 }
