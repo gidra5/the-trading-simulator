@@ -12,7 +12,7 @@ type SelectProps = JSX.SelectHTMLAttributes<HTMLSelectElement> & {
 };
 
 export const Select: Component<SelectProps> = (props) => {
-  const [local, selectProps] = splitProps(props, ["class", "onBlur", "onFocus", "options"]);
+  const [local, selectProps] = splitProps(props, ["class", "onBlur", "onFocus", "options", "value"]);
   const [isFocused, setIsFocused] = createSignal(false);
 
   return (
@@ -36,7 +36,13 @@ export const Select: Component<SelectProps> = (props) => {
           }
         }}
       >
-        <For each={local.options}>{(option) => <option value={option.value}>{option.label}</option>}</For>
+        <For each={local.options}>
+          {(option) => (
+            <option value={option.value} selected={local.value === option.value}>
+              {option.label}
+            </option>
+          )}
+        </For>
       </select>
       <ChevronDown
         aria-hidden="true"

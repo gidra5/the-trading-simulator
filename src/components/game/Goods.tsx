@@ -19,6 +19,8 @@ import { Button } from "../../ui-kit/Button";
 import { CityBanner } from "../../ui-kit/CityBanner";
 import { TextInput } from "../../ui-kit/TextInput";
 import { Field } from "../../ui-kit/Field";
+import { Radio } from "../../ui-kit/Radio";
+import { MarketHall } from "./MarketHall";
 import { Panel } from "../../ui-kit/Panel";
 import { formatMoney } from "./format";
 import "./operations.css";
@@ -106,10 +108,11 @@ function Commodity(props: { good: Good; lot: number }) {
     <Panel class="commodity" bodyClass="commodity-body">
       <div class="commodity-row" classList={{ "in-demand": hot() }}>
         <div class="commodity-name">
+          <output class="trade-receipt">{receipt()}</output>
           <div class="commodity-medallion">
             <Icon strokeWidth={1.8} size={24} aria-hidden="true" />
           </div>
-          <div>
+          <div class="commodity-count">
             <h2>{t(`resource.${g}`)}</h2>
             <strong>
               {stock()} / {district.capacity()}
@@ -157,11 +160,10 @@ function Commodity(props: { good: Good; lot: number }) {
       <Show when={district.depots()}>
         <Route good={g} />
       </Show>
-      <output class="trade-receipt">{receipt()}</output>
     </Panel>
   );
 }
-export function Goods() {
+function Wholesale() {
   const [batch, setBatch] = createSignal(5);
   const [expanded, setExpanded] = createSignal(false);
   let lot!: HTMLInputElement;
@@ -186,8 +188,7 @@ export function Goods() {
     onCleanup(() => window.removeEventListener("keydown", key));
   });
   return (
-    <div class="city-page operations wholesale">
-      <CityBanner scene="market" eyebrow={t("ops.market")} title={t("city.goods")} description={t("city.demand")} />
+    <>
       <div class="trading-post">
         <div>
           <b>
@@ -244,6 +245,41 @@ export function Goods() {
           )}
         </For>
       </div>
+    </>
+  );
+}
+export function Goods() {
+  const [view, setView] = createSignal<"wholesale" | "hall">("wholesale");
+  const options = createMemo(() =>
+    (["wholesale", "hall"] as const).map((value) => ({ value, label: t(`hall.view.${value}`) })),
+  );
+  const hall = () => district.permits() >= 8 && view() === "hall";
+  return (
+    <div class="city-page operations wholesale">
+      <CityBanner
+        scene="market"
+        eyebrow={t("ops.market")}
+        title={t(hall() ? "hall.view.hall" : "city.goods")}
+        description={t(hall() ? "hall.hint" : "city.demand")}
+      />
+      <Show when={district.permits() >= 8}>
+        <div class="course-picker">
+          <Radio options={options()} value={view()} onChange={setView} />
+          <Show when={district.state().auction.live}>
+            {(live) => (
+              <small class="reward">
+                {t("hall.live", {
+                  price: formatMoney(live().bids.at(-1)!.amount),
+                  seconds: Math.max(0, Math.ceil((live().closes * cycleMs - time.time()) / 1000)),
+                })}
+              </small>
+            )}
+          </Show>
+        </div>
+      </Show>
+      <Show when={hall()} fallback={<Wholesale />}>
+        <MarketHall />
+      </Show>
     </div>
   );
 }

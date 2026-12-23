@@ -184,36 +184,30 @@
 .freight-direct button {
   padding: 4px 10px;
 }
+.price-board .commodity-row {
+  position: relative;
+  padding-bottom: 20px;
+}
 .trade-receipt:not(:empty) {
   position: absolute;
   right: 14px;
-  top: 4px;
-  z-index: 1;
-  background: #132a39;
-  color: #f8cc77;
-  border: 1px solid #d5aa5b;
-  border-radius: 4px;
-  padding: 5px 12px;
+  bottom: 1px;
+  font-size: 12px;
+  color: #ffe0a6;
   pointer-events: none;
-  font-size: 13px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .trade-receipt:not(:empty) {
-    animation: ops-trade 2600ms both;
+    animation: ops-trade 0.2s ease-out both;
   }
   @keyframes ops-trade {
     0% {
       opacity: 0;
       transform: translateY(5px);
     }
-    15%,
-    78% {
+    100% {
       opacity: 1;
       transform: none;
-    }
-    100% {
-      opacity: 0;
-      transform: translateY(-5px);
     }
   }
 }
@@ -245,7 +239,7 @@
     grid-template-columns: 1fr;
     padding: 12px;
   }
-  .commodity-name > div:nth-child(2) {
+  .commodity-count {
     display: flex;
     align-items: baseline;
     gap: 9px;
