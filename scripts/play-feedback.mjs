@@ -112,7 +112,10 @@ try {
       await page.goto("about:blank");
       await page.goto(url.href + "#feedback");
       await field.waitFor();
-      assert.equal(new URL(page.url()).hash, "");
+      assert.equal(new URL(page.url()).hash, "#feedback");
+      assert.equal(await page.evaluate(() => typeof window.capitalCitySaveOnExit), "undefined");
+      assert.equal(await page.locator(".game-shell").count(), 0);
+      await shot("browser-handoff");
       await close();
       await button("Start working").waitFor({ state: "hidden" });
       html = true;

@@ -1,4 +1,6 @@
 export const feedback = {
+  "feedback.return":
+    "Open Feedback here to check for replies. You can close this tab and return to your game at any time.",
   "feedback.open": "Feedback",
   "feedback.compose": "Write feedback",
   "feedback.history": "My feedback",

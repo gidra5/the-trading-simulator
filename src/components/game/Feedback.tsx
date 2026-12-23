@@ -61,7 +61,7 @@ function History(props: { items: FeedbackItem[] }) {
   );
 }
 
-export function Feedback(props: { onOpenChange: (open: boolean) => void }) {
+export function Feedback(props: { onOpenChange: ((open: boolean) => void) | null }) {
   const [open, setOpen] = createSignal(false);
   const [state, setState] = createSignal<"loading" | "ready" | "offline" | "unavailable">("loading");
   const [view, setView] = createSignal<"compose" | "history">("compose");
@@ -76,7 +76,7 @@ export function Feedback(props: { onOpenChange: (open: boolean) => void }) {
   let loading: AbortController | undefined;
   const release = () => {
     loading?.abort();
-    props.onOpenChange(false);
+    props.onOpenChange?.(false);
   };
   onCleanup(release);
 
@@ -139,7 +139,7 @@ export function Feedback(props: { onOpenChange: (open: boolean) => void }) {
   const toggle = (show: boolean) => {
     setOpen(show);
     if (!show) return release();
-    props.onOpenChange(true);
+    props.onOpenChange?.(true);
     if (sending()) return;
     setError(null);
     setSent(false);
@@ -148,10 +148,7 @@ export function Feedback(props: { onOpenChange: (open: boolean) => void }) {
     void request(false);
   };
   onMount(() => {
-    if (location.hash === "#feedback" && eligible()) {
-      history.replaceState(history.state, "", location.pathname + location.search);
-      toggle(true);
-    }
+    if (!props.onOpenChange) toggle(true);
   });
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
