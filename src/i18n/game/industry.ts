@@ -67,7 +67,6 @@ export const industry = {
   "guide.wait": "No time pressure",
   "guide.shift": "Clocked in · daily needs covered",
   "guide.break": "Open Life to eat, rest or unwind. Well-rested work pays more.",
-  "guide.Government": "Choose a constituency in Government and make your first campaign promise.",
   "guide.Entrepreneur":
     "Open City, choose a garden or a sawmill and place it on open ground. Your first order can wait.",
   "guide.Trading": "Open Market. Buy a small position, then watch the price you need to close at a profit.",

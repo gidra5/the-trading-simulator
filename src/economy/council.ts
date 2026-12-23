@@ -28,13 +28,16 @@ const poll = (value: (b: Bloc) => number): Polls => ({
   industry: value("industry"),
 });
 
+export const grantCost = 12;
+const grantDuration = 12;
 export const newCouncil = () => ({
+  grant: null as { recipient: Bloc; until: number; term: number } | null,
   code: { ...base },
   treasury: 24,
   bond: 0,
   collected: 0,
   ticket: null as Bloc | null,
-  promised: 0,
+  promised: 0 as Level,
   favor: 0,
   hearing: 0,
   due: 0,
@@ -50,6 +53,8 @@ type Council = ReturnType<typeof newCouncil>;
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
 export const validCouncil = (c: Council) =>
   !!c?.code &&
+  (c.grant === null ||
+    (!!c.grant && blocs.includes(c.grant.recipient) && count(c.grant.until) && count(c.grant.term))) &&
   laws.every((key) => [0, 1, 2].includes(c.code[key])) &&
   !!c.support &&
   blocs.every((b) => count(c.support[b]) && c.support[b] <= 100) &&
@@ -75,7 +80,7 @@ export function createCouncil(
   const change = (patch: Partial<Council>) => write({ ...office(), ...patch });
   const term = () => office().wins + office().defeats + 1;
   const opposition = () => blocs[(Math.abs(seed()) + term()) % blocs.length];
-  const promise = (b: Bloc) => Math.min(2, code()[pledges[b]] + 1);
+  const promise = (b: Bloc): Level => (code()[pledges[b]] === 0 ? 1 : 2);
   const stand = (b: Bloc) => {
     if (!enabled() || office().ticket) return;
     change({
@@ -88,6 +93,20 @@ export function createCouncil(
   };
   const working = () => !!office().due;
   const ready = () => enabled() && !!office().ticket && !working() && office().hearing < agenda.length;
+  const program = () => {
+    const { grant } = office();
+    return grant && grant.until > state().cycle ? grant.recipient : null;
+  };
+  const canFund = () =>
+    ready() && office().wins > 0 && !program() && office().grant?.term !== term() && office().treasury >= grantCost;
+  const fund = (recipient: Bloc) => {
+    if (!canFund()) return;
+    change({
+      treasury: office().treasury - grantCost,
+      support: poll((b) => Math.min(100, office().support[b] + (b === recipient ? 10 : 0))),
+      grant: { recipient, until: state().cycle + grantDuration, term: term() },
+    });
+  };
   const choices = () => agenda[office().hearing] ?? [];
   const promiseKept = (draft: Code) => {
     const { ticket, promised } = office();
@@ -95,8 +114,10 @@ export function createCouncil(
   };
   // Each hearing closes a municipal accounting period. Taxes already paid by
   // firms are transferred once, even if the player leaves City Hall for a while.
+  const workforce = () =>
+    Object.values(state().network.shops).filter((s) => !["owner", "machine", "vacant"].includes(s.shift)).length;
   const budget = (draft: Code) => {
-    const jobs = state().company.staff.length;
+    const jobs = state().company.staff.length + workforce();
     const stores = Object.values(state().neighbors.firms).filter((firm) => firm.active).length;
     const receipts = Math.floor(state().finance.taxes) - office().collected;
     const revenue = 7 + stores + jobs + draft.tax * 7 + receipts;
@@ -106,7 +127,9 @@ export function createCouncil(
   };
   // Expanding neighborhoods, payrolls and freight traffic change turnout.
   const turnout = () => ({
-    labor: 46 + Math.min(18, Math.floor(Object.values(state().metro.population).reduce((a, b) => a + b, 0) / 8)),
+    labor:
+      46 +
+      Math.min(18, workforce() + Math.floor(Object.values(state().metro.population).reduce((a, b) => a + b, 0) / 8)),
     mainStreet: 34 + Math.min(10, state().company.staff.length * 2),
     industry: 20 + Math.min(14, Math.floor(state().metro.exported / 12)),
   });
@@ -180,6 +203,9 @@ export function createCouncil(
     opposition,
     promise,
     stand,
+    program,
+    canFund,
+    fund,
     working,
     choices,
     promiseKept,
@@ -194,6 +220,7 @@ export function createCouncil(
     election,
     wageFactor: () => 1 + code().wages * 0.2,
     arrivals: () => [0, 2, 5][code().immigration],
-    tradeFactor: (buying: boolean) => 1 + code().exchange * (buying ? 0.1 : 0.08),
+    tradeFactor: (buying: boolean) =>
+      1 + code().exchange * (buying ? 0.1 : 0.08) + (!buying && program() === "industry" ? 0.05 : 0),
   };
 }

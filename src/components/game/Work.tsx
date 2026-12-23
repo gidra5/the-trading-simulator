@@ -1,7 +1,7 @@
 import { Mail, BadgeCheck, BookOpen, Box, BriefcaseBusiness, Check, Clock3, Newspaper, Star } from "lucide-solid";
 import { createMemo, For, Show } from "solid-js";
 import { createJobs, invitations, jobs, requiredShifts, shiftStudy } from "../../economy/jobs";
-import { careerPaths } from "../../progression/data";
+import { careerPaths, ProgressionNode } from "../../progression/data";
 import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
@@ -139,6 +139,18 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
           : shifts() === 0
             ? "intro"
             : "papers";
+  const guidance = () => {
+    const first = completed()[0];
+    if (!first) return t(`guide.${step()}`);
+    if (first === ProgressionNode.Government) {
+      const session = state().council;
+      if (session.due) return t("council.guide.wait");
+      if (session.hearing === 3) return t("council.guide.vote");
+      if (session.ticket) return t("council.guide.hearing");
+      if (session.wins) return t("council.guide.second");
+    }
+    return t(`guide.${first}`);
+  };
   const shortfall = () =>
     Math.min(
       ...careerPaths.filter((key) => !completed().includes(key)).map((key) => actor.progression.price(key).Money!),
@@ -176,7 +188,7 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
             <Clock3 size={16} />
             {t(duty() ? "guide.auto" : "guide.safe")}
           </div>
-          <p>{completed().length ? t(`guide.${completed()[0]}`) : t(`guide.${step()}`)}</p>
+          <p>{guidance()}</p>
         </section>
       </Show>
       <Show when={completed().length || shifts() >= 10}>

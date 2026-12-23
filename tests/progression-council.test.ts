@@ -165,3 +165,38 @@ test("a save made during a hearing preserves the bill, projected result and rema
   expect(current()).toEqual(expected);
   expect(actor.inventory.resources().Money).toBe(money);
 });
+
+test.each(["labor", "mainStreet", "industry"] as const)(
+  "a %s grant uses the city purse once and expires in 12 cycles",
+  (group) => {
+    qualify();
+    council.stand("mainStreet");
+    council.fund(group);
+    expect(current().grant).toBeNull();
+    hearing("forum", 0);
+    hearing("services", 1);
+    hearing("forum", 0);
+    council.election();
+    council.stand("mainStreet");
+    const prior = current();
+    const wallet = actor.inventory.resources().Money;
+    council.fund(group);
+    council.fund("industry");
+    expect(current().treasury).toBe(prior.treasury - 12);
+    expect(actor.inventory.resources().Money).toBe(wallet);
+    expect(council.program()).toBe(group);
+    expect(current().support[group]).toBe(prior.support[group] + 10);
+    expect(validCouncil(current())).toBe(true);
+    const study = district.academy().points;
+    office.shift("library");
+    expect(district.academy().points - study).toBe(group === "mainStreet" ? 6 : 4);
+    expect(council.tradeFactor(false)).toBe(group === "industry" ? 1.05 : 1);
+    actor.needs.consumeNeed(Need.Food, 8);
+    const hunger = actor.needs.needs().Food;
+    advance(1);
+    expect(actor.needs.needs().Food - hunger).toBeCloseTo(group === "labor" ? 1 : 0);
+    advance(11);
+    expect(council.program()).toBeNull();
+    expect(council.canFund()).toBe(false);
+  },
+);

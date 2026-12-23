@@ -5,6 +5,7 @@ const scenes = {
   market: ["#50aaad", "#ffe4a3", "#367683"],
   office: ["#d77b52", "#ffcb79", "#8d5652"],
   school: ["#729fa8", "#ffe4a3", "#507785"],
+  hall: ["#58719a", "#ffe4a3", "#384f75"],
   diner: ["#384273", "#f7e6a2", "#2d355d"],
 } as const;
 type Scene = keyof typeof scenes;
@@ -210,6 +211,52 @@ function Diner() {
   );
 }
 
+function CityHall() {
+  return (
+    <g>
+      <path d="M259 39V4" stroke="#fbe8b6" stroke-width="2" />
+      <path d="M260 5q9-4 17 0t17 0v13q-9 4-17 0t-17 0" fill="#df6251" />
+      <path d="M260 11q9-4 17 0t17 0" stroke="#ffe8b5" stroke-width="3" fill="none" />
+      <path d="M145 125V77h221v48" fill="#b46b52" />
+      <path d="M141 77h229" stroke="#efbc7c" stroke-width="5" />
+      <path d="M227 72V53a32 32 0 0 1 64 0v19" fill="#448480" />
+      <path d="M229 51q1-23 27-29-12 8-11 30m20-30q13 6 15 30h-11" fill="#63b3a0" />
+      <path d="M223 54h72v18h-72z" fill="#cf8c5c" />
+      <path d="M220 53h78" stroke="#ffdc96" stroke-width="4" />
+      <path d="M178 125V76h162v49" fill="#623f3e" />
+      <For each={[151, 165, 345, 359]}>
+        {(x) => <path d={`M${x} 85v32`} stroke="#ffcf80" stroke-width="6" stroke-dasharray="9 5" />}
+      </For>
+      <For each={[184, 209, 234, 276, 301, 326]}>
+        {(x) => (
+          <g transform={`translate(${x} 78)`}>
+            <path d="M-1 0h12v46H-1z" fill="#dda362" />
+            <path d="M0 0h6v46H0zM-4 0h17v6H-4zm0 41h17v5H-4z" fill="#ffdfa1" />
+          </g>
+        )}
+      </For>
+      <path d="M248 124V98a11 11 0 0 1 22 0v26" fill="#f3ac58" />
+      <path d="M259 90v34m-11-25h22" stroke="#a35a40" stroke-width="2" />
+      <path d="M168 77l91-29 91 29v4H168z" fill="#ffda91" />
+      <path d="M191 74l68-21 68 21z" fill="#bc714b" />
+      <circle cx="259" cy="65" r="8" fill="#ffe5ae" />
+      <path d="M259 59v6l4 2" stroke="#523949" stroke-width="2" fill="none" />
+      <path d="M173 123h172l21 14H152" fill="#bc8563" />
+      <path d="M171 124h176m-183 5h190m-197 5h204" stroke="#ffda93" stroke-width="3" />
+      <For each={[142, 372]}>
+        {(x) => (
+          <g transform={`translate(${x} 123)`}>
+            <path d="M0 15v-25" stroke="#935144" stroke-width="5" />
+            <path d="M0 1Q-31-1-12-34Q1-60 12-34Q32-1 0 1" fill="#27656b" />
+            <path d="M-10-12q-10-8 1-24 13-21 17 5l-6 15" fill="#569788" />
+          </g>
+        )}
+      </For>
+      <path d="M103 140h286" stroke="#e9b470" stroke-width="2" />
+    </g>
+  );
+}
+
 export function CityBanner(props: { scene: Scene; eyebrow: string; title: string; description: string }) {
   return (
     <header class="city-banner">
@@ -224,6 +271,9 @@ export function CityBanner(props: { scene: Scene; eyebrow: string; title: string
           </Match>
           <Match when={props.scene === "office"}>
             <Highrise />
+          </Match>
+          <Match when={props.scene === "hall"}>
+            <CityHall />
           </Match>
           <Match when={props.scene === "diner"}>
             <Diner />

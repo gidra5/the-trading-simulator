@@ -1,0 +1,364 @@
+import { BadgeCheck, Banknote, Check, Factory, Gavel, Handshake, HardHat, Landmark, Store, Vote } from "lucide-solid";
+import { createMemo, For, Match, Show, Switch } from "solid-js";
+import { blocs, grantCost, laws, pledges } from "../../economy/council";
+import { ProgressionNode } from "../../progression/data";
+import { t } from "../../i18n/game";
+import { district, settings } from "../../routes/game/state";
+import { Button } from "../../ui-kit/Button";
+import { CityBanner } from "../../ui-kit/CityBanner";
+import { Collapse } from "../../ui-kit/Collapse";
+import { formatMoney } from "./format";
+import "./government.css";
+
+const { council } = district;
+const office = () => district.state().council;
+const code = () => office().code;
+const icons = { labor: HardHat, mainStreet: Store, industry: Factory };
+type Bloc = (typeof blocs)[number];
+type Law = (typeof laws)[number];
+type Level = ReturnType<typeof office>["promised"];
+const bloc = (b: Bloc) => t(`council.bloc.${b}`);
+const name = (law: Law) => t(`council.bill.${law}`);
+const effect = (law: Law, level: Level) => t(`council.effect.${law}.${level}`);
+const record = () => t("council.record", { wins: office().wins, bills: office().bills });
+
+function Ballot() {
+  const returns = () => council.term() > 1;
+  const won = () => office().votes > 50;
+  return (
+    <>
+      <CityBanner
+        scene="hall"
+        eyebrow={t("council.cover", { term: council.term() })}
+        title={
+          returns() ? t(won() ? "council.victory" : "council.defeat", { votes: office().votes }) : t("council.title")
+        }
+        description={returns() ? t(won() ? "council.won" : "council.lost") : t("council.intro")}
+      />
+      <div class="article-title">
+        <h2>{t("council.pick")}</h2>
+        <Show when={returns()}>
+          <strong>{record()}</strong>
+        </Show>
+      </div>
+      <div class="ward-tickets">
+        <For each={blocs}>
+          {(b) => {
+            const Icon = icons[b];
+            return (
+              <article data-bloc={b}>
+                <h3>
+                  <Icon size={22} />
+                  {bloc(b)}
+                </h3>
+                <blockquote>{t(`council.story.${b}`)}</blockquote>
+                <small>{t(`council.speaker.${b}`)}</small>
+                <div>
+                  <b>{name(pledges[b])}</b>
+                  <p>{effect(pledges[b], council.promise(b))}</p>
+                </div>
+                <Button onClick={() => council.stand(b)}>{t("council.join", { bloc: bloc(b) })}</Button>
+              </article>
+            );
+          }}
+        </For>
+      </div>
+      <p class="ward-guide">
+        <Landmark size={20} />
+        {t("council.guide")}
+      </p>
+      <Show when={returns()}>
+        <p>
+          {t(
+            district.state().work.honors.includes(ProgressionNode.Government)
+              ? "council.mastered"
+              : office().wins >= 3
+                ? "council.reward"
+                : "council.goal",
+          )}
+        </p>
+        <Statutes />
+      </Show>
+    </>
+  );
+}
+
+function Statutes() {
+  return (
+    <Collapse title={t("council.laws")} class="ward-laws">
+      <For each={laws}>
+        {(law) => (
+          <div class="ward-statute">
+            <b>{name(law)}</b>
+            <p>{effect(law, code()[law])}</p>
+          </div>
+        )}
+      </For>
+    </Collapse>
+  );
+}
+
+function Constituencies() {
+  const turnout = createMemo(council.turnout);
+  return (
+    <div class="ward-groups">
+      <For each={blocs}>
+        {(b) => {
+          const Icon = icons[b];
+          return (
+            <article data-bloc={b}>
+              <h3>
+                <Icon size={16} />
+                {bloc(b)}
+                <b>{office().support[b]}%</b>
+              </h3>
+              <progress max={100} value={office().support[b]} aria-label={bloc(b)} />
+              <small>{t("council.weight", { n: turnout()[b] })}</small>
+            </article>
+          );
+        }}
+      </For>
+    </div>
+  );
+}
+
+function Grants() {
+  const funded = () => office().grant?.term === council.term();
+  return (
+    <Show when={office().wins}>
+      <Show
+        when={council.program()}
+        keyed
+        fallback={
+          <Show when={!funded()}>
+            <Collapse title={t("council.grants", { amount: formatMoney(grantCost) })} class="ward-laws">
+              <p>{t("council.grantTerms")}</p>
+              <For each={blocs}>
+                {(b) => (
+                  <div class="ward-grant" data-bloc={b}>
+                    <div>
+                      <b>{bloc(b)}</b>
+                      <p>{t(`council.benefit.${b}`)}</p>
+                    </div>
+                    <Button size="sm" disabled={!council.canFund()} onClick={() => council.fund(b)}>
+                      {t(`council.grant.${b}`)}
+                    </Button>
+                  </div>
+                )}
+              </For>
+            </Collapse>
+          </Show>
+        }
+      >
+        {(b) => (
+          <div class="ward-pledge ward-kept">
+            <b>{t(`council.grant.${b}`)}</b>
+            <span>{t(`council.benefit.${b}`)}</span>
+            <strong>{t("council.remaining", { cycles: office().grant!.until - district.state().cycle })}</strong>
+          </div>
+        )}
+      </Show>
+    </Show>
+  );
+}
+
+function CityAccounts() {
+  const ledger = createMemo(() => council.budget(code()));
+  const debt = () => office().bond;
+  return (
+    <div class="ward-ledger">
+      <h3>
+        <Landmark size={18} />
+        {t("council.budget")}
+      </h3>
+      <div class="ward-numbers">
+        <div>
+          <small>{t("council.revenue")}</small>
+          <b>{formatMoney(ledger().revenue)}</b>
+        </div>
+        <div>
+          <small>{t("council.outlay")}</small>
+          <b>{formatMoney(ledger().costs)}</b>
+        </div>
+        <div>
+          <small>{t("council.net")}</small>
+          <b>{formatMoney(ledger().balance)}</b>
+        </div>
+      </div>
+      <p>{t("council.ledger")}</p>
+      <div class="line flex-wrap">
+        <Button size="sm" disabled={debt() > office().treasury && !!debt()} onClick={council.bond}>
+          <Banknote size={18} />
+          {debt() ? t("council.redeem", { amount: formatMoney(debt()) }) : t("council.issue")}
+        </Button>
+        <Show when={!debt()}>
+          <small>{t("council.face", { amount: formatMoney(council.bondCost()) })}</small>
+        </Show>
+      </div>
+    </div>
+  );
+}
+
+function Bill(props: { issue: Law; level: Level }) {
+  const draft = createMemo(() => council.preview(props.issue, props.level));
+  const price = () => draft().price;
+  const direction = () => t(props.level > code()[props.issue] ? "council.up" : "council.down");
+  const pledge = () => pledges[office().ticket!] === props.issue && props.level === office().promised;
+  return (
+    <article class="ward-bill" classList={{ "ward-endorsed": pledge() }}>
+      <div>
+        <h3>
+          {direction()} · {name(props.issue)}
+        </h3>
+        <p>{effect(props.issue, props.level)}</p>
+        <small>{t("council.seats", { supporters: draft().allies.map(bloc).join(" + ") })}</small>
+        <div class="ward-estimate">
+          <b>{t("council.vote", { n: draft().votes })}</b>
+          <span>
+            {formatMoney(draft().balance)} · {t("council.net")}
+          </span>
+        </div>
+      </div>
+      <Button
+        size="sm"
+        variant={pledge() ? "primary" : "secondary"}
+        disabled={price() > office().favor}
+        aria-label={t("council.action", { law: name(props.issue) }) + " · " + direction()}
+        onClick={() => council.move(props.issue, props.level)}
+      >
+        <Gavel size={15} />
+        {t("council.action", { law: name(props.issue) })}
+        <span>
+          · {price() ? t(price() === 1 ? "council.cost" : "council.costs", { n: price() }) : t("council.free")}
+        </span>
+      </Button>
+    </article>
+  );
+}
+
+function Hearing() {
+  const hearing = () => office().hearing as 0 | 1 | 2;
+  const levels = [2, 1, 0] as const;
+  return (
+    <>
+      <div class="article-title">
+        <h2>{t(`council.docket.${hearing()}`)}</h2>
+        <b>{t("council.reading", { n: hearing() + 1 })}</b>
+      </div>
+      <p>{t("council.rule")}</p>
+      <div class="ward-bills">
+        <For each={council.choices()}>
+          {(issue) => (
+            <For each={levels.filter((n) => Math.abs(n - code()[issue]) === 1)}>
+              {(level) => <Bill issue={issue} level={level} />}
+            </For>
+          )}
+        </For>
+      </div>
+      <div class="ward-meeting">
+        <Button size="sm" onClick={() => council.move("forum", 0)}>
+          <Handshake size={17} />
+          {t("council.forum")}
+        </Button>
+        <small>{t("council.forumHint")}</small>
+      </div>
+      <CityAccounts />
+      <Grants />
+    </>
+  );
+}
+
+function Deliberation() {
+  const left = () => office().due - district.state().cycle;
+  const last = () => office().last!;
+  return (
+    <article class="ward-deliberation" aria-live="polite">
+      <BadgeCheck size={32} />
+      <div>
+        <h2>{last() === "forum" ? t("council.delay") : t("council.passed", { law: name(last() as Law) })}</h2>
+        <p>{t("council.wait", { cycles: left() })}</p>
+        <progress value={3 - left()} max={3} aria-label={t("council.reading", { n: office().hearing + 1 })} />
+      </div>
+      <Show when={settings.isSimulationPaused()}>
+        <Button size="sm" onClick={() => settings.setIsSimulationPaused(false)}>
+          {t("council.resume")}
+        </Button>
+      </Show>
+    </article>
+  );
+}
+
+function Chamber(props: { ticket: Bloc }) {
+  const poll = createMemo(council.forecast);
+  const kept = () => council.promiseKept(code());
+  return (
+    <>
+      <div class="ward-header">
+        <div>
+          <h1>{t("council.office", { term: council.term() })}</h1>
+          <small>{t("council.rival", { bloc: bloc(council.opposition()) })}</small>
+        </div>
+        <div class="ward-numbers">
+          <div>
+            <small>{t("council.electorate")}</small>
+            <b>{poll().votes}%</b>
+          </div>
+          <div>
+            <small>{t("council.treasury")}</small>
+            <b>{formatMoney(office().treasury)}</b>
+          </div>
+          <div>
+            <small>{t("council.favors")}</small>
+            <b>{office().favor} / 3</b>
+          </div>
+        </div>
+      </div>
+      <Show when={poll().deficit}>
+        <strong class="text-warning">{t("council.deficit", { points: poll().deficit })}</strong>
+      </Show>
+      <div class="ward-pledge" classList={{ "ward-kept": kept() }}>
+        <b>{t("council.pledge")}</b>
+        <span>{effect(pledges[props.ticket], office().promised)}</span>
+        <strong>
+          <Show when={kept()}>
+            <Check size={16} />
+          </Show>
+          {t(kept() ? "council.kept" : "council.open")}
+        </strong>
+      </div>
+      <Constituencies />
+      <Switch>
+        <Match when={council.working()}>
+          <Deliberation />
+        </Match>
+        <Match when={office().hearing < 3}>
+          <Hearing />
+        </Match>
+        <Match when={office().hearing === 3}>
+          <CityBanner
+            scene="hall"
+            eyebrow={record()}
+            title={t("council.election")}
+            description={t("council.electionText")}
+          />
+          <p>{t("council.turnout")}</p>
+          <Button class="ward-count" variant="primary" onClick={council.election}>
+            <Vote size={18} />
+            {t("council.count")}
+          </Button>
+        </Match>
+      </Switch>
+      <Statutes />
+    </>
+  );
+}
+
+export function Government() {
+  return (
+    <div class="city-page operations city-hall">
+      <Show when={office().ticket} keyed fallback={<Ballot />}>
+        {(ticket) => <Chamber ticket={ticket} />}
+      </Show>
+    </div>
+  );
+}

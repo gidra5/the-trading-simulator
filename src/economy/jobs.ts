@@ -12,7 +12,8 @@ export type Job = (typeof jobs)[number];
 export const requiredShifts = { papers: 0, freight: 3, library: 6 };
 export const shiftStudy = (job: Job, district: ReturnType<typeof createDistrict>) =>
   (job === "library" ? (district.state().work.deals.Science === "partner" ? 8 : 4) : 1) *
-  (district.learned("apprentices") ? 2 : 1);
+    (district.learned("apprentices") ? 2 : 1) +
+  (job === "library" && district.council.program() === "mainStreet" ? 2 : 0);
 // A branch sends its one-time invitation after the player has used its central mechanic.
 export const invitations = {
   Government: { threshold: 1, check: 30 },
@@ -115,6 +116,7 @@ export function createJobs(
       inventory.addResource(Resource.Money, 2);
       district.setWork({ ...work(), income: work().income + 2 });
     }
+    if (district.council.program() === "labor") needs.fulfillNeed(Need.Food, 1);
     if (code.services) {
       needs.fulfillNeed(Need.Health, code.services * 0.5);
       needs.fulfillNeed(Need.Stress, code.services);

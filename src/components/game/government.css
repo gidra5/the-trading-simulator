@@ -1,0 +1,327 @@
+.city-hall {
+  --gold: #f5c46e;
+  --jade: #88dec0;
+  align-content: start;
+}
+.city-hall [data-bloc="labor"] {
+  --bloc: #f3af7f;
+}
+.city-hall [data-bloc="mainStreet"] {
+  --bloc: #8dd7b0;
+}
+.city-hall [data-bloc="industry"] {
+  --bloc: #86c3ed;
+}
+.city-hall h3,
+.ward-guide,
+.ward-header,
+.ward-numbers,
+.ward-pledge,
+.ward-pledge strong,
+.ward-estimate,
+.ward-meeting,
+.ward-deliberation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.city-hall h3 {
+  font-size: 15px;
+  line-height: 1.25;
+}
+.city-hall svg {
+  flex-shrink: 0;
+}
+.city-hall .city-banner h1 {
+  font-size: clamp(25px, 3.8cqw, 39px);
+}
+.ward-header,
+.ward-pledge,
+.ward-estimate,
+.ward-deliberation {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ward-tickets,
+.ward-groups,
+.ward-bills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.6cqw, 18px);
+}
+.ward-tickets article {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: clamp(14px, 2cqw, 23px);
+  border: 1px solid #3c5260;
+  border-top: 4px solid var(--bloc);
+  border-radius: 6px;
+  background: linear-gradient(145deg, #213b4d, #172c3c);
+}
+.ward-tickets h3,
+.ward-header h1,
+.ward-deliberation h2 {
+  font:
+    bold clamp(20px, 2.5cqw, 29px)/1.15 Georgia,
+    "Liberation Serif",
+    serif;
+  color: #ffedc5;
+}
+.ward-tickets h3 svg,
+.ward-groups h3 svg {
+  color: var(--bloc);
+}
+.ward-tickets blockquote {
+  margin: 15px 0 8px;
+  font:
+    italic 17px/1.45 Georgia,
+    "Liberation Serif",
+    serif;
+  text-wrap: pretty;
+  flex-grow: 1;
+}
+.ward-tickets article > div {
+  padding: 14px 0;
+  margin-top: 16px;
+  border-top: 1px solid #48616e;
+}
+.ward-tickets article > div b {
+  color: var(--bloc);
+  font-size: 13px;
+}
+.ward-tickets article > div p {
+  margin-top: 3px;
+  line-height: 1.45;
+  min-height: 4.35em;
+}
+.ward-tickets button {
+  background: var(--bloc);
+  color: #122835;
+  font-size: 14px;
+  border: none;
+  padding: 9px;
+}
+.ward-tickets button:hover {
+  filter: brightness(1.1);
+}
+.ward-tickets button:focus-visible {
+  outline-color: var(--bloc);
+}
+.ward-guide svg,
+.ward-header b,
+.ward-estimate b,
+.ward-ledger svg {
+  color: var(--gold);
+}
+.ward-numbers {
+  gap: 0;
+}
+.ward-numbers > div {
+  display: grid;
+  gap: 2px;
+  padding-inline: clamp(10px, 2.6cqw, 28px);
+  border-left: 1px solid #435965;
+}
+.ward-numbers > div:first-child {
+  padding-left: 0;
+  border: none;
+}
+.ward-numbers > div:last-child {
+  padding-right: 0;
+}
+.ward-numbers b {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.12;
+  font-size: clamp(17px, 2.3cqw, 24px);
+}
+.ward-pledge {
+  padding: 10px 14px;
+  border-radius: 4px;
+  background: #52443466;
+  border-left: 3px solid var(--gold);
+  font-size: 13px;
+}
+.ward-pledge.ward-kept {
+  background: #1c493d70;
+  border-color: var(--jade);
+}
+.ward-pledge strong {
+  margin-left: auto;
+  color: var(--gold);
+  gap: 4px;
+}
+.ward-pledge.ward-kept strong,
+.ward-deliberation > svg {
+  color: var(--jade);
+}
+.ward-groups {
+  padding-block: 4px;
+}
+.ward-groups h3 {
+  font-size: 13px;
+  gap: 6px;
+}
+.ward-groups b {
+  margin-left: auto;
+}
+.city-hall progress {
+  display: block;
+  height: 7px;
+  width: 100%;
+  margin: 8px 0 2px;
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+  appearance: none;
+  accent-color: var(--bloc, var(--jade));
+}
+.city-hall progress::-webkit-progress-bar {
+  background: #304956;
+}
+.city-hall progress::-webkit-progress-value {
+  background: var(--bloc, var(--jade));
+}
+.ward-bills {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ward-bill,
+.ward-ledger,
+.ward-deliberation,
+.ward-laws {
+  border-radius: 6px;
+  background: #1a3041;
+  border: 1px solid #3f5868;
+}
+.ward-bill,
+.ward-ledger,
+.ward-deliberation {
+  padding: clamp(13px, 2cqw, 20px);
+}
+.ward-bill,
+.ward-ledger {
+  display: grid;
+  gap: 12px;
+}
+.ward-bill {
+  align-content: space-between;
+}
+.ward-bill > div {
+  display: grid;
+  gap: 6px;
+}
+.ward-bill.ward-endorsed {
+  border-color: #c09b5f;
+  background: linear-gradient(130deg, #433b30, #1a3041 64%);
+}
+.ward-bill button {
+  line-height: 1.25;
+  padding: 9px 10px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ward-estimate {
+  padding-top: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ward-meeting {
+  gap: 14px;
+}
+.ward-meeting button {
+  flex-shrink: 0;
+}
+.ward-ledger {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px;
+}
+.ward-ledger p {
+  max-width: 59ch;
+  font-size: 13px;
+}
+.ward-ledger .line {
+  justify-content: end;
+}
+.ward-deliberation > div {
+  flex: 1 1 270px;
+}
+.ward-statute {
+  display: grid;
+  grid-template-columns: minmax(140px, 22%) 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid #37505e;
+  font-size: 14px;
+}
+.ward-grant {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #37505e;
+}
+.ward-grant b {
+  color: var(--bloc);
+  font-size: 13px;
+}
+.ward-count {
+  justify-self: start;
+}
+@container (max-width: 720px) {
+  .ward-tickets,
+  .ward-ledger {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ward-tickets article > div p {
+    min-height: auto;
+  }
+  .ward-tickets blockquote {
+    margin-top: 9px;
+  }
+  .ward-ledger .line {
+    justify-content: start;
+  }
+  .ward-meeting {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+@container (max-width: 540px) {
+  .ward-groups,
+  .ward-bills,
+  .ward-statute {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ward-header .ward-numbers {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .ward-groups {
+    gap: 7px;
+  }
+  .ward-groups article {
+    display: grid;
+    grid-template-columns: minmax(135px, 1.5fr) 1fr auto;
+    gap: 10px;
+    align-items: center;
+  }
+  .ward-groups progress {
+    margin: 0;
+  }
+  .ward-groups small {
+    font-size: 11px;
+  }
+  .ward-pledge,
+  .ward-statute {
+    gap: 4px;
+  }
+  .ward-pledge strong {
+    width: 100%;
+    margin-left: 0;
+  }
+}
