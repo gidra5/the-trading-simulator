@@ -214,9 +214,13 @@ test("a defeated ward can trade its policies for state relief without touching p
   hearing("wages", 1);
   hearing("services", 1);
   hearing("forum", 0);
-  district.restore({ ...district.state(), council: { ...current(), treasury: -100 } });
+  district.restore({
+    ...district.state(),
+    council: { ...current(), treasury: 0, arrears: { ...current().arrears, households: 100 } },
+  });
   council.restructure();
-  expect(current().treasury).toBe(-100);
+  expect(current().treasury).toBe(0);
+  expect(council.unpaid()).toBe(100);
   council.election();
   expect(council.canRestructure()).toBe(true);
   const money = actor.inventory.resources().Money;

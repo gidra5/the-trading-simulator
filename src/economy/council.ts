@@ -1,3 +1,6 @@
+import { batch } from "solid-js";
+import { clamp } from "../utils";
+import type { Circulation } from "./circulation";
 import type { DistrictSnapshot } from "./district";
 
 export const blocs = ["labor", "mainStreet", "industry"] as const;
@@ -60,11 +63,24 @@ const validMarket = (market: LaborMarket) =>
 
 export const grantCost = 12;
 const grantDuration = 12;
+const payees = ["bank", "households", "industry", "employers"] as const;
+type Accounts = Record<(typeof payees)[number], number>;
+const sum = (accounts: Accounts) => payees.reduce((total, id) => total + accounts[id], 0);
+const partners = { labor: "households", mainStreet: "employers", industry: "industry" } as const;
+export const issues = [40, 120] as const;
+type Issue = (typeof issues)[number];
+export const services = ["health", "education"] as const;
+type Service = (typeof services)[number];
+const newService = () => ({ term: 0, seats: 0, until: poll(() => 0), personal: 0 });
 export const newCouncil = () => ({
   laborMarket: null as LaborMarket | null,
   grant: null as { recipient: Bloc; until: number; term: number } | null,
   code: { ...base },
   treasury: 24,
+  arrears: { bank: 0, households: 0, industry: 0, employers: 0 },
+  printedTerm: 0,
+  legitimacy: poll(() => 50),
+  publicServices: { health: newService(), education: newService() },
   bond: 0,
   collected: 0,
   ticket: null as Bloc | null,
@@ -91,7 +107,22 @@ export const validCouncil = (c: Council) =>
   blocs.every((b) => count(c.support[b]) && c.support[b] <= 100) &&
   [c.favor, c.hearing, c.promised, c.due, c.wins, c.defeats, c.votes, c.bills, c.collected].every(count) &&
   [0, 33, 36, 39].includes(c.bond) &&
-  Number.isSafeInteger(c.treasury) &&
+  count(c.treasury) &&
+  count(c.printedTerm) &&
+  c.printedTerm <= c.wins + c.defeats + 1 &&
+  payees.every((id) => count(c.arrears[id])) &&
+  blocs.every((bloc) => count(c.legitimacy[bloc]) && c.legitimacy[bloc] <= 100) &&
+  services.every((service) => {
+    const s = c.publicServices[service];
+    return (
+      count(s.term) &&
+      s.term <= c.wins + c.defeats + 1 &&
+      count(s.seats) &&
+      s.seats <= 2 &&
+      count(s.personal) &&
+      blocs.every((bloc) => count(s.until[bloc]))
+    );
+  }) &&
   c.hearing <= 3 &&
   c.promised <= 2 &&
   c.favor <= 3 &&
@@ -104,11 +135,37 @@ export function createCouncil(
   write: (c: Council) => void,
   seed: () => number,
   enabled: () => boolean,
+  circulation: Circulation,
 ) {
   const office = () => state().council;
   const code = () => office().code;
   const change = (patch: Partial<Council>) => write({ ...office(), ...patch });
   const term = () => office().wins + office().defeats + 1;
+  const unpaid = () => sum(office().arrears);
+  const net = () => office().treasury - unpaid();
+  const legitimacy = (bloc: Bloc) => office().legitimacy[bloc];
+  const relate = (bloc: Bloc, amount: number) =>
+    change({ legitimacy: { ...office().legitimacy, [bloc]: clamp(legitimacy(bloc) + amount, 0, 100) } });
+  // Taxes, borrowing and issuance go to the same treasury. Settle existing
+  // invoices before making any newly available cash discretionary.
+  const settle = (cash: number, expenses: Accounts) => {
+    const arrears = { ...office().arrears };
+    for (const id of payees) {
+      const due = arrears[id] + expenses[id];
+      const paid = Math.min(due, cash);
+      if (paid) circulation.external(id, "treasury", paid);
+      cash -= paid;
+      arrears[id] = due - paid;
+    }
+    change({ treasury: cash, arrears });
+  };
+  const deposit = (amount: number) =>
+    settle(office().treasury + amount, { bank: 0, households: 0, industry: 0, employers: 0 });
+  const disburse = (id: keyof Accounts, amount: number) => {
+    if (office().treasury < amount || !circulation.external(id, "treasury", amount)) return false;
+    change({ treasury: office().treasury - amount });
+    return true;
+  };
   const opposition = () => blocs[(Math.abs(seed()) + term()) % blocs.length];
   const promise = (b: Bloc): Level => (code()[pledges[b]] === 0 ? 1 : 2);
   const stand = (b: Bloc) => {
@@ -123,6 +180,52 @@ export function createCouncil(
   };
   const working = () => !!office().due;
   const ready = () => enabled() && !!office().ticket && !working() && office().hearing < agenda.length;
+  const incumbent = () => office().votes > 50 && office().wins > 0;
+  const canPrint = () => ready() && incumbent() && office().printedTerm !== term();
+  const oppositionCost = (amount: Issue) => (amount === 40 ? 5 : 13);
+  const print = (amount: Issue) =>
+    batch(() => {
+      if (!canPrint() || !issues.includes(amount)) return;
+      circulation.issue(amount);
+      deposit(amount);
+      change({
+        printedTerm: term(),
+        support: poll((b) => Math.max(0, office().support[b] - oppositionCost(amount))),
+        legitimacy: poll((b) => Math.max(0, legitimacy(b) - amount / 20)),
+      });
+    });
+  const serviceCost = (service: Service) => (service === "health" ? 10 : 8);
+  const programFor = (service: Service) => office().publicServices[service];
+  const serviceOpen = (service: Service) => programFor(service).term === term();
+  const seats = (service: Service) => (serviceOpen(service) ? programFor(service).seats : 0);
+  const served = (bloc: Bloc, service: Service) => programFor(service).until[bloc] > state().cycle;
+  const serviceUpdate = (service: Service, patch: Partial<ReturnType<typeof newService>>) =>
+    change({ publicServices: { ...office().publicServices, [service]: { ...programFor(service), ...patch } } });
+  const commission = (service: Service) =>
+    batch(() => {
+      if (!ready() || !office().wins || serviceOpen(service)) return;
+      if (!disburse(service === "health" ? "industry" : "employers", serviceCost(service))) return;
+      serviceUpdate(service, { term: term(), seats: 2 });
+    });
+  const canEnroll = (service: Service, recipient: Bloc | "self") =>
+    ready() &&
+    seats(service) > 0 &&
+    (recipient === "self" ? programFor(service).personal <= state().cycle : !served(recipient, service));
+  const enroll = (service: Service, recipient: Bloc | "self") =>
+    batch(() => {
+      if (!canEnroll(service, recipient)) return false;
+      const remaining = seats(service) - 1;
+      const until = state().cycle + grantDuration;
+      if (recipient === "self") {
+        serviceUpdate(service, { seats: remaining, personal: until });
+        change({ legitimacy: poll((b) => Math.max(0, legitimacy(b) - 2)) });
+      } else {
+        serviceUpdate(service, { seats: remaining, until: { ...programFor(service).until, [recipient]: until } });
+        relate(recipient, 6);
+        change({ support: poll((b) => Math.min(100, office().support[b] + (b === recipient ? 3 : 0))) });
+      }
+      return true;
+    });
   const market = () => office().laborMarket;
   const projects = (b: Bloc) => market()?.projects[b] ?? 0;
   const pact = () => market()?.pact ?? null;
@@ -159,8 +262,8 @@ export function createCouncil(
     const board = market();
     if (!board || !ready() || office().hearing || board.pact) return;
     const { cost, reason } = offer(b);
-    if (reason) return;
-    change({ treasury: office().treasury - cost, laborMarket: { ...board, pact: b } });
+    if (reason || !disburse(partners[b], cost)) return;
+    change({ laborMarket: { ...board, pact: b } });
   };
   const program = () => {
     const { grant } = office();
@@ -169,9 +272,9 @@ export function createCouncil(
   const canFund = () =>
     ready() && office().wins > 0 && !program() && office().grant?.term !== term() && office().treasury >= grantCost;
   const fund = (recipient: Bloc) => {
-    if (!canFund()) return;
+    if (!canFund() || !disburse(partners[recipient], grantCost)) return;
+    relate(recipient, 3);
     change({
-      treasury: office().treasury - grantCost,
       support: poll((b) => Math.min(100, office().support[b] + (b === recipient ? 10 : 0))),
       grant: { recipient, until: state().cycle + grantDuration, term: term() },
     });
@@ -215,25 +318,29 @@ export function createCouncil(
     const jobs = state().company.staff.length + staff;
     const stores = Object.values(state().neighbors.firms).filter((firm) => firm.active).length;
     const labor = employment(draft, jobs, stores);
-    const receipts = Math.floor(state().finance.taxes) - office().collected;
-    const revenue =
-      7 +
-      (state().academy.mastery.Government === "specialist" ? 4 : 0) +
-      stores +
-      jobs +
-      draft.tax * 7 +
-      receipts +
-      (labor?.fees ?? 0);
-    const costs =
-      5 +
-      draft.wages * 2 +
-      draft.immigration * 3 +
-      draft.services * 7 +
-      draft.exchange * 2 +
-      (office().bond ? 2 : 0) +
-      (labor?.relief ?? 0);
-    return { revenue, costs, balance: revenue - costs, labor, staff };
+    const available = (id: keyof Accounts, due: number) => Math.min(due, Math.floor(circulation.balance(id)));
+    const receipts = {
+      bank: available("bank", Math.max(0, Math.floor(state().finance.taxes) - office().collected)),
+      households: available(
+        "households",
+        7 + draft.tax * 7 + (state().academy.mastery.Government === "specialist" ? 4 : 0),
+      ),
+      industry: available("industry", stores),
+      employers: available("employers", jobs + (labor?.fees ?? 0)),
+    };
+    const expenses = {
+      bank: office().bond ? 2 : 0,
+      households: 5 + draft.wages * 2 + draft.immigration * 3 + (labor?.relief ?? 0),
+      industry: draft.exchange * 2,
+      employers: draft.services * 7,
+    };
+    const revenue = sum(receipts);
+    const costs = sum(expenses);
+    const balance = revenue - costs;
+    const legitimacyAfter = net() + balance < 0 ? poll((b) => Math.max(0, legitimacy(b) - 2)) : office().legitimacy;
+    return { revenue, costs, balance, labor, staff, receipts, expenses, legitimacyAfter };
   };
+  const clinicsFunded = () => !office().arrears.employers && (!working() || net() + budget(code()).balance >= 0);
   // Expanding neighborhoods, payrolls and freight traffic change turnout.
   const rollsFor = (staff: number) => ({
     labor: 46 + Math.min(18, staff + Math.floor(residents() / 8) + projects("labor") * 2),
@@ -241,16 +348,17 @@ export function createCouncil(
     industry: 20 + Math.min(14, Math.floor(state().metro.exported / 12)) + projects("industry") * 3,
   });
   const turnout = () => rollsFor(workforce());
-  const projected = (draft: Code, support: Polls, treasury: number, rolls: Polls) => {
+  const projected = (draft: Code, support: Polls, treasury: number, rolls: Polls, trust: Polls) => {
     const total = blocs.reduce((n, b) => n + rolls[b], 0);
     const approval = blocs.reduce((n, b) => n + support[b] * rolls[b], 0) / total;
     const pledge = promiseKept(draft) ? (state().academy.mastery.Government === "mentor" ? 13 : 7) : -9;
     const deficit = treasury < 0 ? Math.min(24, Math.ceil(-treasury / 3) + 4) : 0;
     const pact = pactPoll(draft);
-    const votes = Math.max(0, Math.min(100, Math.round(approval + pledge + pact - deficit)));
-    return { votes, deficit, pact };
+    const standing = Math.round(blocs.reduce((n, b) => n + (trust[b] - 50) * rolls[b], 0) / (5 * total));
+    const votes = clamp(Math.round(approval + pledge + pact + standing - deficit), 0, 100);
+    return { votes, deficit, pact, standing };
   };
-  const forecast = () => projected(code(), office().support, office().treasury, turnout());
+  const forecast = () => projected(code(), office().support, net(), turnout(), office().legitimacy);
   const preview = (issue: Law | "forum", level: Level) => {
     const forum = issue === "forum";
     const draft = forum ? code() : { ...code(), [issue]: level };
@@ -261,8 +369,8 @@ export function createCouncil(
     const allies = blocs.filter((b) => (delta[b] > 0 && b !== boycott) || b === partner);
     const obstruction = delta[opposition()] <= -9 && opposition() !== partner ? 1 : 0;
     const price = forum ? 0 : Math.max(0, 2 - allies.length) + obstruction;
-    const { balance, staff } = budget(draft);
-    const pollResult = projected(draft, support, office().treasury + balance, rollsFor(staff));
+    const { balance, staff, legitimacyAfter } = budget(draft);
+    const pollResult = projected(draft, support, net() + balance, rollsFor(staff), legitimacyAfter);
     return { draft, support, allies, price, balance, ...pollResult };
   };
   const move = (issue: Law | "forum", level: Level) => {
@@ -279,31 +387,54 @@ export function createCouncil(
       bills: office().bills + Number(issue !== "forum"),
     });
   };
-  // An insolvent ward can accept a state settlement after losing a ballot.
-  // Existing personal loans and savings bonds keep their original terms.
+  // The regional industry pool can cover a failed ward in exchange for a
+  // new tax regime. Its contribution also pays out any outstanding bond.
+  const settlement = () => 12 + office().bond - net();
   const canRestructure = () =>
-    enabled() && !office().ticket && office().defeats > 0 && office().votes <= 50 && office().treasury < 0;
-  const restructure = () => {
-    if (!canRestructure()) return;
-    change({ code: { ...base, tax: 1 }, treasury: 12, bond: 0, grant: null });
-  };
-  const bondCost = () => 33 + code().credit * 3;
-  const bond = () => {
-    if (!ready()) return;
-    const { bond, treasury } = office();
-    if (bond && treasury < bond) return;
-    change({ bond: bond ? 0 : bondCost(), treasury: bond ? treasury - bond : treasury + 30 });
-  };
-  const tick = () => {
-    if (!enabled() || !working() || state().cycle < office().due) return;
-    const { balance } = budget(code());
-    change({
-      treasury: office().treasury + balance,
-      collected: Math.floor(state().finance.taxes),
-      hearing: office().hearing + 1,
-      due: 0,
+    enabled() &&
+    !office().ticket &&
+    office().defeats > 0 &&
+    office().votes <= 50 &&
+    net() < 0 &&
+    circulation.balance("industry") >= settlement();
+  const restructure = () =>
+    batch(() => {
+      const aid = settlement();
+      if (!canRestructure() || !circulation.external("industry", "treasury", -aid)) return;
+      deposit(aid);
+      if (office().bond) disburse("bank", office().bond);
+      change({ code: { ...base, tax: 1 }, bond: 0, grant: null });
+      relate("industry", -3);
     });
-  };
+  const bondCost = () => 33 + code().credit * 3;
+  const canBond = () =>
+    ready() && (office().bond ? office().treasury >= office().bond : circulation.balance("bank") >= 30);
+  const bond = () =>
+    batch(() => {
+      if (!canBond()) return;
+      if (office().bond) {
+        if (disburse("bank", office().bond)) change({ bond: 0 });
+      } else if (circulation.external("bank", "treasury", -30)) {
+        deposit(30);
+        change({ bond: bondCost() });
+      }
+    });
+  const tick = () =>
+    batch(() => {
+      if (!enabled() || !working() || state().cycle < office().due) return;
+      const { receipts, expenses, legitimacyAfter } = budget(code());
+      let cash = office().treasury;
+      for (const id of payees) {
+        if (receipts[id] && circulation.external(id, "treasury", -receipts[id])) cash += receipts[id];
+      }
+      settle(cash, expenses);
+      change({
+        legitimacy: legitimacyAfter,
+        collected: office().collected + receipts.bank,
+        hearing: office().hearing + 1,
+        due: 0,
+      });
+    });
   const election = () => {
     if (!enabled() || !office().ticket || office().hearing !== agenda.length) return;
     const { votes } = forecast();
@@ -319,7 +450,11 @@ export function createCouncil(
       : votes > 50
         ? newLaborMarket()
         : null;
+    const ticket = office().ticket!;
     change({
+      legitimacy: poll((b) =>
+        clamp(legitimacy(b) + (b === ticket ? (votes > 50 ? 2 : -2) : 0) + (b === bloc ? (kept ? 3 : -5) : 0), 0, 100),
+      ),
       laborMarket,
       ticket: null,
       hearing: 0,
@@ -330,6 +465,24 @@ export function createCouncil(
   };
   return {
     term,
+    unpaid,
+    legitimacy,
+    relate,
+    incumbent,
+    canPrint,
+    oppositionCost,
+    print,
+    printed: () => circulation.printed(),
+    serviceCost,
+    serviceOpen,
+    seats,
+    served,
+    commission,
+    canEnroll,
+    enroll,
+    clinicsFunded,
+    canBond,
+    settlement,
     opposition,
     promise,
     stand,

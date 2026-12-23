@@ -1,23 +1,27 @@
 import { expect, test } from "vitest";
 import { createCouncil, newCouncil, validCouncil } from "../src/economy/council";
+import { createCirculation } from "../src/economy/circulation";
 import { district } from "../src/routes/game/state";
 
 function chamber(seed = 1729) {
   const d = structuredClone(district.state());
   d.council = newCouncil();
+  const circulation = createCirculation();
   const council = createCouncil(
     () => d,
     (c) => (d.council = c),
     () => seed,
     () => true,
+    circulation,
   );
   const close = () => {
     expect(d.council.due).toBe(d.cycle + 3);
-    const before = d.council.treasury;
+    const before = d.council.treasury - council.unpaid();
     const { balance } = council.budget(d.council.code);
     d.cycle += 3;
     council.tick();
-    expect(d.council.treasury).toBe(before + balance);
+    expect(d.council.treasury).toBeGreaterThanOrEqual(0);
+    expect(d.council.treasury - council.unpaid()).toBe(before + balance);
   };
   const act = (...args: Parameters<typeof council.move>) => {
     const forecast = council.preview(...args);
@@ -34,7 +38,7 @@ function chamber(seed = 1729) {
     expect(d.council.wins).toBe(1);
   };
   const labor = () => council.budget(d.council.code).labor;
-  return { d, council, act, win, close, labor };
+  return { d, council, act, win, close, labor, circulation };
 }
 
 test("the labor board waits for a win and matching funds, then signs once before the first bill", () => {
@@ -215,3 +219,129 @@ test.each([0, 1, 2])(
     expect(validCouncil(d.council)).toBe(true);
   },
 );
+
+test("the bank must actually buy a bond and transfer each available dollar of taxes once", () => {
+  const { council, d, act, circulation: c } = chamber();
+  council.stand("labor");
+  d.finance.taxes = 17.75;
+  c.transfer("bank", "freight", c.balance("bank") - 3);
+  const total = () => Object.values(c.state().balances).reduce((a, b) => a + b, 0) + d.council.treasury;
+  const before = total();
+  expect(council.canBond()).toBe(false);
+  council.bond();
+  expect(d.council.bond).toBe(0);
+  act("forum", 0);
+  expect(d.council.collected).toBe(3);
+  expect(c.balance("bank")).toBe(0);
+  c.transfer("freight", "bank", 80);
+  council.bond();
+  expect(c.balance("bank")).toBe(50);
+  act("forum", 0);
+  expect(d.council.collected).toBe(17);
+  expect(c.balance("bank")).toBe(38);
+  council.bond();
+  expect(c.balance("bank")).toBe(71);
+  act("forum", 0);
+  expect(c.balance("bank")).toBe(71);
+  expect(d.council.collected).toBe(17);
+  expect(c.printed()).toBe(0);
+  expect(total()).toBe(before);
+});
+
+test("dried-up tax sources pause clinics and create arrears instead of negative cash or automatic issuance", () => {
+  const { council, d, act, circulation: c } = chamber();
+  c.transfer("households", "freight", c.balance("households"));
+  const total = () => Object.values(c.state().balances).reduce((a, b) => a + b, 0) + d.council.treasury;
+  const before = total();
+  council.stand("industry");
+  d.council.code.services = 2;
+  act("forum", 0);
+  act("forum", 0);
+  act("forum", 0);
+  expect(d.council.treasury).toBe(0);
+  expect(council.unpaid()).toBeGreaterThan(0);
+  expect(council.clinicsFunded()).toBe(false);
+  expect(council.legitimacy("labor")).toBeLessThan(50);
+  expect(council.forecast().deficit).toBeGreaterThan(0);
+  council.election();
+  const payable = council.settlement();
+  const industry = c.balance("industry");
+  c.transfer("industry", "freight", industry);
+  council.restructure();
+  expect(council.unpaid()).toBeGreaterThan(0);
+  c.transfer("freight", "industry", industry);
+  council.restructure();
+  expect(c.balance("industry")).toBe(industry - payable);
+  expect(council.unpaid()).toBe(0);
+  expect(d.council.treasury).toBe(12);
+  expect(c.printed()).toBe(0);
+  expect(total()).toBe(before);
+  expect(validCouncil({ ...d.council, treasury: -1 })).toBe(false);
+});
+
+test.each([40, 120] as const)("only an incumbent can explicitly print $%d, once a term", (amount) => {
+  const { council, d, win, circulation: c } = chamber();
+  council.print(amount);
+  expect(c.printed()).toBe(0);
+  win();
+  council.stand("labor");
+  const prior = structuredClone(d.council);
+  const poll = council.forecast().votes;
+  const price = c.factor("Food");
+  council.print(amount);
+  council.print(amount);
+  expect(c.printed()).toBe(amount);
+  expect(c.factor("Food")).toBeCloseTo(price * (1 + amount / 4000));
+  expect(d.council.treasury).toBe(prior.treasury + amount);
+  expect(council.forecast().votes).toBeLessThan(poll);
+  expect(d.council.support.labor).toBe(prior.support.labor - council.oppositionCost(amount));
+  expect(c.state().history[0]).toMatchObject({ from: "mint", to: "treasury", amount });
+  expect(council.canPrint()).toBe(false);
+  expect(validCouncil(d.council)).toBe(true);
+});
+
+test("grants, pacts and service appointments pay providers, with two places and one commission per term", () => {
+  const { council, d, win, circulation: c } = chamber();
+  council.commission("education");
+  expect(council.seats("education")).toBe(0);
+  win();
+  council.stand("labor");
+  council.bond();
+  const original = d.council.treasury;
+  const { households, industry, employers } = c.state().balances;
+  council.sign("industry");
+  council.fund("labor");
+  expect(c.balance("households")).toBe(households + 12);
+  expect(c.balance("industry")).toBe(industry + 12);
+  council.commission("education");
+  council.commission("education");
+  expect(c.balance("employers")).toBe(employers + 8);
+  expect(d.council.treasury).toBe(original - 32);
+  const prior = council.legitimacy("mainStreet");
+  expect(council.enroll("education", "mainStreet")).toBe(true);
+  expect(council.enroll("education", "mainStreet")).toBe(false);
+  expect(council.legitimacy("mainStreet")).toBe(prior + 6);
+  expect(council.enroll("education", "self")).toBe(true);
+  expect(council.legitimacy("mainStreet")).toBe(prior + 4);
+  expect(council.enroll("education", "industry")).toBe(false);
+  expect(council.served("mainStreet", "education")).toBe(true);
+  d.cycle += 12;
+  expect(council.served("mainStreet", "education")).toBe(false);
+  expect(validCouncil(d.council)).toBe(true);
+  council.commission("education");
+  expect(council.seats("education")).toBe(0);
+});
+
+test("class confidence survives elections and moves the next vote in proportion to turnout", () => {
+  const { council, d, win } = chamber();
+  win();
+  council.stand("industry");
+  const neutral = council.forecast().votes;
+  council.relate("labor", -75);
+  const low = council.forecast().votes;
+  expect(low).toBeLessThan(neutral);
+  council.relate("labor", 140);
+  expect(council.legitimacy("labor")).toBe(100);
+  expect(council.forecast().votes).toBeGreaterThan(neutral);
+  expect(validCouncil(d.council)).toBe(true);
+});
