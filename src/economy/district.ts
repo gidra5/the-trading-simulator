@@ -1,3 +1,18 @@
+import {
+  canAnnex,
+  concessions,
+  newMetropolis,
+  landmarks,
+  levelOf,
+  boroughs,
+  boroughOf,
+  plotsPerBorough,
+  localPlots,
+  type Borough,
+  type Expansion,
+} from "./metropolis";
+import { newAcademy, drawPerks, research, thresholds, type Perk, type Technology } from "./knowledge";
+import { newNeighbors, stepNeighbors, neighborPrice, createResponse } from "./neighbors";
 import { batch, createMemo, createSignal } from "solid-js";
 import { newCompany, wages, progressBid, type Role, type Project } from "./company";
 import { clamp } from "../utils";
@@ -8,7 +23,19 @@ const { Food, Commodities, Medicine, Tools, Engines, Money } = Resource;
 export const goods = [Food, Commodities, Medicine, Tools, Engines] as const;
 export type Good = (typeof goods)[number];
 export type Cargo = Partial<Record<Good, number>>;
-export const buildings = ["farm", "mill", "clinic", "forge", "works", "turbine", "depot"] as const;
+export const buildings = [
+  "farm",
+  "mill",
+  "clinic",
+  "forge",
+  "works",
+  "turbine",
+  "depot",
+  "homes",
+  "park",
+  "college",
+  "office",
+] as const;
 export type Building = (typeof buildings)[number];
 type Facility = { kind: Building; level: number; paused: boolean; paid: number };
 type Recipe = { unlock: number; cost: number; inputs: Cargo; output: Good | null; units: number };
@@ -19,11 +46,15 @@ export const plans: Record<Building, Recipe> = {
   forge: { unlock: 2, cost: 125, inputs: { Commodities: 2 }, output: Tools, units: 1 },
   depot: { unlock: 3, cost: 165, inputs: {}, output: null, units: 0 },
   turbine: { unlock: 5, cost: 270, inputs: {}, output: null, units: 0 },
+  homes: { unlock: 4, cost: 210, inputs: {}, output: null, units: 0 },
+  park: { unlock: 4, cost: 135, inputs: {}, output: null, units: 0 },
+  college: { unlock: 5, cost: 640, inputs: {}, output: null, units: 0 },
+  office: { unlock: 9, cost: 1350, inputs: {}, output: null, units: 0 },
   works: { unlock: 7, cost: 480, inputs: { Tools: 2, Medicine: 1 }, output: Engines, units: 1 },
 };
 export const charters = ["maker", "merchant", "broker"] as const;
 export type Charter = (typeof charters)[number];
-const basePrice = { Food: 3, Commodities: 5, Medicine: 12, Tools: 18, Engines: 80 };
+export const basePrice = { Food: 3, Commodities: 5, Medicine: 12, Tools: 18, Engines: 80 };
 const events = ["picnic", "repairs", "fever", "expedition", "regatta"] as const;
 const towns = ["orchard", "quarry", "station"] as const;
 type Town = (typeof towns)[number];
@@ -33,6 +64,11 @@ type Ledger = {
   cycle: number;
   amount: number;
   kind:
+    | "rent"
+    | "annex"
+    | "tuition"
+    | "neighbor"
+    | "royalties"
     | "wages"
     | "bid"
     | "award"
@@ -57,12 +93,15 @@ const emptyRound = { deadline: 0, delivered: 0, produced: 0, exports: 0 };
 const initial = () => ({
   league: { ...emptyRound, round: 0, misses: 0 },
   company: newCompany(),
+  metro: newMetropolis(),
+  academy: newAcademy(),
+  neighbors: newNeighbors(),
   cycle: 0,
   deliveries: 0,
   stage: 0,
   legacy: 0,
   charter: null as Charter | null,
-  plots: Array<Facility | null>(12).fill(null),
+  plots: Array<Facility | null>(plotsPerBorough * boroughs.length).fill(null),
   contracts: [] as Contract[],
   routes: {} as Partial<Record<Good, Sale>>,
   pressure: { Food: 0, Commodities: 0, Medicine: 0, Tools: 0, Engines: 0 },
@@ -78,13 +117,24 @@ const initial = () => ({
 export type DistrictSnapshot = ReturnType<typeof initial>;
 
 const adjacent = (a: number, b: number) =>
-  Math.abs((a % 4) - (b % 4)) + Math.abs(Math.floor(a / 4) - Math.floor(b / 4)) === 1;
+  boroughOf(a) === boroughOf(b) && Math.abs((a % 4) - (b % 4)) + Math.abs(Math.floor(a / 4) - Math.floor(b / 4)) === 1;
 export const createDistrict = (inventory: InventoryState, seed: () => number, quote: () => number) => {
   const [state, set] = createSignal(initial());
   const { resources, addResource, removeResource } = inventory;
   const count = (kind: Building) => state().plots.filter((p) => p?.kind === kind && !p.paused).length;
+  const metro = () => state().metro;
+  const local = (area: Borough) => localPlots(state(), area);
+  const academy = () => state().academy;
+  const learned = (tech: Technology) => academy().tech.includes(tech);
+  const perk = (p: Perk) => academy().perks.includes(p);
   const capacity = createMemo(
-    () => 48 + 72 * count("depot") + state().stage * 24 + Math.min(state().company.wins.hospital, 10) * 10,
+    () =>
+      48 +
+      (perk("survey") ? 50 : 0) +
+      60 * (metro().open.length - 1) +
+      72 * count("depot") +
+      state().stage * 24 +
+      Math.min(state().company.wins.hospital, 10) * 10,
   );
   const fair = () => state().league;
   const fairTargets = createMemo(() => {
@@ -110,7 +160,8 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     }
     set((s) => ({ ...s, league }));
   };
-  const nextLegacy = () => state().legacy + 1 + fair().round;
+  const nextLegacy = () =>
+    state().legacy + 1 + fair().round + Object.values(metro().levels).filter((level) => level === 3).length;
   const has = (cargo: Cargo) => goods.every((g) => resources()[g] >= (cargo[g] ?? 0));
   const consume = (cargo: Cargo) => {
     for (const g of goods) if (cargo[g]) removeResource(g, cargo[g]!);
@@ -123,6 +174,38 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       ledger: [{ cycle: s.cycle, amount, kind }, ...s.ledger.slice(0, 29)],
     }));
   };
+  const respond = createResponse(
+    () => state().neighbors,
+    (neighbors) => set((s) => ({ ...s, neighbors })),
+    inventory,
+    (amount) => log("neighbor", amount),
+  );
+  const updateSchool = (change: Partial<ReturnType<typeof newAcademy>>) =>
+    set((s) => ({ ...s, academy: { ...s.academy, ...change } }));
+  const offered = createMemo(() =>
+    state().earned >= thresholds[academy().perks.length] ? drawPerks(seed(), academy().perks) : [],
+  );
+  const selectPerk = (pick: Perk) => {
+    if (offered().includes(pick)) updateSchool({ perks: [...academy().perks, pick] });
+  };
+  const study = (amount: number) => {
+    if (amount > 0) updateSchool({ points: academy().points + amount });
+  };
+  const learn = (tech: Technology) => {
+    const { prior, points } = research[tech];
+    if (state().deliveries < 5 || learned(tech) || (prior && !learned(prior)) || academy().points < points) return;
+    updateSchool({ points: academy().points - points, tech: [...academy().tech, tech] });
+  };
+  const publish = (tech: Technology) => {
+    if (!learned(tech) || !learned("library") || academy().books.includes(tech) || academy().points < 40) return;
+    updateSchool({ points: academy().points - 40, books: [...academy().books, tech] });
+  };
+  const tutor = () =>
+    batch(() => {
+      if (academy().tutorUntil > state().cycle || state().deliveries < 5 || resources().Money < 250) return;
+      log("tuition", -250);
+      updateSchool({ tutorUntil: state().cycle + 20 });
+    });
   const unlocked = (g: Good) => buildings.some((b) => plans[b].output === g && plans[b].unlock <= state().deliveries);
   const tide = createMemo(() => Math.floor(state().cycle / cyclesPerTide));
   const event = createMemo(() => {
@@ -144,7 +227,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     const staff = company().staff;
     updateCompany({ staff: hired(role) ? staff.filter((r) => r !== role) : [...staff, role] });
   };
-  const payroll = () => company().staff.reduce((sum, r) => sum + wages[r], 0);
+  const payroll = () => company().staff.reduce((sum, r) => sum + wages[r] + (perk("union") ? 3 : 0), 0);
   const bidFor = (project: Project) =>
     batch(() => {
       const c = company();
@@ -187,7 +270,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   const quoteTrade = (g: Good, amount: number, kind: Trade) => {
     const buying = kind === "purchase";
     const index = state().charter === "broker" ? clamp(quote(), 0.85, 1.3) * 1.12 : 1;
-    const base = basePrice[g] * (event().good === g ? 1.65 : 1) * index;
+    const base = basePrice[g] * neighborPrice(state().neighbors, g) * (event().good === g ? 1.65 : 1) * index;
     const multiplier = buying ? (hired("agent") ? 1.26 : 1.45) : state().charter === "merchant" ? 1.15 : 1;
     const floor = kind === "route" ? state().routes[g]!.floor : 0;
     let pressure = state().pressure[g];
@@ -210,12 +293,18 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       if (!units || (buying && resources().Money < price)) return;
       addResource(g, buying ? units : -units);
       log(kind, buying ? -price : price);
-      if (kind === "route") score("exports", units);
+      if (kind === "route") {
+        score("exports", units);
+        updateMetro({ exported: metro().exported + units });
+      }
       set((s) => ({
         ...s,
         pressure: { ...s.pressure, [g]: pressure },
       }));
     });
+  const exportRate = () =>
+    4 + Math.min(10, company().wins.bridge) + (learned("switchyard") ? 3 : 0) + (perk("freight") ? 2 : 0);
+  const freightRate = () => (perk("press") ? 1.25 : 1);
   const makeContract = (town: Town): Contract => {
     const { deliveries, cycle, relationships, expired } = state();
     const rng = createRng(seed() + cycle + deliveries * 197 + expired * 53 + towns.indexOf(town) * 117);
@@ -230,7 +319,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       town,
       cargo,
       reward: Math.ceil(value * (1.55 + Math.min(relationships[town], 10) * 0.05)),
-      due: cycle + 14 + Math.min(10, company().wins.metro) + Math.floor(rng.sample() * 10),
+      due: cycle + 14 + (perk("press") ? -4 : 0) + Math.min(10, company().wins.metro) + Math.floor(rng.sample() * 10),
     };
   };
   const dispatch = (contract: Contract) =>
@@ -249,13 +338,21 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       });
       score("delivered", 1);
       shiftSentiment(0.2);
-      log("order", Math.round(contract.reward * (1 + (streak - 1) * 0.1)));
+      log("order", Math.round(contract.reward * (1 + (streak - 1) * 0.1) * freightRate()));
       const contracts = towns
         .slice(0, Math.min(3, state().deliveries + 1))
         .map((t) => state().contracts.find((c) => c !== contract && c.town === t) ?? makeContract(t));
       set((s) => ({ ...s, contracts }));
     });
-  const isOpen = (i: number) => plotOrder.indexOf(i) < Math.min(12, 4 + state().deliveries + state().stage);
+  const isOpen = (i: number) => {
+    const area = boroughOf(i);
+    if (!metro().open.includes(area)) return false;
+    const available =
+      area === "riverside"
+        ? 4 + state().deliveries + state().stage
+        : 6 + Math.floor((state().deliveries - concessions[area].deliveries) / 2) + levelOf(state(), area) * 2;
+    return plotOrder.indexOf(i % plotsPerBorough) < available;
+  };
   const first = () => state().plots.every((p) => !p) && state().deliveries === 0;
   const cost = (kind: Building) => (first() ? 0 : plans[kind].cost);
   const changePlot = (i: number, plot: Facility | null) => set((s) => ({ ...s, plots: s.plots.with(i, plot) }));
@@ -306,8 +403,18 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     const connected = nearby.some((q) => q && plans[q.kind].output && inputs[plans[q.kind].output!]);
     const cargo: Cargo = {};
     for (const g of goods) if (inputs[g]) cargo[g] = inputs[g]! * p.level;
+    const area = boroughOf(i);
+    const regional =
+      (area === "foundry" && output === Tools) ||
+      (area === "uptown" && output === Medicine) ||
+      (area === "heights" && output === Engines);
     const amount =
       units * p.level +
+      Number(regional) +
+      Number(learned("machining") && output === Tools) +
+      Number(learned("assembly") && output === Engines) +
+      Number(perk("harvest") && output === Food) +
+      Number(perk("patent") && p.level === 3) +
       Number(power) +
       Number(hired("engineer") && Object.keys(inputs).length > 0) +
       Number(connected) +
@@ -319,7 +426,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
         : resources()[output] + amount > capacity()
           ? "full"
           : "running";
-    return { amount, output, cargo, status, connected, power } as const;
+    return { amount, output, cargo, status, connected, power, regional } as const;
   };
   const setRoute = (g: Good, rule: Sale | null) => {
     if (!count("depot")) return;
@@ -327,6 +434,120 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     if (rule) routes[g] = rule;
     else delete routes[g];
     set((s) => ({ ...s, routes }));
+  };
+  const updateMetro = (change: Partial<ReturnType<typeof newMetropolis>>) =>
+    set((s) => ({ ...s, metro: { ...s.metro, ...change } }));
+  const visit = (area: Borough) => {
+    if (metro().open.includes(area)) updateMetro({ current: area });
+  };
+  const annex = (area: Expansion) =>
+    batch(() => {
+      const price = concessions[area].price;
+      if (metro().open.includes(area) || !canAnnex(state(), area) || resources().Money < price) return;
+      log("annex", -price);
+      updateMetro({ current: area, open: [...metro().open, area] });
+    });
+  const site = (area: Expansion) => {
+    const plan = landmarks[area][metro().levels[area]];
+    if (!plan || !metro().open.includes(area)) return null;
+    const value = {
+      deliveries: state().deliveries,
+      exports: metro().exported,
+      awards: Object.values(company().wins).reduce((a, b) => a + b, 0),
+      population: metro().population[area],
+      production: metro().production[area],
+      research: academy().tech.length,
+      fairs: fair().round,
+    }[plan.source];
+    const remaining = metro().sites[area];
+    const localBuilt = local(area).some((p) => p?.kind === plan.local && !p.paused);
+    const ready = remaining
+      ? goods.some((g) => remaining[g] && resources()[g] >= 1)
+      : localBuilt && value >= plan.amount && resources().Money >= plan.cash;
+    return { plan, value, localBuilt, remaining, ready };
+  };
+  const fund = (area: Expansion) =>
+    batch(() => {
+      const project = site(area);
+      if (!project?.ready) return;
+      if (!project.remaining) log("project", -project.plan.cash);
+      const cargo = { ...(project.remaining ?? project.plan.cargo) };
+      for (const g of goods)
+        if (cargo[g]) {
+          const sent = Math.min(cargo[g]!, Math.floor(resources()[g]));
+          removeResource(g, sent);
+          cargo[g]! -= sent;
+          if (!cargo[g]) delete cargo[g];
+        }
+      const done = !Object.keys(cargo).length;
+      updateMetro({
+        sites: { ...metro().sites, [area]: done ? null : cargo },
+        levels: { ...metro().levels, [area]: metro().levels[area] + Number(done) },
+      });
+      if (done) shiftSentiment(0.3);
+    });
+  const housing = (area: Borough) => {
+    const plots = local(area);
+    return plots.reduce((sum, p, i) => {
+      if (!p || p.kind !== "homes" || p.paused) return sum;
+      const green = plots.some((q, j) => q?.kind === "park" && !q.paused && adjacent(i, j));
+      return sum + 16 + (green ? 12 : 0) + (learned("sanitation") ? 6 : 0);
+    }, 0);
+  };
+  const spoilage = (g: Good) => {
+    if (learned("coldStorage") || (g !== Food && g !== Medicine)) return null;
+    const interval = g === Food ? 10 : 20;
+    return {
+      units: Math.max(0, Math.ceil((Math.floor(resources()[g]) - 12) * (g === Food ? 0.04 : 0.02))),
+      cycle: (Math.floor(state().cycle / interval) + 1) * interval,
+    };
+  };
+  const settleCity = () => {
+    const { cycle } = state();
+    set((s) => ({
+      ...s,
+      neighbors: stepNeighbors(s.neighbors, {
+        cycle,
+        deliveries: s.deliveries,
+        charter: s.charter,
+        boroughs: s.metro.open,
+        pressure: s.pressure,
+        seed: seed(),
+      }),
+    }));
+    study(count("college") * (perk("nightSchool") ? 3 : 2) + (academy().tutorUntil >= cycle ? 3 : 0));
+    if (cycle % 4 === 0) {
+      const population = { ...metro().population };
+      let rent = 0;
+      for (const b of metro().open) {
+        const prospective = Math.min(population[b] + 4, housing(b));
+        const needed = Math.ceil(prospective / 8);
+        if (needed <= resources().Food) {
+          if (needed) removeResource(Food, needed);
+          population[b] = prospective;
+        } else population[b] = Math.max(0, prospective - 10);
+        const occupied = local(b).filter((p) => p && !p.paused);
+        const officers = occupied.filter((p) => p?.kind === "office").length;
+        const multiplier = (b === "uptown" ? 2 : 1) + (occupied.some((p) => p?.kind === "park") ? 0.25 : 0);
+        rent += Math.floor(population[b] * (multiplier + officers * clamp(quote(), 0.5, 1.8) * 0.45));
+      }
+      updateMetro({ population });
+      if (rent) log("rent", rent);
+      const royalties = academy().books.length * (perk("endowment") ? 28 : 14);
+      if (royalties) log("royalties", royalties);
+    }
+    if (cycle % 10 === 0) {
+      let lost = 0;
+      for (const g of [Food, Medicine] as const) {
+        if (g === Medicine && cycle % 20 !== 0) continue;
+        const expired = spoilage(g)?.units ?? 0;
+        if (expired) {
+          removeResource(g, expired);
+          lost += expired;
+        }
+      }
+      if (lost) updateMetro({ spoilage: metro().spoilage + lost });
+    }
   };
   const step = () => {
     const pressure = { ...state().pressure };
@@ -349,31 +570,27 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       return makeContract(c.town);
     });
     let produced = 0;
-    for (let i = 0; i < 12; i++) {
+    const productionByArea = { ...metro().production };
+    for (let i = 0; i < state().plots.length; i++) {
       const run = production(i);
       if (run?.status !== "running") continue;
       consume(run.cargo);
       addResource(run.output, run.amount);
       produced += run.amount;
+      productionByArea[boroughOf(i)] += run.amount;
     }
     set((s) => ({ ...s, produced: s.produced + produced, contracts }));
+    updateMetro({ production: productionByArea });
+    settleCity();
     score("produced", produced);
-    if (hired("dispatcher") && state().cycle % 3 === 0) {
+    if (hired("dispatcher") && state().cycle % (perk("union") ? 2 : 3) === 0) {
       const ready = contracts.filter((c) => has(c.cargo)).sort((a, b) => a.due - b.due)[0];
       if (ready) dispatch(ready);
     }
     if (count("depot"))
       for (const g of goods) {
         const rule = state().routes[g];
-        if (rule)
-          trade(
-            g,
-            Math.min(
-              count("depot") * (4 + Math.min(10, company().wins.bridge)),
-              Math.floor(resources()[g] - rule.reserve),
-            ),
-            "route",
-          );
+        if (rule) trade(g, Math.min(count("depot") * exportRate(), Math.floor(resources()[g] - rule.reserve)), "route");
       }
     if (fair().deadline && state().cycle >= fair().deadline)
       set((s) => ({ ...s, league: { ...s.league, deadline: 0, misses: s.league.misses + 1 } }));
@@ -400,6 +617,25 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   };
   return {
     state,
+    annex,
+    visit,
+    local,
+    site,
+    fund,
+    housing,
+    respond,
+    spoilage,
+    academy,
+    learned,
+    perk,
+    offered,
+    selectPerk,
+    study,
+    learn,
+    publish,
+    tutor,
+    freightRate,
+    exportRate,
     startFair,
     fairTargets,
     nextLegacy,

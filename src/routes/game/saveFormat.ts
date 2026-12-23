@@ -1,3 +1,6 @@
+import { validNeighbors } from "../../economy/neighbors";
+import { opportunities, techs } from "../../economy/knowledge";
+import { boroughs, boroughOf, levelOf } from "../../economy/metropolis";
 import { projects, roles } from "../../economy/company";
 import { cycleMs, buildings, charters, goods, stages, type Cargo } from "../../economy/district";
 import { priceScaleKinds, quotePriceKinds } from "../../market";
@@ -9,7 +12,7 @@ import type { GameSnapshot } from "./state";
 
 // A save is a data file from outside the game. Check its structure before touching
 // the live simulation, including values used to drive loops and index recipes.
-const format = "capital-city/1";
+const format = "capital-city/2";
 export type SaveFile = GameSnapshot & { format: typeof format };
 
 const matchesShape = (value: unknown, example: unknown): boolean => {
@@ -32,6 +35,11 @@ const validCargo = (cargo: Cargo) =>
   matchesShape(cargo, {}) && Object.entries(cargo).every(([key, units]) => knownGood(key) && count(units) && units > 0);
 
 const ledgerKinds = [
+  "neighbor",
+  "annex",
+  "rent",
+  "tuition",
+  "royalties",
   "wages",
   "bid",
   "award",
@@ -51,6 +59,20 @@ const validDistrict = ({ district: d, time }: SaveFile, shape: GameSnapshot) =>
   d.stage <= stages.length &&
   count(d.deliveries) &&
   count(d.legacy) &&
+  validNeighbors(d.neighbors) &&
+  d.metro.open.includes("riverside") &&
+  d.metro.open.includes(d.metro.current) &&
+  d.metro.open.every((area) => boroughs.includes(area)) &&
+  new Set(d.metro.open).size === d.metro.open.length &&
+  boroughs.every(
+    (b) => count(levelOf(d, b)) && levelOf(d, b) <= 3 && count(d.metro.production[b]) && count(d.metro.population[b]),
+  ) &&
+  Object.values(d.metro.sites).every((c) => c === null || validCargo(c)) &&
+  count(d.academy.points) &&
+  d.academy.tech.every((k) => techs.includes(k)) &&
+  d.academy.books.every((k) => d.academy.tech.includes(k)) &&
+  d.academy.perks.every((k) => opportunities.includes(k)) &&
+  d.plots.every((p, i) => !p || d.metro.open.includes(boroughOf(i))) &&
   Math.abs(d.sentiment) <= 0.6 &&
   Object.values(d.league).every(count) &&
   Object.values(d.company.wins).every(count) &&
