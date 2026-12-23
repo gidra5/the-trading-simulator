@@ -41,7 +41,7 @@ import { CityBanner } from "../../ui-kit/CityBanner";
 import { Radio } from "../../ui-kit/Radio";
 import { ProgressionScheduleQueue } from "../ProgressionScheduleQueue";
 import { Academy } from "./Academy";
-import { formatMoney } from "./format";
+import { formatAmount, formatMoney } from "./format";
 import "./operations.css";
 import "./career.css";
 
@@ -393,6 +393,7 @@ const breaks = {
 const personal = () => progression.isComplete(ProgressionNode.PersonalDevelopment);
 
 function Routines() {
+  const low = createMemo(() => Object.values(Need).filter((need) => needs.needs()[need] < 80));
   const [last, announce] = createSignal("");
   const routine = {
     walk: {
@@ -427,6 +428,17 @@ function Routines() {
         <h2>{t("ops.personal")}</h2>
         <b class="reward">{t("ops.studyBalance", { points: district.academy().points })}</b>
       </div>
+      <Show when={district.state().work.healthyCycles < 96}>
+        <p classList={{ "text-warning": low().length > 0 }}>
+          {low().length
+            ? t("ops.recover", {
+                needs: low()
+                  .map((need) => t(`needs.need.${need}`))
+                  .join(", "),
+              })
+            : t("ops.healthy", { count: 96 - district.state().work.healthyCycles })}
+        </p>
+      </Show>
       <div class="routine-options">
         <For each={["walk", "read"] as const}>
           {(id) => {
@@ -613,7 +625,7 @@ export function Life(props: {
         <For each={[Need.Food, Need.Health, Need.Sleep, Need.Stress]}>
           {(n) => {
             const Icon = breaks[n].icon;
-            const score = createMemo(() => Math.ceil(needs.needs()[n]));
+            const score = createMemo(() => Math.floor(needs.needs()[n]));
             const label = () => t(`needs.need.${n}`);
             return (
               <div class="need-row">
@@ -635,7 +647,14 @@ export function Life(props: {
                     </div>
                   </div>
                 </div>
-                <small>{effects(n)}</small>
+                <small>
+                  {effects(n)}
+                  <Show when={n === Need.Food && stock().Food < 1}>
+                    <span class="block text-warning">
+                      {t("ops.moreFood", { count: formatAmount(Math.ceil((1 - stock().Food) * 100) / 100) })}
+                    </span>
+                  </Show>
+                </small>
                 <Button size="sm" onClick={actions[n]} disabled={disabled[n]()} aria-keyshortcuts={breaks[n].key}>
                   {t(`ops.action.${n}`)} <kbd aria-hidden="true">{breaks[n].key}</kbd>
                 </Button>

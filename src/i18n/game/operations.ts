@@ -69,6 +69,10 @@ export const operations = {
   "ops.action.Stress": "Take a break",
   "ops.effect.Food": "1 food · +25 food, +2 calm and +1 health",
   "ops.meal": "1 food · +40 food, +6 calm and +3 health",
+  "ops.moreFood": "Grow {{ count }} more food at the workbench for a meal.",
+  "ops.healthy":
+    "Healthy cycles left · {{ count }}. Stay awake with all four needs at 80% or higher. Rest preserves your progress.",
+  "ops.recover": "Bring these needs back to 80% to resume earning healthy cycles · {{ needs }}.",
   "ops.relax": "12s · +45 calm",
   "ops.fireBonus": "1 timber · +70 calm and +5 health",
   "ops.personal": "Daily routine · +20% shift pay",
