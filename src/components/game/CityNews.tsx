@@ -1,3 +1,4 @@
+import { online } from "../../partners/online";
 import { careerPaths } from "../../progression/data";
 import type { createJobs } from "../../economy/jobs";
 import { thresholds } from "../../economy/knowledge";
@@ -20,7 +21,56 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
   };
   onCleanup(() => window.clearTimeout(timeout));
 
-  createEffect(on(actor.progression.frontier, () => announce(""), { defer: true }));
+  createEffect(
+    on(
+      actor.progression.frontier,
+      (value, previous) => {
+        if (value.join() !== previous?.join()) announce("");
+      },
+      { defer: true },
+    ),
+  );
+  createEffect(
+    on(online.error, (problem) => {
+      if (problem && (online.seat() || problem === "missing")) announce(t(`partners.error.${problem}`));
+    }),
+  );
+  createEffect(
+    on(online.peers, (people, last) => {
+      if (!online.seat() || !last) return;
+      const visitor = people.find((p) => p.online && !last.some((old) => old.seat === p.seat && old.online));
+      if (visitor) announce(t("partners.arrival", { name: visitor.name }));
+    }),
+  );
+  createEffect(
+    on(
+      () => (online.seat() ? online.contracts() : null),
+      (book, last) => {
+        const me = online.seat();
+        if (!book || !last || !me) return;
+        const receipt = book.history.find(
+          (r) => (r.author === me || r.other === me) && !last.history.some((prev) => prev.id === r.id),
+        );
+        if (receipt)
+          return announce(
+            t("partners.settled", {
+              status: t(`deals.outcome.${receipt.outcome}`),
+              amount: formatMoney(receipt.paid / 100),
+            }),
+          );
+        for (const job of book.offers) {
+          const old = last.offers.find((o) => o.id === job.id);
+          if (job.author === me && job.bids.length > (old?.bids.length ?? 0)) return announce(t("partners.bid"));
+          if (job.other && !old?.other && (job.author === me || job.other === me))
+            return announce(t("partners.started"));
+          if (job.author !== me && !old && !job.other) {
+            const name = online.peers().find((p) => p.seat === job.author)?.name ?? t(`partners.seat.${job.author}`);
+            return announce(t(`partners.offer.${job.side}`, { name, good: t(`resource.${job.good}`) }));
+          }
+        }
+      },
+    ),
+  );
   createEffect(
     on(
       () => careerPaths.filter(props.office.invited),
@@ -85,7 +135,7 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
       if (s.league.misses > prev.league.misses) return announce(t("fair.miss"));
       if (s.company.strikes > prev.company.strikes) return announce(t("firm.quit"));
       if (s.company.failed > prev.company.failed) return announce(t("firm.lost"));
-      if (s.company.wins !== prev.company.wins && prev.company.project)
+      if (prev.company.project && s.company.wins[prev.company.project] > prev.company.wins[prev.company.project])
         return announce(
           t("firm.built", { name: t(`firm.job.${prev.company.project}`), amount: formatMoney(s.company.payment) }),
         );

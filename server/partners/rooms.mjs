@@ -28,6 +28,11 @@ export function openRooms(path) {
    owner TEXT NOT NULL, seat TEXT NOT NULL, seen INTEGER NOT NULL,
    PRIMARY KEY(room,owner), UNIQUE(room,seat)
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS receipts(
+    room TEXT NOT NULL, owner TEXT NOT NULL, token TEXT NOT NULL, accepted INTEGER NOT NULL,
+    PRIMARY KEY(room,owner,token),
+    FOREIGN KEY(room,owner) REFERENCES members(room,owner) ON DELETE CASCADE
+  ) STRICT;
   CREATE INDEX IF NOT EXISTS by_owner ON members(owner);
  `);
   const sql = (text) => db.prepare(text);
@@ -42,6 +47,11 @@ export function openRooms(path) {
   const find = sql("SELECT id FROM rooms WHERE invite=? AND locked=0 AND json_extract(city,'$.kind')='world' ");
   const update = sql("UPDATE rooms SET updated=?,elapsed=?,rev=?,version=?,invite=?,locked=?,city=? WHERE id=?");
   const heartbeat = sql("UPDATE members SET seen=? WHERE room=? AND owner=?");
+  const receipt = sql("SELECT accepted FROM receipts WHERE room=? AND owner=? AND token=?");
+  const remember = sql("INSERT INTO receipts(room,owner,token,accepted) VALUES(?,?,?,?)");
+  const trim = sql(
+    "DELETE FROM receipts WHERE rowid IN (SELECT rowid FROM receipts WHERE room=? AND owner=? ORDER BY rowid DESC LIMIT -1 OFFSET 16)",
+  );
   const release = sql("DELETE FROM members WHERE room=? AND seat=?");
   const closeRoom = sql("DELETE FROM rooms WHERE id=?");
   const prune = sql("DELETE FROM rooms WHERE updated<?");
@@ -128,7 +138,12 @@ export function openRooms(path) {
       if (op === "lock") r.locked = Number(!r.locked);
       r.rev++;
     }
-    const command = act && !error;
+    // Retrying a lost response must never pay a wage or place an order twice.
+    const token = act ? request.token : undefined;
+    if (token !== undefined && (typeof token !== "string" || !/^[a-f0-9-]{36}$/.test(token))) return failure("invalid");
+    const prior = token && receipt.get(id, key, token);
+    if (prior && !prior.accepted) error = "refused";
+    const command = act && !error && !prior;
     if (cycles || command) {
       const connected = team
         .all(id)
@@ -137,6 +152,10 @@ export function openRooms(path) {
       const accepted = simulateWorld(city, cycles * quantum, seat, command ? request.action : null, connected);
       if (command && !accepted) error = "refused";
       if (cycles || accepted) r.version++;
+    }
+    if (command && token) {
+      remember.run(id, key, token, Number(!error));
+      trim.run(id, key);
     }
     const data = JSON.stringify(city);
     if (data.length > 2500000) return failure("limit");

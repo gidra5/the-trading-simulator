@@ -112,7 +112,7 @@ export function WorldSettings() {
                 <strong class="text-accent-primary">
                   {t("partners.running", { name: actor.meta.name(), count: r().members.length })}
                 </strong>
-                <Button size="sm" onClick={() => online.disconnect()}>
+                <Button size="sm" disabled={online.busy()} onClick={() => online.disconnect()}>
                   <DoorOpen size={16} />
                   {t("partners.solo")}
                 </Button>

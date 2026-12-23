@@ -33,7 +33,7 @@ const browser = await (process.env.CITY_BROWSER === "firefox" ? firefox : chromi
 const errors = [];
 const players = await Promise.all(
   [1440, 1120].map(async (width) => {
-    const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
+    const page = await browser.newPage({ viewport: { width, height: 900 }, locale: "en-US", reducedMotion: "reduce" });
     page.setDefaultTimeout(35000);
     page.on("pageerror", (e) => {
       errors.push(e.message);
@@ -133,12 +133,26 @@ try {
   assert.equal(await money(b), 0);
   assert.equal(await b.button("Pause").count(), 0);
   assert.equal(await b.page.locator(".city-map").count(), 0);
+  if (local) {
+    // Accept the first shift but lose the HTTP reply. The client must be
+    // able to retry and learn the result without issuing another wage.
+    let dropped = false;
+    await b.page.route("**/api/partners", async (route) => {
+      const op = route.request().postDataJSON()?.op;
+      if (dropped || op !== "act") return route.continue();
+      dropped = true;
+      const response = await route.fetch();
+      assert.equal((await response.json()).error, null);
+      await route.abort("failed");
+    });
+  }
   await wage(b, 12);
   await settle(b, (w) => w.player.actor.inventory.resources.Money >= 6);
   await b.tab("Career");
   await b.button("Learn Entrepreneurship · $5.00").click();
   await b.cell(274).click();
   await b.synced("Owned by Arden");
+  assert.equal((await world(b)).player.district.work.shifts.papers, 12);
   await b.photo("street");
   await b.button("Close").click();
   await plan(b, "Sawmill", 275);

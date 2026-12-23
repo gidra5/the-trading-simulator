@@ -40,6 +40,7 @@ const [view, setView] = createSignal<WorldView | null>(null);
 const [worlds, list] = createSignal<Summary[]>([]);
 const [error, warn] = createSignal<Failure | null>(null);
 const [busy, working] = createSignal(false);
+const [pending, editing] = createSignal(false);
 const [linked, link] = createSignal(false);
 const [starting, start] = createSignal(false);
 const seat = () => room()?.seat ?? null;
@@ -71,6 +72,8 @@ function apply(data: Room & { city: WorldView | null }) {
   if (!room() && city) {
     solo = structuredClone(game.snapshot());
     interval = window.setInterval(poll, 1200);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", visibility);
   }
   setRoom(meta);
   if (!city || queue.length) return;
@@ -90,8 +93,11 @@ function apply(data: Room & { city: WorldView | null }) {
 function disconnect() {
   ++epoch;
   window.clearInterval(interval);
+  window.removeEventListener("pagehide", flush);
+  document.removeEventListener("visibilitychange", visibility);
   window.clearTimeout(timer);
   queue.length = 0;
+  editing(false);
   timer = 0;
   flushing = false;
   batch(() => {
@@ -113,19 +119,33 @@ async function send(message: Message | null) {
   const current = room();
   const gen = epoch;
   const sync = message?.op === "sync" && current;
-  if (!sync && message?.op !== "act") working(true);
+  if (!sync) working(true);
+  const token = message?.op === "act" ? crypto.randomUUID() : undefined;
   try {
-    const reply = await fetch("/api/partners", {
-      method: message ? "POST" : "GET",
-      mode: "same-origin",
-      credentials: "same-origin",
-      cache: "no-store",
-      redirect: "error",
-      referrerPolicy: "strict-origin",
-      headers: message ? { "Content-Type": "application/json" } : {},
-      body: message ? JSON.stringify({ ...(current && { id: current.id, rev: current.rev }), ...message }) : undefined,
-      signal: AbortSignal.timeout(10000),
-    });
+    const request = () =>
+      fetch("/api/partners", {
+        method: message ? "POST" : "GET",
+        mode: "same-origin",
+        credentials: "same-origin",
+        cache: "no-store",
+        redirect: "error",
+        referrerPolicy: "strict-origin",
+        headers: message ? { "Content-Type": "application/json" } : {},
+        body: message
+          ? JSON.stringify({ ...(current && { id: current.id, rev: current.rev }), ...message, token })
+          : undefined,
+        keepalive: !!token,
+        signal: AbortSignal.timeout(10000),
+      });
+    let reply: Response;
+    try {
+      reply = await request();
+    } catch (failure) {
+      if (!token || gen !== epoch) throw failure;
+      await new Promise((resolve) => window.setTimeout(resolve, 350));
+      if (gen !== epoch) return;
+      reply = await request();
+    }
     if (gen !== epoch) return;
     if (!reply.ok) {
       warn(
@@ -156,7 +176,10 @@ async function flush() {
   try {
     while (queue.length && gen === epoch) await send(queue.shift()!);
   } finally {
-    if (gen === epoch) flushing = false;
+    if (gen === epoch) {
+      flushing = false;
+      editing(false);
+    }
   }
 }
 function push(m: Message) {
@@ -164,12 +187,17 @@ function push(m: Message) {
   queue.push(m);
   void flush();
 }
+function visibility() {
+  if (document.hidden) void flush();
+  else poll();
+}
 function poll() {
   const here = room();
   if (!here || flushing || queue.length || document.hidden) return;
   push({ op: "sync", id: here.id, version: dirty ? -1 : here.version });
 }
 function enqueue(cmd: Command) {
+  editing(true);
   dirty = true;
   const tail = queue.at(-1);
   if (tail?.op === "act" && tail.action.kind === "commands" && tail.action.commands.length < 40) {
@@ -203,7 +231,7 @@ export const online = {
   worlds,
   error,
   starting,
-  busy: () => busy() || starting(),
+  busy: () => busy() || starting() || pending(),
   chair: () => view()?.chair ?? null,
   creditor: () => view()?.creditor ?? null,
   otherMoney: () => view()?.otherMoney ?? 0,

@@ -102,3 +102,21 @@ test("private saves, scenarios and client controls cannot overwrite a joined fou
   assert.equal(call("b", { op: "kick", seat: "red", id }).error, "forbidden");
   assert.equal(sync("a").city.player.actor.inventory.resources.Money, 0);
 });
+
+test("an interrupted reply can be retried without a second payday and receipts stay private to a seat", (t) => {
+  const { call, id, sync } = city(t);
+  const packet = {
+    op: "act",
+    id,
+    token: "12345678-0012-4000-abcd-000000000001",
+    action: { kind: "commands", commands: [shift] },
+  };
+  const wages = (k) => sync(k).city.player.district.work.shifts.papers;
+  assert.equal(call("a", packet).error, null);
+  assert.equal(call("a", packet).error, null);
+  assert.equal(wages("a"), 1);
+  assert.equal(call("b", packet).error, null);
+  assert.equal(wages("b"), 1);
+  assert.equal(call("b", { ...packet, token: "" }).error, "invalid");
+  assert.equal(wages("b"), 1);
+});
