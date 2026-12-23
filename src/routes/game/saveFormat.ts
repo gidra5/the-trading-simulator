@@ -1,3 +1,4 @@
+import { policies } from "../../economy/finance";
 import { validNeighbors } from "../../economy/neighbors";
 import { opportunities, techs } from "../../economy/knowledge";
 import { boroughs, boroughOf, levelOf } from "../../economy/metropolis";
@@ -35,6 +36,14 @@ const validCargo = (cargo: Cargo) =>
   matchesShape(cargo, {}) && Object.entries(cargo).every(([key, units]) => knownGood(key) && count(units) && units > 0);
 
 const ledgerKinds = [
+  "loan",
+  "repayment",
+  "bond",
+  "maturity",
+  "dividend",
+  "equity",
+  "listing",
+  "tax",
   "neighbor",
   "annex",
   "rent",
@@ -59,6 +68,10 @@ const validDistrict = ({ district: d, time }: SaveFile, shape: GameSnapshot) =>
   d.stage <= stages.length &&
   count(d.deliveries) &&
   count(d.legacy) &&
+  policies.includes(d.finance.policy) &&
+  count(d.finance.debt) &&
+  count(d.finance.bondDue) &&
+  boroughs.every((b) => count(d.finance.holdings[b]) && d.finance.holdings[b] <= 10 && count(d.finance.sales[b])) &&
   validNeighbors(d.neighbors) &&
   d.metro.open.includes("riverside") &&
   d.metro.open.includes(d.metro.current) &&

@@ -1,3 +1,4 @@
+import { createFinance, newFinance, type FinanceEntry } from "./finance";
 import {
   canAnnex,
   concessions,
@@ -64,6 +65,7 @@ type Ledger = {
   cycle: number;
   amount: number;
   kind:
+    | FinanceEntry
     | "rent"
     | "annex"
     | "tuition"
@@ -94,6 +96,7 @@ const initial = () => ({
   league: { ...emptyRound, round: 0, misses: 0 },
   company: newCompany(),
   metro: newMetropolis(),
+  finance: newFinance(),
   academy: newAcademy(),
   neighbors: newNeighbors(),
   cycle: 0,
@@ -166,13 +169,24 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   const consume = (cargo: Cargo) => {
     for (const g of goods) if (cargo[g]) removeResource(g, cargo[g]!);
   };
-  const log = (kind: Ledger["kind"], amount: number) => {
+  const record = (kind: Ledger["kind"], amount: number, earned: number) => {
     addResource(Money, amount);
     set((s) => ({
       ...s,
-      earned: s.earned + Math.max(0, kind === "salvage" || kind === "refund" ? 0 : amount),
+      earned: s.earned + earned,
       ledger: [{ cycle: s.cycle, amount, kind }, ...s.ledger.slice(0, 29)],
     }));
+  };
+  const bank = createFinance(
+    state,
+    (change) => set((s) => ({ ...s, finance: { ...s.finance, ...change } })),
+    () => resources().Money,
+    (kind, amount) => record(kind, amount, 0),
+  );
+  const log = (kind: Ledger["kind"], amount: number) => {
+    const revenue = Math.max(0, kind === "salvage" || kind === "refund" ? 0 : amount);
+    record(kind, amount, revenue);
+    if (revenue) bank.settle(revenue);
   };
   const respond = createResponse(
     () => state().neighbors,
@@ -303,7 +317,11 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       }));
     });
   const exportRate = () =>
-    4 + Math.min(10, company().wins.bridge) + (learned("switchyard") ? 3 : 0) + (perk("freight") ? 2 : 0);
+    4 +
+    (state().finance.policy === "freight" ? 3 : 0) +
+    Math.min(10, company().wins.bridge) +
+    (learned("switchyard") ? 3 : 0) +
+    (perk("freight") ? 2 : 0);
   const freightRate = () => (perk("press") ? 1.25 : 1);
   const makeContract = (town: Town): Contract => {
     const { deliveries, cycle, relationships, expired } = state();
@@ -502,6 +520,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       cycle: (Math.floor(state().cycle / interval) + 1) * interval,
     };
   };
+  const arrivals = () => (state().finance.policy === "housing" ? 8 : 4);
   const settleCity = () => {
     const { cycle } = state();
     set((s) => ({
@@ -520,7 +539,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       const population = { ...metro().population };
       let rent = 0;
       for (const b of metro().open) {
-        const prospective = Math.min(population[b] + 4, housing(b));
+        const prospective = Math.min(population[b] + arrivals(), housing(b));
         const needed = Math.ceil(prospective / 8);
         if (needed <= resources().Food) {
           if (needed) removeResource(Food, needed);
@@ -582,6 +601,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     set((s) => ({ ...s, produced: s.produced + produced, contracts }));
     updateMetro({ production: productionByArea });
     settleCity();
+    bank.tick();
     score("produced", produced);
     if (hired("dispatcher") && state().cycle % (perk("union") ? 2 : 3) === 0) {
       const ready = contracts.filter((c) => has(c.cargo)).sort((a, b) => a.due - b.due)[0];
@@ -617,6 +637,8 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   };
   return {
     state,
+    bank,
+    arrivals,
     annex,
     visit,
     local,

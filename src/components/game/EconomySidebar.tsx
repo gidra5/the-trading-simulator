@@ -53,7 +53,9 @@ export function EconomySidebar(props: {
           <small>
             {t("borough.homes", {
               count: state().metro.population[area()],
-              amount: Math.ceil(Math.min(district.housing(area()), state().metro.population[area()] + 4) / 8),
+              amount: Math.ceil(
+                Math.min(district.housing(area()), state().metro.population[area()] + district.arrivals()) / 8,
+              ),
               cycles: 4 - (state().cycle % 4),
             })}
           </small>
