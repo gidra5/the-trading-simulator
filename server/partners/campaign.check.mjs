@@ -1,42 +1,102 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seats, simulate, startCity } from "../../.partners-build/engine.mjs";
+import { openWorld, joinWorld, simulateWorld, viewWorld, seats } from "../../.partners-build/engine.mjs";
+
+const command = (group, method, ...args) => ({ group, method, args });
+const district = (method, ...args) => command("district", method, ...args);
+const study = (skill) => command("progression", "advanceFrontier", skill);
+const shift = (job) => command("office", "shift", job);
+const sum = (record) => Object.values(record).reduce((a, b) => a + b, 0);
 
 for (const seed of [17, 1729])
-  test("four partners complete every public work, three fairs and all four landmarks on seed " + seed, (t) => {
-    // Only the shared engine can advance time, change stock or place buildings.
-    // Read order identity straight from the active manifest, as the clients do.
-    let city = startCity(seed);
-    const state = () => city.district;
-    const cash = () => city.stock.Money;
-    const holds = (cargo) => Object.entries(cargo).every(([g, n]) => city.stock[g] >= n);
-    let commands = 0;
-    let nextSeat = 0;
-    let freightTarget = 12;
-    const act = (seat, action) => {
-      const ok = simulate(city, 0, seat, action);
-      assert.ok(ok, "Rejected at cycle " + state().cycle + " " + JSON.stringify({ seat, action, stock: city.stock }));
-      commands++;
+  test("four founders complete every public work, three fairs and all four landmarks on seed " + seed, (t) => {
+    assert.equal(seats.length, 4);
+    let city = openWorld(null, "Morgan", seed);
+    assert.ok(city);
+    for (const seat of seats.slice(1))
+      assert.ok(joinWorld(city, seat, { blue: "Nora", gold: "Lou", green: "Jo" }[seat]));
+    const view = (seat) => viewWorld(city, seat);
+    const player = (seat) => view(seat).player;
+    const state = () => player("red").district;
+    const stock = (seat = "red") => player(seat).actor.inventory.resources;
+    const cash = () => stock().Money;
+    const holds = (cargo, seat = "red") => Object.entries(cargo).every(([g, n]) => stock(seat)[g] >= n);
+    const wallet = (seat) => stock(seat).Money + Math.max(0, player(seat).actor.account.portfolio.Money);
+    const held = () => {
+      const ledger = player("red").actor.inventory.circulation;
+      const { neighbors, council } = state();
+      const others = seats.slice(1).reduce((n, seat) => n + wallet(seat), 0);
+      assert.equal(view("red").otherMoney, others);
+      return (
+        wallet("red") +
+        others +
+        sum(ledger.balances) +
+        ledger.residents.reduce((n, h) => n + h.cash, 0) +
+        council.treasury +
+        (neighbors.invoice?.held ?? 0) +
+        Object.values(neighbors.firms).reduce((n, f) => n + f.cash, 0)
+      );
     };
-    const crew = (action) => act(seats[nextSeat++ % seats.length], action);
-    const dispatch = () => {
-      for (let i = 0; i < state().contracts.length && state().deliveries < freightTarget; i++) {
-        const { town, due, reward, cargo } = state().contracts[i];
-        if (state().trucks[town] <= state().cycle && holds(cargo)) {
-          act(seats[state().deliveries % seats.length], { kind: "dispatch", order: i, due, reward });
+    const issued = held();
+    let commands = 0;
+    let freightTarget = 12;
+    const act = (seat, ...instructions) => {
+      const action = { kind: "commands", commands: instructions };
+      assert.ok(
+        simulateWorld(city, 0, seat, action, seats),
+        "Rejected at cycle " + state().cycle + " " + JSON.stringify({ seat, instructions, stock: stock(seat) }),
+      );
+      commands += instructions.length;
+    };
+    const build = (seat, lot, kind) => {
+      act(seat, district("build", lot, kind));
+      assert.equal(player(seat).district.plots[lot].kind, kind);
+    };
+    const ready = (seat) => {
+      const { trucks, cycle, contracts } = player(seat).district;
+      return contracts.filter((c) => trucks[c.town] <= cycle && holds(c.cargo, seat)).sort((a, b) => a.due - b.due);
+    };
+    const deliver = (seat) => {
+      const { town, due } = ready(seat)[0];
+      const ties = player(seat).district.relationships[town];
+      act(seat, district("dispatch", town + ":" + due + ":" + ties));
+      assert.equal(player(seat).district.relationships[town], ties + 1);
+    };
+    const asleep = (seat) => player(seat).actor.sleep.wakeAt > player(seat).time.time;
+    const next = () => {
+      for (const seat of seats) {
+        if (asleep(seat)) continue;
+        const { Food, Sleep, Stress } = player(seat).actor.needs.needs;
+        if (Food < 55 && stock(seat).Food >= 1) act(seat, command("economy", "eatFood"));
+        if (Math.min(Sleep, Stress) < 48 && !(seat === "red" && state().league.deadline)) {
+          assert.ok(simulateWorld(city, 0, seat, { kind: "sleep" }, seats));
+          commands++;
         }
+      }
+      const cycle = state().cycle;
+      simulateWorld(city, 6000, "red", null, seats);
+      assert.equal(state().cycle, cycle + 1);
+      const ledger = player("red").actor.inventory.circulation;
+      assert.ok(Math.abs(held() - issued - ledger.printed) < 1e-5, "Cash audit at " + state().cycle);
+      for (const seat of seats) {
+        assert.ok(player(seat).actor.needs.needs.Health > 0);
+        assert.equal(player(seat).time.time, 6000 * state().cycle);
+        assert.ok(Object.values(stock(seat)).every((n) => Number.isFinite(n) && n >= 0));
+        if (asleep(seat)) continue;
+        if (seat === "red" ? state().deliveries < freightTarget : !player(seat).district.deliveries)
+          if (ready(seat).length) deliver(seat);
       }
     };
     const progress = (goal, ready) => {
       const deadline = state().cycle + 400;
-      while (!ready()) {
+      while (asleep("red") || !ready()) {
         assert.ok(
           state().cycle < deadline,
           "Stalled on " +
             goal +
             " " +
             JSON.stringify({
-              stock: city.stock,
+              stock: stock(),
               cycle: state().cycle,
               contracts: state().contracts,
               levels: state().metro.levels,
@@ -45,71 +105,102 @@ for (const seed of [17, 1729])
               production: state().metro.production,
             }),
         );
-        if (state().cycle < 16) {
-          for (const seat of seats) act(seat, { kind: "shift", job: seat === "green" ? "library" : "papers" });
-        }
-        simulate(city, 1, "red", null);
-        dispatch();
+        next();
       }
     };
+    // Each founder earns a first license in the same city
+    // working the paper route. Each actor keeps their own pay and inventory.
+    for (const seat of seats) {
+      assert.equal(stock(seat).Money, 0);
+      act(seat, ...Array(10).fill(shift("papers")));
+      const before = stock(seat).Money;
+      act(seat, study("Entrepreneur"));
+      assert.equal(stock(seat).Money, before - 5);
+      act(
+        seat,
+        ...Array(24).fill(shift("papers")),
+        study("Handwork"),
+        study("HandworkProficiency"),
+        study("Hardworking"),
+      );
+      act(seat, ...Array(32).fill(shift("library")), command("office", "clock", "library"));
+    }
+    build("blue", 298, "farm");
+    build("gold", 299, "farm");
+    build("green", 300, "farm");
+    act("blue", study("Management"));
+    act("blue", district("register", "Lake & Oak"));
+    act("blue", command("residents", "post", "Food", 1));
+    act("blue", district("hire", "dispatcher"));
+    act("blue", command("crew", "assign", "dispatcher"));
+    act("gold", study("Trading"));
+    act("gold", command("account", "addMoney", 20));
+    act("green", study("Science"));
+    act("green", district("learn", "apprentices"));
+    act("green", district("learn", "library"));
+    act("red", ...Array(36).fill(shift("papers")));
     // The starting station in each district borders the same buildable block.
     const block = 24 * 24;
     const plan = (area, lots) => {
       for (const [lot, kind, cost] of lots) {
         progress("build " + kind, () => cash() >= cost + 20);
-        crew({ kind: "build", plan: kind, at: area * block + lot });
+        build("red", area * block + lot, kind);
       }
     };
     const routes = (reserves) => {
-      Object.entries(reserves).forEach(([good, reserve]) => crew({ kind: "export", good, reserve }));
+      Object.entries(reserves).forEach(([good, reserve]) =>
+        act("red", district("setRoute", good, { reserve, floor: 0 })),
+      );
     };
-    const hire = (role) => crew({ kind: "hire", role });
-    const study = (tech, points) => {
+    const hire = (role) => act("red", district("hire", role));
+    const research = (tech, points) => {
       progress("research " + tech, () => state().academy.points >= points);
-      crew({ kind: "learn", tech });
+      act("red", district("learn", tech));
     };
     const invest = (money, cargo) => {
       progress("Riverside " + state().stage, () => cash() >= money + 100 && holds(cargo));
-      crew({ kind: "invest" });
+      act("red", district("invest"));
     };
     const annex = (area, price) => {
       progress("development rights " + area, () => cash() >= price + 100);
-      crew({ kind: "annex", area });
+      act("red", district("annex", area));
       assert.ok(state().metro.open.includes(area));
     };
     const contract = (project, cargo) => {
       progress(project, () => holds(cargo) && cash() >= 600);
-      crew({ kind: "bid", project });
-      crew({ kind: "supply" });
+      act("red", district("bidFor", project));
+      act("red", district("supply"));
       assert.equal(state().company.wins[project], 1);
     };
     const finish = (area, spend) => {
       for (const [level, price] of spend.entries()) {
         progress(area + " stage " + level, () => cash() >= price + 100);
-        crew({ kind: "fund", area });
+        act("red", district("fund", area));
         while (state().metro.sites[area]) {
           const before = state().cycle;
           progress(
             area + " cargo",
-            () => state().cycle >= before + 4 && Object.keys(state().metro.sites[area]).some((g) => city.stock[g] >= 1),
+            () => state().cycle >= before + 4 && Object.keys(state().metro.sites[area]).some((g) => stock()[g] >= 1),
           );
-          crew({ kind: "fund", area });
+          act("red", district("fund", area));
         }
         assert.equal(state().metro.levels[area], level + 1);
       }
       t.diagnostic(area + " complete at cycle " + state().cycle);
     };
 
-    act("red", { kind: "speed", speed: 8 });
     plan(0, [
       [274, "farm", 0],
       [250, "mill", 36],
       [249, "farm", 32],
       [225, "mill", 36],
     ]);
-    crew({ kind: "recruit" });
+    act("red", command("logistics", "recruit"));
     progress("two yard deliveries", () => state().deliveries >= 2);
-    crew({ kind: "charter", charter: "maker" });
+    act("red", district("choose", "maker"));
+    act("blue", district("hire", "dispatcher"));
+    act("gold", command("account", "placeMarketOrder", "buy", 1));
+    act("green", district("publish", "library"));
     plan(0, [
       [275, "clinic", 80],
       [251, "forge", 125],
@@ -118,11 +209,12 @@ for (const seed of [17, 1729])
     plan(0, [[273, "depot", 165]]);
     routes({ Food: 40, Commodities: 40, Medicine: 24, Tools: 24 });
     progress("company registration", () => state().deliveries >= 4);
+    act("red", district("register", "Union Company"));
     assert.equal(state().company.name, "Union Company");
     hire("engineer");
     progress("institute license", () => state().deliveries >= 5);
-    study("coldStorage", 28);
-    study("machining", 48);
+    research("coldStorage", 28);
+    research("machining", 48);
     plan(0, [
       [226, "forge", 125],
       [276, "clinic", 80],
@@ -138,7 +230,8 @@ for (const seed of [17, 1729])
     invest(480, { Tools: 16, Medicine: 12 });
     progress("tower license", () => state().deliveries >= 12);
     invest(1400, { Engines: 16, Medicine: 24, Food: 40 });
-    assert.equal(city.towerAt, state().cycle);
+    const towerAt = state().cycle;
+    assert.equal(state().stage, 3);
     t.diagnostic("Exchange Tower complete at cycle " + state().cycle);
     routes({ Food: 100, Commodities: 100, Medicine: 100, Tools: 100, Engines: 60 });
     contract("metro", { Tools: 18, Commodities: 30 });
@@ -178,7 +271,7 @@ for (const seed of [17, 1729])
       [275, "college", 640],
       [276, "farm", 32],
     ]);
-    study("apprentices", 36);
+    research("apprentices", 36);
     progress("local ironworks", () => state().metro.production.foundry >= 220 && state().metro.exported >= 350);
     finish("foundry", [1800, 5200, 11500]);
     progress("a thriving Uptown", () => state().metro.population.uptown >= 65);
@@ -187,7 +280,7 @@ for (const seed of [17, 1729])
     for (let round = 1; round <= 3; round++) {
       progress("fair stock", () => holds({ Food: 65, Commodities: 65, Medicine: 45, Tools: 40, Engines: 12 }));
       freightTarget = state().deliveries + 3 + round;
-      crew({ kind: "fair" });
+      act("red", district("startFair"));
       progress("fair " + round, () => state().league.round === round || !state().league.deadline);
       assert.equal(state().league.round, round, JSON.stringify(state().league));
     }
@@ -208,14 +301,13 @@ for (const seed of [17, 1729])
       [275, "works", 480],
       [276, "mill", 36],
     ]);
-    // One crew links a pharmacy and a tool shop to the motor works.
-    // Another pays the engineer to automate assembly with two city-made engines.
+    // Connect a pharmacy and a tool shop, then automate the motor works.
     const motor = 3 * block + 275;
-    act("red", { kind: "connect", at: motor - 2, to: motor - 1 });
-    act("blue", { kind: "connect", at: motor - 1, to: motor });
-    act("gold", { kind: "connect", at: motor - 23, to: motor });
-    progress("install machinery", () => cash() >= 150 && city.stock.Engines >= 2);
-    act("green", { kind: "automate", at: motor });
+    act("red", command("logistics", "connect", motor - 2, motor - 1));
+    act("red", command("logistics", "connect", motor - 1, motor));
+    act("red", command("logistics", "connect", motor - 23, motor));
+    progress("install machinery", () => cash() >= 150 && stock().Engines >= 2);
+    act("red", command("logistics", "automate", motor));
     const batches = state().network.shops[motor].batches;
     progress("Crown Heights industry", () => state().metro.production.heights >= 5200);
     assert.equal(state().network.shops[motor].shift, "machine");
@@ -224,12 +316,37 @@ for (const seed of [17, 1729])
     assert.equal(state().stage, 3);
     assert.deepEqual(state().metro.levels, { foundry: 3, uptown: 3, heights: 3 });
     assert.equal(state().league.misses, 0);
-    assert.equal(city.finishedAt, state().cycle);
-    assert.ok(city.finishedAt > city.towerAt);
-    for (const stats of Object.values(city.team)) assert.ok(stats.builds && stats.shifts && stats.deliveries);
+    assert.equal(state().league.round, 3);
+    assert.equal(state().deliveries, 45);
+    assert.deepEqual(state().company.wins, { metro: 1, hospital: 1, bridge: 1 });
+    assert.equal(state().company.strikes, 0);
+    assert.ok(state().cycle > towerAt);
+    assert.equal(Object.keys(state().plots).length, 48);
+    for (const seat of seats) {
+      const { district: d, actor } = player(seat);
+      assert.ok(d.work.income > 0 && d.work.shifts.library > 32 && d.deliveries && d.produced);
+      assert.deepEqual(actor.inventory.circulation.balances, player("red").actor.inventory.circulation.balances);
+      assert.ok(view(seat).peers.every((p) => p.actor === undefined && Object.keys(p.plots).length));
+    }
+    assert.equal(player("blue").district.company.crew.completed.dispatcher, 1);
+    const { sales, revenue } = player("blue").actor.inventory.circulation.stand;
+    assert.ok(sales > 0);
+    assert.equal(revenue, sales);
+    assert.equal(player("gold").actor.account.netDeposits, 20);
+    assert.ok(player("gold").actor.account.fees > 0);
+    assert.equal(player("gold").actor.account.portfolio.Stock, 1);
+    assert.deepEqual(player("green").district.academy.books, ["library"]);
     assert.ok(state().network.hauled > 0 && state().network.wages > 0);
-    assert.ok(JSON.stringify(city).length < 420000);
+    const bytes = Buffer.byteLength(JSON.stringify(city));
+    assert.ok(bytes < 420000, "Shared city save: " + bytes + " bytes");
     t.diagnostic(
-      commands + " accepted commands, " + state().deliveries + " deliveries, " + state().produced + " units produced",
+      "All " +
+        state().cycle +
+        " cycles reconciled for four founders, " +
+        sales +
+        " retail sales, " +
+        bytes +
+        " bytes persisted.",
     );
+    t.diagnostic(commands + " actions, " + state().deliveries + " deliveries, " + state().produced + " units produced");
   });
