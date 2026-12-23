@@ -1,6 +1,6 @@
-import { Banknote, Landmark, Scale, TrendingUp } from "lucide-solid";
+import { Banknote, Landmark, Scale, Ticket, TrendingDown, TrendingUp } from "lucide-solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { policies, principals } from "../../economy/finance";
+import { optionCycles, optionKinds, policies, principals } from "../../economy/finance";
 import { neighborsByBorough } from "../../economy/neighbors";
 import { actor, district } from "../../routes/game/state";
 import { t } from "../../i18n/game";
@@ -14,6 +14,88 @@ const { bank, state } = district;
 const finance = () => state().finance;
 const money = () => actor.inventory.resources().Money;
 const listed = () => state().metro.open.filter((b) => state().neighbors.firms[b].active);
+
+function OptionDesk() {
+  const active = () => finance().option?.close === null;
+  return (
+    <div class="bank-options">
+      <h2>
+        <Ticket size={21} />
+        {t("bank.options")}
+      </h2>
+      <p>{t("bank.optionTerms", { cycles: optionCycles })}</p>
+      <Show when={finance().option}>
+        {(option) => {
+          const value = () => bank.optionValue(option());
+          return (
+            <section class="bank-ticket">
+              <div class="line flex-wrap">
+                <strong>
+                  {t(`neighbor.${option().borough}.firm`)} · {t(`bank.kind.${option().kind}`)}
+                </strong>
+                <b>
+                  {active()
+                    ? t("bank.expiry", { left: option().due - state().cycle, due: option().due })
+                    : t("bank.settled", { amount: formatMoney(value().payout), due: option().due })}
+                </b>
+              </div>
+              <div class="bank-prices">
+                <div>
+                  <small>{t("bank.premium")}</small>
+                  <b>{formatMoney(option().premium)}</b>
+                </div>
+                <div>
+                  <small>{t("bank.strike")}</small>
+                  <b>{formatMoney(option().strike)}</b>
+                </div>
+                <div>
+                  <small>{active() ? t("bank.current") : t("bank.close")}</small>
+                  <b>{formatMoney(value().price)}</b>
+                </div>
+                <div>
+                  <small>{active() ? t("bank.projected") : t("bank.realized")}</small>
+                  <b class={value().net < 0 ? "text-warning" : "met"}>{formatMoney(value().net)}</b>
+                </div>
+              </div>
+              <Show when={active()}>
+                <progress
+                  aria-label={t("bank.options")}
+                  max={optionCycles}
+                  value={optionCycles + state().cycle - option().due}
+                />
+              </Show>
+            </section>
+          );
+        }}
+      </Show>
+      <Show when={!active()}>
+        <For each={listed()}>
+          {(b) => {
+            const quote = () => bank.optionTerms(b);
+            return (
+              <div class="bank-issuer">
+                <div>
+                  <strong>{t(`neighbor.${b}.firm`)}</strong>
+                  <span>{t("bank.quote", { price: formatMoney(quote().strike), due: quote().due })}</span>
+                </div>
+                <div class="bank-sides">
+                  <For each={optionKinds}>
+                    {(kind) => (
+                      <Button size="sm" disabled={money() < quote().premium} onClick={() => bank.buyOption(b, kind)}>
+                        {kind === "call" ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
+                        {t(`bank.kind.${kind}`)} · {formatMoney(quote().premium)}
+                      </Button>
+                    )}
+                  </For>
+                </div>
+              </div>
+            );
+          }}
+        </For>
+      </Show>
+    </div>
+  );
+}
 
 function InvestmentDesk() {
   const [stake, choose] = createSignal<(typeof principals)[number]>(principals[0]);
@@ -64,18 +146,18 @@ function InvestmentDesk() {
       <div class="bank-instruments">
         <article class="bank-certificate">
           <div class="bank-seal" aria-hidden="true">
-            20%
+            {bank.savingsRate()}%
           </div>
           <div>
             <small>{t("bank.fixed")}</small>
             <h3>{t("bank.passbook")}</h3>
           </div>
-          <p>{t("bank.fixedTerms", { amount: formatMoney(stake() * 1.2) })}</p>
+          <p>{t("bank.fixedTerms", { amount: formatMoney(bank.redemption(stake())) })}</p>
           <Show when={finance().savings}>
             <div class="bank-running">
               <b>
                 {t("bank.redeem", {
-                  amount: formatMoney(finance().savings * 1.2),
+                  amount: formatMoney(bank.redemption(finance().savings)),
                   left: finance().savingsDue - state().cycle,
                 })}
               </b>
@@ -249,6 +331,9 @@ export function Finance() {
             )}
           </For>
           <small>{t("bank.paid", { amount: formatMoney(finance().income) })}</small>
+          <Show when={district.investor()}>
+            <OptionDesk />
+          </Show>
         </Show>
         <Show when={district.company().name && state().stage >= 2}>
           <h2>

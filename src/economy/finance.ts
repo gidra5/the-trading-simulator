@@ -15,6 +15,17 @@ type Venture = {
   baseline: number;
   sold: number | null;
 };
+export const optionCycles = 2;
+export const optionKinds = ["call", "put"] as const;
+type OptionKind = (typeof optionKinds)[number];
+type Option = {
+  borough: Borough;
+  kind: OptionKind;
+  strike: number;
+  premium: number;
+  due: number;
+  close: number | null;
+};
 export const principals = [0.5, 5, 25, 50] as const;
 type Principal = (typeof principals)[number];
 export const newFinance = () => ({
@@ -28,6 +39,7 @@ export const newFinance = () => ({
   income: 0,
   equityFlow: 0,
   venture: null as Venture | null,
+  option: null as Option | null,
   policy: "standard" as Policy,
   nextBallot: 0,
   holdings: emptyHoldings(),
@@ -35,11 +47,23 @@ export const newFinance = () => ({
 });
 type Balance = ReturnType<typeof newFinance>;
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
-export const validInvestment = ({ savings, savingsDue, venture }: Balance) =>
+const validPrice = (price: number) => count(price) && price >= 100 && price <= 540;
+export const validInvestment = ({ savings, savingsDue, venture, option }: Balance) =>
   count(savings * 2) &&
   savings <= 50 &&
   count(savingsDue) &&
   (savings === 0) === (savingsDue === 0) &&
+  (option === null ||
+    (!!option &&
+      boroughs.includes(option.borough) &&
+      optionKinds.includes(option.kind) &&
+      validPrice(option.strike) &&
+      count(option.premium * 2) &&
+      option.premium >= 0.5 &&
+      option.premium <= 2.5 &&
+      count(option.due) &&
+      option.due > 0 &&
+      (option.close === null || validPrice(option.close)))) &&
   (venture === null ||
     (!!venture &&
       boroughs.includes(venture.borough) &&
@@ -67,6 +91,8 @@ export function createFinance(
   const borrow = () => {
     if (firm() && balance().debt === 0) apply("loan", 1500, { debt: 1700 });
   };
+  const savingsRate = () => (state().work.deals.Investment === "partner" ? 30 : 20);
+  const redemption = (amount: number) => (amount * (100 + savingsRate())) / 100;
   const save = (amount: Principal) => {
     if (investor() && principals.includes(amount) && balance().savings + amount <= 50)
       apply("bond", -amount, { savingsDue: state().cycle + 12, savings: balance().savings + amount });
@@ -104,7 +130,29 @@ export function createFinance(
   const stockPrice = (b: Borough) => {
     const rival = state().neighbors.firms[b];
     const price = 75 + 25 * rival.level + Math.floor(Math.min(6000, rival.cash) / 20) + rival.trust * 10;
-    return { ask: price + 3, bid: price - 3 };
+    return { ask: price + 3, bid: price - 3, mark: price };
+  };
+  // Each prepaid contract covers a single local share. Both sides use the
+  // midpoint, so the bid/ask spread cannot create a payout.
+  const optionTerms = (borough: Borough) => ({
+    strike: stockPrice(borough).mark,
+    premium: state().neighbors.firms[borough].level / 2,
+    due: state().cycle + optionCycles,
+  });
+  const buyOption = (borough: Borough, kind: OptionKind) => {
+    if (!investor() || !state().neighbors.firms[borough].active || balance().option?.close === null) return;
+    const option = { ...optionTerms(borough), borough, kind, close: null };
+    apply("equity", -option.premium, { option });
+  };
+  const optionValue = (option: Option) => {
+    const price = option.close ?? stockPrice(option.borough).mark;
+    const movement = price - option.strike;
+    const payout = Math.max(0, option.kind === "call" ? movement : -movement);
+    return { price, payout, net: payout - option.premium };
+  };
+  const openValue = () => {
+    const option = balance().option;
+    return option?.close === null ? optionValue(option) : null;
   };
   const shares = (b: Borough, action: "buy" | "sell") => {
     const current = balance().holdings[b];
@@ -124,8 +172,8 @@ export function createFinance(
     const { savings, bondDue, venture } = balance();
     return savings + (bondDue ? 500 : 0) + (venture?.sold === null ? venture.stake : 0);
   };
-  const netWorth = () => cash() + invested() + stockValue() - balance().debt;
-  const profit = () => balance().income + balance().equityFlow + stockValue();
+  const netWorth = () => cash() + invested() + stockValue() + (openValue()?.payout ?? 0) - balance().debt;
+  const profit = () => balance().income + balance().equityFlow + stockValue() + (openValue()?.net ?? 0);
   const rate = () => (balance().policy === "housing" ? 0.06 : balance().policy === "freight" ? 0.04 : 0);
   const settle = (revenue: number) => {
     const tax = Math.round(revenue * rate() * 100) / 100;
@@ -135,21 +183,29 @@ export function createFinance(
       update({ taxes: balance().taxes + tax, shareholderPayments: balance().shareholderPayments + payout });
     }
   };
+  // Career milestones use whole dollars. Keep small payouts from adding up
+  // to e.g. $0.999... instead of the earned dollar.
+  const incomeAfter = (net: number) => Math.round((balance().income + net) * 100) / 100;
   const tick = () => {
     if (!firm() && !investor()) return;
     const cycle = state().cycle;
+    const option = balance().option;
+    if (option?.close === null && cycle >= option.due) {
+      const { price, payout, net } = optionValue(option);
+      apply("maturity", payout, { option: { ...option, close: price }, income: incomeAfter(net) });
+    }
     const note = balance().venture;
     if (note?.sold === null && cycle >= note.due) {
       const sold = state().neighbors.firms[note.borough].sold - note.baseline;
       const payout = proceeds(note.stake, sold >= note.target);
-      apply("maturity", payout, { venture: { ...note, sold }, income: balance().income + payout - note.stake });
+      apply("maturity", payout, { venture: { ...note, sold }, income: incomeAfter(payout - note.stake) });
     }
     if (balance().savingsDue && cycle >= balance().savingsDue) {
-      const interest = balance().savings / 5;
-      apply("maturity", balance().savings + interest, {
+      const payout = redemption(balance().savings);
+      apply("maturity", payout, {
         savingsDue: 0,
         savings: 0,
-        income: balance().income + interest,
+        income: incomeAfter(payout - balance().savings),
       });
     }
     if (balance().debt > 0) {
@@ -171,6 +227,8 @@ export function createFinance(
   };
   return {
     save,
+    savingsRate,
+    redemption,
     back,
     salesTarget,
     proceeds,
@@ -180,6 +238,9 @@ export function createFinance(
     list,
     vote,
     shares,
+    optionTerms,
+    buyOption,
+    optionValue,
     stockPrice,
     stockValue,
     invested,
