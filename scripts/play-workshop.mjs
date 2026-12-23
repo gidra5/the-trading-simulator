@@ -12,7 +12,7 @@ page.on("pageerror", (e) => {
 });
 const out = "test-results/capital-city";
 await mkdir(out, { recursive: true });
-const { click, tab, cash } = controls(page);
+const { button, click, tab, cash } = controls(page);
 try {
   await page.goto(process.argv[2] ?? "http://localhost:4195/game");
   await click("Choose a scenario");
@@ -22,6 +22,10 @@ try {
   await tab("Goods");
   const food = page.locator(".commodity").filter({ hasText: "Food" }).first();
   for (let i = 0; i < 5; i++) await food.locator("button.purchase").last().click();
+  assert.equal(await page.getByRole("radio", { name: "Workshop", exact: true }).count(), 0);
+  await page.getByRole("radio", { name: "Crafting", exact: true }).waitFor();
+  await tab("Crafting");
+  await button("Grow food").waitFor();
   await tab("Workshop");
   const flour = page.locator(".bench-card").filter({ hasText: "Milled flour ·" });
   const bread = page.locator(".bench-card").filter({ hasText: "Bakery loaves ·" });

@@ -24,7 +24,7 @@ For a working example, import **Riverside.json** through **Settings → Import**
 | Investment | Save the last 50 cents from your first ten paper shifts or back a local business | Earn $100 from investments |
 | Management | Register a firm and send the crew on a free mail run | Complete 24 crew jobs |
 | Science | Work at the library, research apprenticeships and start publishing | Write five handbooks |
-| Engineering | Make tools at home and auction finished inventions | Sell 12 inventions |
+| Engineering | Make tools in Crafting and auction finished inventions | Sell 12 inventions |
 | Personal development | Take a walk or study at the diner | Keep every need at 80% or higher for 96 waking cycles |
 | Trading | Deposit funds and trade a fraction of the freight index | Close eight positions at a profit after fees |
 | Entrepreneurship | Choose a free garden or sawmill in Riverside | Finish Exchange Tower |
@@ -50,7 +50,8 @@ Minimum wages affect paid shifts and payroll. Immigration expands the workforce.
 ### Controls and saves
 
 - Use the clock to pause, run at 1× to 8× or advance up to two minutes. Space pauses outside interactive controls. Number keys open visible tabs in order. Select the skyline to return to the title.
-- Select the heart for **After hours**. Meals, sleep, medicine and breaks keep you healthy. At critical levels, work pays half. Recovery at the infirmary costs 10% of the cash you carry.
+- **Crafting** opens on day one. Grow food and gather timber by hand. Learn Engineering or finish three freight orders to open the Workshop for finished products and specialized trades.
+- Open **After hours** or select a need in the status bar. Meals, sleep, medicine and breaks keep you healthy. At critical levels, work pays half. Recovery at the infirmary costs 10% of the cash you carry.
 - **Settings → Save** keeps a separate checkpoint. **Load** returns to it. Autosave normally updates the resume slot every 30 seconds. A new game replaces that slot and keeps the checkpoint.
 - After at least a minute away from a running game, choose whether to simulate up to five minutes. Catch-up advances wages, markets, needs, freight deadlines and payroll. Rewind to one of the last three one-minute snapshots in the current session for 5% of the cash held at that point.
 - Use **Export** before switching devices, moving the standalone file or clearing browser data. **Import** opens a portable save. Match the file encoding under **File options**. Local saves are specific to the browser profile or desktop app. Older prototype saves are incompatible.
@@ -79,7 +80,7 @@ pnpm build
 pnpm serve --host 127.0.0.1 --port 4182 --strictPort
 ```
 
-In a second terminal, run `pnpm test:city` for saves, trading, public works, the fair and phone layout. It imports an advanced city for late-game checks. Run `pnpm test:campaign` to play from a blank profile through Exchange Tower using only the interface. Run `pnpm test:government` for defeat, recovery, three elections and succession in City Hall. Run `pnpm test:careers` for the other eight starting paths, `pnpm test:family` for an apprenticeship across generations and `pnpm test:planning` for planning, camera, sharing, checkpoint, catch-up and rewind. Run `pnpm test:neighborhood` to build a 119-site example, simulate 12 cycles and export and reload `test-results/capital-city/Riverside.json`. These scripts accept an alternative URL as their first argument and write screenshots under `test-results/capital-city/`.
+In a second terminal, run `pnpm test:city` for saves, trading, public works, the fair and phone layout. It imports an advanced city for late-game checks. Run `node scripts/play-lifetimes.mjs` to take the seven non-city trades through succession and `node scripts/play-metropolis.mjs` to build four landmarks. Run `pnpm test:campaign` to play from a blank profile through Exchange Tower using only the interface. Run `pnpm test:government` for defeat, recovery, three elections and succession in City Hall. Run `pnpm test:careers` for the other eight starting paths, `pnpm test:family` for an apprenticeship across generations and `pnpm test:planning` for planning, camera, sharing, checkpoint, catch-up and rewind. Run `pnpm test:neighborhood` to build a 119-site example, simulate 12 cycles and export and reload `test-results/capital-city/Riverside.json`. These scripts accept an alternative URL as their first argument and write screenshots under `test-results/capital-city/`.
 
 The [market profile](docs/simulation-profiling.md) includes the command for reproducing the eight-hour model test.
 

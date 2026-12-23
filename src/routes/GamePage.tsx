@@ -45,7 +45,7 @@ import { type CareerPath, ProgressionMetric, ProgressionNode } from "../progress
 import { stages } from "../economy/district";
 import { useGameSaves } from "./game/saves";
 import { Goods } from "../components/game/Goods";
-import { Career, Life } from "../components/game/Career";
+import { Career, Crafting, Life } from "../components/game/Career";
 import { StockBar } from "../components/game/EconomyBody";
 import { formatMoney } from "../components/game/format";
 import "./game/city.css";
@@ -230,7 +230,7 @@ export default function GamePage() {
       Trading: "market",
       Management: "company",
       Investment: "invest",
-      Engineering: "life",
+      Engineering: "crafting",
       PersonalDevelopment: "life",
       Handwork: "work",
     };
@@ -250,7 +250,10 @@ export default function GamePage() {
   const [menu, openMenu] = createSignal(false);
   const [succession, showSuccession] = createSignal(false);
   const title = () => menu() || !district.state().campaign.started;
-  const legacy = () => showSuccession(true);
+  const legacy = () => {
+    if (!district.builder()) economy.office.award(ProgressionNode.Entrepreneur);
+    showSuccession(true);
+  };
   const start = (seed: number, initialize: () => void) =>
     batch(() => {
       settings.setSeed(seed);
@@ -289,7 +292,7 @@ export default function GamePage() {
   };
   const mainTabs = createMemo(
     () => {
-      const tabs: Tab[] = ["work"];
+      const tabs: Tab[] = ["work", "crafting", "life"];
       if (gates.skills()) tabs.push("skills");
       if (gates.city()) tabs.push("economy");
       if (district.state().contracts.length || district.engineer() || district.management()) tabs.push("goods");
@@ -367,7 +370,7 @@ export default function GamePage() {
   };
 
   createEffect(() => {
-    if (![...mainTabs(), "life", "settings", ...(gates.market() ? ["account"] : [])].includes(activeTab()))
+    if (![...mainTabs(), "settings", ...(gates.market() ? ["account"] : [])].includes(activeTab()))
       setActiveTab(home());
   });
   createEffect(() => {
@@ -384,7 +387,7 @@ export default function GamePage() {
         settings.setIsSimulationPaused(!settings.isSimulationPaused());
       }
       if (event.key === "Escape") setActiveTab(home());
-      const tab = mainTabs()[Number(event.key) - 1];
+      const tab = mainTabs()[event.key === "0" ? 9 : Number(event.key) - 1];
       if (tab) setActiveTab(tab);
     };
     window.addEventListener("keydown", keys);
@@ -496,6 +499,9 @@ export default function GamePage() {
               <Match when={activeTab() === "skills"}>
                 <Career onLearn={onLearn} />
               </Match>
+              <Match when={activeTab() === "crafting"}>
+                <Crafting make={economy.makeResource} afterHours={() => setActiveTab("life")} />
+              </Match>
               <Match when={activeTab() === "life"}>
                 <Life
                   sleep={() => sleep(60_000)}
@@ -506,7 +512,7 @@ export default function GamePage() {
                   pay={economy.pay()}
                   eat={economy.eatFood}
                   heal={economy.useMedicine}
-                  make={economy.makeResource}
+                  crafting={() => setActiveTab("crafting")}
                 />
               </Match>
               <Match when={activeTab() === "settings"}>
@@ -537,7 +543,9 @@ export default function GamePage() {
                 />
               </Match>
               <Match
-                when={["economy", "goods", "life", "skills", "company", "neighbors", "invest"].includes(activeTab())}
+                when={["economy", "goods", "crafting", "life", "skills", "company", "neighbors", "invest"].includes(
+                  activeTab(),
+                )}
               >
                 <EconomySidebar
                   onNeighbors={() => setActiveTab("neighbors")}

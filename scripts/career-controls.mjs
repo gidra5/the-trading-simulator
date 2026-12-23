@@ -25,6 +25,7 @@ export function controls(page) {
   const stock = async (item) =>
     Number(await page.locator(".stockbar span").filter({ hasText: item }).locator("b").innerText());
   const make = async (item, target) => {
+    if (!(await page.locator(".hand-workshop").count())) await tab("Crafting");
     for (let attempt = 0; (await stock(item)) < target; attempt++) {
       assert.ok(attempt < 10, "No progress making " + item);
       if (item === "Medicine") await make("Food", 10);
@@ -34,8 +35,10 @@ export function controls(page) {
         await make("Medicine", 1);
       }
       if ((await meter("Calm")) < 50) {
+        await tab("After hours");
         await click("Take a break");
         await page.locator("dialog[aria-modal=true]").waitFor({ state: "hidden" });
+        await tab("Crafting");
       }
       await click(item === "Engines" ? "Build an engine" : "Craft up to five batches of " + item);
     }

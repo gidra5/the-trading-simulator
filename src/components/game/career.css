@@ -257,7 +257,8 @@
 .hand-item .make-batch button:last-child {
   color: #ffd68f;
 }
-.after-hours output {
+.after-hours output,
+.hand-workshop output {
   font-size: 13px;
 }
 @container (max-width: 700px) {
@@ -527,11 +528,18 @@
   display: grid;
   gap: 10px;
 }
-.engineer-home .city-banner {
-  order: -3;
+.kitchen-shortfall {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: #193a3e;
 }
-.engineer-home .hand-workshop {
-  order: -2;
+.kitchen-shortfall button {
+  color: #b6efc8;
+  border-color: #427766;
 }
 .after-hours .daily-routine {
   order: -1;
@@ -575,7 +583,7 @@
 .hand-item .stock .met b {
   color: #81e7ba;
 }
-.after-hours .market-direction {
+.crafting .market-direction {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -584,12 +592,12 @@
 .market-direction svg {
   flex-shrink: 0;
 }
-.after-hours .hand-item .cash-sale {
+.crafting .hand-item .cash-sale {
   color: #adf7d8;
   background: #204a48;
   border-color: #3e7d72;
 }
-.after-hours .cash-sale:enabled:hover {
+.crafting .cash-sale:enabled:hover {
   background: #236658;
 }
 .hand-item .make-batch {
@@ -645,7 +653,7 @@
   border: 1px solid #9c6845;
   border-radius: 4px;
 }
-.after-hours .bench-break small {
+.crafting .bench-break small {
   color: #ffd9a8;
 }
 .bench-break button {

@@ -194,21 +194,24 @@ const careers = {
     assert.equal(await cash(), before + 7000);
   },
 
-  async "Personal development"({ click, skip, rest, meter, partnership, progress, make }) {
+  async "Personal development"({ click, tab, skip, rest, meter, partnership, progress, make }) {
     await skip(96);
     await partnership();
-    await click("After hours");
+    await tab("After hours");
     for (let i = 0; i < 5 && (await progress()) < 96; i++) {
       await rest("Sleep · 60s");
       await make("Food", 1);
+      await tab("After hours");
       await click("Eat food");
       assert.ok((await meter("Sleep")) >= 95);
       await skip(120);
       if (i === 1) {
         await click("Read at the library");
         await click("Walk in the park");
+        await tab("Crafting");
         await click("Grow food");
         await click("Grow food");
+        await tab("After hours");
       }
     }
     assert.equal(await progress(), 96);
@@ -218,10 +221,11 @@ const careers = {
     const products = ["Monarch Wireless", "Orchard Elixir", "Mercury Express", "Monarch Wireless"];
     for (let i = 0; i < 12; i++) {
       const product = products[i % products.length];
-      if (i) await click("After hours");
+      await tab("After hours");
       if ((await meter("Sleep")) < 65) await rest("Sleep · 60s");
       if ((await meter("Food")) < 70) {
         await make("Food", 1);
+        await tab("After hours");
         await click("Eat food");
       }
       if (product === "Orchard Elixir") {

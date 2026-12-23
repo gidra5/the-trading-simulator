@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { chromium } from "playwright";
+import { controls } from "./career-controls.mjs";
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
+const { button, click, tab, meter, cash } = controls(page);
+const output = "test-results/capital-city/first-shift";
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+const photo = (name) => page.screenshot({ path: output + "/" + name + ".png" });
+page.setDefaultTimeout(60000);
+await mkdir(output, { recursive: true });
+try {
+  await page.goto(process.argv[2] ?? "http://127.0.0.1:4182/game");
+  await click("Start working");
+  assert.equal(await cash(), 0);
+  const tabs = page.locator("nav").getByRole("radio");
+  assert.deepEqual(await tabs.allTextContents(), ["Work", "Crafting", "After hours"]);
+  await page.keyboard.press("3");
+  assert.equal(await meter("Calm"), 100);
+  assert.ok(await button("Eat food").isDisabled());
+  assert.equal(await button("Grow food").count(), 0);
+  await click("Open Crafting");
+  assert.equal(await button("Eat food").count(), 0);
+  assert.equal(await page.getByRole("radio", { name: "Workshop" }).count(), 0);
+  assert.equal(await page.locator(".hand-item").count(), 2);
+  await click("Grow food");
+  assert.equal(await meter("Calm"), 97);
+  await click("Grow food");
+  await photo("crafting");
+  await tab("After hours");
+  await click("Eat food");
+  assert.equal(await meter("Calm"), 96);
+  await photo("after-hours");
+  await page.keyboard.press("2");
+  for (let i = 0; i < 5; i++) await click("Craft up to five batches of Timber");
+  assert.ok((await meter("Calm")) < 35);
+  await click("Open After hours");
+  const tired = await meter("Calm");
+  await click("Take a break");
+  await page.locator("dialog[aria-modal=true]").waitFor({ state: "hidden" });
+  assert.ok((await meter("Calm")) > tired);
+  assert.equal(await page.getByText(/^Work now pays half/).count(), 0);
+  assert.equal(await cash(), 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await tab("Crafting");
+  await photo("phone");
+  await tab("After hours");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.keyboard.press("Escape");
+  await page.locator("[data-job=papers]").waitFor();
+  assert.deepEqual(errors, []);
+  console.log("Fresh founder grew food, ate a meal, gathered timber and recovered without spending or earning cash.");
+} catch (error) {
+  console.error(error, errors, (await page.locator("body").innerText()).slice(0, 2000));
+  await photo("failure");
+  throw error;
+} finally {
+  await browser.close();
+}

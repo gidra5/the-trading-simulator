@@ -50,7 +50,9 @@ const playBlock = async (area) =>
       const press = (selector, pattern) => find(selector, pattern)?.click();
       const money = () => Number(document.querySelector(".stockbar .money").textContent.replace(/[$,]/g, ""));
       const cell = (index) =>
-        document.querySelector(`[data-cell="${(9 + Math.floor(index / 4)) * 24 + 9 + (index % 4)}"]`);
+        document.querySelector(
+          `[data-cell="${region * 24 * 24 + (9 + Math.floor(index / 4)) * 24 + 9 + (index % 4)}"]`,
+        );
       const select = (index) => cell(index).dispatchEvent(new MouseEvent("click", { bubbles: true }));
       const note = (index) => cell(index)?.getAttribute("aria-label") ?? "";
       const desk = (name) => document.querySelector(`[data-desk-button=${name}]`)?.click();
@@ -211,7 +213,7 @@ const study = async () => {
 };
 
 async function recover() {
-  await click("After hours");
+  await tab("After hours");
   if ((await meter("Sleep")) < 70) {
     await click("Sleep · 60s");
     await page.locator("dialog[aria-modal=true]").waitFor({ state: "hidden" });
@@ -309,6 +311,7 @@ try {
   await click("Start a new generation · $350.00");
   await page.getByRole("dialog").locator("input").fill("Rose");
   await click("Pass on the business");
+  await tab("Work");
   await page.getByText("Rose · 10 shifts").waitFor();
   assert.equal(await cash(), 35000);
   await page.locator("[data-honor=Entrepreneur]").waitFor();

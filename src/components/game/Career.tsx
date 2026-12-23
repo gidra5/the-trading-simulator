@@ -41,6 +41,7 @@ import { CityBanner } from "../../ui-kit/CityBanner";
 import { Radio } from "../../ui-kit/Radio";
 import { ProgressionScheduleQueue } from "../ProgressionScheduleQueue";
 import { Academy } from "./Academy";
+import { Fabrication } from "./Fabrication";
 import { formatAmount, formatMoney } from "./format";
 import "./operations.css";
 import "./career.css";
@@ -480,10 +481,36 @@ const recipes = {
   Engines: plans.works.inputs,
 };
 
-function Handcraft(props: { make: (g: Resource) => void; rest: (timber: boolean) => void }) {
+type CraftingProps = { make: (g: Resource) => void; afterHours: () => void };
+export function Crafting(props: CraftingProps) {
+  const [view, pick] = createSignal<"hand" | "bench">("hand");
+  const workshop = () => district.fabrication.unlocked() && view() === "bench";
+  const choices = (["hand", "bench"] as const).map((value) => ({ value, label: t(`craft.view.${value}`) }));
+  return (
+    <div class="city-page operations crafting">
+      <CityBanner
+        scene="office"
+        eyebrow={t("craft.street")}
+        title={t("tabs.crafting")}
+        description={t(workshop() ? "bench.hint" : "craft.hint")}
+      />
+      <Show when={district.fabrication.unlocked()}>
+        <div class="course-picker">
+          <Radio options={choices} value={view()} onChange={pick} />
+        </div>
+      </Show>
+      <Show when={workshop()} fallback={<Handcraft {...props} />}>
+        <Fabrication />
+      </Show>
+    </div>
+  );
+}
+
+function Handcraft(props: CraftingProps) {
   const [crafted, setCrafted] = createSignal("");
   const stock = inventory.resources;
   const cost = () => (personal() ? 2 : 3);
+  const calm = () => Math.floor(needs.needs().Stress);
   const canCraft = (g: Good) =>
     stock()[g] < district.capacity() && needs.needs().Stress >= cost() && district.has(recipes[g]);
   const make = (g: Good, quantity: number) => {
@@ -501,13 +528,26 @@ function Handcraft(props: { make: (g: Resource) => void; rest: (timber: boolean)
         <h2>{t(district.engineer() ? "ops.engineering" : "city.craft")}</h2>
         <output class="met">{crafted()}</output>
       </div>
-      <small>{t("ops.craft", { cost: cost(), available: Math.floor(needs.needs().Stress) })}</small>
+      <div class="line flex-wrap">
+        <small>{t("ops.craft", { cost: cost() })}</small>
+        <strong
+          role="meter"
+          aria-label={t("needs.need.Stress")}
+          aria-valuenow={calm()}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          classList={{ "text-warning": calm() < 70 }}
+        >
+          <Coffee size={16} aria-hidden="true" />
+          {t("needs.need.Stress")} {calm()}%
+        </strong>
+      </div>
       <Show when={needs.needs().Stress < 35}>
         <div class="bench-break">
           <small>{t("ops.tired")}</small>
-          <Button size="sm" onClick={() => props.rest(false)}>
-            <Coffee size={16} aria-hidden="true" />
-            {t("ops.workshopBreak", { amount: personal() ? 45 : 30 })}
+          <Button size="sm" onClick={props.afterHours}>
+            <ArrowRight size={16} aria-hidden="true" />
+            {t("craft.recover")}
           </Button>
         </div>
       </Show>
@@ -575,7 +615,7 @@ export function Life(props: {
   sleep: () => void;
   rest: (timber: boolean) => void;
   pay: number;
-  make: (g: Resource) => void;
+  crafting: () => void;
   eat: () => void;
   heal: () => void;
 }) {
@@ -611,7 +651,7 @@ export function Life(props: {
     onCleanup(() => window.removeEventListener("keydown", key));
   });
   return (
-    <div class="city-page operations after-hours" ref={room} classList={{ "engineer-home": district.engineer() }}>
+    <div class="city-page operations after-hours" ref={room}>
       <CityBanner scene="diner" eyebrow={t("ops.diner")} title={t("city.life")} description={t("ops.health")} />
       <div class="article-title">
         <h2>{t("ops.condition")}</h2>
@@ -662,6 +702,15 @@ export function Life(props: {
             );
           }}
         </For>
+        <Show when={stock().Food < 1}>
+          <div class="kitchen-shortfall">
+            <small>{t("craft.meal")}</small>
+            <Button size="sm" onClick={props.crafting}>
+              <Sprout size={16} aria-hidden="true" />
+              {t("craft.open")}
+            </Button>
+          </div>
+        </Show>
         <div class="timber-treat">
           <small>{t(personal() ? "ops.fireBonus" : "ops.warmth")}</small>
           <Button size="sm" disabled={stock().Commodities < 1} onClick={() => props.rest(true)}>
@@ -672,7 +721,6 @@ export function Life(props: {
       <Show when={personal()}>
         <Routines />
       </Show>
-      <Handcraft make={props.make} rest={props.rest} />
     </div>
   );
 }

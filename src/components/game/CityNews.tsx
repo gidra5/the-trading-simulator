@@ -49,6 +49,7 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
       () => props.pay,
       (pay) => {
         if (pay === 50) announce(t("city.halfPay"));
+        else if (message() === t("city.halfPay")) announce("");
       },
       { defer: true },
     ),

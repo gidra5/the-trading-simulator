@@ -1,5 +1,5 @@
 import { Skyline } from "../../ui-kit/CityPoster";
-import { HeartPulse, ChartColumn, FastForward, Gauge, Pause, Play, Settings } from "lucide-solid";
+import { ChartColumn, FastForward, Gauge, Pause, Play, Settings } from "lucide-solid";
 import { createMemo, createSignal, For, Show, type Component } from "solid-js";
 import { t } from "../../i18n/game";
 import { parseSimulationDuration } from "../../simulation/time";
@@ -8,7 +8,7 @@ import { Field } from "../../ui-kit/Field";
 import { Popover } from "../../ui-kit/Popover";
 import { Radio } from "../../ui-kit/Radio";
 import { TextInput } from "../../ui-kit/TextInput";
-import { actor, settings } from "../../routes/game/state";
+import { settings } from "../../routes/game/state";
 import "./header.css";
 
 type HeaderProps = {
@@ -32,6 +32,7 @@ export type Tab =
   | "account"
   | "goods"
   | "skills"
+  | "crafting"
   | "life"
   | "economy"
   | "settings";
@@ -146,18 +147,6 @@ export const Header: Component<HeaderProps> = (props) => {
             </div>
           </Popover>
         </div>
-        <Button
-          variant="icon"
-          active={props.activeTab === "life"}
-          aria-label={t("tabs.life")}
-          title={t("tabs.life")}
-          onClick={() => props.onTabChange("life")}
-        >
-          <HeartPulse
-            size={20}
-            class={Math.min(...Object.values(actor.needs.needs())) < 35 ? "text-danger" : "text-success"}
-          />
-        </Button>
         <Show when={props.tabs.includes("market")}>
           <Button
             active={props.activeTab === "account"}

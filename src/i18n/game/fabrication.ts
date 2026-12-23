@@ -1,5 +1,12 @@
 export const fabrication = {
-  "hall.view.bench": "Workshop",
+  "tabs.crafting": "Crafting",
+  "craft.view.hand": "Handcraft",
+  "craft.view.bench": "Workshop",
+  "craft.street": "First Avenue · Workbench",
+  "craft.hint": "Grow food for a meal or gather timber for a fireside break. Use your supplies in After hours.",
+  "craft.recover": "Open After hours",
+  "craft.meal": "No money needed. Grow a batch of food at your workbench.",
+  "craft.open": "Open Crafting",
   "bench.title": "Manufacturing",
   "bench.hint": "Turn goods in storage into finished products. Choose a trade to see its recipes.",
   "bench.bakery": "Bakery",

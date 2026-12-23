@@ -111,7 +111,7 @@ const careers = {
     assert.equal(await cash(), before + 1400);
   },
 
-  async "Personal development"({ page, click, meter, shifts, cash }) {
+  async "Personal development"({ page, tab, click, meter, shifts, cash }) {
     const calm = await meter("Calm");
     const food = await meter("Food");
     await click("Read at the library");
@@ -120,8 +120,10 @@ const careers = {
     await click("Walk in the park");
     assert.equal(await meter("Food"), food - 8);
     assert.equal(await meter("Calm"), 100);
+    await tab("Crafting");
     await click("Grow food");
     assert.equal(await meter("Calm"), 98);
+    await tab("After hours");
     await click("Eat food");
     assert.equal(await meter("Food"), 100);
     assert.equal(await meter("Calm"), 100);

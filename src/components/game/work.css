@@ -321,6 +321,8 @@
   flex: 1 1 160px;
 }
 .work-record .orientation {
+  padding: 14px 16px;
+  gap: 8px;
   background: color-mix(in srgb, currentColor 4%, transparent);
   border-inline-start: 3px solid var(--primary, #f8bc58);
 }

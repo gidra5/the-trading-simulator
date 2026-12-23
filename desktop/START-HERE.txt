@@ -10,7 +10,7 @@ Browser saves and desktop saves are separate. Use Export to move a game.
 
 FIRST AVENUE
 Take a newspaper shift. After three shifts you can clock in for steady work.
-Ten shifts open Career. Pick any of eight professions. More are available as
+Ten shifts open Career. Pick any of nine professions. More are available as
 you earn. Look for letters and career honors in Work.
 
 CITY BUILDING
@@ -25,5 +25,5 @@ Export a copy before moving to another machine or changing versions.
 Starting a new city replaces the autosave. Your checkpoint remains available.
 
 Space pauses while the game has focus and no control is selected.
-Use the heart for meals and rest, the gear for settings and saves,
-or the skyline to return to the title. No account or internet required.
+Use Crafting to make supplies and After hours to eat and rest.
+Open the gear for settings and saves or the skyline for the title. No account or internet required.

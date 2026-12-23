@@ -114,7 +114,7 @@ try {
   await click("Pause");
   await click("Account profile");
   await screenshot("account");
-  await click("After hours");
+  await tab("After hours");
   await click("Sleep · 60s");
   await page.getByRole("dialog").first().waitFor({ state: "hidden" });
   await tab("City");
@@ -139,8 +139,10 @@ try {
   await screenshot("phone");
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await click("Found a new city · $50.00 grant");
+  await page.getByText("Family apprenticeship").waitFor();
   await click("Pass on the business");
-  await page.locator("[data-job=papers]").waitFor();
+  await tab("Work");
+  await page.locator("[data-honor=Entrepreneur]").waitFor();
   await page.locator(".money").filter({ hasText: "$50.00" }).waitFor();
   assert.deepEqual(errors, []);
   console.log("Capital City browser playthrough passed");
