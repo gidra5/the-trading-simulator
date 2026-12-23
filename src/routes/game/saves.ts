@@ -81,6 +81,14 @@ const applySave = (data: SaveFile, ask: boolean) => {
   }
   if (data.district && !("fabrication" in data.district))
     Object.assign(data.district, { fabrication: newFabrication() });
+  if (data.district?.fabrication) {
+    data.district.fabrication.installed ??= [];
+    data.district.fabrication.missions ??= { completed: 0 };
+  }
+  if (data.district?.academy) {
+    data.district.academy.mastery ??= {};
+    data.district.academy.plan ??= [];
+  }
   if (data.district?.metro) data.district.metro.bookmarks ??= [];
   if (data.district?.finance) data.district.finance.future ??= null;
   if (data.district?.council) data.district.council.grant ??= null;
