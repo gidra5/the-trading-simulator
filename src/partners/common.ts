@@ -14,6 +14,7 @@ export function publicFounder(seat: Seat, p: GameSnapshot) {
     seat,
     name: p.actor.meta.name,
     company: company.name,
+    books: p.district.academy.books,
     plots,
     roads,
     trips: network.trips,

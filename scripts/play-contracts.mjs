@@ -161,6 +161,30 @@ try {
   assert.equal(finished.contracts.loads.length, 0);
   assert.equal(finished.contracts.offers.length, 0);
   assert.equal(finished.contracts.history.length, 2);
+  // The same companies can now publish and learn from each other.
+  const lesson = { group: "office", method: "shift", args: ["library"] };
+  const science = { group: "progression", method: "advanceFrontier", args: ["Science"] };
+  const course = (method, tech) => ({ group: "district", method, args: [tech] });
+  for (const p of [a, b]) {
+    for (let i = 0; i < 4; i++) await work(p, ...Array(36).fill(lesson));
+    await work(p, science);
+  }
+  const published = await work(
+    a,
+    course("learn", "apprentices"),
+    course("learn", "library"),
+    course("publish", "apprentices"),
+  );
+  const cash = (city) => city.player.actor.inventory.resources.Money;
+  const before = cash((await sync(b)).city);
+  await b.tab("Neighbors");
+  await b.page.locator(".contract-library summary").click();
+  await b.screenshot("bookshop");
+  const lessonTaken = await b.submit("Learn now · $36.00");
+  assert.ok(lessonTaken.player.district.academy.tech.includes("apprentices"));
+  assert.equal(lessonTaken.contracts.history[0].paid, 3600);
+  assert.ok(Math.abs(before - cash(lessonTaken) - 36) < 1e-6);
+  assert.ok(Math.abs(cash((await sync(a)).city) - cash(published.city) - 36) < 1e-6);
   assert.deepEqual(errors, []);
   console.log(JSON.stringify(finished.contracts.history));
 } catch (error) {

@@ -22,6 +22,7 @@ Share your private code with up to three people you trust. Guests enter it under
 
 - **Work → Career** lets each person choose their own path. Choose Entrepreneurship to build. A founder owns the lots they develop. Everyone can use the roads and inspect neighboring businesses.
 - **Neighbors → Post an offer** lets you hire another founder for a vacant workshop, bid on a job, buy stock or sell a product. For a live supply line, pick a workshop at either end. Price and capacity matter. Payment happens when goods leave, so a paid load still arrives if you end the contract.
+- **Science → Institute** lets you research and publish a handbook. Other founders with Institute access and the prerequisite can buy it from **Neighbors**. Each study point saved pays the author $1.
 - Shops compete for the same households, land and labor. Founders trade on one stock exchange. City Hall sets a single wage floor and tax policy. Each career, brokerage account, loan, warehouse and company belongs to its founder.
 
 Time advances at normal speed while someone plays. Return with the same browser profile and cookies to resume. Worlds expire after 30 inactive days. **Return to solo** preserves the online seat. **Give up seat** permanently retires the guest. The host can delete the entire online world.
