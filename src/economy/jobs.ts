@@ -1,5 +1,5 @@
 import { batch } from "solid-js";
-import { ProgressionMetric, ProgressionNode } from "../progression/data";
+import { type CareerPath, ProgressionMetric, ProgressionNode } from "../progression/data";
 import type { createActor } from "./actor";
 import type { createDistrict } from "./district";
 import { Resource } from "./inventory";
@@ -12,6 +12,8 @@ export const newWork = () => ({
   duty: null as Job | null,
   shifts: { papers: 0, freight: 0, library: 0 },
   income: 0,
+  healthyCycles: 0,
+  honors: [] as CareerPath[],
 });
 
 export function createJobs(
@@ -45,11 +47,41 @@ export function createJobs(
         inventory.addResource(item, Math.max(0, Math.min(1, district.capacity() - inventory.resources()[item])));
       district.setWork({ ...work(), income: work().income + earned, shifts: { ...work().shifts, [job]: count } });
     });
+  const targets = {
+    Entrepreneur: 3,
+    Handwork: 200,
+    Trading: 50,
+    PersonalDevelopment: 96,
+    Science: 5,
+    Engineering: 12,
+    Investment: 100,
+    Management: 24,
+  };
+  const earned = {
+    Entrepreneur: () => district.state().stage,
+    Handwork: progress,
+    Trading: () => progression.metrics().Trades,
+    PersonalDevelopment: () => work().healthyCycles,
+    Science: () => district.academy().books.length,
+    Engineering: () => Object.values(district.state().auction.sold).reduce((a, b) => a + b, 0),
+    Investment: () => Math.floor(district.state().finance.income),
+    Management: district.crew.completed,
+  };
+  const award = (path: CareerPath) => {
+    if (!progression.isComplete(path) || work().honors.includes(path) || earned[path]() < targets[path]) return;
+    district.setWork({ ...work(), honors: [...work().honors, path] });
+  };
   const tick = () => {
+    if (
+      progression.isComplete(ProgressionNode.PersonalDevelopment) &&
+      Object.values(needs.needs()).every((n) => n >= 80)
+    ) {
+      district.setWork({ ...work(), healthyCycles: work().healthyCycles + 1 });
+    }
     const job = work().duty;
     if (!job) return;
     if (!canWork(job)) clock(null);
     else shift(job);
   };
-  return { pay, clock, shift, tick, canWork, progress, premium };
+  return { pay, clock, shift, tick, canWork, progress, premium, targets, earned, award };
 }

@@ -47,6 +47,8 @@ export const careerPaths = [
   ProgressionNode.PersonalDevelopment,
 ] as const;
 
+export type CareerPath = (typeof careerPaths)[number];
+
 const license = (): ProgressionNodeData => ({
   requirements: [],
   milestones: { [ProgressionMetric.Handwork]: 10 },

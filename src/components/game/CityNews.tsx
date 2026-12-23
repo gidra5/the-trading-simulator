@@ -1,3 +1,5 @@
+import { careerPaths } from "../../progression/data";
+import type { createJobs } from "../../economy/jobs";
 import { thresholds } from "../../economy/knowledge";
 import { boroughs, levelOf } from "../../economy/metropolis";
 import { createEffect, createSignal, on, onCleanup } from "solid-js";
@@ -8,7 +10,7 @@ import { gameSaves } from "../../routes/game/saves";
 import { Notice } from "../../ui-kit/Notice";
 import { formatMoney } from "./format";
 
-export function CityNews(props: { pay: number }) {
+export function CityNews(props: { pay: number; office: ReturnType<typeof createJobs> }) {
   const [message, setMessage] = createSignal("");
   let timeout: number;
   const announce = (text: string) => {
@@ -18,6 +20,20 @@ export function CityNews(props: { pay: number }) {
   };
   onCleanup(() => window.clearTimeout(timeout));
 
+  createEffect(on(actor.progression.frontier, () => announce(""), { defer: true }));
+  createEffect(
+    on(
+      () =>
+        careerPaths.filter(
+          (id) => actor.progression.isComplete(id) && props.office.earned[id]() >= props.office.targets[id],
+        ),
+      (current, previous) => {
+        if (!previous || gameSaves.busy()) return;
+        const path = current.find((id) => !previous.includes(id) && !district.state().work.honors.includes(id));
+        if (path) announce(t("work.won", { title: t(`progression.node.title.${path}`) }));
+      },
+    ),
+  );
   createEffect(
     on(
       () => props.pay,

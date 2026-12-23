@@ -212,7 +212,14 @@ export const createDistrict = (
     set((s) => ({ ...s, league }));
   };
   const nextLegacy = () =>
-    state().legacy + 1 + fair().round + Object.values(metro().levels).filter((level) => level === 3).length;
+    state().legacy +
+    Math.max(
+      1,
+      Number(state().stage === stages.length) +
+        state().work.honors.filter((path) => path !== ProgressionNode.Entrepreneur).length,
+    ) +
+    fair().round +
+    Object.values(metro().levels).filter((level) => level === 3).length;
   const has = (cargo: Cargo) => goods.every((g) => resources()[g] >= (cargo[g] ?? 0));
   const consume = (cargo: Cargo) => {
     for (const g of goods) if (cargo[g]) removeResource(g, cargo[g]!);

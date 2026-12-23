@@ -99,7 +99,12 @@ export function useCitySound() {
   createEffect(
     on(district.state, (city, previous) => {
       if (!previous) return;
-      if (city.league.round > previous.league.round || city.legacy > previous.legacy) cue("award");
+      if (
+        city.league.round > previous.league.round ||
+        city.legacy > previous.legacy ||
+        city.work.honors.length > previous.work.honors.length
+      )
+        cue("award");
       else if (city.metro.open.length > previous.metro.open.length) cue("project");
       else if (city.metro.current !== previous.metro.current) cue("travel");
       else if (

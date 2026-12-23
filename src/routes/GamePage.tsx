@@ -40,7 +40,7 @@ import { SettingsSidebar } from "../components/game/SettingsSidebar";
 import { Resource } from "../economy/inventory";
 import { Need } from "../economy/needs";
 import { t } from "../i18n/game";
-import { ProgressionMetric, ProgressionNode } from "../progression/data";
+import { type CareerPath, ProgressionMetric, ProgressionNode } from "../progression/data";
 import { stages } from "../economy/district";
 import { useGameSaves } from "./game/saves";
 import { Goods } from "../components/game/Goods";
@@ -256,14 +256,15 @@ export default function GamePage() {
       });
       setActiveTab(home());
     });
+  const train = (path: CareerPath) => {
+    actor.progression.addMetric(ProgressionMetric.Handwork, 10);
+    actor.inventory.addResource(Resource.Money, actor.progression.price(path).Money!);
+    actor.progression.advanceFrontier(path);
+  };
   const found = (mode: Mode, seed: number, name: string) => {
     const initialize = () => {
       district.found(mode, name);
-      if (mode === "builder") {
-        actor.progression.addMetric(ProgressionMetric.Handwork, 10);
-        actor.inventory.addResource(Resource.Money, actor.progression.price(ProgressionNode.Entrepreneur).Money!);
-        actor.progression.advanceFrontier(ProgressionNode.Entrepreneur);
-      }
+      if (mode === "builder") train(ProgressionNode.Entrepreneur);
     };
     if (saves.warning() && !district.state().campaign.started) {
       batch(() => {
@@ -430,7 +431,7 @@ export default function GamePage() {
         />
 
         <StockBar />
-        <CityNews pay={economy.pay()} />
+        <CityNews pay={economy.pay()} office={economy.office} />
         <Show when={saves.warning()}>
           <div role="alert" class="text-warning px-3">
             {saves.warning()}
@@ -503,7 +504,12 @@ export default function GamePage() {
                 <AccountSidebar liquidations={accountState.liquidations()} orderHistory={accountState.orderHistory()} />
               </Match>
               <Match when={activeTab() === "work" || (activeTab() !== "settings" && !gates.city())}>
-                <TimeCard office={economy.office} career={chooseCareer} />
+                <TimeCard
+                  office={economy.office}
+                  career={chooseCareer}
+                  inCareer={activeTab() === "skills"}
+                  succeed={legacy}
+                />
               </Match>
               <Match
                 when={["economy", "goods", "life", "skills", "company", "neighbors", "invest"].includes(activeTab())}
@@ -546,7 +552,15 @@ export default function GamePage() {
         <Title resume={() => openMenu(false)} start={found} />
       </Show>
       <Show when={succession()}>
-        <Successor close={() => showSuccession(false)} start={(handoff) => start(createRngSeed(), handoff)} />
+        <Successor
+          close={() => showSuccession(false)}
+          start={(handoff, path) =>
+            start(createRngSeed(), () => {
+              handoff();
+              if (path) train(path);
+            })
+          }
+        />
       </Show>
       <Dialog open={won() && !succession()} onOpenChange={setWon} class="w-96">
         <Show

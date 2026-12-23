@@ -11,7 +11,7 @@ import { projects, roles, validCrew } from "../../economy/company";
 import { cycleMs, buildings, charters, goods, stages, type Cargo } from "../../economy/district";
 import { priceScaleKinds, quotePriceKinds } from "../../market";
 import { compareOrders, type RestingOrder } from "../../market/order";
-import { progressionGraph, type ProgressionNode } from "../../progression/data";
+import { careerPaths, progressionGraph, type ProgressionNode } from "../../progression/data";
 import { simulationEventTypes } from "../../simulation/types";
 import { encodings, type Store } from "../../storage/interface";
 import type { GameSnapshot } from "./state";
@@ -96,6 +96,10 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   validCrew(d.company.crew) &&
   (d.work.duty === null || jobs.includes(d.work.duty)) &&
   jobs.every((j) => count(d.work.shifts[j])) &&
+  count(d.work.healthyCycles) &&
+  d.work.healthyCycles <= d.cycle &&
+  d.work.honors.every((id) => careerPaths.includes(id)) &&
+  new Set(d.work.honors).size === d.work.honors.length &&
   count(d.finance.bondDue) &&
   boroughs.every((b) => count(d.finance.holdings[b]) && d.finance.holdings[b] <= 10 && count(d.finance.sales[b])) &&
   validNeighbors(d.neighbors) &&

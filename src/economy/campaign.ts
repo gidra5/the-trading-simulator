@@ -1,3 +1,4 @@
+import { careerPaths, type CareerPath } from "../progression/data";
 import type { DistrictSnapshot } from "./district";
 import { boroughs, levelOf } from "./metropolis";
 import { techs, type Technology } from "./knowledge";
@@ -13,6 +14,8 @@ type Founder = {
   deliveries: number;
   landmarks: number;
   medals: number;
+  honors: CareerPath[];
+  wages: number;
 };
 
 export const newCampaign = () => ({
@@ -34,6 +37,8 @@ export function foundingRecord(s: DistrictSnapshot, seed: number): Founder {
     deliveries: s.deliveries,
     landmarks: boroughs.filter((b) => levelOf(s, b) === 3).length,
     medals: s.league.round,
+    honors: s.work.honors,
+    wages: Math.round(s.work.income * 100) / 100,
   };
 }
 
@@ -52,6 +57,10 @@ export function validCampaign(c: ReturnType<typeof newCampaign>) {
       (a) =>
         typeof a.name === "string" &&
         a.name.length <= 24 &&
+        Array.isArray(a.honors) &&
+        a.honors.every((id) => careerPaths.includes(id)) &&
+        Number.isFinite(a.wages) &&
+        a.wages >= 0 &&
         [a.generation, a.seed, a.revenue, a.deliveries, a.landmarks, a.medals].every(
           (n) => Number.isSafeInteger(n) && n >= 0,
         ),

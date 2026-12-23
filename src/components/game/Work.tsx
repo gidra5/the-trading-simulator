@@ -104,7 +104,7 @@ export function Work(props: WorkProps) {
   );
 }
 
-export function TimeCard(props: WorkProps) {
+export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => void }) {
   const shifts = props.office.progress;
   const pay = () => formatMoney(state().work.income);
   const completed = createMemo(earned);
@@ -121,11 +121,13 @@ export function TimeCard(props: WorkProps) {
           <Clock3 size={20} />
         </header>
         <strong>{t("work.record", { name: state().campaign.name, shifts: shifts() })}</strong>
-        <div class="punches" aria-hidden="true">
-          <For each={Array.from({ length: 10 }, (_, i) => i)}>
-            {(i) => <i classList={{ punched: shifts() > i }}>{shifts() > i ? <Check size={18} /> : i + 1}</i>}
-          </For>
-        </div>
+        <Show when={!completed().length}>
+          <div class="punches" aria-hidden="true">
+            <For each={Array.from({ length: 10 }, (_, i) => i)}>
+              {(i) => <i classList={{ punched: shifts() > i }}>{shifts() > i ? <Check size={18} /> : i + 1}</i>}
+            </For>
+          </div>
+        </Show>
         <div class="line">
           <span>{t("work.paid")}</span>
           <b>{pay()}</b>
@@ -140,33 +142,63 @@ export function TimeCard(props: WorkProps) {
       <section>
         <div class="kicker">
           <BadgeCheck size={18} />
-          {t("work.training")}
+          {t(completed().length ? "work.stamps" : "work.training")}
         </div>
         <Show when={shifts() >= 10} fallback={<p>{t("work.first")}</p>}>
-          <Show
-            when={!completed().length}
-            fallback={
-              <div class="job-skills">
-                <strong>{t("work.medal", { count: completed().length })}</strong>
-                <For each={completed()}>
-                  {(id) => (
-                    <span>
-                      <Check size={15} />
-                      {t(`progression.node.title.${id}`)}
-                    </span>
-                  )}
-                </For>
-              </div>
-            }
-          >
-            <p>{t("work.ready")}</p>
+          <Show when={completed().length} fallback={<p>{t("work.ready")}</p>}>
+            <p>{t("work.mission")}</p>
+            <Show when={state().work.honors.length}>
+              <Button variant="primary" onClick={props.succeed}>
+                {t("work.retire", { grant: formatMoney(50 * district.nextLegacy()) })}
+              </Button>
+            </Show>
+            <For each={completed()}>
+              {(id) => {
+                const done = () => state().work.honors.includes(id);
+                const goal = props.office.targets[id];
+                const value = () => Math.min(goal, props.office.earned[id]());
+                return (
+                  <article class="career-goal" data-honor={id}>
+                    <div class="line">
+                      <strong>{t(`progression.node.title.${id}`)}</strong>
+                      <Show
+                        when={done()}
+                        fallback={
+                          <span>
+                            {value()} / {goal}
+                          </span>
+                        }
+                      >
+                        <span class="seal">
+                          <BadgeCheck size={16} />
+                          {t("work.master")}
+                        </span>
+                      </Show>
+                    </div>
+                    <Show when={!done()}>
+                      <small>{t(`work.honor.${id}`)}</small>
+                      <Show
+                        when={value() === goal}
+                        fallback={<progress value={value()} max={goal} aria-label={t(`work.honor.${id}`)} />}
+                      >
+                        <Button size="sm" onClick={() => props.office.award(id)}>
+                          {t("work.collect")}
+                        </Button>
+                      </Show>
+                    </Show>
+                  </article>
+                );
+              }}
+            </For>
           </Show>
-          <Show when={completed().length < careerPaths.length && shortfall() > 0}>
-            <small>{t("work.short", { amount: formatMoney(shortfall()) })}</small>
+          <Show when={completed().length < careerPaths.length && !props.inCareer}>
+            <Show when={shortfall() > 0}>
+              <small>{t("work.short", { amount: formatMoney(shortfall()) })}</small>
+            </Show>
+            <Button variant={completed().length ? "secondary" : "primary"} onClick={props.career}>
+              {t(completed().length ? "work.more" : "work.choose")}
+            </Button>
           </Show>
-          <Button variant={completed().length ? "secondary" : "primary"} onClick={props.career}>
-            {t(completed().length ? "work.more" : "work.choose")}
-          </Button>
         </Show>
       </section>
       <Show when={duty()}>

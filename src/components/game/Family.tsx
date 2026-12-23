@@ -1,3 +1,4 @@
+import { type CareerPath } from "../../progression/data";
 import { Download } from "lucide-solid";
 import { createSignal, For, Show } from "solid-js";
 import { foundingRecord } from "../../economy/campaign";
@@ -14,8 +15,13 @@ import { formatMoney } from "./format";
 
 const campaign = () => district.state().campaign;
 
-export function Successor(props: { close: () => void; start: (handoff: () => void) => void }) {
+const record = ({ deliveries, landmarks, medals }: ReturnType<typeof foundingRecord>) =>
+  t("home.record", { deliveries, landmarks, medals });
+
+export function Successor(props: { close: () => void; start: (handoff: () => void, path: CareerPath | null) => void }) {
   const [name, rename] = createSignal(t("home.firstName"));
+  const honors = district.state().work.honors;
+  const [skill, teach] = createSignal<CareerPath | null>(honors[0] ?? null);
   const books = district.academy().books;
   const [book, select] = createSignal<Technology | null>(books[0] ?? null);
   return (
@@ -24,7 +30,7 @@ export function Successor(props: { close: () => void; start: (handoff: () => voi
         class="grid gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          props.start(district.succession(name().trim(), book()));
+          props.start(district.succession(name().trim(), book()), skill());
         }}
       >
         <h2>{t("home.next")}</h2>
@@ -32,6 +38,19 @@ export function Successor(props: { close: () => void; start: (handoff: () => voi
         <Field label={t("home.heir")}>
           <TextInput required maxlength={24} value={name()} onInput={(e) => rename(e.currentTarget.value)} />
         </Field>
+        <Show when={honors.length}>
+          <Field label={t("work.mentor")}>
+            <Select
+              value={skill() ?? ""}
+              options={[
+                { value: "", label: t("work.fresh") },
+                ...honors.map((id) => ({ label: t(`progression.node.title.${id}`), value: id })),
+              ]}
+              onChange={(e) => teach((e.currentTarget.value || null) as CareerPath | null)}
+            />
+          </Field>
+          <small>{t("work.mentorText")}</small>
+        </Show>
         <Show when={books.length} fallback={<small>{t("home.library")}</small>}>
           <Field label={t("home.pick")}>
             <Select
@@ -82,13 +101,13 @@ async function postcard() {
   line(t("home.current", { name: data.name, number: data.generation }), 335, "32px Georgia");
   const rows = [
     [t("home.total"), formatMoney(data.revenue)],
-    [t("saves.delivered"), data.deliveries],
-    [t("saves.built"), city.plots.filter(Boolean).length],
+    [t("work.paid"), formatMoney(data.wages)],
+    [t("work.stamps"), data.honors.length],
     [t("saves.cycle"), city.cycle],
     [t("saves.worldSeed"), data.seed],
   ];
   rows.forEach(([label, value], i) => line(label + "   " + value, 439 + i * 56, "bold 31px sans-serif"));
-  line(t("home.record", data), 791, "bold 29px sans-serif", "#ffbe59");
+  line(record(data), 791, "bold 29px sans-serif", "#ffbe59");
   const a = document.createElement("a");
   a.download = "Capital-City-" + data.seed + ".png";
   a.href = canvas.toDataURL("image/png");
@@ -123,7 +142,11 @@ export function FamilyAlbum() {
         {(a) => (
           <div class="grid gap-1">
             <strong>{t("home.current", { name: a.name, number: a.generation })}</strong>
-            <small>{t("home.record", a)}</small>
+            <small>{record(a)}</small>
+            <small>
+              {t("work.paid")} · {formatMoney(a.wages)}
+            </small>
+            <For each={a.honors}>{(id) => <small class="reward">{t(`progression.node.title.${id}`)}</small>}</For>
             <small>
               {formatMoney(a.revenue)} · {t("saves.worldSeed")} {a.seed}
             </small>
