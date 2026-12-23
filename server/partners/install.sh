@@ -18,14 +18,22 @@ set -a
 source /etc/capital-city/address
 set +a
 /opt/capital-city/caddy validate --config scripts/preview/Caddyfile --adapter caddyfile
-install -m 644 scripts/preview/capital-city.service /etc/systemd/system/
+restart_frontend=false
+if ! cmp -s scripts/preview/capital-city.service /etc/systemd/system/capital-city.service ||
+   ! cmp -s scripts/preview/Caddyfile /etc/capital-city/Caddyfile ||
+   ! systemctl is-active --quiet capital-city; then
+  restart_frontend=true
+  install -m 644 scripts/preview/capital-city.service /etc/systemd/system/
+fi
 systemctl daemon-reload
 systemctl enable capital-partners
 systemctl restart capital-partners
 for i in {1..40}; do
  if curl --silent --fail --unix-socket /run/capital-partners/public.sock -H 'X-Game-Address: 127.0.0.1' http://localhost/api/partners >/dev/null; then
-    install -m 644 scripts/preview/Caddyfile /etc/capital-city/
-    systemctl restart capital-city
+    if "$restart_frontend"; then
+      install -m 644 scripts/preview/Caddyfile /etc/capital-city/
+      systemctl restart capital-city
+    fi
     exit 0
  fi
  sleep .25
