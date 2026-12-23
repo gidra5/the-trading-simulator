@@ -46,15 +46,16 @@ const createUnlockedProgression = () => {
     progression.advanceFrontier(node);
   }
 
-  return progression;
+  return { progression, inventory };
 };
 
 export const Order: Component<OrderProps> = (props) => {
   const [feeRate, setFeeRate] = createSignal(0.0001);
   const [debtCapitalizationRate, setDebtCapitalizationRate] = createSignal(0.00001);
   const [maintenanceMargin, setMaintenanceMargin] = createSignal(0);
-  const progression = createUnlockedProgression();
+  const { progression, inventory } = createUnlockedProgression();
   const account = createAccount({
+    inventory,
     progression,
     market: props.market,
     time: props.time,
@@ -62,6 +63,7 @@ export const Order: Component<OrderProps> = (props) => {
     debtCapitalizationRate,
     maintenanceMargin,
   });
+  account.addMoney(inventory.resources().Money);
 
   const [kind, setKind] = createSignal<OrderKind>("market");
   const [price, setPrice] = createSignal<number>(0);

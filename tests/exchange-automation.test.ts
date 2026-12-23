@@ -20,7 +20,7 @@ const setup = (advanced = true) =>
     });
     const inventory = createInventory();
     const progression = createProgression(progressionGraph, inventory);
-    inventory.addResource(Resource.Money, 1000);
+    inventory.addResource(Resource.Money, 201_000);
     progression.addMetric(ProgressionMetric.Handwork, 10);
     progression.advanceFrontier(ProgressionNode.Trading);
     progression.addMetric(ProgressionMetric.Trades, 10);
@@ -30,6 +30,7 @@ const setup = (advanced = true) =>
       progression.advanceFrontier(ProgressionNode.TradingLeverage);
     }
     const account = createAccount({
+      inventory,
       market,
       time,
       progression,
@@ -39,7 +40,7 @@ const setup = (advanced = true) =>
     });
     account.addMoney(100);
     const tick = () => time.advance(account.recurringInterval);
-    return { account, market, time, tick };
+    return { account, inventory, market, time, tick };
   });
 const rule = { lot: 2, limit: 1.5, budget: 10 };
 

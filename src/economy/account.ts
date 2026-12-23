@@ -4,6 +4,9 @@ import { oppositeSide } from "../market/order";
 import { type SimulationTimeState } from "../simulation/time";
 import type { ProgressionState } from "../progression/interface";
 import { ProgressionMetric, ProgressionNode } from "../progression/data";
+import type { InventoryState } from "./inventory";
+import { assert } from "../utils";
+import type { TradingSimulationSnapshot } from "../simulation";
 
 let nextAccountId = 0;
 
@@ -89,8 +92,56 @@ export type AccountSnapshot = {
   profitablePositions: number;
 };
 
+const issuedShares = 100_000;
+
+// Cash and shares on loan are claims, not spendable assets. A borrowed
+// share sold back to the exchange is still a single share in its custody.
+const exchangeStock = (stock: number) => issuedShares - Math.max(0, stock);
+const commitments = (orders: Pick<PendingOrder, "side" | "price" | "size">[]) => {
+  const reserved = { cash: 0, stock: 0, bids: 0, asks: 0 };
+  for (const order of orders) {
+    if (order.side === "buy") {
+      reserved.cash += order.price * order.size;
+      reserved.bids += order.size;
+    } else {
+      reserved.stock += order.size;
+      reserved.asks += order.price * order.size;
+    }
+  }
+  return reserved;
+};
+
+export const validBrokerage = (
+  account: AccountSnapshot,
+  exchangeCash: number,
+  simulation: TradingSimulationSnapshot,
+) => {
+  const { Stock, Money } = account.portfolio;
+  const { buy, sell } = simulation.ownedOrders.orders;
+  if (![account.activeOrders, buy, sell].every((orders) => orders.every(Boolean))) return false;
+  const reserved = commitments(account.activeOrders);
+  const makers = commitments([...buy, ...sell]);
+  // Older saves also contain modelling totals that varied with news. The
+  // live exchange always takes its totals from custody, never that cache.
+  const { capital } = simulation;
+  return (
+    [Money, Stock, account.fees, account.netDeposits, exchangeCash].every(Number.isFinite) &&
+    account.fees >= 0 &&
+    Math.abs(Stock) <= issuedShares &&
+    reserved.cash <= Math.max(0, Money) + 1e-8 &&
+    reserved.stock <= Math.max(0, Stock) + 1e-8 &&
+    reserved.asks <= exchangeCash + 1e-8 &&
+    reserved.bids <= exchangeStock(Stock) + 1e-8 &&
+    Math.abs(makers.cash - capital.reserved.Money) < 1e-6 &&
+    Math.abs(makers.stock - capital.reserved.Stock) < 1e-6 &&
+    makers.cash <= Math.min(exchangeCash, capital.total.Money) + 1e-6 &&
+    makers.stock <= Math.min(exchangeStock(Stock), capital.total.Stock) + 1e-6
+  );
+};
+
 type AccountStateOptions = {
   progression: ProgressionState;
+  inventory: InventoryState;
   market: MarketState;
   time: SimulationTimeState;
   feeRate: Accessor<number>;
@@ -104,6 +155,8 @@ type OrderIssue =
   | "empty"
   | "cash"
   | "shares"
+  | "float"
+  | "liquidity"
   | "margin"
   | "pending"
   | "self"
@@ -119,7 +172,7 @@ type OrderQuote = {
 
 export type Account = ReturnType<typeof createAccount>;
 export const createAccount = (options: AccountStateOptions) => {
-  const { market, time, progression } = options;
+  const { market, time, progression, inventory } = options;
   const id = nextAccountId++;
   const [portfolio, setPortfolio] = createSignal<Portfolio>({ Money: 0, Stock: 0 });
   const [netDeposits, setNetDeposits] = createSignal(0);
@@ -144,14 +197,22 @@ export const createAccount = (options: AccountStateOptions) => {
     setHistory((current) => [event, ...current.slice(0, 119)]);
   };
 
-  const availablePortfolio = createMemo(() => {
-    const available = { ...portfolio() };
-    for (const order of activeOrders()) {
-      if (order.side === "buy") available.Money -= order.price * order.size * (1 + options.feeRate());
-      else available.Stock -= order.size;
-    }
-    return available;
-  });
+  const reserved = createMemo(() => commitments(activeOrders()));
+  const exchangeBalances = createMemo(() => ({
+    Money: inventory.circulation.balance("exchange"),
+    Stock: exchangeStock(portfolio().Stock),
+  }));
+  const availablePortfolio = createMemo(() => ({
+    Money: portfolio().Money - (reserved().cash ? reserved().cash * (1 + options.feeRate()) : 0),
+    Stock: portfolio().Stock - reserved().stock,
+  }));
+  // A fill exchanges only actual cash. Borrowing the rest from the same
+  // counterparty leaves a receivable that is paid on sale or on deposit.
+  const settle = (next: Portfolio) => {
+    const paid = Math.max(0, portfolio().Money) - Math.max(0, next.Money);
+    assert(inventory.circulation.external("exchange", "broker", paid), "Unfunded exchange settlement");
+    setPortfolio(next);
+  };
   const withdrawable = () => (portfolio().Stock < 0 ? 0 : Math.max(0, availablePortfolio().Money));
   const advanced = () => progression.isComplete(ProgressionNode.TradingAdvanced);
   const capacity = () => orderCapacity(orderUpgrades());
@@ -160,7 +221,7 @@ export const createAccount = (options: AccountStateOptions) => {
     const upgrade = offer(bundle);
     if (!advanced() || !upgrade || withdrawable() < upgrade.cost) return false;
     batch(() => {
-      setPortfolio((p) => ({ ...p, Money: p.Money - upgrade.cost }));
+      settle({ ...portfolio(), Money: portfolio().Money - upgrade.cost });
       setOrderUpgrades((current) => current + upgrade.count);
     });
     return true;
@@ -207,14 +268,19 @@ export const createAccount = (options: AccountStateOptions) => {
     return -Money / (Stock * (1 - options.maintenanceMargin() * Math.sign(Stock)));
   };
 
-  const addMoney = (amount: number): boolean => {
-    if (-amount > withdrawable()) return false;
+  const addMoney = (amount: number): boolean =>
     batch(() => {
+      if (!Number.isFinite(amount) || !amount || -amount > withdrawable() || amount > inventory.resources().Money)
+        return false;
+      if (!inventory.transferCash("broker", -amount)) return false;
+      if (portfolio().Money < 0) {
+        const repayment = Math.min(amount, -portfolio().Money);
+        assert(inventory.circulation.external("exchange", "broker", repayment));
+      }
       setNetDeposits((current) => current + amount);
       setPortfolio((p) => ({ ...p, Money: p.Money + amount }));
+      return true;
     });
-    return true;
-  };
 
   const watchPosition = (percent: number | null) => {
     if (percent === null) {
@@ -258,6 +324,13 @@ export const createAccount = (options: AccountStateOptions) => {
     const available = availablePortfolio();
     const borrowing = side === "buy" ? total > available.Money : quantity > available.Stock;
     const result = { size: quantity, total, fee, borrowing };
+    const backing = exchangeBalances();
+    if (side === "buy") {
+      if (quantity + reserved().bids > backing.Stock + 1e-9) return { ...result, issue: "float" };
+    } else {
+      if (quantity - available.Stock > issuedShares) return { ...result, issue: "float" };
+      if (cost + reserved().asks > backing.Money + 1e-9) return { ...result, issue: "liquidity" };
+    }
     if (!borrowing) return { ...result, issue: null };
     if (!marginEnabled() || price !== null) return { ...result, issue: side === "buy" ? "cash" : "shares" };
     if (activeOrders().length) return { ...result, issue: "pending" };
@@ -269,6 +342,7 @@ export const createAccount = (options: AccountStateOptions) => {
     const reducing =
       nextStock === 0 ||
       (Math.sign(nextStock) === Math.sign(portfolio().Stock) && Math.abs(nextStock) < Math.abs(portfolio().Stock));
+    if (!reducing && -nextCash > backing.Money) return { ...result, issue: "liquidity" };
     const covered = reducing || nextCash + value >= Math.abs(value) / 2;
     return { ...result, issue: covered ? null : "margin" };
   };
@@ -310,10 +384,10 @@ export const createAccount = (options: AccountStateOptions) => {
       setExitPlan(null);
     } else setPositionBasis((basis) => basis + debit);
     setFees((current) => current + fee);
-    setPortfolio((p) => ({
+    settle({
       Stock: nextStock,
-      Money: p.Money - debit,
-    }));
+      Money: portfolio().Money - debit,
+    });
     setLastExit(
       kind === "stop" || kind === "target" || kind === "liquidation" ? { kind, size, price: cost / size } : null,
     );
@@ -414,6 +488,7 @@ export const createAccount = (options: AccountStateOptions) => {
     const gain = stock > 0 ? mark >= plan.high : mark <= plan.low;
     const triggered = plan.triggered ?? (gain ? "target" : "stop");
     setExitPlan({ ...plan, triggered });
+    if (quote(side, Math.abs(stock), null).issue) return;
     const result = market.takeOrder(side, Math.abs(stock));
     fill(side, result.id, result.fulfilled, result.cost, triggered);
   };
@@ -438,6 +513,7 @@ export const createAccount = (options: AccountStateOptions) => {
     const cost = lot * ask.price;
     const debit = cost + rate * cost;
     if (debit > withdrawable()) return setRecurring({ ...next, status: "cash" });
+    if (lot + reserved().bids > exchangeBalances().Stock) return setRecurring({ ...next, status: "empty" });
     const result = market.takeOrder("buy", lot, plan.limit);
     fill("buy", result.id, result.fulfilled, result.cost, "filled");
     setRecurring({
@@ -456,12 +532,16 @@ export const createAccount = (options: AccountStateOptions) => {
       const { Money, Stock } = portfolio();
       if (elapsed <= 0 || (Money >= 0 && Stock >= 0)) return;
       progression.addMetric(ProgressionMetric.LeveragedTime, elapsed);
-      const growth = (1 + options.debtCapitalizationRate()) ** (elapsed / 60_000);
-      if (Money < 0 && Stock) setPositionBasis((basis) => basis - Money * (growth - 1));
-      setPortfolio({
-        Money: Money < 0 ? Money * growth : Money,
-        Stock: Stock < 0 ? Stock * growth : Stock,
-      });
+      // Borrow fees accrue in cash, including on short positions. Never
+      // increase the number of shares outstanding to represent interest.
+      const debt = Math.max(0, -Money) + (Stock < 0 ? -stockValue() : 0);
+      const interest = debt * Math.expm1(Math.log1p(options.debtCapitalizationRate()) * (elapsed / 60_000));
+      if (!interest) return;
+      if (interest > availablePortfolio().Money && reserved().cash)
+        for (const order of activeOrders()) if (order.side === "buy") cancelActiveOrder(order);
+      if (Stock) setPositionBasis((basis) => basis + interest);
+      setFees((paid) => paid + interest);
+      settle({ Stock, Money: Money - interest });
     });
   });
 
@@ -473,6 +553,7 @@ export const createAccount = (options: AccountStateOptions) => {
     const exit = market.marketPriceSpread()[side];
     if (marginEnabled() && (Stock > 0 ? exit > liquidation : exit < liquidation)) return;
     for (const order of activeOrders()) cancelActiveOrder(order);
+    if (quote(side, Math.abs(Stock), null).issue === "liquidity") return;
     const result = market.takeOrder(side, Math.abs(Stock));
     fill(side, result.id, result.fulfilled, result.cost, "liquidation");
   });
@@ -480,6 +561,7 @@ export const createAccount = (options: AccountStateOptions) => {
   return {
     id,
     portfolio,
+    exchangeBalances,
     withdrawable,
     exitPlan,
     lastExit,

@@ -1,6 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, For, Show, type Component } from "solid-js";
 import { CalendarClock, Landmark, Ticket, Wallet } from "lucide-solid";
-import { Resource } from "../../economy/inventory";
 import { t } from "../../i18n/game";
 import type { OrderSide } from "../../market";
 import { Button } from "../../ui-kit/Button";
@@ -144,7 +143,6 @@ export const MarketSidebar: Component = () => {
       if (!canTransfer(deposit ? cash() : account.withdrawable())) return;
       const value = Number(amount()) * (deposit ? 1 : -1);
       if (!account.addMoney(value)) return;
-      inventory.removeResource(Resource.Money, value);
       setReceipt(t(`exchange.receipt.${action}`, { amount: exchangeMoney(Math.abs(value)) }));
     });
   const closePosition = () => {
@@ -239,6 +237,11 @@ export const MarketSidebar: Component = () => {
           </div>
           <Show when={account.portfolio().Stock < 0}>
             <p class="font-body-primary-xs-rg text-warning">{t("exchange.lockedCash")}</p>
+          </Show>
+          <Show when={account.portfolio().Money < 0}>
+            <p class="font-body-primary-xs-rg text-warning">
+              {t("exchange.repay", { amount: exchangeMoney(-account.portfolio().Money) })}
+            </p>
           </Show>
         </div>
       </Panel>
@@ -472,6 +475,21 @@ export const MarketSidebar: Component = () => {
             </For>
           </div>
         </Panel>
+      </Show>
+      <Show when={limits()}>
+        <Collapse class="broker-permit" title={t("exchange.reserves")}>
+          <div class="grid gap-2 font-body-primary-xs-rg">
+            <div class="flex justify-between gap-2">
+              <span>{t("exchange.reserves.cash")}</span>
+              <b class="font-mono-primary-xs-rg">{exchangeMoney(account.exchangeBalances().Money)}</b>
+            </div>
+            <div class="flex justify-between gap-2">
+              <span>{t("exchange.reserves.stock")}</span>
+              <b class="font-mono-primary-xs-rg">{formatAmount(account.exchangeBalances().Stock)}</b>
+            </div>
+            <p class="text-text-secondary">{t("exchange.reserves.hint")}</p>
+          </div>
+        </Collapse>
       </Show>
     </div>
   );

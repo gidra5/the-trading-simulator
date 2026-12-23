@@ -2,7 +2,7 @@ import { createRoot, createSignal } from "solid-js";
 import { expect, test } from "vitest";
 import { createActor } from "../src/economy/actor";
 import { createAccount } from "../src/economy/account";
-import { Resource } from "../src/economy/inventory";
+import { createInventory, Resource } from "../src/economy/inventory";
 import { createMarketState, type MarketState } from "../src/market";
 import { progressionGraph, ProgressionMetric, ProgressionNode, type ProgressionMetrics } from "../src/progression/data";
 import type { ProgressionState } from "../src/progression/interface";
@@ -26,23 +26,124 @@ const addSellLiquidity = (market: MarketState, size = 1): void => {
   market.makeOrder("sell", { price: 1, size });
 };
 
-const createTestAccount = (options?: { completedNodes?: ProgressionNode[]; feeRate?: number }) => {
+const createTestAccount = (options?: { completedNodes?: ProgressionNode[]; feeRate?: number; interest?: number }) => {
   return createRoot(() => {
     const time = createSimulationTimeState();
     const market = createTestMarket(time);
     const { progression, setNodeComplete } = createTestProgression(options?.completedNodes);
+    const inventory = createInventory();
+    inventory.addResource(Resource.Money, 100);
     const account = createAccount({
+      inventory,
       progression,
       market,
       time,
-      debtCapitalizationRate: () => 0,
+      debtCapitalizationRate: () => options?.interest ?? 0,
       feeRate: () => options?.feeRate ?? 0,
       maintenanceMargin: () => 0.05,
     });
 
-    return { account, market, progression, setNodeComplete, time };
+    return { account, inventory, market, progression, setNodeComplete, time };
   });
 };
+
+function expectFunded({ account, inventory }: ReturnType<typeof createTestAccount>) {
+  const { Money, Stock } = account.portfolio();
+  const exchange = account.exchangeBalances();
+  expect(exchange.Money).toBe(inventory.circulation.balance("exchange"));
+  expect(inventory.resources().Money + Math.max(0, Money) + exchange.Money).toBeCloseTo(100_100, 8);
+  expect(exchange.Stock + Math.max(0, Stock)).toBeCloseTo(100_000, 8);
+}
+
+test("deposits, maker fills, sale profits, permits and withdrawals settle against actual balances", () => {
+  const game = createTestAccount({ completedNodes: [ProgressionNode.TradingAdvanced], feeRate: 0.01 });
+  const { account, inventory, market } = game;
+  expect(account.addMoney(101)).toBe(false);
+  expect(account.addMoney(Number.NaN)).toBe(false);
+  expect(account.addMoney(50)).toBe(true);
+  expect(inventory.resources().Money).toBe(50);
+  account.placeLimitOrder("buy", 2, 3);
+  expectFunded(game);
+  market.takeOrder("sell", 1);
+  expect(account.exchangeBalances()).toEqual({ Stock: 99_999, Money: 100_002.02 });
+  expectFunded(game);
+  market.takeOrder("sell", 2);
+  expectFunded(game);
+  market.makeOrder("buy", { price: 8, size: 3 });
+  account.placeMarketOrder("sell", 3);
+  expect(account.profit()).toBeCloseTo(17.7);
+  expect(account.fees()).toBeCloseTo(0.3);
+  expect(account.exchangeBalances().Money).toBeCloseTo(99_982.3);
+  expectFunded(game);
+  expect(account.buySlots(false)).toBe(true);
+  expect(account.exchangeBalances().Money).toBeCloseTo(99_992.3);
+  expect(account.addMoney(-account.withdrawable())).toBe(true);
+  expect(inventory.resources().Money).toBeCloseTo(107.7);
+  expect(account.portfolio().Money).toBe(0);
+  expectFunded(game);
+});
+
+test("pending orders cannot pledge the same exchange cash or issued shares twice", () => {
+  const game = createTestAccount({ completedNodes: [ProgressionNode.TradingAdvanced] });
+  const { account, market } = game;
+  account.addMoney(50);
+  account.placeLimitOrder("buy", 0.0001, 99_999);
+  expect(account.quote("buy", 2, 0.0001).issue).toBe("float");
+  expectFunded(game);
+  account.cancelActiveOrder(account.activeOrders()[0]);
+  market.makeOrder("sell", { price: 1, size: 3 });
+  account.placeMarketOrder("buy", 3);
+  account.placeLimitOrder("sell", 60_000, 1);
+  expect(account.quote("sell", 1, 60_000).issue).toBe("liquidity");
+  expectFunded(game);
+  account.cancelActiveOrder(account.activeOrders()[0]);
+  const bid = market.makeOrder("buy", { price: 110_000, size: 1 });
+  expect(account.placeMarketOrder("sell", 1)).toBeNull();
+  expect(market.hasOrder(bid.order.id)).toBe(true);
+  expectFunded(game);
+});
+
+test("margin losses remain debt until an actual deposit repays the exchange", () => {
+  const game = createTestAccount({ completedNodes: [ProgressionNode.TradingLeverage], interest: 0.1 });
+  const { account, market, time } = game;
+  market.makeOrder("buy", { price: 0.6, size: 1 });
+  const bid = market.makeOrder("buy", { price: 1.99, size: 1 });
+  market.makeOrder("sell", { price: 2, size: 1 });
+  account.addMoney(1);
+  account.placeMarketOrder("buy", 1);
+  expect(account.portfolio().Money).toBe(-1);
+  expect(account.exchangeBalances().Money).toBe(100_001);
+  time.advance(60_000);
+  expect(account.portfolio().Money).toBeCloseTo(-1.1);
+  expectFunded(game);
+  market.cancelOrder(bid.order.id);
+  expect(account.portfolio().Stock).toBe(0);
+  expect(account.portfolio().Money).toBeCloseTo(-0.5);
+  expect(account.addMoney(-0.01)).toBe(false);
+  expectFunded(game);
+  account.addMoney(1);
+  expect(account.withdrawable()).toBeCloseTo(0.5);
+  expect(account.exchangeBalances().Money).toBeCloseTo(100_001.5);
+  expectFunded(game);
+});
+
+test("a short pays borrowing charges in cash and returns the original number of shares", () => {
+  const game = createTestAccount({ completedNodes: [ProgressionNode.TradingLeverage], interest: 0.1 });
+  const { account, market, time } = game;
+  account.addMoney(3);
+  market.makeOrder("buy", { price: 1, size: 5 });
+  market.makeOrder("sell", { price: 1.01, size: 5 });
+  account.placeMarketOrder("sell", 2);
+  time.advance(60_000);
+  expect(account.portfolio().Stock).toBe(-2);
+  expect(account.fees()).toBeCloseTo(0.202);
+  expect(account.withdrawable()).toBe(0);
+  expectFunded(game);
+  account.placeMarketOrder("buy", 2);
+  expect(account.portfolio().Stock).toBe(0);
+  expect(account.profit()).toBeCloseTo(-0.222);
+  expectFunded(game);
+});
 
 const createTestProgression = (completedNodes: ProgressionNode[] = []) => {
   const [completed, setCompleted] = createSignal(new Set(completedNodes));

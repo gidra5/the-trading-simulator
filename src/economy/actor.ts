@@ -59,7 +59,7 @@ export const createActor = (options: ActorOptions) => {
   const inventory = createInventory();
   const crafting = createCrafting({ sampleQuality: options.sampleCraftingQuality });
   const progression = createProgression(options.progressionGraph, inventory);
-  const account = createAccount({ ...options, progression });
+  const account = createAccount({ ...options, progression, inventory });
   const { sleep, recovery } = createSleep(options.time.time, options.sampleSleepDuration);
   const needs = createNeeds({ ...options.needs, dt: options.time.dt, recovery });
   const [name, setName] = createSignal(options.name);

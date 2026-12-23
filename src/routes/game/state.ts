@@ -72,7 +72,7 @@ export const { actor, district, market, resetProgress, restore, saveSnapshot, se
     const simulation = createTradingSimulationState({
       market,
       time,
-      initialCapital: { Money: 100_000, Stock: 100_000 },
+      initialCapital: actor.account.exchangeBalances,
       eventStream: {
         ...orchestrator.eventStream,
         baselineActivity: createMemo(() =>
