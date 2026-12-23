@@ -1,12 +1,14 @@
 {
-  "name": "vite-template-solid",
-  "version": "0.0.0",
-  "description": "",
+  "name": "capital-city",
+  "version": "1.0.0-rc.1",
+  "description": "Build an industrial district and trade on a simulated stock exchange",
   "type": "module",
   "scripts": {
     "start": "vite",
     "dev": "vite",
     "build": "vite build",
+    "desktop": "pnpm build && python3 scripts/package-desktop.py",
+    "test:city": "node scripts/play-city.mjs",
     "measure:cancellation-sampling": "vitest run tests/cancellation-sampling-report.test.ts --reporter=verbose",
     "profile:page": "node scripts/profile-page-heatmap.mjs",
     "test": "vitest run --exclude tests/cancellation-sampling-report.test.ts",
@@ -14,7 +16,7 @@
     "check": "tsc --noEmit --stableTypeOrdering",
     "fmt": "prettier --write ./src ./tests"
   },
-  "license": "MIT",
+  "private": true,
   "devDependencies": {
     "@unocss/core": "^66.6.8",
     "@unocss/preset-mini": "^66.5.0",

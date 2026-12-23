@@ -15,6 +15,7 @@ export default defineConfig({
   },
   build: {
     target: "esnext",
+    license: { fileName: "NOTICES.md" },
   },
   test: {
     environment: "node",
