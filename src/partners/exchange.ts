@@ -1,7 +1,8 @@
-import { batch } from "solid-js";
-import type { Account, AccountSnapshot } from "../economy/account";
+import { batch, createRoot } from "solid-js";
+import { createAccount, type Account } from "../economy/account";
 import { compareOrders, type RestingOrder } from "../market/order";
-import { ProgressionNode } from "../progression/data";
+import { progressionGraph, ProgressionNode } from "../progression/data";
+import { createProgression } from "../progression/interface";
 import type { Game, GameSnapshot } from "../routes/game/createGame";
 
 type Exchange = Pick<GameSnapshot, "market" | "simulation" | "orchestrator">;
@@ -10,16 +11,37 @@ const makerDepth = 36;
 const openOffers = 72;
 const tapeLength = 64;
 
+// A hosted solo save must account for every reconstructed quote exactly
+// once. Otherwise a fill could reward two owners or settle against nobody.
+export function validOpeningBook(game: Game): boolean {
+  const account = game.actor.account.activeOrders();
+  if (account.length > openOffers) return false;
+  const { buy, sell } = game.simulation.snapshot().ownedOrders.orders;
+  const owners = [...account, ...buy, ...sell];
+  const pending = new Map(owners.map((order) => [order.id, order]));
+  if (pending.size !== owners.length) return false;
+  const book = game.market.orderBook();
+  if (book.buy.length && book.sell.length && book.buy.at(-1)!.price >= book.sell.at(-1)!.price) return false;
+  for (const side of sides) {
+    for (const order of book[side]) {
+      const owner = pending.get(order.id);
+      if (owner?.side !== side || owner.size !== order.size || owner.price !== order.price) return false;
+      pending.delete(order.id);
+    }
+  }
+  return pending.size === 0;
+}
+
 // The server sends a small, replayable book. Only NPC quotes far from the
 // market can be dropped. A player keeps every order and its queue identity.
-export function compactExchange(game: Game): Exchange {
+function trimExchange(game: Game): Exchange {
   const { market, simulation, orchestrator } = game.snapshot();
   const current = game.market.orderBook();
   const owned = simulation.ownedOrders.orders;
   const capital = simulation.capital;
   const retained = { buy: new Map<number, RestingOrder>(), sell: new Map<number, RestingOrder>() };
   const omitted = new Set<number>();
-  const offers = new Set(game.actor.account.activeOrders().map((order) => order.id));
+  const makers = new Set([...owned.buy, ...owned.sell].map((order) => order.id));
   const held = { Money: 0, Stock: 0 };
   for (const side of sides) {
     const orders = current[side];
@@ -27,7 +49,7 @@ export function compactExchange(game: Game): Exchange {
     let count = 0;
     for (let i = orders.length - 1; i >= 0; i--) {
       const order = orders[i];
-      if (!offers.has(order.id)) {
+      if (makers.has(order.id)) {
         const cost = side === "buy" ? order.size * order.price : order.size;
         if (count >= makerDepth || held[asset] + cost > capital.total[asset]) {
           omitted.add(order.id);
@@ -73,29 +95,77 @@ export function compactExchange(game: Game): Exchange {
   return { market, simulation, orchestrator };
 }
 
-// Peer commitments are projected from the other seats at activation, never
-// accepted from a client or persisted as a second exchange balance.
-export function bindBroker(game: Game, peers: AccountSnapshot[]) {
-  const { account } = game.actor;
-  batch(() => {
-    account.reserveForPeers(peers, openOffers);
-    const { reserved, total } = game.simulation.capital;
-    if (reserved.Money() <= total.Money() && reserved.Stock() <= total.Stock()) return;
-    // Another seat used cash or stock while this book was inactive. Retire
-    // unfunded makers before matching, without posting any artificial fills.
-    const { market, simulation } = compactExchange(game);
-    const previous = account.snapshot();
-    game.market.restore(market);
-    game.simulation.restore(simulation);
-    account.restore(previous);
-    account.reserveForPeers(peers, openOffers);
-  });
+const rooms = new WeakMap<Game, { peers: GameSnapshot[]; dispose: VoidFunction }>();
+
+export function compactExchange(game: Game): Exchange {
+  const snapshot = trimExchange(game);
+  // One checkpoint per room, with separate personal clocks and random streams.
+  for (const peer of rooms.get(game)?.peers ?? []) Object.assign(peer, snapshot);
+  return snapshot;
 }
 
-export function advanceExchange(game: Game, ms: number) {
-  // Thin market events across the whole interval. The simulation still
-  // advances its full clock, including quiet periods between matches.
-  for (let left = ms; left > 0; left -= 6_000) game.simulation.tick(Math.min(left, 6_000), 1 / 20);
+// Attach other founders' offers to the same matcher and settle both ends
+// against the shared ledger. Their private clocks and automations run only
+// when their own turn comes around.
+export function bindBroker(game: Game, peers: GameSnapshot[]) {
+  rooms.get(game)?.dispose();
+  const { account, inventory } = game.actor;
+  const reserve = () =>
+    account.reserveForPeers(
+      peers.map((peer) => peer.actor.account),
+      openOffers,
+    );
+  const room = createRoot((dispose) => {
+    batch(() => {
+      reserve();
+      const { reserved, total } = game.simulation.capital;
+      if (reserved.Money() > total.Money() || reserved.Stock() > total.Stock()) {
+        // Retire unfunded NPC offers before matching, without posting any fills.
+        const { market, simulation } = trimExchange(game);
+        const previous = account.snapshot();
+        game.market.restore(market);
+        game.simulation.restore(simulation);
+        account.restore(previous);
+        reserve();
+      }
+      for (const peer of peers) {
+        if (!peer.actor.account.activeOrders.length) continue;
+        const progression = createProgression(progressionGraph, inventory);
+        progression.restore({ ...peer.actor.progression, scheduler: { nodes: [] } });
+        const maker = createAccount(
+          {
+            inventory,
+            market: game.market,
+            time: game.time,
+            progression,
+            feeRate: () =>
+              (peer.district.work.deals.Trading === "partner" ? 0.00005 : 0.0001) *
+              (peer.district.academy.mastery.Trading === "mentor" ? 0.5 : 1),
+            debtCapitalizationRate: () => 0,
+            maintenanceMargin: () => 0.05,
+          },
+          () => {
+            peer.actor.account = maker.snapshot();
+            peer.actor.progression = { ...peer.actor.progression, metrics: progression.metrics() };
+            reserve();
+          },
+        );
+        maker.restore(peer.actor.account);
+      }
+    });
+    return { peers, dispose };
+  });
+  rooms.set(game, room);
+}
+
+export function advanceExchange(game: Game, ms: number, drive = true) {
+  // One seat advances the shared book. Every seat ages exactly once, even
+  // offline, so interest and recurring checks follow its personal clock.
+  for (let left = ms; left > 0; left -= 6_000) {
+    const dt = Math.min(left, 6_000);
+    if (drive) game.simulation.tick(dt, 1 / 20);
+    else game.time.advance(dt);
+  }
 }
 
 export const brokerMethods = [

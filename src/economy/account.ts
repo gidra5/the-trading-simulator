@@ -1,4 +1,4 @@
-import { batch, createEffect, createMemo, createSignal, untrack, type Accessor } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { type MarketState, type OrderSide } from "../market";
 import { oppositeSide } from "../market/order";
 import { type SimulationTimeState } from "../simulation/time";
@@ -171,7 +171,7 @@ type OrderQuote = {
 };
 
 export type Account = ReturnType<typeof createAccount>;
-export const createAccount = (options: AccountStateOptions) => {
+export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFunction) => {
   const { market, time, progression, inventory } = options;
   const id = nextAccountId++;
   const [portfolio, setPortfolio] = createSignal<Portfolio>({ Money: 0, Stock: 0 });
@@ -187,6 +187,9 @@ export const createAccount = (options: AccountStateOptions) => {
   const [orderUpgrades, setOrderUpgrades] = createSignal(0);
   const [recurring, setRecurring] = createSignal<Recurring | null>(null);
   const subscriptions = new Map<number, VoidFunction>();
+  onCleanup(() => {
+    for (const unsubscribe of subscriptions.values()) unsubscribe();
+  });
   const [orderHistory, setHistory] = createSignal<OrderHistoryEntry[]>([]);
   let nextEntryId = 0;
   const marginEnabled = () => progression.isComplete(ProgressionNode.TradingLeverage);
@@ -198,13 +201,14 @@ export const createAccount = (options: AccountStateOptions) => {
   };
 
   const reserved = createMemo(() => commitments(activeOrders()));
-  const solo = { cash: 0, stock: 0, loans: 0, shorts: 0, orderLimit: Infinity };
+  const solo = { cash: 0, stock: 0, loans: 0, shorts: 0, orderLimit: Infinity, orders: new Set<number>() };
   const [claims, setClaims] = createSignal(solo);
-  // Only the active actor settles against the city ledger. Keep every other
-  // broker's holdings and standing orders available for their own settlements.
+  // Other founders keep their holdings and collateral. Their resting quotes
+  // can still trade directly, without a second claim on the exchange float.
   const reserveForPeers = (peers: AccountSnapshot[], orderLimit: number) => {
-    const held = { ...solo, orderLimit };
+    const held = { ...solo, orderLimit, orders: new Set<number>() };
     for (const peer of peers) {
+      for (const order of peer.activeOrders) held.orders.add(order.id);
       const { Money, Stock } = peer.portfolio;
       const orders = commitments(peer.activeOrders);
       held.cash += orders.asks;
@@ -320,12 +324,18 @@ export const createAccount = (options: AccountStateOptions) => {
     if (price !== null && exitPlan()) return reject("plan");
     let cost = 0;
     let filled = 0;
+    let matchedCash = 0;
+    let matchedShares = 0;
     const orders = market.orderBook()[oppositeSide(side)];
     for (let index = orders.length - 1; index >= 0 && filled < size; index--) {
       const order = orders[index];
       if (price !== null && (side === "buy" ? order.price > price : order.price < price)) break;
       if (subscriptions.has(order.id)) return reject("self");
       const amount = Math.min(order.size, size - filled);
+      if (claims().orders.has(order.id)) {
+        matchedShares += amount;
+        matchedCash += order.price * amount;
+      }
       filled += amount;
       cost += order.price * amount;
     }
@@ -342,10 +352,10 @@ export const createAccount = (options: AccountStateOptions) => {
     const result = { size: quantity, total, fee, borrowing };
     const backing = exchangeBalances();
     if (side === "buy") {
-      if (quantity + reserved().bids > backing.Stock + 1e-9) return { ...result, issue: "float" };
+      if (quantity - matchedShares + reserved().bids > backing.Stock + 1e-9) return { ...result, issue: "float" };
     } else {
       if (quantity - available.Stock > issuedShares - claims().shorts) return { ...result, issue: "float" };
-      if (cost + reserved().asks > backing.Money + 1e-9) return { ...result, issue: "liquidity" };
+      if (cost - matchedCash + reserved().asks > backing.Money + 1e-9) return { ...result, issue: "liquidity" };
     }
     if (!borrowing) return { ...result, issue: null };
     if (!marginEnabled() || price !== null) return { ...result, issue: side === "buy" ? "cash" : "shares" };
@@ -427,6 +437,7 @@ export const createAccount = (options: AccountStateOptions) => {
         setActiveOrders((orders) => orders.map((o) => (o.id === id ? { ...o, size: change.order.size } : o)));
         fill(side, id, size, price * size, "partial-fill");
       }
+      onMakerFill?.();
     });
     subscriptions.set(id, unsubscribe);
   };
@@ -531,7 +542,8 @@ export const createAccount = (options: AccountStateOptions) => {
     const cost = lot * ask.price;
     const debit = cost + rate * cost;
     if (debit > withdrawable()) return setRecurring({ ...next, status: "cash" });
-    if (lot + reserved().bids > exchangeBalances().Stock) return setRecurring({ ...next, status: "empty" });
+    if (!claims().orders.has(ask.id) && lot + reserved().bids > exchangeBalances().Stock)
+      return setRecurring({ ...next, status: "empty" });
     const result = market.takeOrder("buy", lot, plan.limit);
     fill("buy", result.id, result.fulfilled, result.cost, "filled");
     setRecurring({
@@ -543,6 +555,7 @@ export const createAccount = (options: AccountStateOptions) => {
   };
 
   createEffect(() => {
+    if (onMakerFill) return;
     const elapsed = time.dt();
     untrack(() => {
       checkExit();
@@ -564,6 +577,7 @@ export const createAccount = (options: AccountStateOptions) => {
   });
 
   createEffect(() => {
+    if (onMakerFill) return;
     const liquidation = liquidationPrice();
     if (liquidation === null) return;
     const { Stock } = portfolio();

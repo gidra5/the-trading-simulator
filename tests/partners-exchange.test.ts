@@ -1,10 +1,18 @@
-import { createRoot } from "solid-js";
+import { batch, createRoot } from "solid-js";
 import { afterEach, expect, test } from "vitest";
 import { validBrokerage } from "../src/economy/account";
 import { Resource } from "../src/economy/inventory";
-import { advanceExchange, applyBroker, bindBroker, brokerMethods, compactExchange } from "../src/partners/exchange";
+import { applyCommand, recordCommands, type Command } from "../src/partners/commands";
+import {
+  advanceExchange,
+  applyBroker,
+  bindBroker,
+  brokerMethods,
+  compactExchange,
+  validOpeningBook,
+} from "../src/partners/exchange";
 import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
-import { createGame, type Game } from "../src/routes/game/createGame";
+import { createGame, type Game, type GameSnapshot } from "../src/routes/game/createGame";
 
 const roots = new Set<VoidFunction>();
 afterEach(() => {
@@ -39,12 +47,16 @@ const reconnect = (game: Game) => {
   bindBroker(next, []);
   return next;
 };
-const check = (game: Game) => {
+const check = (game: Game, peers: GameSnapshot[] = []) => {
   const { account, inventory } = game.actor;
   const snapshot = game.simulation.snapshot();
   expect(validBrokerage(account.snapshot(), inventory.circulation.balance("exchange"), snapshot)).toBe(true);
   for (const side of ["buy", "sell"] as const) {
-    const expected = [...snapshot.ownedOrders.orders[side], ...account.activeOrders().filter((o) => o.side === side)];
+    const expected = [
+      ...snapshot.ownedOrders.orders[side],
+      ...account.activeOrders().filter((o) => o.side === side),
+      ...peers.flatMap((p) => p.actor.account.activeOrders.filter((o) => o.side === side)),
+    ];
     const orders = game.market.orderBook()[side];
     expect(orders).toHaveLength(expected.length);
     for (const order of orders) expect(expected.find((o) => o.id === order.id)).toMatchObject(order);
@@ -131,8 +143,9 @@ test("other investors' holdings and open offers fence off the common exchange be
   expect(applyBroker(first, "placeMarketOrder", ["buy", 1])).toBe(true);
   expect(applyBroker(first, "placeLimitOrder", ["sell", 99_999, 1])).toBe(true);
   expect(applyBroker(first, "placeLimitOrder", ["buy", 0.01, 99_998])).toBe(true);
+  second.restore({ ...second.snapshot(), ...compactExchange(first) });
   second.actor.inventory.circulation.restore(first.actor.inventory.circulation.state());
-  const invite = first.actor.account.snapshot();
+  const invite = first.snapshot();
   bindBroker(second, [invite]);
   const { account } = second.actor;
   expect(account.exchangeBalances().Stock).toBe(1);
@@ -143,10 +156,152 @@ test("other investors' holdings and open offers fence off the common exchange be
   expect(account.quote("sell", 1, 100).issue).toBe("liquidity");
   advanceExchange(second, 12_000);
   expect(account.portfolio().Stock).toBe(0);
-  expect(first.actor.account.snapshot()).toEqual(invite);
-  check(second);
+  expect(first.actor.account.snapshot()).toEqual(invite.actor.account);
+  check(second, [invite]);
   bindBroker(second, []);
   expect(account.exchangeBalances().Stock).toBe(100_000);
+});
+
+test("recorded brokerage controls replay on the server without accepting client fills", () => {
+  const client = trader();
+  advanceExchange(client, 12_000);
+  const server = reconnect(client);
+  const sent: Command[] = [];
+  const undo = recordCommands(client, (cmd) => sent.push(JSON.parse(JSON.stringify(cmd))));
+  const { account } = client.actor;
+  account.addMoney(-1);
+  account.buySlots(true);
+  account.placeMarketOrder("buy", 2);
+  account.watchPosition(5);
+  account.watchPosition(null);
+  account.startRecurring({ limit: 5, lot: 1, budget: 10 });
+  account.cancelRecurring();
+  account.placeLimitOrder("buy", 0.0001, 2);
+  account.cancelActiveOrder(account.activeOrders()[0]);
+  undo();
+  expect(new Set(sent.map((cmd) => cmd.method))).toEqual(new Set(brokerMethods));
+  expect(sent.at(-1)?.args).toEqual([expect.any(Number)]);
+  for (const command of sent) expect(applyCommand(server, command), command.method).toBe(true);
+  expect(server.actor.account.snapshot()).toEqual(account.snapshot());
+  expect(server.actor.inventory.circulation.balance("exchange")).toEqual(
+    client.actor.inventory.circulation.balance("exchange"),
+  );
+});
+
+test("one shared price tape settles partial and complete fills with an offline founder", () => {
+  const seller = trader();
+  const buyer = trader();
+  advanceExchange(seller, 12_000);
+  expect(applyBroker(seller, "placeMarketOrder", ["buy", 3])).toBe(true);
+  const other = buyer.snapshot();
+  other.time = seller.time.snapshot();
+  bindBroker(seller, [other]);
+  const spread = seller.market.marketPriceSpread();
+  const price = (spread.buy + spread.sell) / 2;
+  expect(applyBroker(seller, "placeLimitOrder", ["sell", price, 3])).toBe(true);
+  const sellerStore = { ...seller.snapshot(), ...compactExchange(seller) };
+  const original = sellerStore.actor.account;
+  const order = original.activeOrders[0];
+  const before = seller.actor.inventory.circulation.balance("exchange");
+  other.actor.inventory.circulation = seller.actor.inventory.circulation.state();
+  batch(() => {
+    buyer.restore(other);
+    bindBroker(buyer, [sellerStore]);
+  });
+  expect(buyer.market.marketPriceSpread().buy).toBe(price);
+  expect(applyBroker(buyer, "cancelActiveOrder", [order.id])).toBe(false);
+  expect(applyBroker(buyer, "placeMarketOrder", ["buy", 1])).toBe(true);
+  expect(sellerStore.actor.account.activeOrders).toEqual([{ ...order, size: 2 }]);
+  expect(sellerStore.actor.account.portfolio.Stock).toBe(2);
+  expect(sellerStore.actor.account.orderHistory.entries[0]).toMatchObject({ kind: "partial-fill", price, size: 1 });
+  expect(applyBroker(buyer, "placeMarketOrder", ["buy", 2])).toBe(true);
+  expect(sellerStore.actor.account.activeOrders).toEqual([]);
+  expect(sellerStore.actor.account.portfolio.Stock).toBe(0);
+  expect(sellerStore.actor.account.portfolio.Money).toBeCloseTo(original.portfolio.Money + price * 3 * 0.9999, 8);
+  expect(buyer.actor.account.portfolio().Stock).toBe(3);
+  expect(buyer.actor.inventory.circulation.balance("exchange")).toBeCloseTo(before + price * 3 * 0.0002, 8);
+  const oldTime = sellerStore.time.time;
+  advanceExchange(buyer, 6000, true);
+  const buyerStore = { ...buyer.snapshot(), ...compactExchange(buyer) };
+  expect(sellerStore.time.time).toBe(oldTime);
+  expect(sellerStore.market).toEqual(buyerStore.market);
+  sellerStore.actor.inventory.circulation = buyer.actor.inventory.circulation.state();
+  batch(() => {
+    seller.restore(sellerStore);
+    bindBroker(seller, [buyerStore]);
+  });
+  const revision = buyer.market.revision();
+  advanceExchange(seller, 6000, false);
+  expect(seller.time.time()).toBeCloseTo(buyer.time.time(), 7);
+  expect(seller.market.revision()).toBe(revision);
+  expect(seller.market.marketPriceSpread()).toEqual(buyer.market.marketPriceSpread());
+  check(seller, [buyerStore]);
+});
+
+test("hosting an imported book requires one funded owner per quote", () => {
+  const game = trader();
+  advanceExchange(game, 12_000);
+  expect(applyBroker(game, "placeLimitOrder", ["buy", 0.001, 2])).toBe(true);
+  const loaded = reconnect(game);
+  expect(validOpeningBook(loaded)).toBe(true);
+  const original = loaded.actor.account.snapshot();
+  const order = original.activeOrders[0];
+  for (const activeOrders of [[], [order, order], [{ ...order, size: 5 }], [{ ...order, price: 0.002 }]]) {
+    loaded.actor.account.restore({ ...original, activeOrders });
+    expect(validOpeningBook(loaded)).toBe(false);
+  }
+  loaded.actor.account.restore(original);
+  loaded.market.makeOrder("buy", { price: 0.0005, size: 1 });
+  expect(validOpeningBook(loaded)).toBe(false);
+});
+
+test("four full desks remain on one bounded book and only the driver advances prices", { timeout: 30_000 }, () => {
+  const room: GameSnapshot[] = [];
+  let ledger = trader().actor.inventory.circulation.state();
+  for (let n = 0; n < 4; n++) {
+    const game = trader();
+    if (room.length) {
+      const { market, simulation, orchestrator, time } = room[0];
+      game.restore({ ...game.snapshot(), market, simulation, orchestrator, time });
+    } else advanceExchange(game, 12_000);
+    game.actor.inventory.circulation.restore(ledger);
+    bindBroker(game, room.slice());
+    for (let i = 0; i < 3; i++) expect(applyBroker(game, "buySlots", [true])).toBe(true);
+    for (let i = 0; i < 72; i++) expect(applyBroker(game, "placeLimitOrder", ["buy", 0.00001, i + 1])).toBe(true);
+    ledger = game.actor.inventory.circulation.state();
+    room.push({ ...game.snapshot(), ...compactExchange(game) });
+  }
+  const start = performance.now();
+  let largest = 0;
+  let revision = 0;
+  for (let turn = 0; turn < 8; turn++) {
+    for (let n = 0; n < room.length; n++) {
+      const seat = (turn + n) % room.length;
+      const game = empty();
+      const others = room.filter((_, key) => key !== seat);
+      room[seat].actor.inventory.circulation = ledger;
+      batch(() => {
+        game.restore(structuredClone(room[seat]));
+        bindBroker(game, others);
+      });
+      advanceExchange(game, 6000, n === 0);
+      if (!n) revision = game.market.revision();
+      expect(game.market.revision()).toBe(revision);
+      const book = compactExchange(game);
+      largest = Math.max(largest, JSON.stringify(book).length);
+      ledger = game.actor.inventory.circulation.state();
+      room[seat] = { ...game.snapshot(), ...book };
+      expect(game.actor.account.activeOrders()).toHaveLength(72);
+      expect(game.time.time()).toBeCloseTo(12_000 + (turn + 1) * 6000, 7);
+    }
+  }
+  const elapsed = performance.now() - start;
+  console.log({ fourFounders: largest, avgActorMs: Math.round(elapsed / 32) });
+  expect(largest).toBeLessThan(60_000);
+  expect(elapsed / 32).toBeLessThan(500);
+  const orders = room.flatMap((p) => p.actor.account.activeOrders.map((o) => o.id));
+  expect(new Set(orders).size).toBe(288);
+  for (const p of room) expect(p.market).toEqual(room[0].market);
 });
 
 test("a full partner desk fits in 60 kB with a replayable tape through repeated restores", { timeout: 30_000 }, () => {
