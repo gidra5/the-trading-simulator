@@ -3,7 +3,7 @@ import { createLogistics, newNetwork } from "./logistics";
 import { newWork } from "./jobs";
 import { nightLineDemand } from "./story";
 import { newCouncil, createCouncil } from "./council";
-import { careerPaths, ProgressionNode } from "../progression/data";
+import { careerPaths, ProgressionNode, type CareerPath } from "../progression/data";
 import { weatherOutput } from "./weather";
 import { validCell } from "./world";
 import { adjoining, landAt, developable } from "./terrain";
@@ -22,7 +22,17 @@ import {
   type Borough,
   type Expansion,
 } from "./metropolis";
-import { newAcademy, drawPerks, research, thresholds, type Perk, type Technology } from "./knowledge";
+import {
+  newAcademy,
+  drawPerks,
+  research,
+  thresholds,
+  masteryCost,
+  type Mastery,
+  program,
+  type Perk,
+  type Technology,
+} from "./knowledge";
 import { newNeighbors, stepNeighbors, neighborPrice, createResponse } from "./neighbors";
 import { batch, createMemo, createSignal } from "solid-js";
 import { createCrew, newCompany, wages, progressBid, type Role, type Project } from "./company";
@@ -185,7 +195,7 @@ export const createDistrict = (
       (perk("survey") ? 50 : 0) +
       (state().work.deals.Entrepreneur === "partner" ? 36 : 0) +
       60 * (metro().open.length - 1) +
-      72 * count("depot") +
+      (learned("containers") ? 120 : 72) * count("depot") +
       state().stage * 24 +
       Math.min(state().company.wins.hospital, 10) * 10,
   );
@@ -290,17 +300,44 @@ export const createDistrict = (
   const selectPerk = (pick: Perk) => {
     if (offered().includes(pick)) updateSchool({ perks: [...academy().perks, pick] });
   };
+  const canMaster = (path: CareerPath) => trained(path) && !!state().work.deals[path] && !academy().mastery[path];
+  const specialize = (path: CareerPath, track: Mastery) => {
+    if (!canMaster(path) || academy().points < masteryCost) return;
+    updateSchool({ points: academy().points - masteryCost, mastery: { ...academy().mastery, [path]: track } });
+  };
   const study = (amount: number) => {
-    if (amount > 0) updateSchool({ points: academy().points + amount });
+    if (amount > 0) {
+      updateSchool({ points: academy().points + amount });
+      followPlan();
+    }
   };
   const learn = (tech: Technology) => {
     const { prior, points } = research[tech];
     if (!science() || learned(tech) || (prior && !learned(prior)) || academy().points < points) return;
-    updateSchool({ points: academy().points - points, tech: [...academy().tech, tech] });
+    updateSchool({
+      points: academy().points - points,
+      tech: [...academy().tech, tech],
+      plan: academy().plan.filter((k) => k !== tech),
+    });
   };
+  const followPlan = () => {
+    for (const tech of academy().plan) {
+      if (academy().points < research[tech].points) break;
+      learn(tech);
+    }
+  };
+  const planResearch = (goal: Technology | null) => {
+    if (!science()) return;
+    updateSchool({ plan: goal ? program(goal, academy().tech) : [] });
+    followPlan();
+  };
+  const bookCost = () => (academy().mastery.Science === "specialist" ? 20 : 40);
+  const royaltyRate = () => (perk("endowment") ? 28 : 14) + (learned("syndication") ? 10 : 0);
+  const studyRate = () => (perk("nightSchool") ? 3 : 2) + Number(learned("correspondence"));
   const publish = (tech: Technology) => {
-    if (!learned(tech) || !learned("library") || academy().books.includes(tech) || academy().points < 40) return;
-    updateSchool({ points: academy().points - 40, books: [...academy().books, tech] });
+    if (!learned(tech) || !learned("library") || academy().books.includes(tech) || academy().points < bookCost())
+      return;
+    updateSchool({ points: academy().points - bookCost(), books: [...academy().books, tech] });
   };
   const tutor = () =>
     batch(() => {
@@ -309,7 +346,10 @@ export const createDistrict = (
       updateSchool({ tutorUntil: state().cycle + 20 });
     });
   const unlocked = (g: Good) =>
-    engineer() || trader() || management() || buildings.some((b) => plans[b].output === g && plans[b].unlock <= permits());
+    engineer() ||
+    trader() ||
+    management() ||
+    buildings.some((b) => plans[b].output === g && plans[b].unlock <= permits());
   const tide = createMemo(() => Math.floor(state().cycle / cyclesPerTide));
   const event = createMemo(() => {
     const available = goods.filter(unlocked);
@@ -333,7 +373,9 @@ export const createDistrict = (
     updateCompany({ staff: hired(role) ? staff.filter((r) => r !== role) : [...staff, role] });
   };
   const payroll = () =>
-    council.wageFactor() * company().staff.reduce((sum, r) => sum + wages[r] + (perk("union") ? 3 : 0), 0);
+    (academy().mastery.Management === "specialist" ? 0.8 : 1) *
+    council.wageFactor() *
+    company().staff.reduce((sum, r) => sum + wages[r] + (perk("union") ? 3 : 0), 0);
   const bidFor = (project: Project) =>
     batch(() => {
       const c = company();
@@ -424,6 +466,7 @@ export const createDistrict = (
     (state().finance.policy === "freight" ? 3 : 0) +
     Math.min(10, company().wins.bridge) +
     (learned("switchyard") ? 3 : 0) +
+    (academy().mastery.Entrepreneur === "mentor" ? 5 : 0) +
     (perk("freight") ? 2 : 0);
   const freightRate = () => (perk("press") ? 1.25 : 1);
   const makeContract = (town: Town): Contract => {
@@ -527,7 +570,9 @@ export const createDistrict = (
       set((s) => ({ ...s, roads: [...s.roads, i] }));
     });
   const first = () => !Object.keys(state().plots).length && state().deliveries === 0;
-  const cost = (kind: Building) => (builder() || first() ? 0 : plans[kind].cost);
+  const buildPrice = (kind: Building) =>
+    Math.ceil(plans[kind].cost * (academy().mastery.Entrepreneur === "specialist" ? 0.8 : 1));
+  const cost = (kind: Building) => (builder() || first() ? 0 : buildPrice(kind));
   const changePlot = (i: number, plot: Facility | null) =>
     set((s) => {
       const plots = { ...s.plots };
@@ -557,7 +602,7 @@ export const createDistrict = (
     for (const { kind } of draft()) {
       if (kind === "road") cash += roadCost();
       else if (waived) waived = false;
-      else if (!builder()) cash += plans[kind].cost;
+      else if (!builder()) cash += buildPrice(kind);
     }
     return cash;
   });
@@ -645,6 +690,11 @@ export const createDistrict = (
       Number(freight) +
       Number(natural) +
       Number(learned("machining") && output === Tools) +
+      Number(learned("agronomy") && output === Food) +
+      Number(learned("forestry") && output === Commodities) +
+      Number(learned("antibiotics") && output === Medicine) +
+      Number(academy().mastery.Engineering === "mentor" && power) +
+      2 * Number(learned("robotics") && state().network.shops[i]?.shift === "machine") +
       Number(learned("assembly") && output === Engines) +
       Number(perk("harvest") && output === Food) +
       Number(perk("patent") && p.level === 3) +
@@ -752,7 +802,8 @@ export const createDistrict = (
       cycle: (Math.floor(state().cycle / interval) + 1) * interval,
     };
   };
-  const arrivals = () => council.arrivals() + (state().finance.policy === "housing" ? 8 : 4);
+  const arrivals = () =>
+    council.arrivals() + (learned("zoning") ? 2 : 0) + (state().finance.policy === "housing" ? 8 : 4);
   const settleCity = (workforce: Record<Borough, number>) => {
     const { cycle } = state();
     set((s) => ({
@@ -768,13 +819,13 @@ export const createDistrict = (
         seed: seed(),
       }),
     }));
-    study(count("college") * (perk("nightSchool") ? 3 : 2) + (academy().tutorUntil >= cycle ? 3 : 0));
+    study(count("college") * studyRate() + (academy().tutorUntil >= cycle ? 3 : 0));
     if (cycle % 4 === 0) {
       const population = { ...metro().population };
       let rent = 0;
       for (const b of metro().open) {
         const prospective = Math.min(population[b] + arrivals(), housing(b));
-        const needed = Math.ceil(prospective / 8);
+        const needed = Math.ceil(prospective / (learned("dietary") ? 10 : 8));
         if (needed <= resources().Food) {
           if (needed) removeResource(Food, needed);
           population[b] = prospective;
@@ -786,7 +837,7 @@ export const createDistrict = (
       }
       updateMetro({ population });
       if (rent) log("rent", rent);
-      const royalties = academy().books.length * (perk("endowment") ? 28 : 14);
+      const royalties = academy().books.length * royaltyRate();
       if (royalties) log("royalties", royalties);
     }
     if (cycle % 10 === 0) {
@@ -929,6 +980,11 @@ export const createDistrict = (
     selectPerk,
     study,
     learn,
+    planResearch,
+    royaltyRate,
+    bookCost,
+    canMaster,
+    specialize,
     publish,
     tutor,
     freightRate,

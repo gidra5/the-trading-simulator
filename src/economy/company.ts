@@ -73,7 +73,13 @@ export function createCrew(
     const experience = Math.min(5, crew().completed[role]);
     const multiplier = state().work.deals.Management === "partner" ? 1.25 : 1;
     const payment = cost + Math.round(fee * multiplier * (1 + experience * 0.1 + (priority ? 0.5 : 0)));
-    return { start, due: start + cycles, payment, cost, priority };
+    return {
+      start,
+      due: start + cycles - Number(state().academy.mastery.Management === "mentor"),
+      payment,
+      cost,
+      priority,
+    };
   };
   const canAssign = (role: Role) =>
     management() &&

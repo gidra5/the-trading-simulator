@@ -216,7 +216,14 @@ export function createCouncil(
     const stores = Object.values(state().neighbors.firms).filter((firm) => firm.active).length;
     const labor = employment(draft, jobs, stores);
     const receipts = Math.floor(state().finance.taxes) - office().collected;
-    const revenue = 7 + stores + jobs + draft.tax * 7 + receipts + (labor?.fees ?? 0);
+    const revenue =
+      7 +
+      (state().academy.mastery.Government === "specialist" ? 4 : 0) +
+      stores +
+      jobs +
+      draft.tax * 7 +
+      receipts +
+      (labor?.fees ?? 0);
     const costs =
       5 +
       draft.wages * 2 +
@@ -237,7 +244,7 @@ export function createCouncil(
   const projected = (draft: Code, support: Polls, treasury: number, rolls: Polls) => {
     const total = blocs.reduce((n, b) => n + rolls[b], 0);
     const approval = blocs.reduce((n, b) => n + support[b] * rolls[b], 0) / total;
-    const pledge = promiseKept(draft) ? 7 : -9;
+    const pledge = promiseKept(draft) ? (state().academy.mastery.Government === "mentor" ? 13 : 7) : -9;
     const deficit = treasury < 0 ? Math.min(24, Math.ceil(-treasury / 3) + 4) : 0;
     const pact = pactPoll(draft);
     const votes = Math.max(0, Math.min(100, Math.round(approval + pledge + pact - deficit)));

@@ -148,7 +148,9 @@ export function createFinance(
   const borrow = () => {
     if (firm() && balance().debt === 0) apply("loan", 1500, { debt: loanTotal() });
   };
-  const savingsRate = () => (state().work.deals.Investment === "partner" ? 30 : 20);
+  const savingsRate = () =>
+    (state().work.deals.Investment === "partner" ? 30 : 20) +
+    (state().academy.mastery.Investment === "specialist" ? 10 : 0);
   const redemption = (amount: number) => (amount * (100 + savingsRate())) / 100;
   const save = (amount: Principal) => {
     if (investor() && principals.includes(amount) && balance().savings + amount <= 50)
@@ -352,6 +354,7 @@ export function createFinance(
       dividends += Math.min(12, Math.floor((sales[b] - balance().sales[b]) / 2)) * balance().holdings[b];
     }
     if (state().academy.tech.includes("dividends")) dividends = Math.floor(dividends * 1.5);
+    if (state().academy.mastery.Investment === "mentor") dividends = Math.floor(dividends * 1.5);
     if (dividends > 0) log("dividend", dividends);
     update({ sales, income: balance().income + dividends });
   };

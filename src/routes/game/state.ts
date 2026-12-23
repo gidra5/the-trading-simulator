@@ -46,7 +46,9 @@ export const { actor, district, market, resetProgress, restore, saveSnapshot, se
       progressionGraph,
       sampleCraftingQuality: distributions.sampleLogNormal,
       sampleSleepDuration: (durationMs) => Math.max(1, distributions.sampleNormal(durationMs, durationMs / 12)),
-      feeRate: (): number => (district.state().work.deals.Trading === "partner" ? 0.00005 : 0.0001),
+      feeRate: (): number =>
+        (district.state().work.deals.Trading === "partner" ? 0.00005 : 0.0001) *
+        (district.academy().mastery.Trading === "mentor" ? 0.5 : 1),
       debtCapitalizationRate: () => 0.00001,
       maintenanceMargin: () => 0.05,
 
@@ -54,7 +56,8 @@ export const { actor, district, market, resetProgress, restore, saveSnapshot, se
         base: () => ({ Food: 100, Sleep: 100, Health: 100, Stress: 100 }),
         decayRates: () => {
           const rate = district.settling() ? 0 : 1e-4;
-          return { Food: rate, Sleep: rate, Health: rate, Stress: rate };
+          const recovery = district.academy().mastery.PersonalDevelopment === "mentor" ? 0.5 : 1;
+          return { Food: rate * recovery, Sleep: rate, Health: rate * recovery, Stress: rate };
         },
         thresholds: () => ({
           Food: [0.35, 0.7, 0.9, 1.5],
