@@ -1,3 +1,4 @@
+import { wageBands } from "../economy/logistics";
 import { batch, createRenderEffect, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import {
   ArrowLeft,
@@ -229,6 +230,37 @@ export function Partnership(props: { session: ReturnType<typeof connectCity> }) 
                 : t("industry.release")}
             </Button>
           </Show>
+          <Show when={shop() && !["owner", "vacant", "machine"].includes(shop().shift)}>
+            <For each={wageBands}>
+              {(band) => (
+                <Button
+                  size="sm"
+                  disabled={shop().wageBand === band}
+                  onClick={() => act({ kind: "pay", at: at(), band })}
+                >
+                  {t(`land.offer.${band}`, { amount: money(net.wage(band)) })}
+                </Button>
+              )}
+            </For>
+          </Show>
+          <Show when={net.source(at())}>
+            {(field) => (
+              <>
+                <span>
+                  {t(`land.stock.${field().kind}`)} {field().stock}/{field().capacity}
+                </span>
+                <Button
+                  size="sm"
+                  disabled={
+                    !!field().tended || field().stock === field().capacity || r().Food < 2 || r().Commodities < 1
+                  }
+                  onClick={() => act({ kind: "tend", at: at() })}
+                >
+                  {t("land.tend")}
+                </Button>
+              </>
+            )}
+          </Show>
           <Show when={shop() || net.site(at())}>
             <Button size="sm" onClick={() => setMode("connect")}>
               <Route size={15} />
@@ -403,19 +435,24 @@ export function Partnership(props: { session: ReturnType<typeof connectCity> }) 
               <section class="union-card">
                 <div class="line">
                   <strong>{t(`resource.${good}`)}</strong>
+                  <small>{t("people.source", { count: inv.circulation.available(good) })}</small>
                   <b>{r()[good]}</b>
                 </div>
                 <div class="union-market">
                   <Button
                     size="sm"
-                    disabled={buy() > r().Money || r()[good] + count() > d.capacity()}
+                    disabled={
+                      inv.circulation.available(good) < count() ||
+                      buy() > r().Money ||
+                      r()[good] + count() > d.capacity()
+                    }
                     onClick={() => act({ kind: "purchase", units: count(), good, price: buy() })}
                   >
                     {t("partners.purchase", { price: money(buy()) })}
                   </Button>
                   <Button
                     size="sm"
-                    disabled={r()[good] < count()}
+                    disabled={r()[good] < count() || inv.circulation.balance("wholesale") < sale()}
                     onClick={() => act({ kind: "sale", units: count(), good, price: sale() })}
                   >
                     {t("partners.sale", { price: money(sale()) })}

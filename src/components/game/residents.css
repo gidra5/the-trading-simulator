@@ -1,0 +1,205 @@
+.yard-depth {
+  display: block;
+  font-size: 12px;
+  color: #b5d1d6;
+}
+.residents {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  align-content: start;
+}
+.residents [role="radiogroup"] {
+  flex-wrap: wrap;
+}
+.residents section h2 span,
+.resident-line :is(div, header, footer),
+.cash-holders > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.residents p,
+.residents small,
+.home-budget,
+.comfort {
+  color: #b4cfda;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.residents b,
+.residents strong,
+.home-budget,
+.resident-line {
+  font-variant-numeric: tabular-nums;
+}
+.retail-controls,
+.money-summary,
+.resident-grid,
+.cash-holders,
+.labor-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.retail-controls,
+.cash-holders {
+  margin-bottom: 10px;
+}
+.grocery,
+.labor-office {
+  background: linear-gradient(105deg, #193746, #192d3e);
+}
+.resident-line {
+  border: 1px solid #446074;
+  background: #1a3244;
+  border-top: 3px solid var(--resident);
+  border-radius: 6px;
+  min-width: 0;
+  padding: 12px 14px 6px;
+  --resident: #81dabb;
+}
+.resident-line[data-class="mainStreet"] {
+  --resident: #ffbd6f;
+}
+.resident-line[data-class="industry"] {
+  --resident: #aabff8;
+}
+.resident-line header,
+.resident-line footer,
+.cash-holders > div {
+  justify-content: space-between;
+}
+.resident-line header span {
+  font: 700 11px/1.5 system-ui;
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+  color: var(--resident);
+}
+.resident-line h3 {
+  font:
+    bold 23px/1.6 Georgia,
+    serif;
+  color: #fff0d6;
+}
+.resident-line strong {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--resident);
+  text-align: right;
+}
+.resident-line strong.text-warning {
+  color: #ffb29c;
+}
+.resident-line .comfort {
+  margin: 8px 0;
+}
+.comfort meter {
+  flex: 1;
+  min-width: 24px;
+  width: 100%;
+  height: 8px;
+  appearance: none;
+  background: #0d2130;
+  border-radius: 4px;
+}
+.comfort meter::-webkit-meter-bar {
+  background: #0d2130;
+  border: 0;
+  height: 8px;
+}
+.comfort meter::-webkit-meter-optimum-value {
+  background: var(--resident);
+  border-radius: 4px;
+}
+.comfort meter::-moz-meter-bar {
+  background: var(--resident);
+}
+.resident-line footer {
+  border-top: 1px solid #456274;
+  padding-top: 5px;
+}
+.labor-actions,
+.cash-holders {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  margin-top: 12px;
+}
+.labor-actions small {
+  display: block;
+  margin-top: 6px;
+}
+.cash-holders > div,
+.receipts > div,
+.city-supplies > div {
+  border-bottom: 1px solid #4562746e;
+  font-size: 14px;
+  padding: 8px 0;
+}
+.receipts > div,
+.city-supplies > div {
+  display: grid;
+  grid-template-columns: 55px 1fr 16px 1fr 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.city-supplies > div {
+  grid-template-columns: repeat(4, 1fr);
+}
+.city-supplies b,
+.receipts b {
+  text-align: right;
+}
+.city-supplies > div:first-child {
+  font-size: 12px;
+  color: #a6c4d2;
+}
+@container (max-width: 930px) {
+  .resident-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 680px) {
+  .resident-grid,
+  .money-summary,
+  .cash-holders,
+  .labor-actions {
+    grid-template-columns: 1fr;
+  }
+  .retail-controls {
+    grid-template-columns: 1fr 1fr;
+  }
+  .residents .article-title {
+    align-items: stretch;
+  }
+  .residents [role="radiogroup"] {
+    gap: 0;
+  }
+  .residents [role="radio"] {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+  .receipts > div {
+    grid-template-columns: 1fr 16px 1fr;
+    gap: 4px 8px;
+    font-size: 13px;
+  }
+  .receipts small {
+    grid-area: 2/1/3/2;
+  }
+  .receipts b {
+    grid-area: 2/2/3/4;
+  }
+  .city-supplies > div {
+    font-size: 12px;
+    gap: 6px;
+  }
+}
+
+.retail-controls {
+  align-items: start;
+}
+.residents .comfort meter {
+  height: 8px;
+  min-height: 8px;
+}

@@ -1,7 +1,7 @@
 {
   "name": "capital-city",
   "productName": "Capital City",
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0-rc.5",
   "main": "main.cjs",
   "private": true
 }

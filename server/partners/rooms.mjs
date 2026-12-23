@@ -118,7 +118,7 @@ export function openRooms(path) {
       r.rev++;
     }
     const command = act && !error;
-    if (cycles || command) {
+    if (cycles || command || !city.circulation) {
       const accepted = simulate(city, cycles, seat, command ? request.action : null);
       if (accepted) r.rev++;
       else if (command) error = "refused";

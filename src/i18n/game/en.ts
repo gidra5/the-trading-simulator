@@ -1,3 +1,4 @@
+import { residents } from "./residents";
 import { partners } from "./partners";
 import { feedback } from "./feedback";
 import { fabrication } from "./fabrication";
@@ -14,6 +15,7 @@ import { city } from "./city";
 import { exchange } from "./exchange";
 import { saves } from "./saves";
 export const dict = {
+  ...residents,
   ...partners,
   "find.title": "Find an action",
   "find.shortcut": "Find an action  /",

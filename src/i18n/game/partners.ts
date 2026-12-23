@@ -113,6 +113,8 @@ export const partners = {
   "partners.action.upgrade": "Upgraded a workshop",
   "partners.action.move": "Relocated a business",
   "partners.action.employ": "Changed staffing",
+  "partners.action.pay": "Negotiated workshop pay",
+  "partners.action.tend": "Tended a plot",
   "partners.action.recruit": "Changed hiring policy",
   "partners.action.pause": "Changed production",
   "partners.action.automate": "Installed machinery",

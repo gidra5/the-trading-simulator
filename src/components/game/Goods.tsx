@@ -1,3 +1,4 @@
+import { Residents } from "./Residents";
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import {
   ArrowDownLeft,
@@ -144,6 +145,7 @@ function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) =>
             <strong classList={{ "commodity-full": stock() >= district.capacity() }}>
               {stock()} / {district.capacity()}
             </strong>
+            <small class="yard-depth">{t("people.source", { count: actor.inventory.circulation.available(g) })}</small>
           </div>
           <Show when={bid()}>
             {(quote) => (
@@ -172,8 +174,10 @@ function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) =>
                   const price = () => district.quoteTrade(g, count, kind).price;
                   const blocked = () =>
                     selling
-                      ? resources()[g] < count
-                      : resources().Money < price() || resources()[g] + count > district.capacity();
+                      ? resources()[g] < count || actor.inventory.circulation.balance("wholesale") < price()
+                      : actor.inventory.circulation.available(g) < count ||
+                        resources().Money < price() ||
+                        resources()[g] + count > district.capacity();
                   return (
                     <Button class={kind} size="sm" disabled={blocked()} onClick={() => sellOrBuy(kind, count)}>
                       <Direction size={15} aria-hidden="true" />
@@ -297,10 +301,13 @@ export function Goods(props: { inspect: (i: number) => void }) {
   const dispatch = () => Object.keys(district.state().network.shops).length >= 2;
   const hasHall = () => district.permits() >= 8 || district.engineer();
   const hasDesk = district.auction.desk.enabled;
-  const [view, setView] = createSignal<"wholesale" | "hall" | "network" | "desk">("wholesale");
+  const [view, setView] = createSignal<"wholesale" | "hall" | "network" | "desk" | "people">("wholesale");
   const options = createMemo(() =>
-    (["wholesale", "desk", "network", "hall"] as const)
-      .filter((v) => v === "wholesale" || (v === "network" ? dispatch() : v === "desk" ? hasDesk() : hasHall()))
+    (["wholesale", "people", "desk", "network", "hall"] as const)
+      .filter(
+        (v) =>
+          v === "wholesale" || v === "people" || (v === "network" ? dispatch() : v === "desk" ? hasDesk() : hasHall()),
+      )
       .map((value) => ({ value, label: t(`hall.view.${value}`) })),
   );
   const [selected, setSelected] = createSignal<Good | null>(null);
@@ -310,6 +317,7 @@ export function Goods(props: { inspect: (i: number) => void }) {
     page.scrollTo({ top: 0 });
   };
   let page!: HTMLDivElement;
+  const people = () => view() === "people";
   const network = () => view() === "network" && dispatch();
   const freight = createMemo(() =>
     district.state().network.trips.reduce((total, t) => (t.good ? total + t.units : total), 0),
@@ -326,9 +334,27 @@ export function Goods(props: { inspect: (i: number) => void }) {
         scene="market"
         eyebrow={t("ops.market")}
         title={t(
-          desk() ? "hall.view.desk" : network() ? "hall.view.network" : hall() ? "hall.view.hall" : "city.goods",
+          people()
+            ? "hall.view.people"
+            : desk()
+              ? "hall.view.desk"
+              : network()
+                ? "hall.view.network"
+                : hall()
+                  ? "hall.view.hall"
+                  : "city.goods",
         )}
-        description={t(desk() ? "desk.hint" : network() ? "industry.overview" : hall() ? "hall.hint" : "city.demand")}
+        description={t(
+          people()
+            ? "people.intro"
+            : desk()
+              ? "desk.hint"
+              : network()
+                ? "industry.overview"
+                : hall()
+                  ? "hall.hint"
+                  : "city.demand",
+        )}
       />
       <Show when={options().length > 1}>
         <div class="course-picker">
@@ -369,7 +395,14 @@ export function Goods(props: { inspect: (i: number) => void }) {
           <Show
             when={network()}
             fallback={
-              <Show when={desk()} fallback={<Wholesale inspectBid={inspectBid} />}>
+              <Show
+                when={desk()}
+                fallback={
+                  <Show when={people()} fallback={<Wholesale inspectBid={inspectBid} />}>
+                    <Residents inspect={props.inspect} />
+                  </Show>
+                }
+              >
                 <TradeDesk sell={selected()} />
               </Show>
             }

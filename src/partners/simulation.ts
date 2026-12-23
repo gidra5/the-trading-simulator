@@ -27,7 +27,8 @@ export const jobs = ["papers", "yard", "library"] as const;
 export const signals = ["look", "staff", "supply", "thanks"] as const;
 export type Action =
   | { kind: "build"; at: number; plan: Plan }
-  | { kind: "upgrade" | "remove" | "pause" | "employ" | "automate"; at: number }
+  | { kind: "upgrade" | "remove" | "pause" | "employ" | "automate" | "tend"; at: number }
+  | { kind: "pay"; at: number; band: 0 | 1 | 2 }
   | { kind: "connect"; at: number; to: number | null }
   | { kind: "move"; at: number; to: number }
   | { kind: "dispatch"; order: number; due: number; reward: number }
@@ -126,6 +127,12 @@ function apply(office: ReturnType<typeof createOffice>, city: City, seat: Seat, 
       break;
     case "employ":
       n.employ(a.at);
+      break;
+    case "tend":
+      n.tend(a.at);
+      break;
+    case "pay":
+      n.setWage(a.at, a.band);
       break;
     case "automate":
       n.automate(a.at);

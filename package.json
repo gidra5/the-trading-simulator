@@ -1,6 +1,6 @@
 {
   "name": "capital-city",
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0-rc.5",
   "description": "Build a career, grow a family and shape an American metropolis",
   "type": "module",
   "scripts": {
@@ -25,6 +25,8 @@
     "test:lifetimes": "node scripts/play-lifetimes.mjs",
     "test:metropolis": "node scripts/play-metropolis.mjs",
     "test:inbox": "node --test server/feedback/feedback.check.mjs",
+    "test:residents": "node scripts/play-residents.mjs",
+    "test:treasury": "node scripts/play-treasury.mjs",
     "test:rooms": "node server/partners/build.mjs && node --test server/partners/*.check.mjs",
     "test:partners": "node server/partners/build.mjs && node scripts/play-partners.mjs",
     "test:actions": "node scripts/play-actions.mjs",

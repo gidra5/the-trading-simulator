@@ -1,0 +1,292 @@
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { ArrowRight, Store, Handshake, Wheat, GraduationCap } from "lucide-solid";
+import { accounts, classes, families, sectors } from "../../economy/circulation";
+import { goods } from "../../economy/district";
+import { staples } from "../../economy/residents";
+import { t } from "../../i18n/game";
+import { actor, district } from "../../routes/game/state";
+import { Button } from "../../ui-kit/Button";
+import { Metric } from "../../ui-kit/Metric";
+import { Panel } from "../../ui-kit/Panel";
+import { Field } from "../../ui-kit/Field";
+import { Select } from "../../ui-kit/Select";
+import { Radio } from "../../ui-kit/Radio";
+import { formatAmount, formatMoney } from "./format";
+import "./residents.css";
+
+const { inventory } = actor;
+const { resources, circulation: c } = inventory;
+const street = district.residents;
+const cycle = () => district.state().cycle;
+const till = () => c.state().stand;
+const family = (i: number) => c.state().residents[i];
+const broker = () => Math.max(0, actor.account.portfolio().Money);
+const pages = ["market", "ledger", "ledgerBook"] as const;
+function Storefront() {
+  return (
+    <Panel
+      class="grocery"
+      title={
+        <span>
+          <Store size={17} />
+          {t("people.shop")}
+        </span>
+      }
+      actions={<b class="reward">{t("people.sold", { count: till().sales, cash: formatMoney(till().revenue) })}</b>}
+    >
+      <div class="retail-controls">
+        <For each={staples}>
+          {(g) => (
+            <Field label={t(`resource.${g}`)}>
+              <Select
+                value={String(till()[g])}
+                onChange={(e) => street.post(g, +e.currentTarget.value)}
+                options={Array.from({ length: g === "Food" ? 21 : 51 }, (_, i) => ({
+                  label: i ? formatMoney(i) : t("people.off"),
+                  value: String(i),
+                }))}
+              />
+              <small>{t("people.yard", { amount: formatMoney(street.price(g)) })}</small>
+            </Field>
+          )}
+        </For>
+        <Field label={t("people.keep")}>
+          <Select
+            value={String(till().reserve)}
+            onChange={(e) => street.post("reserve", +e.currentTarget.value)}
+            options={[0, 1, 3, 6, 12, 24, 36, 48, 60, 80, 100].map((n) => ({ label: String(n), value: String(n) }))}
+          />
+        </Field>
+      </div>
+      <p>{t("people.terms")}</p>
+    </Panel>
+  );
+}
+function Households(props: { trace: (id: string) => void }) {
+  return (
+    <>
+      <div class="article-title">
+        <h2>{t("people.market")}</h2>
+        <small>{t("people.live", { count: 4 - (cycle() % 4) })}</small>
+      </div>
+      <div class="resident-grid">
+        <For each={families}>
+          {(id, index) => {
+            const h = () => family(index()),
+              name = () => t(`people.owner.${id}`),
+              group = classes[index()];
+            return (
+              <article class="resident-line" data-class={group}>
+                <header>
+                  <span>{t(`council.bloc.${group}`)}</span>
+                  <b>{formatMoney(h().cash)}</b>
+                </header>
+                <div>
+                  <h3>{name()}</h3>
+                  <Show when={h().skilled}>
+                    <GraduationCap size={17} aria-label={t("people.school")} />
+                  </Show>
+                  <strong classList={{ "text-warning": !!h().short }}>
+                    {t(h().short ? "people.short" : "people.ready")}
+                  </strong>
+                </div>
+                <div class="home-budget">
+                  {t("people.funds", { earned: formatMoney(h().income), spent: formatMoney(h().spent) })}
+                </div>
+                <div class="comfort">
+                  <span>{t("people.prosperity")}</span>
+                  <meter min={0} max={100} value={h().prosperity} aria-label={t("people.prosperity")} />
+                  <b>{h().prosperity}</b>
+                </div>
+                <footer>
+                  <small>{t("people.fridge", { food: h().food, meals: h().meals, care: h().visits })}</small>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={t("people.trace", { name: name() })}
+                    onClick={() => props.trace(id)}
+                  >
+                    <ArrowRight size={16} />
+                  </Button>
+                </footer>
+              </article>
+            );
+          }}
+        </For>
+      </div>
+    </>
+  );
+}
+function Union(props: { inspect: (i: number) => void }) {
+  const remaining = () => c.state().relief - cycle();
+  return (
+    <Panel
+      class="labor-office"
+      title={
+        <span>
+          <Handshake size={18} />
+          {t("people.union")}
+        </span>
+      }
+      actions={<b class="reward">{t("people.voice", { amount: c.state().influence, count: c.state().walkouts })}</b>}
+    >
+      <p>{t("people.termsWork")}</p>
+      <Show when={c.strike() !== null}>
+        <Button variant="primary" onClick={() => props.inspect(c.strike()!)}>
+          {t("people.inspect")}
+        </Button>
+      </Show>
+      <div class="labor-actions">
+        <div>
+          <Button size="sm" disabled={street.negotiated() || c.state().influence < 4} onClick={street.bargain}>
+            <Handshake size={16} />
+            {street.negotiated()
+              ? t("people.dealActive", { cycles: c.state().bargaining - cycle() })
+              : t("people.deal")}
+          </Button>
+          <small>{t("people.benefits")}</small>
+        </div>
+        <div>
+          <Button size="sm" disabled={remaining() > 0 || resources().Food < families.length} onClick={street.relief}>
+            <Wheat size={16} />
+            {remaining() > 0 ? t("people.helpDone", { cycles: remaining() }) : t("people.help")}
+          </Button>
+          <small>{t("people.helpHint")}</small>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+function Holdings() {
+  const totals = createMemo(() => accounts(c.state(), district.state(), resources().Money, broker()));
+  const firms = () =>
+    Object.values(district.state().neighbors.firms).reduce(
+      (a, b) => a + b.cash,
+      district.state().neighbors.invoice?.held ?? 0,
+    );
+  return (
+    <>
+      <div class="money-summary">
+        <Metric label={t("people.cash")} value={formatMoney(totals().issued)} tone="accent" />
+        <Metric label={t("people.issues")} value={formatMoney(c.printed())} />
+        <Metric
+          label={t("people.total")}
+          value={formatMoney(totals().held)}
+          tone={Math.abs(totals().issued - totals().held) < 0.00001 ? "success" : "warning"}
+        />
+      </div>
+      <Panel title={t("people.holdings")}>
+        <div class="cash-holders">
+          <For each={sectors}>
+            {(id) => (
+              <div>
+                <span>{t(`people.owner.${id}`)}</span>
+                <b>{formatMoney(c.balance(id))}</b>
+              </div>
+            )}
+          </For>
+          <div>
+            {t("people.owner.treasury")}
+            <b>{formatMoney(district.state().council.treasury)}</b>
+          </div>
+          <div>
+            {t("people.owner.neighbors")}
+            <b>{formatMoney(firms())}</b>
+          </div>
+          <div>
+            {t("people.owner.wallet")}
+            <b>{formatMoney(resources().Money)}</b>
+          </div>
+          <div>
+            {t("people.owner.broker")}
+            <b>{formatMoney(broker())}</b>
+          </div>
+          <For each={families}>
+            {(id, index) => (
+              <div>
+                {t(`people.owner.${id}`)}
+                <b>{formatMoney(family(index()).cash)}</b>
+              </div>
+            )}
+          </For>
+        </div>
+        <small>
+          {t("people.audit")} {t("people.overview")}
+        </small>
+      </Panel>
+      <Panel title={t("people.inventory")}>
+        <div class="city-supplies">
+          <div>
+            <span></span>
+            <b>{t("people.inventory")}</b>
+            <b>{t("people.orders")}</b>
+            <b>{t("people.unmet")}</b>
+          </div>
+          <For each={goods}>
+            {(g) => (
+              <div>
+                <span>{t(`resource.${g}`)}</span>
+                <b>{c.available(g)}</b>
+                <b>{c.state().delivery[g]}</b>
+                <b classList={{ "text-warning": !!c.state().shortage[g] }}>{c.state().shortage[g]}</b>
+              </div>
+            )}
+          </For>
+        </div>
+      </Panel>
+    </>
+  );
+}
+export function Residents(props: { inspect: (i: number) => void }) {
+  const [view, pick] = createSignal<(typeof pages)[number]>("market");
+  const [focus, filter] = createSignal("");
+  const trace = (id: string) => {
+    filter(id);
+    pick("ledgerBook");
+  };
+  const visible = createMemo(() => c.state().history.filter((e) => !focus() || focus() === e.to || focus() === e.from));
+  return (
+    <div class="residents">
+      <Radio options={pages.map((value) => ({ value, label: t(`people.${value}`) }))} value={view()} onChange={pick} />
+      <Show when={view() === "market"}>
+        <Storefront />
+        <Households trace={trace} />
+        <Union inspect={props.inspect} />
+      </Show>
+      <Show when={view() === "ledger"}>
+        <Holdings />
+      </Show>
+      <Show when={view() === "ledgerBook"}>
+        <div class="article-title">
+          <h2>{t("people.history")}</h2>
+          <Select
+            aria-label={t("people.history")}
+            value={focus()}
+            onChange={(e) => filter(e.currentTarget.value)}
+            options={[
+              { label: t("people.all"), value: "" },
+              ...(
+                [...families, ...sectors, "wallet", "broker", "neighbors", "treasury", "land", "factory"] as const
+              ).map((value) => ({ value, label: t(`people.owner.${value}`) })),
+            ]}
+          />
+        </div>
+        <div class="receipts">
+          <For each={visible()} fallback={<p>{t("people.empty")}</p>}>
+            {(e) => (
+              <div>
+                <small>#{e.cycle}</small>
+                <span>{t(`people.owner.${e.from}`)}</span>
+                <ArrowRight size={14} />
+                <span>{t(`people.owner.${e.to}`)}</span>
+                <b classList={{ reward: e.item === "Money" }}>
+                  {e.item === "Money" ? formatMoney(e.amount) : formatAmount(e.amount) + " " + t(`resource.${e.item}`)}
+                </b>
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
+    </div>
+  );
+}

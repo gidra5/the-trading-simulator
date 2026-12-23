@@ -311,7 +311,14 @@ export default function GamePage() {
       const tabs: Tab[] = ["work", "crafting", "life"];
       if (gates.skills()) tabs.push("skills");
       if (gates.city()) tabs.push("economy");
-      if (district.state().contracts.length || district.engineer() || district.management() || gates.market())
+      if (
+        district.state().contracts.length ||
+        district.engineer() ||
+        district.management() ||
+        gates.market() ||
+        district.government() ||
+        (actor.progression.isComplete(ProgressionNode.Handwork) && economy.office.progress() >= 30)
+      )
         tabs.push("goods");
       if (gates.market()) tabs.push("market");
       if (district.government()) tabs.push("government");
