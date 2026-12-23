@@ -81,6 +81,7 @@ const applySave = (data: SaveFile, ask: boolean) => {
     Object.assign(data.district, { fabrication: newFabrication() });
   if (data.district?.finance) data.district.finance.future ??= null;
   if (data.district?.council) data.district.council.grant ??= null;
+  if (data.district?.council) data.district.council.laborMarket ??= null;
   if (!validSave(data, shape)) throw new Error(t("saves.invalid"));
   if (ask && !window.confirm(t("saves.loadConfirm"))) return false;
   const previous = snapshot();
