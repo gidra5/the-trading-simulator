@@ -9,6 +9,8 @@
     "build": "vite build",
     "desktop": "pnpm build && python3 scripts/package-desktop.py",
     "test:city": "node scripts/play-city.mjs",
+    "test:careers": "node scripts/play-careers.mjs",
+    "test:planning": "node scripts/play-planning.mjs",
     "test:campaign": "node scripts/play-campaign.mjs",
     "test:desktop": "node scripts/play-desktop.mjs",
     "measure:cancellation-sampling": "vitest run tests/cancellation-sampling-report.test.ts --reporter=verbose",
