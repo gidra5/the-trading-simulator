@@ -115,7 +115,20 @@
    9. infrastructure - automation, storage, logistics
 6. Implement trading platform functions like trading automation, scripts, auctions, arbitrary pairs.
 7. Implement an orchestrator/narrator - a system that create a world narrative, economic events, bot behavior, tracks player performance and adjusts game flow/simulations accordingly
-8. Full survival mechanics
+8. Time travel
+   1. You can revert time to play back the game and try different actions
+   2. Some penalty besides reverting the progress as well?
+   3. when should it become available? maybe after first 90% loss?
+9.  Inventory and resources system
+   1. 3 base categories of resources - food, medicine, commodities
+      1. Food and medicine are volatile - they decay over time
+      2. Food and medicine are essential - they are needed to support critical needs
+      3. Commodities are non-essential and non-volatile - primarily tools for buffing yourself, crafting, etc.
+10. Crafting system
+    1. Recipes - a list of resources, amounts, tools needed for a new resource
+    2. base resources are gathered through simple clicker
+    3. resulting quality depends on qualities of involved resources/tools and your own skill (unless automated)
+11. Full survival mechanics
    1. make food/medicine/commodities with some quality
    2. eat x amount of food, decrease stress a bit, decrease hunger, improve health.
    3. use x amount of medicine to improve health, moderately improve stress.
@@ -139,7 +152,20 @@
    6. bad states (warning, critical, overflow) should add debuffs, like faster stress gain, slower sleep gain, worse quality of items made, less money earned, decrease in health. The healthier the player, the smaller debuffs are.
    7. perfect state should add buffs, like slower stress gain, faster sleep gain, better quality of items made, more money earned, recover health, etc.
    8. if player is dead, tha game stops and shows a modal with a message and a button to reset the game.
-   9.  health should decrease only once food/stress/sleep are critical.
-9. Endgame
+   9. health should decrease only once food/stress/sleep are critical.
+12. Endgame
    1. base - you gain enough to manipulate the market and trivially multiply your wealth
-10. Story mode?
+13. Story mode?
+14. Rouge-like elements that can boost your progression significantly, but lock you in on a specific build.
+15. hegemony-like economy (table top game)
+    1.  4 kinds of players - gov, capitalist, workers, and the middle class.
+    2.  goverment controls laws - immigration, foreign exchange, social services, taxes, bank rates and bonds, worker policies like minimum wage.
+    3.  capitalist creates big businesses, hires workers and middle class, and manages bigger finances and trades
+    4.  workers, well learn higher education to specialize, make more workers and and earn by working for capitalist and middle class
+    5.  middle class in inbetween case, where they own small businesses and can produce on their own, but at the same time can work on capitalists and earn money that way.
+16. city builder mechanics
+    1.  classic 2d orthographic view of the land
+        1.  landscape features like height, rivers, forests and natural habitat (flora and fauna), roads, different kinds of ground, minerals, weather
+        2.  cities, transport, living buildings, storage buildings, offices, production lines, energy generators, factories and other industrial infrastructure
+        3.  recreational buildings like parks and stuff
+        4.  logistics
