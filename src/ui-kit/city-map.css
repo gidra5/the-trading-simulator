@@ -38,7 +38,7 @@
   opacity: 0.8;
 }
 .working .rotor {
-  animation: spin 6s linear infinite;
+  animation: city-spin 6s linear infinite;
 }
 .smoke {
   opacity: 0;
@@ -106,5 +106,28 @@
   100% {
     opacity: 0;
     transform: translate(24px, -38px) scale(2);
+  }
+}
+@keyframes city-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.working .blade {
+  animation: city-spin 2.4s linear infinite;
+}
+.working .gear {
+  animation: city-spin 8s linear infinite;
+}
+.workshop .furnace {
+  opacity: 0.16;
+}
+.working .furnace {
+  opacity: 1;
+  animation: stoke 1.8s ease-in-out infinite;
+}
+@keyframes stoke {
+  50% {
+    opacity: 0.55;
   }
 }

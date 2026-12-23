@@ -275,7 +275,7 @@ export function CityMap(props: CityMapProps) {
                     </Match>
                     <Match when={col === 4 && row === 1 && props.publicWorks.metro}>
                       <title>{t("firm.job.metro")}</title>
-                      <Workshop kind="depot" active={true} />
+                      <Workshop kind="depot" level={1} active={true} />
                       <path d="M-48 12v-35" stroke="#223c4a" stroke-width="4" />
                       <circle cx="-48" cy="-23" r="15" fill="#3263af" stroke="#fff1d2" stroke-width="2" />
                       <text x="-48" y="-17" fill="white" text-anchor="middle" font-weight="bold" font-size="17">
@@ -366,7 +366,7 @@ export function CityMap(props: CityMapProps) {
                       </g>
                       <Show when={props.preview}>
                         <g class="preview">
-                          <Workshop kind={props.preview!} active={false} />
+                          <Workshop kind={props.preview!} level={1} active={false} />
                         </g>
                       </Show>
                     </>
@@ -374,7 +374,7 @@ export function CityMap(props: CityMapProps) {
                 >
                   {(p) => (
                     <g class="construction">
-                      <Workshop kind={p.kind} active={props.status(i) === "running"} />
+                      <Workshop kind={p.kind} level={p.level} active={props.status(i) === "running"} />
                     </g>
                   )}
                 </Show>
