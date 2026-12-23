@@ -194,6 +194,7 @@ const createEconomyGameState = (remember: () => void) => {
     const cycles = district.state().cycle - previous;
     if (awake && cycles > 0) office.tick();
     if (awake && cycles > 0 && skill(ProgressionNode.Habits)) office.shift("papers");
+    if (cycles > 0) office.story.tick();
     if (awake && cycles > 0 && district.state().cycle % 10 === 0) remember();
   };
   return { office, wellness, clickValue, pay, eatFood, useMedicine, makeResource, tick };
