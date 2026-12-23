@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { For } from "solid-js";
+import { createMemo, For } from "solid-js";
 import { buttonSizes, buttonVariants } from "./Button";
 
 type RadioOption<Value extends string> = {
@@ -15,10 +15,43 @@ type RadioProps<Value extends string> = {
 };
 
 export function Radio<Value extends string>(props: RadioProps<Value>) {
+  let group!: HTMLDivElement;
+  const entry = createMemo(() =>
+    Math.max(
+      0,
+      props.options.findIndex((option) => option.value === props.value),
+    ),
+  );
+  const navigate = (event: KeyboardEvent, index: number) => {
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
+    const count = props.options.length;
+    let next: number;
+    switch (event.key) {
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = count - 1;
+        break;
+      case "ArrowLeft":
+      case "ArrowUp":
+        next = (index + count - 1) % count;
+        break;
+      case "ArrowRight":
+      case "ArrowDown":
+        next = (index + 1) % count;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    (group.children[next] as HTMLButtonElement).focus();
+    props.onChange(props.options[next].value);
+  };
   return (
-    <div class={clsx("inline-flex items-center gap-1", props.class)} role="radiogroup">
+    <div ref={group} class={clsx("inline-flex items-center gap-1", props.class)} role="radiogroup">
       <For each={props.options}>
-        {(option) => {
+        {(option, index) => {
           const isActive = () => props.value === option.value;
 
           return (
@@ -32,6 +65,8 @@ export function Radio<Value extends string>(props: RadioProps<Value>) {
               )}
               role="radio"
               type="button"
+              tabIndex={index() === entry() ? 0 : -1}
+              onKeyDown={(event) => navigate(event, index())}
               onClick={() => props.onChange(option.value)}
             >
               {option.label}

@@ -1,0 +1,115 @@
+.topbar .game-tools,
+.topbar .speed-controls,
+.topbar .brand {
+  flex-shrink: 0;
+}
+.topbar .game-tools > button,
+.topbar .brand,
+.topbar .speed-controls > div > button {
+  min-height: 38px;
+  min-width: 38px;
+}
+.topbar .game-tools > button {
+  color: #b6c8d3;
+}
+.topbar .game-tools > button:hover,
+.topbar .speed-controls > div > button[aria-expanded="true"] {
+  color: #ffda95;
+  background: #243f51;
+}
+.topbar [data-popover-content] {
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.topbar .navigation [role="radiogroup"] {
+  flex: none;
+}
+.topbar .navigation [role="radio"] {
+  min-height: 38px;
+  white-space: nowrap;
+  outline-offset: -2px;
+}
+@media (min-width: 961px) and (max-width: 1320px) {
+  .topbar .navigation [role="radio"] {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 960px) {
+  .game-shell .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+    padding: 4px 8px 6px;
+    flex-shrink: 0;
+  }
+  .topbar .brand {
+    justify-self: start;
+  }
+  .topbar .navigation {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: block;
+    overflow: visible;
+  }
+  .topbar .navigation [role="radiogroup"] {
+    display: flex;
+    gap: 2px;
+  }
+  .topbar .navigation [role="radio"] {
+    padding: 3px 6px;
+    font-size: 13px;
+  }
+  .topbar .navigation [role="radio"]:not(:only-child) {
+    flex: 1 1 auto;
+  }
+  .topbar .game-tools > button,
+  .topbar .speed-controls > div > button {
+    min-height: 40px;
+    min-width: 40px;
+  }
+}
+@media (min-width: 801px) and (max-width: 960px) {
+  .game-shell .topbar .brand span {
+    display: inline;
+  }
+}
+@media (max-width: 610px) {
+  .topbar .navigation [role="radiogroup"]:has(:nth-child(5)) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    background: #162b3b;
+    border-radius: 6px;
+  }
+  .topbar .navigation:is([data-count="5"], [data-count="6"]) [role="radiogroup"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .topbar .navigation [role="radio"] {
+    padding-inline: 2px;
+    min-width: 0;
+    font-size: 12px;
+  }
+}
+@media (max-width: 530px) {
+  .game-shell .topbar .brand span {
+    display: none;
+  }
+  .game-shell .topbar .brand svg {
+    width: 42px;
+  }
+  .topbar .game-tools {
+    gap: 0;
+  }
+  .topbar [data-popover-content] button {
+    min-height: 40px;
+  }
+}
+@media (max-width: 355px) {
+  .game-shell .topbar .brand svg {
+    width: 32px;
+  }
+  .topbar .speed-controls > div > button svg {
+    display: none;
+  }
+}
