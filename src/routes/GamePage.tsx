@@ -42,7 +42,6 @@ import { MarketSidebar } from "../components/game/MarketSidebar";
 import { SettingsBody } from "../components/game/SettingsBody";
 import { SettingsSidebar } from "../components/game/SettingsSidebar";
 import { Resource } from "../economy/inventory";
-import { Need } from "../economy/needs";
 import { t } from "../i18n/game";
 import { type CareerPath, ProgressionMetric, ProgressionNode } from "../progression/data";
 import { stages } from "../economy/district";
@@ -294,14 +293,7 @@ export default function GamePage() {
         while (!actor.needs.dead() && elapsed < durationMs && runId === timeSkipRunId) {
           const dt = Math.min(timeSkipChunkMs, durationMs - elapsed);
           economy.tick(dt, saves.remember);
-          if (rest !== "none") {
-            const ratio = ((elapsed + dt) ** 2 - elapsed ** 2) / durationMs ** 2;
-            actor.needs.fulfillNeed(
-              Need.Stress,
-              ratio * ((rest === "comfort" ? 55 : 30) + (economy.wellness() ? 15 : 0)),
-            );
-            if (rest === "comfort") actor.needs.fulfillNeed(Need.Health, ratio * 5);
-          }
+          if (rest !== "none") economy.rest(elapsed, dt, rest === "comfort");
           elapsed += dt;
           await promiseYield();
         }
@@ -494,7 +486,7 @@ export default function GamePage() {
                   rest={(timber: boolean) => {
                     if (online.seat()) return online.personal(timber ? "comfort" : "break");
                     if (timber) actor.inventory.removeResource(Resource.Commodities, 1);
-                    timeSkip(12000, timber ? "comfort" : "break");
+                    timeSkip(economy.breakMs, timber ? "comfort" : "break");
                   }}
                   pay={economy.pay()}
                   eat={economy.eatFood}

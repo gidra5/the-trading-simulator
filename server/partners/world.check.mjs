@@ -120,3 +120,26 @@ test("an interrupted reply can be retried without a second payday and receipts s
   assert.equal(call("b", { ...packet, token: "" }).error, "invalid");
   assert.equal(wages("b"), 1);
 });
+
+test("breaking, sleeping and waking affect only the founder doing them", (t) => {
+  const { call, id, act, sync, step } = city(t);
+  const rest = (kind) => call("a", { op: "act", id, action: { kind } });
+  const calm = () => sync("a").city.player.actor.needs.needs.Stress;
+  const craft = { group: "economy", method: "makeResource", args: ["Food"] };
+  assert.equal(act("a", ...Array(15).fill(craft)).error, null);
+  const initial = calm();
+  assert.equal(rest("break").error, null);
+  assert.equal(act("a", shift).error, "refused");
+  assert.equal(act("b", shift).error, null);
+  step();
+  assert.ok(calm() > initial && calm() < initial + 15);
+  assert.equal(rest("interrupt").error, null);
+  const interrupted = calm();
+  step();
+  assert.equal(calm(), interrupted);
+  assert.equal(rest("sleep").error, null);
+  assert.equal(act("a", shift).error, "refused");
+  assert.equal(act("b", shift).error, null);
+  assert.equal(rest("interrupt").error, null);
+  assert.equal(act("a", shift).error, null);
+});

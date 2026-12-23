@@ -3,7 +3,6 @@ import { batch, createRoot } from "solid-js";
 import { accounts } from "../economy/circulation";
 import { cycleMs, goods } from "../economy/district";
 import { Resource } from "../economy/inventory";
-import { Need } from "../economy/needs";
 import { newStory } from "../economy/story";
 import { ProgressionNode } from "../progression/data";
 import { createGame, type Game, type GameSnapshot } from "../routes/game/createGame";
@@ -248,10 +247,10 @@ function advance(w: World, ms: number, connected: Seat[]) {
       advanceExchange(g, ms, seat === order[0]);
       g.time.restore({ time: now });
       if (idle) actor.needs.restore(needs);
-      if (resting && now >= resting.until) {
-        actor.needs.fulfillNeed(Need.Stress, (resting.comfort ? 55 : 30) + (economy.wellness() ? 15 : 0));
-        if (resting.comfort) actor.needs.fulfillNeed(Need.Health, 5);
-        delete w.breaks[seat];
+      if (resting) {
+        const elapsed = economy.breakMs - (resting.until - (now - ms));
+        economy.rest(elapsed, ms, resting.comfort);
+        if (now >= resting.until) delete w.breaks[seat];
       }
       if (stepped) {
         district.advance(now + 1e-6);
@@ -308,7 +307,7 @@ function action(w: World, s: Seat, a: WorldAction) {
         if (inventory.resources().Commodities < 1) return false;
         inventory.removeResource(Resource.Commodities, 1);
       }
-      w.breaks[s] = { until: g.time.time() + 12000, comfort: a.kind === "comfort" };
+      w.breaks[s] = { until: g.time.time() + g.economy.breakMs, comfort: a.kind === "comfort" };
       return true;
     }
     if (a.kind !== "commands" || !Array.isArray(a.commands) || !a.commands.length || a.commands.length > 40)

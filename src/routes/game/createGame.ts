@@ -217,7 +217,17 @@ export function createGame() {
     if (awake && cycles > 0 && district.state().cycle % 10 === 0) remember();
   };
 
+  const breakMs = 12000;
+  // Integrate the same recovery curve over actual rest time for both
+  // solo fast-forward and server clock steps, even if a break is cut short.
+  const rest = (elapsed: number, dt: number, comfort: boolean) => {
+    const ratio = (Math.min(breakMs, elapsed + dt) ** 2 - elapsed ** 2) / breakMs ** 2;
+    actor.needs.fulfillNeed(Need.Stress, ratio * ((comfort ? 55 : 30) + (wellness() ? 15 : 0)));
+    if (comfort) actor.needs.fulfillNeed(Need.Health, ratio * 5);
+  };
   const economy = {
+    breakMs,
+    rest,
     routines: createRoutines(actor, district),
     office,
     wellness,
