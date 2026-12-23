@@ -63,7 +63,7 @@ const lot = (value: string) => (value === "" ? null : Number(value));
 const cost = (cents: number) => formatMoney(cents / 100);
 const total = (o: Pick<Contract, "side" | "units" | "good" | "cents">) =>
   o.side === "hire"
-    ? t("deals.jobTotal", { quantity: o.units, amount: cost(o.cents) })
+    ? t(o.units === 1 ? "deals.oneBatch" : "deals.jobTotal", { quantity: o.units, amount: cost(o.cents) })
     : t("deals.orderTotal", { quantity: o.units, amount: cost(o.cents), item: product(o.good) });
 const status = (o: Pick<Contract, "sent" | "paid">, units: number) =>
   t("deals.progress", { done: o.sent, total: units, amount: cost(o.paid) });

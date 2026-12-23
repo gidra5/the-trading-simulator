@@ -34,6 +34,7 @@ export const contracts = {
     "List an open shift to let another founder run it. Stop automatic hiring and free a staffed workshop to make a vacancy.",
   "deals.takeHelp":
     "A job replaces your usual shifts. Each completed batch pays the posted wage or legal minimum, plus one Handwork and one study point.",
+  "deals.oneBatch": "1 batch at {{ amount }}",
   "deals.jobTotal": "{{ quantity }} batches at {{ amount }} each",
   "deals.orderTotal": "{{ quantity }} × {{ item }} at {{ amount }} each",
   "deals.quote": "Order value · {{ amount }}",
