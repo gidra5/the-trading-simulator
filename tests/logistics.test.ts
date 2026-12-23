@@ -63,7 +63,7 @@ test("a moved delivery follows the workplace and closing it recovers every unit"
   d.manage(298, "remove");
   d.manage(274, "remove");
   expect(n().lines).toHaveLength(0);
-  expect(n().trips[0].destination).toBeNull();
+  expect(n().trips.find(t=>t.good===Resource.Commodities)?.destination).toBeNull();
   step(4);
   expect(stock().Commodities).toBe(4);
   expect(validNetwork(d.state())).toBe(true);
@@ -83,5 +83,19 @@ test("neighboring workshops reserve real plots and settle purchases against thei
   expect(n().purchases).toBeGreaterThan(0);
   expect(stock().Medicine).toBeGreaterThan(0);
   expect(d.state().neighbors.firms.riverside.made).toBeGreaterThanOrEqual(n().purchases);
+  expect(validNetwork(d.state())).toBe(true);
+});
+
+test("the hiring hall fills later vacancies when families move in", () => {
+  const { d, n, ops, step, inv } = start();
+  for (let i = 0; i < 15; i++) d.build(216 + (i % 7) + 24 * Math.floor(i / 7), "farm");
+  d.build(300, "homes");
+  inv.addResource(Resource.Food, 30);
+  ops.recruit();
+  const vacancies = () => Object.values(n().shops).filter((s) => s.shift === "vacant").length;
+  expect(vacancies()).toBe(2);
+  step(9);
+  expect(vacancies()).toBe(0);
+  expect(n().trips.some((t) => t.kind === "commute" || t.kind === "return")).toBe(true);
   expect(validNetwork(d.state())).toBe(true);
 });

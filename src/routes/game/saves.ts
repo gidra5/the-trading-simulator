@@ -71,10 +71,11 @@ const checkPendingOrders = (data: SaveFile) => {
 };
 
 const applySave = (data: SaveFile, ask: boolean) => {
-  // Workshop and futures orders were added during the live city preview.
+  // Workshops, grants and futures orders were added during the live city preview.
   if (data.district && !("fabrication" in data.district))
     Object.assign(data.district, { fabrication: newFabrication() });
   if (data.district?.finance) data.district.finance.future ??= null;
+  if (data.district?.council) data.district.council.grant ??= null;
   if (!validSave(data, shape)) throw new Error(t("saves.invalid"));
   if (ask && !window.confirm(t("saves.loadConfirm"))) return false;
   const previous = snapshot();

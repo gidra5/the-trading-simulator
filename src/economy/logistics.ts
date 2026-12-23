@@ -40,6 +40,7 @@ type Options = {
   free: (i: number) => boolean;
   capacity: () => number;
   wage: () => number;
+  seed: () => number;
   rapid: () => boolean;
   automation: () => boolean;
   post: (kind: "wages" | "purchase" | "build" | "neighbor", amount: number) => void;
@@ -152,15 +153,19 @@ export function createLogistics(o: Options) {
     const shift = s.shift === "vacant" ? "home" : "vacant";
     write({
       ...network(),
+      recruiting: shift === "vacant" ? false : network().recruiting,
       trips: network().trips.filter((t) => t.good || t.destination !== i),
       shops: { ...network().shops, [i]: { ...s, shift, until: 0 } },
     });
   };
+  const fillVacancies = () => {
+    for (const [i, s] of Object.entries(network().shops))
+      if (s.shift === "vacant" && available(boroughOf(+i))) employ(+i);
+  };
   const recruit = () =>
     batch(() => {
       write({ ...network(), recruiting: !network().recruiting });
-      if (network().recruiting)
-        for (const [i, s] of Object.entries(network().shops)) if (s.shift === "vacant") employ(+i);
+      if (network().recruiting) fillVacancies();
     });
   const automate = (i: number) =>
     batch(() => {
@@ -175,8 +180,11 @@ export function createLogistics(o: Options) {
         return;
       post("build", -150);
       inventory.removeResource(Resource.Engines, 2);
-      if (signed(s)) employ(i);
-      setShop(i, { ...s, shift: "machine", until: 0 });
+      write({
+        ...network(),
+        trips: network().trips.filter((t) => t.good || t.destination !== i),
+        shops: { ...network().shops, [i]: { ...s, shift: "machine", until: 0 } },
+      });
     });
   const connect = (from: number, to: number | null) => {
     if (to !== null && !accepts(read(), from, to)) return false;
@@ -274,6 +282,7 @@ export function createLogistics(o: Options) {
     return "running";
   };
   const tick = (active: number[], recipe: (i: number) => Production | null) => {
+    if (network().recruiting) fillVacancies();
     const d = read(),
       now = d.cycle;
     const n = { ...network(), trips: [] as Trip[], shops: { ...network().shops } };
@@ -325,6 +334,18 @@ export function createLogistics(o: Options) {
         }
         n.hauled += units;
       }
+    }
+    // A neighbor needs floor space and crews on site. One crew per site
+    // can run two batches. Its buying, shift and selling windows are staggered.
+    const workforce = { riverside: 0, foundry: 0, uptown: 0, heights: 0 };
+    for (const { i, firm } of n.sites) {
+      const phase = (now + boroughs.indexOf(firm) + o.seed()) % 4;
+      const home = nearest(i, "homes");
+      if (!n.trips.some((t) => t.destination === i && !t.good)) {
+        if (phase === 0) go(home, i, "commute", i, null, 1);
+        if (phase === 3) go(i, home, "return", i, null, 1);
+      }
+      if (phase !== 1 || !n.trips.some((t) => t.destination === i && !t.good)) workforce[firm] += 2;
     }
     const inbound = (i: number | null, g: Good) =>
       n.trips.reduce((a, t) => a + (t.destination === i && t.good === g ? t.units : 0), 0);
@@ -421,7 +442,7 @@ export function createLogistics(o: Options) {
     }
     o.firms(firms);
     write(n);
-    return { production, produced };
+    return { production, produced, workforce };
   };
   return {
     tick,

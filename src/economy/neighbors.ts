@@ -48,6 +48,8 @@ type Context = {
   charter: Charter | null;
   boroughs: readonly Borough[];
   pressure: Record<Good, number>;
+  workforce: Record<Borough, number>;
+  wage: number;
   seed: number;
 };
 
@@ -88,7 +90,11 @@ export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
     // A firm posts a binding quote. It can trade or reinvest only the rest of its cash.
     const reserve = next.offer?.borough === id ? next.offer.bid : 0;
     const spendable = block.cash - reserve;
-    const batches = block.level + Number(context.charter === "maker");
+    const batches = Math.min(context.workforce[id], block.level + Number(context.charter === "maker"));
+    if (!batches) {
+      next.firms[id] = { ...block, action: "waiting", quantity: 0 };
+      continue;
+    }
     const buyQuote = Math.max(
       1,
       Math.round(basePrice[input] * (1 + context.pressure[input]) * neighborPrice(state, input)),
@@ -106,8 +112,9 @@ export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
       block.cash -= upgrade;
       block.level++;
       block.action = "growing";
-    } else if (stage === 1 && block.raw >= plan.recipe) {
-      const runs = Math.min(batches, Math.floor(block.raw / plan.recipe));
+    } else if (stage === 1 && block.raw >= plan.recipe && spendable >= context.wage) {
+      const runs = Math.min(batches, Math.floor(block.raw / plan.recipe), Math.floor(spendable / context.wage));
+      block.cash -= Math.ceil(runs * context.wage);
       block.raw -= runs * plan.recipe;
       block.quantity = runs * plan.yield;
       block.stock += block.quantity;

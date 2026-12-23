@@ -477,6 +477,7 @@ export const createDistrict = (
     roads,
     land,
     free: isOpen,
+    seed,
     capacity,
     wage: () => council.wageFactor(),
     rapid: () => learned("trucking"),
@@ -713,7 +714,7 @@ export const createDistrict = (
     };
   };
   const arrivals = () => council.arrivals() + (state().finance.policy === "housing" ? 8 : 4);
-  const settleCity = () => {
+  const settleCity = (workforce: Record<Borough, number>) => {
     const { cycle } = state();
     set((s) => ({
       ...s,
@@ -721,6 +722,8 @@ export const createDistrict = (
         cycle,
         deliveries: investor() || management() || builder() ? Math.max(3, s.deliveries) : s.deliveries,
         charter: s.charter,
+        workforce,
+        wage: council.wageFactor(),
         boroughs: s.metro.open,
         pressure: s.pressure,
         seed: seed(),
@@ -781,10 +784,10 @@ export const createDistrict = (
       set((s) => ({ ...s, expired: s.expired + 1 }));
       return makeContract(c.town);
     });
-    const { produced, production: productionByArea } = logistics.tick(developed().active, recipe);
+    const { produced, production: productionByArea, workforce } = logistics.tick(developed().active, recipe);
     set((s) => ({ ...s, produced: s.produced + produced, contracts }));
     updateMetro({ production: productionByArea });
-    settleCity();
+    settleCity(workforce);
     logistics.settle();
     fabrication.tick();
     bank.tick();

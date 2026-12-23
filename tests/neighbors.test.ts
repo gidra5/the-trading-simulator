@@ -16,7 +16,16 @@ import type { Charter } from "../src/economy/district";
 const pressures = () => ({ Food: 0, Commodities: 0, Medicine: 0, Tools: 0, Engines: 0 });
 const setup = (open: readonly Borough[], charter: Charter | null) => {
   const inventory = createInventory();
-  const context = { cycle: 0, deliveries: 3, seed: 4, pressure: pressures(), boroughs: open, charter };
+  const context = {
+    cycle: 0,
+    deliveries: 3,
+    seed: 4,
+    pressure: pressures(),
+    boroughs: open,
+    charter,
+    wage: 1,
+    workforce: { riverside: 6, foundry: 6, uptown: 6, heights: 6 },
+  };
   let s = newNeighbors();
   const respond = createResponse(
     () => s,
