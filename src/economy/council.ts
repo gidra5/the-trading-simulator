@@ -63,7 +63,7 @@ const validMarket = (market: LaborMarket) =>
 
 export const grantCost = 12;
 const grantDuration = 12;
-const payees = ["bank", "households", "industry", "employers"] as const;
+export const payees = ["bank", "households", "industry", "employers"] as const;
 type Accounts = Record<(typeof payees)[number], number>;
 const sum = (accounts: Accounts) => payees.reduce((total, id) => total + accounts[id], 0);
 const partners = { labor: "households", mainStreet: "employers", industry: "industry" } as const;

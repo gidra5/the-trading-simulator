@@ -229,3 +229,36 @@ test("a defeated ward can trade its policies for state relief without touching p
   expect(actor.inventory.resources().Money).toBe(money);
   expect(council.canRestructure()).toBe(false);
 });
+
+test("funded public appointments train shopkeepers and give workers care without another purchase", () => {
+  qualify();
+  council.stand("labor");
+  hearing("wages", 1);
+  hearing("services", 1);
+  hearing("forum", 0);
+  council.election();
+  council.stand("mainStreet");
+  const { circulation } = actor.inventory;
+  const before = circulation.state();
+  const wallet = actor.inventory.resources().Money;
+  council.print(40);
+  council.commission("education");
+  council.commission("health");
+  expect(council.enroll("health", "labor")).toBe(true);
+  expect(council.enroll("education", "mainStreet")).toBe(true);
+  expect(actor.inventory.resources().Money).toBe(wallet);
+  advance(3);
+  const served = circulation.state();
+  expect(served.residents.filter((h) => h.skilled)).toHaveLength(2);
+  expect(served.residents[2].visits).toBe(before.residents[2].visits + 1);
+  expect(served.consumed.Medicine).toBe(before.consumed.Medicine);
+  expect(served.printed).toBe(40);
+  const save = structuredClone(snapshot());
+  expect(validSave({ ...save, format: "capital-city/4" }, snapshot())).toBe(true);
+  advance(10);
+  expect(council.served("labor", "health")).toBe(false);
+  restore(save);
+  expect(council.served("labor", "health")).toBe(true);
+  expect(council.seats("education")).toBe(1);
+  expect(council.canPrint()).toBe(false);
+});

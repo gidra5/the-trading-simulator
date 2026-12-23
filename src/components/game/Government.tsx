@@ -1,9 +1,11 @@
 import { BadgeCheck, Banknote, Check, Factory, Gavel, Handshake, HardHat, Landmark, Store, Vote } from "lucide-solid";
 import { createMemo, For, Match, Show, Switch } from "solid-js";
-import { blocs, grantCost, laws, pledges } from "../../economy/council";
+import { blocs, grantCost, issues, laws, payees, pledges, services } from "../../economy/council";
 import { ProgressionNode } from "../../progression/data";
 import { t } from "../../i18n/game";
-import { district, settings } from "../../routes/game/state";
+import { actor, district, settings } from "../../routes/game/state";
+import { Need } from "../../economy/needs";
+import { Panel } from "../../ui-kit/Panel";
 import { Button } from "../../ui-kit/Button";
 import { CityBanner } from "../../ui-kit/CityBanner";
 import { Collapse } from "../../ui-kit/Collapse";
@@ -41,7 +43,7 @@ function Ballot() {
       <Show when={council.canRestructure()}>
         <div class="ward-deliberation">
           <div>
-            <h2>{t("council.aid", { amount: formatMoney(office().treasury) })}</h2>
+            <h2>{t("council.aid", { amount: formatMoney(council.settlement()) })}</h2>
             <p>{t("council.conditions")}</p>
           </div>
           <Button size="sm" onClick={council.restructure}>
@@ -142,6 +144,9 @@ function Constituencies() {
               </h3>
               <progress max={100} value={office().support[b]} aria-label={bloc(b)} />
               <small>{t("council.weight", { n: turnout()[b] })}</small>
+              <Show when={office().wins || council.legitimacy(b) !== 50}>
+                <small>{t("council.trust", { count: council.legitimacy(b) })}</small>
+              </Show>
             </article>
           );
         }}
@@ -324,6 +329,119 @@ function Grants() {
   );
 }
 
+function Currency() {
+  const inflation = (issued: number) => Math.min(30, issued / 40);
+  return (
+    <Show when={council.incumbent()}>
+      <Collapse class="ward-laws" title={t("council.press.title")}>
+        <div class="ward-fiscal">
+          <p>{t("council.press.guide")}</p>
+          <strong>
+            {t("council.press.total", {
+              amount: formatMoney(council.printed()),
+              inflation: inflation(council.printed()),
+            })}
+          </strong>
+          <Show when={council.canPrint()} fallback={<small>{t("council.press.issued")}</small>}>
+            <For each={issues}>
+              {(amount) => (
+                <div class="ward-grant">
+                  <small>
+                    {t("council.press.consequence", {
+                      support: council.oppositionCost(amount),
+                      trust: amount / 20,
+                      inflation: inflation(council.printed() + amount),
+                    })}
+                  </small>
+                  <Button size="sm" onClick={() => council.print(amount)}>
+                    <Banknote size={16} />
+                    {t("council.press.issue", { amount: formatMoney(amount) })}
+                  </Button>
+                </div>
+              )}
+            </For>
+          </Show>
+        </div>
+      </Collapse>
+    </Show>
+  );
+}
+
+function PublicServices() {
+  const careNeeded = () => actor.needs.underflowedNeeds().some((need) => need === Need.Health || need === Need.Stress);
+  const attend = (kind: (typeof services)[number]) => {
+    if ((kind === "health" && !careNeeded()) || !council.enroll(kind, "self")) return;
+    if (kind === "education") district.study(12);
+    else {
+      actor.needs.fulfillNeed(Need.Health, 25);
+      actor.needs.fulfillNeed(Need.Stress, 12);
+    }
+  };
+  return (
+    <Show when={office().wins}>
+      <Collapse class="ward-laws" title={t("council.access.title")}>
+        <p>{t("council.access.hint")}</p>
+        <div class="ward-programs">
+          <For each={services}>
+            {(service) => (
+              <Panel title={t(`council.access.${service}`)} bodyClass="ward-fiscal">
+                <small>{t(`council.access.benefit.${service}`)}</small>
+                <Show
+                  when={council.serviceOpen(service)}
+                  fallback={
+                    <Button
+                      size="sm"
+                      disabled={office().treasury < council.serviceCost(service)}
+                      onClick={() => council.commission(service)}
+                    >
+                      {t(`council.access.open.${service}`, { amount: formatMoney(council.serviceCost(service)) })}
+                    </Button>
+                  }
+                >
+                  <b>{t("council.access.slots", { count: council.seats(service) })}</b>
+                  <For each={blocs}>
+                    {(b) => (
+                      <div class="line flex-wrap" data-bloc={b}>
+                        <span>{bloc(b)}</span>
+                        <Show
+                          when={council.served(b, service)}
+                          fallback={
+                            <Button
+                              size="sm"
+                              disabled={!council.canEnroll(service, b)}
+                              onClick={() => council.enroll(service, b)}
+                            >
+                              {t(`council.access.assign.${service}`, { bloc: bloc(b) })}
+                            </Button>
+                          }
+                        >
+                          <small class="met">
+                            {t("council.remaining", {
+                              cycles: office().publicServices[service].until[b] - district.state().cycle,
+                            })}
+                          </small>
+                        </Show>
+                      </div>
+                    )}
+                  </For>
+                  <Button
+                    size="sm"
+                    disabled={!council.canEnroll(service, "self") || (service === "health" && !careNeeded())}
+                    onClick={() => attend(service)}
+                  >
+                    {t(`council.access.self.${service}`)}
+                  </Button>
+                </Show>
+              </Panel>
+            )}
+          </For>
+        </div>
+        <small>{t("council.access.self")}</small>
+      </Collapse>
+    </Show>
+  );
+}
+
 function CityAccounts() {
   const ledger = createMemo(() => council.budget(code()));
   const debt = () => office().bond;
@@ -349,7 +467,7 @@ function CityAccounts() {
       </div>
       <p>{t("council.ledger")}</p>
       <div class="line flex-wrap">
-        <Button size="sm" disabled={debt() > office().treasury && !!debt()} onClick={council.bond}>
+        <Button size="sm" disabled={!council.canBond()} onClick={council.bond}>
           <Banknote size={18} />
           {debt() ? t("council.redeem", { amount: formatMoney(debt()) }) : t("council.issue")}
         </Button>
@@ -357,6 +475,32 @@ function CityAccounts() {
           <small>{t("council.face", { amount: formatMoney(council.bondCost()) })}</small>
         </Show>
       </div>
+      <Show when={!debt() && !council.canBond()}>
+        <small class="text-warning">{t("council.creditDry")}</small>
+      </Show>
+      <Show when={council.unpaid()}>
+        <small class="text-warning">{t("council.unpaid", { amount: formatMoney(council.unpaid()) })}</small>
+      </Show>
+      <Show when={!council.clinicsFunded() && code().services}>
+        <small class="text-warning">{t("council.clinicPause")}</small>
+      </Show>
+      <Collapse title={t("council.transfers")} class="ward-transfers">
+        <p>{t("council.transfers.help")}</p>
+        <div class="ward-accounts">
+          <For each={payees}>
+            {(id) => (
+              <div>
+                <b>{t(`council.recipient.${id}`)}</b>
+                <span class="met">{t("council.received", { amount: formatMoney(ledger().receipts[id]) })}</span>
+                <span>{t("council.owed", { amount: formatMoney(ledger().expenses[id]) })}</span>
+                <Show when={office().arrears[id]}>
+                  <span class="text-warning">{t("council.late", { amount: formatMoney(office().arrears[id]) })}</span>
+                </Show>
+              </div>
+            )}
+          </For>
+        </div>
+      </Collapse>
       <Show when={ledger().labor}>{(report) => <LaborAccounts report={report()} />}</Show>
     </div>
   );
@@ -433,6 +577,8 @@ function Hearing(props: { pact: number }) {
         <small>{t("council.forumHint")}</small>
       </div>
       <CityAccounts />
+      <Currency />
+      <PublicServices />
       <Grants />
     </>
   );
@@ -497,6 +643,9 @@ function Chamber(props: { ticket: Bloc }) {
         </strong>
       </div>
       <Constituencies />
+      <Show when={office().wins || poll().standing}>
+        <small>{t("council.standing", { points: poll().standing })}</small>
+      </Show>
       <Show when={office().laborMarket}>
         <LaborBoard impact={poll().pact} />
       </Show>

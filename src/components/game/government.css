@@ -401,3 +401,46 @@
     grid-template-rows: auto;
   }
 }
+
+.ward-fiscal,
+.ward-programs {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.ward-fiscal .ward-grant {
+  margin-top: 0;
+}
+.ward-fiscal .line {
+  gap: 8px;
+}
+.ward-fiscal .line span {
+  color: var(--bloc);
+}
+.ward-programs {
+  margin-block: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  align-items: start;
+}
+.ward-transfers {
+  grid-column: 1 / -1;
+  background: #101e2b77;
+}
+.ward-transfers p {
+  max-width: 90ch;
+}
+.ward-accounts {
+  margin-top: 10px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.ward-accounts > div {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  border-left: 2px solid var(--edge);
+  padding-left: 10px;
+}
