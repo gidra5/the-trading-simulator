@@ -1,7 +1,7 @@
 import { createRoot } from "solid-js";
 import { expect, test } from "vitest";
 import { createInventory, Resource } from "../src/economy/inventory";
-import { progressionGraph, ProgressionMetric, ProgressionNode } from "../src/progression/data";
+import { careerPaths, progressionGraph, ProgressionMetric, ProgressionNode } from "../src/progression/data";
 import { createProgression } from "../src/progression/interface";
 
 const createTestProgression = () =>
@@ -96,4 +96,37 @@ test("progression schedule completes nodes in queue order", () => {
   expect(progression.isComplete(ProgressionNode.Hardworking)).toBe(true);
   expect(progression.scheduler.getNodeOrder(ProgressionNode.Handwork)).toBeUndefined();
   expect(progression.scheduler.getNodeOrder(ProgressionNode.Hardworking)).toBeUndefined();
+});
+
+test.each(careerPaths)("ten shifts let a new worker choose %s first and keep all other careers open", (choice) => {
+  const { inventory, progression } = createTestProgression();
+  const price = choice === ProgressionNode.Handwork ? 2 : 5;
+  inventory.addResource(Resource.Money, 5);
+  progression.addMetric(ProgressionMetric.Handwork, 9);
+  if (choice !== ProgressionNode.Handwork) expect(progression.getStatus(choice)).toBe("accessible");
+  progression.addMetric(ProgressionMetric.Handwork, 1);
+  expect(progression.getStatus(choice)).toBe("available");
+  progression.advanceFrontier(choice);
+  expect(inventory.resources().Money).toBe(5 - price);
+  expect(careerPaths.filter(progression.isComplete)).toEqual([choice]);
+  inventory.addResource(Resource.Money, 32);
+  for (const next of careerPaths) {
+    if (next === choice) continue;
+    expect(progression.getStatus(next)).toBe("available");
+    progression.advanceFrontier(next);
+  }
+  expect(inventory.resources().Money).toBe(0);
+  expect(careerPaths.every(progression.isComplete)).toBe(true);
+});
+
+test("an unaffordable career can wait in the queue while a worker earns its price", () => {
+  const { inventory, progression } = createTestProgression();
+  progression.addMetric(ProgressionMetric.Handwork, 10);
+  progression.scheduler.toggle(ProgressionNode.Engineering);
+  inventory.addResource(Resource.Money, 4.5);
+  expect(progression.isComplete(ProgressionNode.Engineering)).toBe(false);
+  inventory.addResource(Resource.Money, 0.5);
+  expect(progression.isComplete(ProgressionNode.Engineering)).toBe(true);
+  expect(progression.scheduler.nodes()).toHaveLength(0);
+  expect(inventory.resources().Money).toBe(0);
 });

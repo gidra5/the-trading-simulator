@@ -6,6 +6,12 @@ export enum ProgressionNode {
   Hardworking = "Hardworking",
   Habits = "Habits",
 
+  Entrepreneur = "Entrepreneur",
+  Investment = "Investment",
+  Management = "Management",
+  Science = "Science",
+  Engineering = "Engineering",
+  PersonalDevelopment = "PersonalDevelopment",
   Trading = "Trading",
   Journaling = "Journaling",
   TradingAdvanced = "TradingAdvanced",
@@ -30,7 +36,32 @@ export type ProgressionNodeData = {
   prices: ProgressionPrice;
 };
 
+export const careerPaths = [
+  ProgressionNode.Entrepreneur,
+  ProgressionNode.Trading,
+  ProgressionNode.Handwork,
+  ProgressionNode.Engineering,
+  ProgressionNode.Management,
+  ProgressionNode.Investment,
+  ProgressionNode.Science,
+  ProgressionNode.PersonalDevelopment,
+] as const;
+
+const license = (): ProgressionNodeData => ({
+  requirements: [],
+  milestones: { [ProgressionMetric.Handwork]: 10 },
+  prices: { [Resource.Money]: 5 },
+});
+
 export const progressionGraph: ProgressionGraph = {
+  [ProgressionNode.Entrepreneur]: license(),
+  [ProgressionNode.Investment]: license(),
+  [ProgressionNode.Management]: license(),
+  [ProgressionNode.Science]: license(),
+  [ProgressionNode.Engineering]: license(),
+  [ProgressionNode.PersonalDevelopment]: license(),
+  [ProgressionNode.Trading]: license(),
+
   [ProgressionNode.Handwork]: {
     requirements: [],
     milestones: {},
@@ -53,12 +84,6 @@ export const progressionGraph: ProgressionGraph = {
     requirements: [ProgressionNode.Handwork],
     milestones: { [ProgressionMetric.Handwork]: 18 },
     prices: {},
-  },
-
-  [ProgressionNode.Trading]: {
-    requirements: [],
-    milestones: {},
-    prices: { [Resource.Money]: 100 },
   },
 
   [ProgressionNode.Journaling]: {

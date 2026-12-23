@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { gameSaves, useGameSaves } from "../src/routes/game/saves";
 import { actor, district, market, resetProgress, settings, simulation, time } from "../src/routes/game/state";
 import { Resource } from "../src/economy/inventory";
-import { ProgressionNode } from "../src/progression/data";
+import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
 import { openBrowserSlots } from "../src/storage/browserSlots";
 import type { SaveFile } from "../src/routes/game/saveFormat";
 
@@ -119,6 +119,7 @@ test(
     for (let i = 0; i < 16; i++) simulation.tick(15_000);
     district.advance(time.time());
     actor.inventory.addResource(Resource.Money, 300);
+    actor.progression.addMetric(ProgressionMetric.Handwork, 10);
     actor.progression.advanceFrontier(ProgressionNode.Trading);
     actor.account.addMoney(100);
     for (let i = 0; i < 4; i++) actor.account.placeMarketOrder("buy", 1);

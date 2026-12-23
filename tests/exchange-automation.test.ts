@@ -21,6 +21,7 @@ const setup = (advanced = true) =>
     const inventory = createInventory();
     const progression = createProgression(progressionGraph, inventory);
     inventory.addResource(Resource.Money, 1000);
+    progression.addMetric(ProgressionMetric.Handwork, 10);
     progression.advanceFrontier(ProgressionNode.Trading);
     progression.addMetric(ProgressionMetric.Trades, 10);
     progression.advanceFrontier(ProgressionNode.Journaling);
