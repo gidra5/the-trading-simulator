@@ -100,6 +100,7 @@ export const city = {
   "city.intro": "Your first block",
   "city.welcome": "The city granted you one free business. Choose a garden or a sawmill, then pick a + lot.",
   "city.wait": "Your crew works every six seconds. Stock up for your first delivery or take a shift for cash.",
+  "city.returning": "Back in {{ seconds }}s",
   "city.ship": "Deliver",
   "city.orders": "Freight orders",
   "city.ordersHint": "Every delivery builds trust. Fill another within six cycles for a streak bonus.",

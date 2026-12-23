@@ -260,3 +260,20 @@ test("the fair only counts new work, awards a larger founding grant and can be r
   expect(port.nextLegacy()).toBe(2);
   expect(port.fairTargets().delivered).toBeGreaterThan(firstGoal);
 });
+
+test("each driver needs three cycles to return even when the next load is in stock", () => {
+  const { port, inventory } = start();
+  port.build(5, "farm");
+  port.advance(cycleMs * 2);
+  port.dispatch(port.state().contracts[0]);
+  const [orchard, quarry] = port.state().contracts;
+  for (const g of goods) inventory.addResource(g, 45);
+  expect(port.canDispatch(orchard)).toBe(false);
+  port.dispatch(orchard);
+  port.dispatch(quarry);
+  expect(port.state().deliveries).toBe(2);
+  port.advance(cycleMs * 5);
+  expect(port.canDispatch(orchard)).toBe(true);
+  port.dispatch(orchard);
+  expect(port.state().deliveries).toBe(3);
+});

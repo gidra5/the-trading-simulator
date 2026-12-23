@@ -109,6 +109,7 @@ const initial = () => ({
   routes: {} as Partial<Record<Good, Sale>>,
   pressure: { Food: 0, Commodities: 0, Medicine: 0, Tools: 0, Engines: 0 },
   ledger: [] as Ledger[],
+  trucks: { orchard: 0, quarry: 0, station: 0 },
   relationships: { orchard: 0, quarry: 0, station: 0 },
   sentiment: 0,
   earned: 0,
@@ -301,7 +302,12 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   const trade = (g: Good, amount: number, kind: Trade) =>
     batch(() => {
       const buying = kind === "purchase";
-      if (!unlocked(g) || amount <= 0 || (buying ? resources()[g] + amount > capacity() : resources()[g] < amount))
+      if (
+        !unlocked(g) ||
+        !Number.isInteger(amount) ||
+        amount <= 0 ||
+        (buying ? resources()[g] + amount > capacity() : resources()[g] < amount)
+      )
         return;
       const { units, price, pressure } = quoteTrade(g, amount, kind);
       if (!units || (buying && resources().Money < price)) return;
@@ -340,9 +346,10 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       due: cycle + 14 + (perk("press") ? -4 : 0) + Math.min(10, company().wins.metro) + Math.floor(rng.sample() * 10),
     };
   };
+  const canDispatch = (contract: Contract) => state().trucks[contract.town] <= state().cycle && has(contract.cargo);
   const dispatch = (contract: Contract) =>
     batch(() => {
-      if (!state().contracts.includes(contract) || !has(contract.cargo)) return;
+      if (!state().contracts.includes(contract) || !canDispatch(contract)) return;
       consume(contract.cargo);
       const { town } = contract;
       const s = state();
@@ -352,6 +359,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
         deliveries: s.deliveries + 1,
         streak,
         lastDispatch: s.cycle,
+        trucks: { ...s.trucks, [town]: s.cycle + 3 },
         relationships: { ...s.relationships, [town]: s.relationships[town] + 1 },
       });
       score("delivered", 1);
@@ -447,7 +455,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     return { amount, output, cargo, status, connected, power, regional } as const;
   };
   const setRoute = (g: Good, rule: Sale | null) => {
-    if (!count("depot")) return;
+    if (!count("depot") || (rule && (rule.floor < 0 || rule.reserve < 0))) return;
     const routes = { ...state().routes };
     if (rule) routes[g] = rule;
     else delete routes[g];
@@ -604,7 +612,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     bank.tick();
     score("produced", produced);
     if (hired("dispatcher") && state().cycle % (perk("union") ? 2 : 3) === 0) {
-      const ready = contracts.filter((c) => has(c.cargo)).sort((a, b) => a.due - b.due)[0];
+      const ready = contracts.filter(canDispatch).sort((a, b) => a.due - b.due)[0];
       if (ready) dispatch(ready);
     }
     if (count("depot"))
@@ -679,6 +687,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     production,
     cost,
     isOpen,
+    canDispatch,
     dispatch,
     quoteTrade,
     trade,

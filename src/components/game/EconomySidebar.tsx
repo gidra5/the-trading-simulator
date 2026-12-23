@@ -12,7 +12,7 @@ import { Button } from "../../ui-kit/Button";
 import { Stock } from "./EconomyBody";
 import { formatMoney, signedPercent } from "./format";
 
-const { state, has } = district;
+const { state, has, canDispatch } = district;
 const { resources } = actor.inventory;
 const stageIds = ["foundation", "tradingFloor", "skyline"] as const;
 const specialize = (charter: Charter) =>
@@ -163,7 +163,7 @@ export function EconomySidebar(props: {
           </Show>
           <For each={state().contracts}>
             {(c) => (
-              <div class="manifest" classList={{ ready: has(c.cargo) }}>
+              <div class="manifest" classList={{ ready: canDispatch(c) }}>
                 <strong title={t("city.reputation", { count: state().relationships[c.town] })}>
                   {t(`city.town.${c.town}`)}
                 </strong>
@@ -174,11 +174,13 @@ export function EconomySidebar(props: {
                 </small>
                 <Button
                   size="sm"
-                  disabled={!has(c.cargo)}
-                  variant={has(c.cargo) ? "primary" : "secondary"}
+                  disabled={!canDispatch(c)}
+                  variant={canDispatch(c) ? "primary" : "secondary"}
                   onClick={() => district.dispatch(c)}
                 >
-                  {t("city.ship")}
+                  {until(state().trucks[c.town])
+                    ? t("city.returning", { seconds: until(state().trucks[c.town]) })
+                    : t("city.ship")}
                 </Button>
               </div>
             )}

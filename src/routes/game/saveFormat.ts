@@ -1,3 +1,4 @@
+import { orderCapacity, validRecurring } from "../../economy/account";
 import { policies } from "../../economy/finance";
 import { validNeighbors } from "../../economy/neighbors";
 import { opportunities, techs } from "../../economy/knowledge";
@@ -68,6 +69,7 @@ const validDistrict = ({ district: d, time }: SaveFile, shape: GameSnapshot) =>
   d.stage <= stages.length &&
   count(d.deliveries) &&
   count(d.legacy) &&
+  Object.values(d.trucks).every(count) &&
   policies.includes(d.finance.policy) &&
   count(d.finance.debt) &&
   count(d.finance.bondDue) &&
@@ -194,6 +196,10 @@ const validMarket = ({ market, simulation, actor: { account }, orchestrator, tim
               (change.kind === "partial-fill" && positive(change.prevSize))),
         ),
     ) &&
+    count(account.orderUpgrades) &&
+    account.orderUpgrades <= 72 &&
+    account.activeOrders.length <= orderCapacity(account.orderUpgrades) &&
+    validRecurring(account.recurring) &&
     account.activeOrders.every(
       (order) =>
         validOrder(order) &&
