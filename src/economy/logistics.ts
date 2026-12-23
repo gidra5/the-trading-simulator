@@ -1,4 +1,5 @@
 import { batch } from "solid-js";
+import { landStock, validSources, workLand, type Sources } from "./sources";
 import { validCell, worldDistance as distance, worldId, worldMax, worldMin, worldPosition } from "./world";
 import { basePrice, goods, plans, type Building, type Cargo, type DistrictSnapshot, type Good } from "./district";
 import { boroughOf, boroughs, offsetOf, type Borough } from "./metropolis";
@@ -19,12 +20,22 @@ type Trip = {
   destination: number | null;
 };
 const shifts = ["owner", "vacant", "home", "commute", "working", "return", "machine"] as const;
-type Shop = { shift: (typeof shifts)[number]; until: number; input: Cargo; output: number; batches: number };
+export const wageBands = [0, 1, 2] as const;
+type Band = (typeof wageBands)[number];
+type Shop = {
+  wageBand: Band;
+  shift: (typeof shifts)[number];
+  until: number;
+  input: Cargo;
+  output: number;
+  batches: number;
+};
 export const newNetwork = () => ({
   sites: [] as Site[],
   lines: [] as Line[],
   trips: [] as Trip[],
   shops: {} as Record<number, Shop>,
+  sources: {} as Sources,
   recruiting: false,
   hauled: 0,
   purchases: 0,
@@ -44,7 +55,7 @@ type Options = {
   seed: () => number;
   rapid: () => boolean;
   automation: () => boolean;
-  post: (kind: "wages" | "purchase" | "build" | "neighbor", amount: number) => void;
+  post: (kind: "wages" | "build" | "neighbor", amount: number) => void;
   firms: (firms: DistrictSnapshot["neighbors"]["firms"]) => void;
 };
 const railAxis = (value: number, anchor: number) =>
@@ -89,6 +100,7 @@ export function validNetwork(d: DistrictSnapshot) {
   return (
     [n.hauled, n.purchases].every(count) &&
     n.wages >= 0 &&
+    validSources(n.sources, d.cycle) &&
     new Set(n.sites.map((s) => s.i)).size === n.sites.length &&
     n.sites.every(
       (s) =>
@@ -110,6 +122,7 @@ export function validNetwork(d: DistrictSnapshot) {
         d.plots[+i] &&
         plans[d.plots[+i]!.kind].output &&
         shifts.includes(s.shift) &&
+        wageBands.includes(s.wageBand) &&
         count(s.until) &&
         count(s.output) &&
         count(s.batches) &&
@@ -160,6 +173,7 @@ export function createLogistics(o: Options) {
   const open = (i: number) => {
     const founder = !Object.values(network().shops).some((s) => s.shift === "owner");
     setShop(i, {
+      wageBand: 0,
       shift: founder ? "owner" : network().recruiting && available(boroughOf(i)) ? "home" : "vacant",
       until: 0,
       input: {},
@@ -328,15 +342,44 @@ export function createLogistics(o: Options) {
       b = station(to);
     return { rail, cycles: duration(from, a) + trainTime(a, b) + duration(b, to) };
   };
-  const rate = (i: number) => (signed(shop(i)) ? o.wage() : 0);
+  const wageFloor = () => read().council.code.wages;
+  const wage = (band: Band) => Math.round(o.wage() * 100 + Math.max(0, band - wageFloor()) * 20) / 100;
+  const rate = (i: number) => (signed(shop(i)) ? wage(shop(i).wageBand) : 0);
+  const setWage = (i: number, band: Band) => {
+    const s = shop(i);
+    if (!s || !signed(s) || !wageBands.includes(band) || band < wageFloor() || s.wageBand === band) return;
+    setShop(i, { ...s, wageBand: band });
+  };
+  const source = (i: number) => {
+    const kind = read().plots[i]?.kind;
+    if (kind !== "farm" && kind !== "mill") return null;
+    return { i, ...landStock(network().sources, o.seed(), i, o.land(i), kind, read().cycle) };
+  };
+  const tend = (i: number) =>
+    batch(() => {
+      const field = source(i);
+      if (!field || field.tended || field.stock === field.capacity) return;
+      const { Food, Commodities } = inventory.resources();
+      if (Food < 2 || Commodities < 1) return;
+      inventory.removeResource(Resource.Food, 2);
+      inventory.removeResource(Resource.Commodities, 1);
+      inventory.circulation.note("wallet", "land", Resource.Food, 2);
+      inventory.circulation.note("wallet", "land", Resource.Commodities, 1);
+      const sources = { ...network().sources };
+      workLand(sources, field, "tend");
+      write({ ...network(), sources });
+    });
   const price = (id: Borough, buy: boolean) => {
     const plan = neighborsByBorough[id];
     const trust = read().neighbors.firms[id].trust;
     return Math.round(basePrice[buy ? plan.output : plan.input] * (buy ? 1.18 - trust * 0.05 : 0.9 + trust * 0.05));
   };
-  const reason = (i: number, run: Production, s = shop(i)) => {
+  const reason = (i: number, run: Production, s = shop(i), field = source(i)) => {
     if (!s) return "vacant";
     if (s.shift !== "working" && s.shift !== "owner" && s.shift !== "machine") return s.shift;
+    if (s.shift === "working" && wageFloor() < 2 && s.wageBand <= wageFloor() && inventory.circulation.strike() === i)
+      return "strike";
+    if (field && field.stock < run.amount) return "regrowing";
     if (inventory.resources().Money < rate(i)) return "wages";
     if (goods.some((g) => (s.input[g] ?? 0) < (run.cargo[g] ?? 0))) return "inputs";
     if (s.output + run.amount > binLimit) return "blocked";
@@ -347,7 +390,7 @@ export function createLogistics(o: Options) {
     if (network().recruiting) fillVacancies();
     const d = read(),
       now = d.cycle;
-    const n = { ...network(), trips: [] as Trip[], shops: { ...network().shops } };
+    const n = { ...network(), trips: [] as Trip[], shops: { ...network().shops }, sources: { ...network().sources } };
     for (const [i, s] of Object.entries(n.shops)) n.shops[+i] = { ...s, input: { ...s.input } };
     const firms = { ...d.neighbors.firms };
     for (const id of d.metro.open) firms[id] = { ...firms[id] };
@@ -453,7 +496,7 @@ export function createLogistics(o: Options) {
       const cost = price(seller.firm, true);
       const qty = Math.min(6, block.stock, room(to, good), Math.floor(inventory.resources().Money / cost));
       if (qty <= 0) continue;
-      post("purchase", -qty * cost);
+      post("neighbor", -qty * cost);
       block.stock -= qty;
       block.sold += qty;
       block.cash += qty * cost;
@@ -490,7 +533,12 @@ export function createLogistics(o: Options) {
         inventory.removeResource(g, units);
         go(depot, i, "freight", i, g, units);
       }
-      if (reason(i, run, s) === "running") {
+      const field = source(i);
+      if (reason(i, run, s, field) === "running") {
+        if (field) {
+          workLand(n.sources, field, amount);
+          inventory.circulation.note("land", "factory", output, amount);
+        }
         const pay = rate(i);
         if (pay) post("wages", -pay);
         n.wages += pay;
@@ -545,6 +593,10 @@ export function createLogistics(o: Options) {
     employ,
     recruit,
     rate,
+    wage,
+    setWage,
+    source,
+    tend,
     connect,
     line,
     price,

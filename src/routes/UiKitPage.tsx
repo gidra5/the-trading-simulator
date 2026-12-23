@@ -514,7 +514,7 @@ export default function UiKitPage() {
                 ...newNetwork(),
                 sites: [{ i: 302, firm: "riverside", kind: "clinic" }],
                 lines: [{ from: 274, to: 302, good: Resource.Food }],
-                shops: { 251: { shift: "vacant", until: 0, input: {}, output: 0, batches: 0 } },
+                shops: { 251: { shift: "vacant", wageBand: 0, until: 0, input: {}, output: 0, batches: 0 } },
                 trips: [
                   {
                     path: [274, 275, 276, 277, 278, 302],

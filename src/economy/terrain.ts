@@ -99,3 +99,17 @@ export function adjoining(i: number) {
   if (y < worldMax) cells.push(worldId(x, y + 1));
   return cells;
 }
+
+// A parcel has two independent natural stocks. The soil and tree stand stay
+// with its coordinates, including when a shop moves or changes hands.
+export function growingSeason(seed: number, i: number, land: Terrain, kind: "farm" | "mill") {
+  const { x, y } = worldPosition(i);
+  const farm = kind === "farm";
+  const rich = land === (farm ? "loam" : "grove");
+  const poor = land === "ore";
+  const variation = corner(seed + (farm ? 319 : 353), x, y);
+  const interval = farm ? 6 : 9;
+  const renewal = (farm ? 32 : 34) + Math.floor(variation * 9) + (rich ? 21 : poor ? -9 : 0);
+  const offset = Math.floor(corner(seed + 373, x, y) * interval);
+  return { interval, renewal, offset, capacity: renewal * 2 };
+}
