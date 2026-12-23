@@ -6,6 +6,7 @@ import { lotNumber as lot } from "./location";
 import { boroughOf, type Borough } from "../../economy/metropolis";
 import { neighborsByBorough } from "../../economy/neighbors";
 import { t } from "../../i18n/game";
+import { online } from "../../partners/online";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Field } from "../../ui-kit/Field";
@@ -219,7 +220,10 @@ export function WorkshopStaff(props: { i: number }) {
   const inbound = () =>
     network()
       .trips.filter((t) => t.destination === props.i && t.good)
-      .reduce((a, t) => a + t.units, 0);
+      .reduce((a, t) => a + t.units, 0) +
+    online
+      .contracts()
+      .loads.reduce((n, l) => n + (l.buyer === online.seat() && l.at === props.i ? l.trip.units : 0), 0);
   return (
     <div class="workplace-meta">
       <strong>
@@ -237,6 +241,11 @@ export function WorkshopStaff(props: { i: number }) {
       </Show>
       <Show when={Object.keys(shop().partner?.imports ?? {}).length}>
         <small>{t("deals.reserved")}</small>
+      </Show>
+      <Show when={online.seat() && (idle() || shop().partner)}>
+        <Button size="sm" onClick={() => window.dispatchEvent(new Event("open-neighbors"))}>
+          {t("deals.title")}
+        </Button>
       </Show>
       <Show when={!shop().partner?.hire && shop().shift !== "owner" && shop().shift !== "machine"}>
         <Button

@@ -37,7 +37,7 @@ export function Work(props: WorkProps) {
       </Show>
       <div class="job-board">
         <div class="line">
-          <h2>{t("work.board")}</h2>
+          <h2>{t(district.employed() ? "deals.myShift" : "work.board")}</h2>
           <Show when={shifts() >= 10 && earned().length < careerPaths.length}>
             <Button class="career-shortcut" size="sm" onClick={props.career}>
               {t(earned().length ? "work.more" : "work.choose")}
@@ -201,7 +201,7 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
           </small>
         </Show>
       </section>
-      <Show when={!district.builder() && district.settling()}>
+      <Show when={!district.employed() && !district.builder() && district.settling()}>
         <section class="orientation" aria-live="polite">
           <div class="kicker">
             <Clock3 size={16} />

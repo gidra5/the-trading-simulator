@@ -247,7 +247,11 @@ export function deal(book: ContractsState, players: Players, seat: Seat, action:
     )
       return false;
     if (!eligibleEndpoint(actor.district, side, at, good, 0)) return false;
-    if (side === "hire" && (cents < floor(actor) || cash(actor) < cents)) return false;
+    if (
+      side === "hire" &&
+      (plans[actor.district.plots[at!].kind].output !== good || cents < floor(actor) || cash(actor) < cents)
+    )
+      return false;
     if (side === "sale" && at === null && stock(actor)[good] < units) return false;
     if (side === "buy" && cash(actor) < cents) return false;
     if (

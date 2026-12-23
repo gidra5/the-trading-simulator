@@ -1,5 +1,13 @@
 # Career playtests
 
+## 2026-12-23 · A job and a supply line between two founders
+
+The [company board playthrough](../scripts/play-contracts.mjs) opened two independent Chromium profiles on the static preview (`index-wvWlTjrK.js`) with a disposable SQLite server. Nora and Cam earned their first licenses, opened neighboring businesses and fulfilled a freight order each using normal game commands. On the board, Nora offered $1.70 per sawmill batch. Cam bid $1.85 and Nora accepted. Cam's regular jobs disappeared while employed and returned after resignation.
+
+Cam ordered 18 food at $2 apiece for a pharmacy. Nora connected her garden to it. Food traveled in a truck, reached the input bin and went into the pharmacy's first batch. Two sawmill batches paid Cam $3.70. The founders stopped both contracts after nine food had shipped for $18. The paid freight arrived, both receipts remained visible and the board fit a 390-pixel viewport. Chromium reported no page errors.
+
+After the run, the Work card gained the employer's location and agreed terms. The board keeps unchanged choices in place during synchronization and uses singular wording for one cycle. The workshop inspector includes incoming paid freight and a shortcut to the board.
+
 ## 2026-12-23 · Local harvests and crew pay on RC5
 
 In the [parcel playthrough](../scripts/play-sources.mjs), Chromium opened the static RC5 build (`index-CyRt8OaJ.js`) on seed 17. A level-three garden drew its crop reserve down from 68 to 41 in four cycles. The neighboring mill hired at $1.00 and switched to $1.40 per batch. Tending the garden spent two of 32 food and one of four timber. It left the standing crop unchanged and doubled the next three harvests. Both gauges appeared on the land survey. The controls fit a 390-pixel viewport, and a checkpoint restored the crop count, harvest bonus and pay agreement. Keyboard navigation between vacant, hired and owner-run lots showed the appropriate controls each time.

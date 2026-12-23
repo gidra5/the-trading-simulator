@@ -67,6 +67,7 @@ const sale = { kind: "post", side: "sale", at: 274, good: Food, units: 18, cents
 test("a named employee commutes, earns real wages only on completed batches and goes back to ordinary work", () => {
   const { players, book, red, blue, wallet, step, simulate } = room();
   expect(red({ ...job, at: 274 })).toBe(false);
+  expect(red({ ...job, good: Food })).toBe(false);
   expect(red({ ...job, cents: 99 })).toBe(false);
   expect(red(job)).toBe(true);
   expect(validNetwork(players.red.district)).toBe(false);

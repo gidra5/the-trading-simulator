@@ -43,6 +43,11 @@ const place = (seat: Seat, at: number | null) => {
   return plot ? t("deals.site", { name: t(`building.${plot.kind}`), number }) : t("deals.lot", { number });
 };
 const product = (g: Good) => t(`resource.${g}`);
+// New room snapshots arrive while a player may be picking a workshop or
+// navigating the board by keyboard. Keep unchanged options mounted.
+type Option = { value: string; label: string };
+const sameOptions = (a: Option[], b: Option[]) =>
+  a.length === b.length && a.every((o, i) => o.value === b[i].value && o.label === b[i].label);
 const points = (side: Side, good: Good) => {
   const d = district.state();
   const list = Object.keys(d.network.shops)
@@ -70,7 +75,7 @@ function Posting(props: { finish: () => void }) {
   const [amount, quantity] = createSignal("6");
   const [value, ask] = createSignal(String(basePrice[goods[0]]));
   const hire = () => side() === "hire";
-  const locations = createMemo(() => points(side(), good()));
+  const locations = createMemo(() => points(side(), good()), [], { equals: sameOptions });
   const chosen = () => locations().find((l) => l.value === source())?.value ?? locations()[0]?.value ?? "";
   const at = () => lot(chosen());
   const terms = () => {
@@ -190,7 +195,7 @@ function Reply(props: { o: Contract }) {
   const [endpoint, pick] = createSignal("");
   const [counter, toggle] = createSignal(false);
   const [value, ask] = createSignal((o().cents / 100).toFixed(2));
-  const choices = createMemo(() => points(buying() ? "buy" : "sale", o().good));
+  const choices = createMemo(() => points(buying() ? "buy" : "sale", o().good), [], { equals: sameOptions });
   const at = () => (hire() || !choices().some((p) => p.value === endpoint()) ? null : lot(endpoint()));
   const direct = () => !hire() && at() === null && o().at === null;
   const bid = () => o().bids.find((b) => b.seat === mine());
@@ -263,6 +268,11 @@ function Notice(props: Inspect & { offer: Contract }) {
     own = () => o().author === mine(),
     involved = () => own() || o().other === mine();
   const Icon = props.offer.side === "hire" ? BriefcaseBusiness : props.offer.side === "sale" ? Factory : HandCoins;
+  const deadline = () => {
+    const count = Math.max(0, o().until - book().cycle);
+    if (count === 1) return t(o().other ? "deals.stallOne" : "deals.untilOne");
+    return t(o().other ? "deals.stall" : "deals.until", { count });
+  };
   const route = (seat: Seat, at: number | null) => (
     <Show
       when={at !== null}
@@ -289,7 +299,7 @@ function Notice(props: Inspect & { offer: Contract }) {
             {name(o().author)} · {t(`deals.kind.${o().side}`)}
           </b>
         </div>
-        <small>{t(o().other ? "deals.stall" : "deals.until", { count: Math.max(0, o().until - book().cycle) })}</small>
+        <small>{deadline()}</small>
       </header>
       <div class="contract-meta">
         <strong>{total(o())}</strong>
@@ -378,6 +388,9 @@ export function ContractShift() {
             <BriefcaseBusiness size={19} />
             {t("deals.activeJob", { name: name(o().author) })}
           </h3>
+          <p>
+            {place(o().author, o().at)} · {total(o())}
+          </p>
           <b>
             {status(o(), o().units)} · {t(`deals.cause.${o().cause}`)}
           </b>
@@ -400,11 +413,14 @@ export function Contracts(props: Inspect) {
     book()
       .offers.filter((o) => (open ? !o.other : !!o.other))
       .map((o) => o.id);
-  const panes = createMemo(() =>
-    views.map((value) => ({
-      value,
-      label: options(value) + " · " + (value === "history" ? book().history.length : ids(value === "open").length),
-    })),
+  const panes = createMemo(
+    () =>
+      views.map((value) => ({
+        value,
+        label: options(value) + " · " + (value === "history" ? book().history.length : ids(value === "open").length),
+      })),
+    [],
+    { equals: sameOptions },
   );
   const rows = createMemo(() => ids(view() === "open"));
   return (
@@ -484,7 +500,11 @@ export function Contracts(props: Inspect) {
                   })}
                 </b>
                 <small>
-                  {trip.due > book().cycle ? t("deals.eta", { count: trip.due - book().cycle }) : t("deals.hold")}
+                  {trip.due <= book().cycle
+                    ? t("deals.hold")
+                    : trip.due === book().cycle + 1
+                      ? t("deals.etaOne")
+                      : t("deals.eta", { count: trip.due - book().cycle })}
                 </small>
               </div>
             )}
