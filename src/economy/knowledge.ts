@@ -1,3 +1,4 @@
+import type { Borough } from "./metropolis";
 import type { CareerPath } from "../progression/data";
 import { createRng } from "../rng";
 export const techs = [
@@ -59,6 +60,14 @@ export const research: Record<Technology, { points: number; prior: Technology | 
   syndication: { points: 300, prior: "printing" },
   robotics: { points: 480, prior: "automation" },
 };
+// Trading a local field manual bypasses the normal course prerequisites,
+// just like inheriting a handbook from a parent.
+export const fieldGuides = {
+  riverside: { offer: "agronomy", take: "antibiotics" },
+  foundry: { offer: "forestry", take: "precision" },
+  uptown: { offer: "sanitation", take: "correspondence" },
+  heights: { offer: "assembly", take: "powerGrid" },
+} as const satisfies Record<Borough, { offer: Technology; take: Technology }>;
 export const tracks = ["specialist", "mentor"] as const;
 export type Mastery = (typeof tracks)[number];
 export const masteryCost = 60;

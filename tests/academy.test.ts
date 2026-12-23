@@ -148,3 +148,25 @@ test("career benefits apply to both previews and the actual simulation", () => {
   expect(district.cost("mill")).toBe(29);
   expect(district.pricePlan()).toBe(29);
 });
+
+test("neighborhood book exchanges transfer knowledge once and update the remaining automatic study plan", () => {
+  start(Science);
+  study(258);
+  planResearch("library");
+  planResearch("agronomy");
+  planResearch("antibiotics");
+  expect(district.seminar("riverside")).toBeNull();
+  const neighbors = structuredClone(district.state().neighbors);
+  Object.assign(neighbors.firms.riverside, { active: true, made: 3, sold: 3 });
+  district.restore({ ...district.state(), neighbors });
+  district.teach("riverside");
+  expect(learned("antibiotics")).toBe(false);
+  district.publish("agronomy");
+  district.teach("riverside");
+  district.teach("riverside");
+  expect(district.state().neighbors.firms.riverside.level).toBe(2);
+  expect(learned("antibiotics")).toBe(true);
+  expect(learned("chemistry")).toBe(false);
+  expect(academy().plan).toEqual([]);
+  expect(academy().books).toEqual(["agronomy"]);
+});

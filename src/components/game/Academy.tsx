@@ -37,6 +37,8 @@ import {
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { district, actor } from "../../routes/game/state";
 import { program, research, techs, thresholds, type Technology } from "../../economy/knowledge";
+import { boroughs } from "../../economy/metropolis";
+import { Collapse } from "../../ui-kit/Collapse";
 import { shiftStudy } from "../../economy/jobs";
 import { t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
@@ -85,6 +87,34 @@ const line = (path: Technology[]) => path.map(name).join(" → ");
 const total = (path: Technology[]) => path.reduce((n, k) => n + research[k].points, 0);
 const libraryRate = () => shiftStudy("library", district);
 const shiftsNeeded = (price: number) => Math.ceil((price - academy().points) / libraryRate());
+
+function Seminars() {
+  const firms = createMemo(() => boroughs.filter(district.seminar));
+  return (
+    <Show when={firms().length}>
+      <Collapse class="study-path" title={t("school.seminars", { count: firms().length })}>
+        <p>{t("school.exchange")}</p>
+        <For each={firms()}>
+          {(area) => (
+            <Show when={district.seminar(area)}>
+              {(offer) => (
+                <div class="line flex-wrap py-2">
+                  <div>
+                    <strong>{t(`neighbor.${area}.firm`)}</strong>
+                    <p>{t("school.manual", { offer: name(offer().offer), take: name(offer().take) })}</p>
+                  </div>
+                  <Button size="sm" disabled={!offer().ready} onClick={() => district.teach(area)}>
+                    {t("school.teach", { name: name(offer().offer) })}
+                  </Button>
+                </div>
+              )}
+            </Show>
+          )}
+        </For>
+      </Collapse>
+    </Show>
+  );
+}
 
 function ResearchTree() {
   const [showCatalog, setCatalog] = createSignal(false);
@@ -318,6 +348,7 @@ export function Academy() {
             <p>{t("school.library", { amount: formatMoney(district.royaltyRate()) })}</p>
           </Show>
         </div>
+        <Seminars />
         <ResearchTree />
       </Show>
     </div>

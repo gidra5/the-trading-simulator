@@ -15,6 +15,11 @@ export const knowledge = {
   "school.cost": "Total · {{ points }} pts",
   "school.active": "Automatic study",
   "school.completed": "Study plan complete · {{ name }}",
+  "school.seminars": "Exchange handbooks · {{ count }}",
+  "school.exchange":
+    "Publish a book for a local firm. You learn its specialty immediately, skipping prerequisites. The firm gains one level, up to level five. Your own copies keep earning royalties.",
+  "school.manual": "Publish {{ offer }} to learn {{ take }}.",
+  "school.teach": "Share {{ name }}",
   "school.queued": "In plan",
   "school.cancel": "Cancel plan",
   "school.automatic": "Spend available points now and finish each subject as you earn more.",

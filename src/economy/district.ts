@@ -24,6 +24,7 @@ import {
 } from "./metropolis";
 import {
   newAcademy,
+  fieldGuides,
   drawPerks,
   research,
   thresholds,
@@ -339,6 +340,25 @@ export const createDistrict = (
       return;
     updateSchool({ points: academy().points - bookCost(), books: [...academy().books, tech] });
   };
+  const seminar = (area: Borough) => {
+    const { offer, take } = fieldGuides[area];
+    const partner = state().neighbors.firms[area];
+    if (!science() || !learned("library") || !partner.active || !partner.made || learned(take)) return null;
+    return { offer, take, ready: academy().books.includes(offer) };
+  };
+  const teach = (area: Borough) =>
+    batch(() => {
+      const invitation = seminar(area);
+      if (!invitation?.ready) return;
+      const tech = [...academy().tech, invitation.take];
+      const goal = academy().plan.at(-1);
+      updateSchool({ tech, plan: goal ? program(goal, tech) : [] });
+      const { neighbors } = state();
+      const firm = neighbors.firms[area];
+      const upgraded = { ...firm, level: Math.min(5, firm.level + 1) };
+      set((s) => ({ ...s, neighbors: { ...neighbors, firms: { ...neighbors.firms, [area]: upgraded } } }));
+      followPlan();
+    });
   const tutor = () =>
     batch(() => {
       if (academy().tutorUntil > state().cycle || !science() || resources().Money < 250) return;
@@ -981,6 +1001,8 @@ export const createDistrict = (
     study,
     learn,
     planResearch,
+    seminar,
+    teach,
     royaltyRate,
     bookCost,
     canMaster,
