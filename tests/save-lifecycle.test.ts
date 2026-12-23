@@ -1,8 +1,9 @@
 import { createRoot } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 import { gameSaves, useGameSaves } from "../src/routes/game/saves";
-import { actor, district, resetProgress, settings } from "../src/routes/game/state";
+import { actor, district, market, resetProgress, settings, simulation, time } from "../src/routes/game/state";
 import { Resource } from "../src/economy/inventory";
+import { ProgressionNode } from "../src/progression/data";
 import { openBrowserSlots } from "../src/storage/browserSlots";
 import type { SaveFile } from "../src/routes/game/saveFormat";
 
@@ -95,3 +96,41 @@ test("a broken checkpoint cannot replace a live district", async () => {
   expect(gameSaves.message()).toContain("damaged");
   expect(district.state().plots[5]?.kind).toBe("farm");
 });
+
+test(
+  "resuming a live market reconciles ownership and rolls back an inconsistent checkpoint",
+  { timeout: 30_000 },
+  async () => {
+    const saves = await startGame();
+    settings.setSeed(42);
+    district.build(5, "farm");
+    for (let i = 0; i < 16; i++) simulation.tick(15_000);
+    district.advance(time.time());
+    actor.inventory.addResource(Resource.Money, 300);
+    actor.progression.advanceFrontier(ProgressionNode.Trading);
+    actor.account.addMoney(100);
+    for (let i = 0; i < 4; i++) actor.account.placeMarketOrder("buy", 1);
+    actor.progression.advanceFrontier(ProgressionNode.TradingAdvanced);
+    const limit = actor.account.placeLimitOrder("buy", 0.0001, 10)!;
+    await saves.save();
+    district.move(5, 6);
+    await gameSaves.load();
+    expect(district.state().plots[5]?.kind).toBe("farm");
+    expect(actor.account.activeOrders()[0].id).toBe(limit.order.id);
+    const checkpoint = files.get("checkpoint")!;
+    expect(checkpoint.market.orderBook.checkpoint.revision).toBeGreaterThan(0);
+    checkpoint.simulation.ownedOrders.orders.buy[0].size += 5;
+    simulation.tick(1_000);
+    district.advance(time.time());
+    district.move(5, 6);
+    const before = market.snapshot();
+    await gameSaves.load();
+    expect(gameSaves.message()).toContain("damaged");
+    expect(district.state().plots[6]?.kind).toBe("farm");
+    expect(market.snapshot()).toEqual(before);
+    actor.account.cancelActiveOrder(actor.account.activeOrders()[0]);
+    expect(market.hasOrder(limit.order.id)).toBe(false);
+    simulation.tick(1_000);
+    expect(market.revision()).toBeGreaterThan(before.orderBook.history.at(-1)!.revision);
+  },
+);

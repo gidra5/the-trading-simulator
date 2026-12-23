@@ -5,6 +5,7 @@ import type { Store } from "../../storage/interface";
 import { createManualStore } from "../../storage/manual";
 import { binarySerializer, jsonSerializer } from "../../storage/serializers";
 import { createWebFileSystemStore, webFileSystemDirectory } from "../../storage/webFileSystem";
+import { assert } from "../../utils";
 import { market, resetProgress, restore, saveSnapshot, settings, snapshot } from "./state";
 import { validSave, versionedStore, type SaveFile } from "./saveFormat";
 
@@ -17,6 +18,24 @@ const [checkpoint, setCheckpoint] = createSignal<Store<SaveFile> | null>(null);
 const shape = snapshot();
 let resume: Store<SaveFile> | null = null;
 
+// A truncated history can still replay successfully. Reconcile it with the
+// owners' pending orders before any trades can settle against a stale balance.
+const checkPendingOrders = (data: SaveFile) => {
+  const book = market.orderBook();
+  const { buy, sell } = data.simulation.ownedOrders.orders;
+  const orders = [...buy, ...sell, ...data.actor.account.activeOrders];
+  const pending = new Map(orders.map((order) => [order.id, order]));
+  assert(pending.size === orders.length);
+  for (const side of ["buy", "sell"] as const) {
+    for (const order of book[side]) {
+      const owner = pending.get(order.id);
+      assert(owner?.side === side && owner.price === order.price && owner.size === order.size);
+      pending.delete(order.id);
+    }
+  }
+  assert(pending.size === 0);
+};
+
 const applySave = (data: SaveFile, ask: boolean) => {
   if (!validSave(data, shape)) throw new Error(t("saves.invalid"));
   if (ask && !window.confirm(t("saves.loadConfirm"))) return false;
@@ -24,8 +43,7 @@ const applySave = (data: SaveFile, ask: boolean) => {
   batch(() => {
     try {
       restore(data);
-      // Replay the saved changes while we can still roll back the whole batch.
-      market.orderBook();
+      checkPendingOrders(data);
     } catch {
       restore(previous);
       throw new Error(t("saves.invalid"));

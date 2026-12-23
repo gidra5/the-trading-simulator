@@ -1,9 +1,10 @@
 import { projects, roles } from "../../economy/company";
-import { cycleMs, buildings, charters, goods, stages } from "../../economy/district";
+import { cycleMs, buildings, charters, goods, stages, type Cargo } from "../../economy/district";
 import { priceScaleKinds, quotePriceKinds } from "../../market";
-import { encodings } from "../../storage/interface";
-import { progressionGraph } from "../../progression/data";
-import type { Store } from "../../storage/interface";
+import { compareOrders, type RestingOrder } from "../../market/order";
+import { progressionGraph, type ProgressionNode } from "../../progression/data";
+import { simulationEventTypes } from "../../simulation/types";
+import { encodings, type Store } from "../../storage/interface";
 import type { GameSnapshot } from "./state";
 
 // A save is a data file from outside the game. Check its structure before touching
@@ -24,52 +25,203 @@ const matchesShape = (value: unknown, example: unknown): boolean => {
   );
 };
 
-export const validSave = (data: SaveFile, shape: GameSnapshot): boolean => {
-  if (data?.format !== format || !matchesShape(data, shape)) return false;
-  const { actor, district, settings, time } = data;
+const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
+const positive = (n: number) => Number.isFinite(n) && n > 0;
+const knownGood = (key: string) => goods.some((good) => good === key);
+const validCargo = (cargo: Cargo) =>
+  matchesShape(cargo, {}) && Object.entries(cargo).every(([key, units]) => knownGood(key) && count(units) && units > 0);
+
+const ledgerKinds = [
+  "wages",
+  "bid",
+  "award",
+  "refund",
+  "sale",
+  "order",
+  "route",
+  "purchase",
+  "build",
+  "salvage",
+  "project",
+];
+const validDistrict = ({ district: d, time }: SaveFile, shape: GameSnapshot) =>
+  count(d.cycle) &&
+  Math.abs(d.cycle - Math.floor(time.time / cycleMs)) <= 1 &&
+  count(d.stage) &&
+  d.stage <= stages.length &&
+  count(d.deliveries) &&
+  count(d.legacy) &&
+  Math.abs(d.sentiment) <= 0.6 &&
+  Object.values(d.league).every(count) &&
+  Object.values(d.company.wins).every(count) &&
+  d.company.staff.every((role) => roles.includes(role)) &&
+  (d.company.project === null || projects.includes(d.company.project)) &&
+  validCargo(d.company.remaining) &&
+  d.plots.length === shape.district.plots.length &&
+  d.plots.every(
+    (p) =>
+      p === null ||
+      (buildings.includes(p?.kind) &&
+        [1, 2, 3].includes(p.level) &&
+        typeof p.paused === "boolean" &&
+        Number.isFinite(p.paid)),
+  ) &&
+  (d.charter === null || charters.includes(d.charter)) &&
+  d.contracts.every(
+    (c) =>
+      typeof c?.town === "string" &&
+      Object.hasOwn(shape.district.relationships, c.town) &&
+      validCargo(c.cargo) &&
+      Object.keys(c.cargo).length > 0 &&
+      positive(c.reward) &&
+      count(c.due),
+  ) &&
+  Object.entries(d.routes).every(
+    ([key, rule]) =>
+      knownGood(key) &&
+      Number.isFinite(rule?.reserve) &&
+      rule.reserve >= 0 &&
+      Number.isFinite(rule.floor) &&
+      rule.floor >= 0,
+  ) &&
+  d.ledger.every((entry) => ledgerKinds.includes(entry?.kind) && count(entry.cycle) && Number.isFinite(entry.amount));
+
+const validProgression = ({ frontier, scheduler }: GameSnapshot["actor"]["progression"]) => {
+  // A skill and one of its prerequisites cannot both be waiting for purchase.
+  const available = (node: ProgressionNode): boolean =>
+    progressionGraph[node].requirements.every((prior) => !frontier.includes(prior) && available(prior));
+  return (
+    frontier.every((node) => typeof node === "string" && Object.hasOwn(progressionGraph, node) && available(node)) &&
+    scheduler.nodes.every((node) => frontier.includes(node))
+  );
+};
+
+const validActivity = ({ simulation, orchestrator }: SaveFile, shape: GameSnapshot) => {
+  const events = orchestrator.marketParameterEffectInstances;
   if (
-    !encodings.includes(settings.autosaveEncoding) ||
-    !priceScaleKinds.includes(settings.priceScale) ||
-    !quotePriceKinds.includes(settings.quotePriceKind) ||
-    settings.simulationSpeed <= 0 ||
-    settings.simulationSpeed > 8 ||
-    settings.orderBookFanout < 2 ||
-    settings.orderBookLevels < 1 ||
-    settings.orderBookLevels > 12 ||
-    settings.deltaSnapshotInterval < 1 ||
-    settings.candleInterval < 1 ||
-    settings.histogramFanout < 2 ||
-    settings.autosaveIntervalMinutes <= 0 ||
-    settings.seed < 0 ||
-    !Number.isInteger(settings.seed) ||
-    time.time < 0 ||
-    time.time > Number.MAX_SAFE_INTEGER ||
-    !Number.isInteger(district.cycle) ||
-    !Number.isInteger(district.stage) ||
-    district.cycle < 0 ||
-    Math.abs(district.cycle - Math.floor(time.time / cycleMs)) > 1 ||
-    district.stage < 0 ||
-    district.stage > stages.length
+    !events?.every(
+      (event) =>
+        matchesShape(event?.effects, shape.orchestrator.marketParameterEffects) &&
+        Number.isFinite(event.startsInMs) &&
+        (event.halfLifeMs === null || positive(event.halfLifeMs)) &&
+        typeof event.capitalFlowApplied === "boolean",
+    )
   )
     return false;
 
-  const knownNode = (node: string) => Object.hasOwn(progressionGraph, node);
+  // News multiplies the event rate exponentially. Include scheduled events so
+  // a damaged file cannot stall the clock when one of them activates later.
   return (
-    data.market.orderBook.checkpoint.kind === "snapshot" &&
-    data.market.orderBook.history.every((delta) => delta?.kind === "delta" && Array.isArray(delta.changes)) &&
-    actor.progression.frontier.every(knownNode) &&
-    actor.progression.scheduler.nodes.every(knownNode) &&
-    district.company.staff.every((role) => roles.includes(role)) &&
-    (district.company.project === null || projects.includes(district.company.project)) &&
-    district.plots.length === shape.district.plots.length &&
-    district.plots.every((p) => p === null || (buildings.includes(p?.kind) && p.level >= 1 && p.level <= 3)) &&
-    (district.charter === null || charters.includes(district.charter)) &&
-    district.contracts.every(
-      (c) =>
-        c?.cargo &&
-        Object.hasOwn(district.relationships, c.town) &&
-        Object.keys(c.cargo).every((g) => goods.some((good) => good === g)),
-    )
+    simulation.excitedInterest.length === simulationEventTypes.length &&
+    simulationEventTypes.every((kind, i) => {
+      const base = orchestrator.marketModelSettings.publicInterest[kind];
+      const excited = simulation.excitedInterest[i];
+      const boost = events.reduce((sum, event) => sum + Math.max(0, event.effects.publicInterest[kind]), 0);
+      return base >= 0 && Number.isFinite(excited) && excited >= 0 && base * Math.exp(boost) + excited < 100_000;
+    })
+  );
+};
+
+const sides = ["buy", "sell"] as const;
+const orderKinds = ["submitted", "partial-fill", "filled", "canceled", "liquidation", "stop", "target"];
+const validMarket = ({ market, simulation, actor: { account }, orchestrator, time }: SaveFile) => {
+  const { checkpoint, history } = market.orderBook;
+  const validOrder = (order: RestingOrder) =>
+    count(order?.id) && order.id < market.nextOrderId && positive(order.size) && positive(order.price);
+  const { exitPlan } = account;
+  return (
+    count(market.nextOrderId) &&
+    checkpoint.kind === "snapshot" &&
+    count(checkpoint.revision) &&
+    sides.every(
+      (side) =>
+        checkpoint.orderBook[side].every(
+          (order, i, orders) => validOrder(order) && (i === 0 || compareOrders(orders[i - 1], side, order) < 0),
+        ) &&
+        simulation.ownedOrders.orders[side].every(
+          (order) => validOrder(order) && order.side === side && Number.isFinite(order.createdAt),
+        ),
+    ) &&
+    history.every(
+      (delta, i) =>
+        delta?.kind === "delta" &&
+        delta.revision === checkpoint.revision + i + 1 &&
+        Number.isFinite(delta.timestamp) &&
+        delta.timestamp >= (i === 0 ? checkpoint.timestamp : history[i - 1].timestamp) &&
+        delta.timestamp <= time.time &&
+        Array.isArray(delta.changes) &&
+        delta.changes.every(
+          (change) =>
+            sides.includes(change?.side) &&
+            validOrder(change.order) &&
+            (change.kind === "add" ||
+              change.kind === "remove" ||
+              (change.kind === "partial-fill" && positive(change.prevSize))),
+        ),
+    ) &&
+    account.activeOrders.every(
+      (order) =>
+        validOrder(order) &&
+        sides.includes(order.side) &&
+        positive(order.initialSize) &&
+        Number.isFinite(order.createdAt),
+    ) &&
+    account.orderHistory.entries.every(
+      (e) =>
+        orderKinds.includes(e?.kind) &&
+        sides.includes(e.side) &&
+        count(e.orderId) &&
+        Number.isFinite(e.timestamp) &&
+        positive(e.size) &&
+        Number.isFinite(e.cost) &&
+        (e.price === null || Number.isFinite(e.price)),
+    ) &&
+    (exitPlan === null ||
+      (Number.isFinite(exitPlan.low) &&
+        Number.isFinite(exitPlan.high) &&
+        [null, "stop", "target"].includes(exitPlan.triggered))) &&
+    [
+      orchestrator.orderPriceDistribution,
+      orchestrator.orderSelectionDistribution,
+      orchestrator.orderSizeDistribution,
+    ].every((kind) => kind === "normal" || kind === "uniform")
+  );
+};
+
+export const validSave = (data: SaveFile, shape: GameSnapshot): boolean => {
+  if (data?.format !== format || !matchesShape(data, shape)) return false;
+  const { actor, settings, time } = data;
+  return (
+    encodings.includes(settings.autosaveEncoding) &&
+    priceScaleKinds.includes(settings.priceScale) &&
+    priceScaleKinds.includes(settings.heatmapNormalization) &&
+    priceScaleKinds.includes(settings.histogramNormalization) &&
+    quotePriceKinds.includes(settings.quotePriceKind) &&
+    [settings.effectsVolume, settings.musicVolume, settings.masterVolume].every((v) => v >= 0 && v <= 100) &&
+    settings.simulationSpeed >= 1 &&
+    settings.simulationSpeed <= 8 &&
+    settings.orderBookFanout >= 2 &&
+    settings.orderBookLevels >= 1 &&
+    settings.orderBookLevels <= 12 &&
+    settings.deltaSnapshotInterval >= 1 &&
+    settings.candleInterval >= 100 &&
+    settings.candleInterval <= 60_000 &&
+    settings.histogramFanout >= 2 &&
+    settings.histogramFanout <= 64 &&
+    settings.histogramPriceReference > 0 &&
+    settings.histogramWindowFraction > 0 &&
+    settings.autosaveIntervalMinutes >= 0.25 &&
+    settings.autosaveIntervalMinutes <= 5 &&
+    (settings.lastSaveAt === null || typeof settings.lastSaveAt === "string") &&
+    count(settings.seed) &&
+    count(data.rng.state) &&
+    time.time >= 0 &&
+    time.time <= Number.MAX_SAFE_INTEGER &&
+    actor.sleep.wakeAt - time.time <= 120_000 &&
+    validDistrict(data, shape) &&
+    validProgression(actor.progression) &&
+    validActivity(data, shape) &&
+    validMarket(data)
   );
 };
 

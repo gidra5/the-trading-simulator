@@ -5,8 +5,32 @@ import { validSave, versionedStore, type SaveFile } from "../src/routes/game/sav
 import { createOriginPrivateFileSystemStore } from "../src/storage/originPrivateFileSystem";
 import { createWebFileSystemStore } from "../src/storage/webFileSystem";
 import { binarySerializer, jsonSerializer } from "../src/storage/serializers";
+import { ProgressionNode } from "../src/progression/data";
 
 const initial = snapshot();
+
+test("corrupt nested values are rejected before imported progress can affect play", () => {
+  const file = (): SaveFile => ({ ...structuredClone(initial), format: "capital-city/1" });
+  const corrupt = (edit: (save: SaveFile) => void) => {
+    const data = file();
+    edit(data);
+    expect(validSave(data, initial)).toBe(false);
+  };
+  corrupt((s) => s.district.contracts.push({ town: "station", reward: 20, due: 2, cargo: { Food: -1 } }));
+  corrupt((s) => (s.district.routes.Food = { reserve: -1, floor: 2 }));
+  corrupt((s) => (s.district.sentiment = 1.1));
+  corrupt((s) => (s.district.league.exports = -1));
+  corrupt((s) => s.district.ledger.push(null!));
+  corrupt((s) => (s.district.company.remaining = { Tools: -3 }));
+  corrupt((s) => s.actor.progression.frontier.push(ProgressionNode.TradingLeverage));
+  corrupt((s) => (s.actor.sleep.wakeAt = 1e15));
+  corrupt((s) => (s.settings.autosaveIntervalMinutes = 0.00001));
+  corrupt((s) => (s.settings.histogramFanout = 1e9));
+  corrupt((s) => s.actor.account.orderHistory.entries.push(null!));
+  corrupt((s) => s.simulation.excitedInterest.pop());
+  corrupt((s) => (s.orchestrator.marketModelSettings.publicInterest["order-buy"] = -1));
+  corrupt((s) => s.orchestrator.marketParameterEffectInstances!.push(null!));
+});
 
 test.each([jsonSerializer, binarySerializer])(
   "a portable save restores the district and rejects corrupt data",
