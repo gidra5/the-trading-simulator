@@ -1,3 +1,7 @@
+## 2026-12-23 · City Partners heartbeats
+
+A temporary on-disk database received 300 consecutive sync requests with the current city version, one millisecond apart on the simulated clock. A founder attempted 100 garden placements before timing. The original SQLite journal took 4,247 ms. Write-ahead logging with normal synchronization took 222 and 293 ms in two runs on the same host. This measures the game service and disk writes only. Connections, network latency, rendering and concurrent users are outside this test. A sudden loss of power can roll back the latest writes under normal synchronization.
+
 ## 2026-12-23 · Terrain sampling on the continuous map
 
 Chromium at 1066 × 562, seed 1729 near (−79, 496). Sixteen stationary production updates went from 36,240 terrain samples and 16 redraws to zero of each. Sixteen one-cell camera moves went from 91,054 samples to 151. Median wall time for a move changed from 69 ms to 70 ms on the shared development host. Caching reduced calculation and redraws. The timing data does not show faster panning. A separate two-building example used 135 bytes for occupied lots compared with 11,521 bytes for the old mostly empty plot array. This measures the plot section alone.

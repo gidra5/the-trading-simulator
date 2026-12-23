@@ -82,6 +82,22 @@ test("membership, code changes, four seats, host permissions and dormant expiry"
   assert.equal(call("d", "join", { code: locked.code }).error, "invite");
   assert.equal(db.command("a", { op: "sync", id }, 31 * 86400000).error, "missing");
 });
+test("a replacement seat keeps its cooldown, not the last partner’s work or a pending removal", (t) => {
+  const db = openRooms(setup(t));
+  t.after(() => db.close());
+  const { id, code } = db.command("a", { op: "create" }, 0);
+  const call = (key, op, args = {}) => db.command(key, { id, op, ...args }, 0);
+  call("b", "join", { code });
+  const action = { kind: "shift", job: "papers" };
+  const last = call("b", "act", { rev: 0, action });
+  assert.equal(last.city.team.blue.shifts, 1);
+  call("b", "leave");
+  const next = call("c", "join", { code });
+  assert.equal(next.city.team.blue.shifts, 0);
+  assert.equal(next.city.log.length, 0);
+  assert.equal(call("a", "kick", { rev: last.rev, seat: "blue" }).error, "stale");
+  assert.equal(call("c", "act", { rev: next.rev, action }).error, "refused");
+});
 test("the simulation receives no client money, clock, prices or out of bounds plots", () => {
   const city = startCity(17);
   for (const a of [

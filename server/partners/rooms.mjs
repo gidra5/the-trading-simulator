@@ -78,13 +78,25 @@ export function openRooms(path) {
     if (!seat) return failure("missing");
     const r = room.get(id);
     const host = seat === "red";
+    const city = JSON.parse(r.city);
+    const removePartner = (who) => {
+      if (!release.run(id, who).changes) return false;
+      // Preserve the seat's shift cooldown so leaving and rejoining cannot
+      // generate free goods. The next partner starts their own record.
+      Object.assign(city.team[who], { shifts: 0, builds: 0, deliveries: 0 });
+      city.log = city.log.filter((event) => event.seat !== who);
+      r.version++;
+      return true;
+    };
     if (op === "leave") {
       if (host) closeRoom.run(id);
-      else release.run(id, seat);
+      else {
+        removePartner(seat);
+        update.run(r.updated, r.elapsed, r.rev + 1, r.version, r.invite, r.locked, JSON.stringify(city), id);
+      }
       return { rooms: list.all(key) };
     }
     if (!["create", "join", "sync", "act", "kick", "rotate", "lock"].includes(op)) return failure("invalid");
-    const city = JSON.parse(r.city);
     // No unattended catch-up. A departed crew gets at most one final heartbeat.
     const delta = Math.min(3000, Math.max(0, now - r.updated));
     r.elapsed += delta * city.speed;
@@ -97,7 +109,7 @@ export function openRooms(path) {
     if (controls && !host) error = "forbidden";
     if (controls && !error) {
       if (op === "kick") {
-        if (!seats.includes(request.seat) || request.seat === "red" || !release.run(id, request.seat).changes)
+        if (!seats.includes(request.seat) || request.seat === "red" || !removePartner(request.seat))
           return failure("invalid");
         r.invite = invite();
       }
