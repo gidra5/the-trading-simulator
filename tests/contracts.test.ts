@@ -1,0 +1,231 @@
+import { createRoot } from "solid-js";
+import { afterEach, expect, test } from "vitest";
+import { cycleMs } from "../src/economy/district";
+import { Resource } from "../src/economy/inventory";
+import { validNetwork } from "../src/economy/logistics";
+import { createGame, type Game, type GameSnapshot } from "../src/routes/game/createGame";
+import {
+  deal,
+  dealTraffic,
+  isEmployed,
+  newContracts,
+  releaseDeals,
+  tickDeals,
+  type DealAction,
+} from "../src/partners/contracts";
+import type { Seat } from "../src/partners/simulation";
+
+const roots: VoidFunction[] = [];
+afterEach(() => roots.splice(0).forEach((dispose) => dispose()));
+const { Food, Commodities } = Resource;
+function room() {
+  const game = createRoot((dispose) => {
+    roots.push(dispose);
+    return createGame();
+  });
+  game.settings.setSeed(17);
+  game.district.found("builder", "Cam");
+  const base = structuredClone(game.snapshot());
+  const create = (fn: (game: Game) => void) => {
+    game.restore(structuredClone(base));
+    fn(game);
+    return structuredClone(game.snapshot());
+  };
+  const players = {
+    red: create(({ district: d }) => {
+      d.build(274, "farm");
+      d.build(275, "mill");
+    }),
+    blue: create(({ district: d }) => {
+      d.build(276, "clinic");
+      d.build(277, "forge");
+    }),
+    gold: create(() => {}),
+  };
+  const book = newContracts();
+  const act = (seat: Seat, a: DealAction) => deal(book, players, seat, a, book.cycle);
+  const red = (a: DealAction) => act("red", a),
+    blue = (a: DealAction) => act("blue", a);
+  const simulate = (seat: keyof typeof players, fn: (g: Game) => void) => {
+    game.restore(structuredClone(players[seat]));
+    fn(game);
+    players[seat] = structuredClone(game.snapshot());
+  };
+  const step = (cycles = 1) => {
+    for (let i = 0; i < cycles; i++) {
+      const cycle = book.cycle + 1;
+      for (const seat of ["red", "blue"] as const) simulate(seat, (g) => g.district.advance(cycle * cycleMs));
+      tickDeals(book, players, cycle);
+    }
+  };
+  const wallet = (p: GameSnapshot) => p.actor.inventory.resources;
+  return { act, red, blue, book, players, step, simulate, wallet };
+}
+
+const job = { kind: "post", side: "hire", at: 275, good: Commodities, units: 4, cents: 175 } as const;
+const sale = { kind: "post", side: "sale", at: 274, good: Food, units: 18, cents: 250 } as const;
+test("a named employee commutes, earns real wages only on completed batches and goes back to ordinary work", () => {
+  const { players, book, red, blue, wallet, step, simulate } = room();
+  expect(red({ ...job, at: 274 })).toBe(false);
+  expect(red({ ...job, cents: 99 })).toBe(false);
+  expect(red(job)).toBe(true);
+  expect(validNetwork(players.red.district)).toBe(false);
+  simulate("red", ({ district: d }) => {
+    d.logistics.recruit();
+    d.logistics.employ(275);
+  });
+  expect(players.red.district.network.shops[275].shift).toBe("vacant");
+  expect(red({ kind: "accept", id: 1, at: null })).toBe(false);
+  players.blue.district.work.duty = "papers";
+  expect(blue({ kind: "accept", id: 1, at: null })).toBe(true);
+  expect(players.blue.district.work.duty).toBe(null);
+  expect(isEmployed(book, "blue")).toBe(true);
+  step();
+  expect(dealTraffic(book).some((t) => t.kind === "commute")).toBe(true);
+  expect(wallet(players.blue).Money).toBe(100000);
+  step();
+  expect(wallet(players.red).Money).toBeCloseTo(99998.25);
+  expect(wallet(players.blue).Money).toBeCloseTo(100001.75);
+  expect(players.blue.actor.progression.metrics.Handwork).toBe(1);
+  expect(players.blue.district.work.shifts.freight).toBe(1);
+  expect(players.blue.district.work.income).toBeCloseTo(1.75);
+  expect(book.offers[0].sent).toBe(1);
+  step(3);
+  expect(book.history[0]).toMatchObject({ outcome: "complete", paid: 700, sent: 4 });
+  expect(wallet(players.red).Money + wallet(players.blue).Money).toBeCloseTo(200000);
+  expect(isEmployed(book, "blue")).toBe(false);
+  expect(players.red.district.network.shops[275].shift).toBe("vacant");
+  expect(validNetwork(players.red.district)).toBe(true);
+});
+
+test("factory contracts ship the real output buffer against buyer cash and occupy correct inputs until canceled", () => {
+  const { red, blue, act, book, players, wallet, step, simulate } = room();
+  expect(red(sale)).toBe(true);
+  expect(blue({ kind: "accept", id: 1, at: 277 })).toBe(false);
+  expect(blue({ kind: "accept", id: 1, at: 276 })).toBe(true);
+  expect(act("gold", { kind: "cancel", id: 1 })).toBe(false);
+  wallet(players.blue).Food = 7;
+  step();
+  expect(wallet(players.red).Food).toBe(0);
+  expect(wallet(players.blue).Food).toBe(7);
+  const load = book.loads[0].trip;
+  expect(load).toMatchObject({ path: [274, 275, 276], kind: "contract", units: 3, good: Food, start: 1, due: 2 });
+  expect(wallet(players.red).Money).toBe(100007.5);
+  expect(wallet(players.blue).Money).toBe(99992.5);
+  simulate("red", (g) => expect(g.district.logistics.connect(274, 281)).toBe(false));
+  step();
+  expect(players.blue.district.network.shops[276].input.Food).toBe(3);
+  expect(blue({ kind: "cancel", id: 1 })).toBe(true);
+  expect(book.loads).toHaveLength(1);
+  expect(players.red.district.network.shops[274].partner).toBeUndefined();
+  expect(players.blue.district.network.shops[276].partner).toBeUndefined();
+  step();
+  expect(players.blue.district.network.shops[276].batches).toBe(1);
+  expect(players.blue.district.network.shops[276].input.Food).toBe(4);
+  expect(book.loads).toHaveLength(0);
+  expect(wallet(players.red).Food).toBe(3);
+  expect(book.history[0]).toMatchObject({ outcome: "canceled", sent: 6, paid: 1500 });
+});
+
+test("public procurement honors only the selected live bid and settles stocked goods once", () => {
+  const { red, blue, book, act, players, wallet } = room();
+  wallet(players.blue).Food = 7;
+  expect(red({ ...sale, side: "buy", at: null, units: 7 })).toBe(true);
+  expect(blue({ kind: "bid", id: 1, at: null, cents: 180 })).toBe(true);
+  expect(blue({ kind: "withdraw", id: 1 })).toBe(true);
+  expect(red({ kind: "award", id: 1, bid: 2 })).toBe(false);
+  expect(blue({ kind: "bid", id: 1, at: null, cents: 200 })).toBe(true);
+  expect(act("gold", { kind: "award", id: 1, bid: 3 })).toBe(false);
+  wallet(players.red).Money = 13;
+  expect(red({ kind: "award", id: 1, bid: 3 })).toBe(false);
+  expect(wallet(players.blue).Food).toBe(7);
+  wallet(players.red).Money = 14;
+  expect(red({ kind: "award", id: 1, bid: 3 })).toBe(true);
+  expect(red({ kind: "award", id: 1, bid: 3 })).toBe(false);
+  expect(wallet(players.red)).toMatchObject({ Money: 0, Food: 7 });
+  expect(wallet(players.blue)).toMatchObject({ Money: 100014, Food: 0 });
+  expect(book.offers).toHaveLength(0);
+  expect(book.history[0]).toMatchObject({ outcome: "complete", sent: 7, paid: 1400 });
+});
+
+test("an owner can automate, move or remove an endpoint without leaving a job or losing paid cargo", () => {
+  const { red, blue, book, players, step, simulate, wallet } = room();
+  red(job);
+  blue({ kind: "accept", id: 1, at: null });
+  red(sale);
+  blue({ kind: "accept", id: 2, at: 276 });
+  step();
+  simulate("red", (g) => {
+    const d = g.district,
+      s = structuredClone(d.state());
+    s.academy.tech.push("automation");
+    d.restore(s);
+    g.actor.inventory.addResource(Resource.Engines, 2);
+    d.logistics.automate(275);
+  });
+  simulate("blue", (g) => g.district.manage(276, "remove"));
+  step();
+  expect(players.red.district.network.shops[275].shift).toBe("machine");
+  expect(isEmployed(book, "blue")).toBe(false);
+  expect(book.offers).toHaveLength(0);
+  expect(book.loads).toHaveLength(0);
+  expect(wallet(players.blue).Food).toBe(3);
+  expect(book.history.every((r) => r.outcome === "removed")).toBe(true);
+  expect(players.red.district.network.shops[274].partner).toBeUndefined();
+});
+
+test("insolvency defaults a paused line and releasing a seat terminates bids, jobs and prepaid inbound loads", () => {
+  const { red, blue, act, players, book, wallet, step } = room();
+  red(sale);
+  blue({ kind: "accept", id: 1, at: 276 });
+  wallet(players.blue).Money = 0;
+  step();
+  expect(book.offers[0].cause).toBe("cash");
+  tickDeals(book, players, 25);
+  expect(book.history[0].outcome).toBe("default");
+  expect(book.offers).toHaveLength(0);
+  wallet(players.blue).Money = 2000;
+  red(job);
+  blue({ kind: "accept", id: 2, at: null });
+  red(sale);
+  blue({ kind: "accept", id: 3, at: 276 });
+  act("gold", { ...sale, side: "buy", at: null, units: 1 });
+  wallet(players.blue).Food = 1;
+  blue({ kind: "bid", id: 4, at: null, cents: 200 });
+  tickDeals(book, players, 26);
+  expect(book.loads[0].trip.units).toBe(3);
+  releaseDeals(book, players, "blue");
+  expect(book.offers).toHaveLength(1);
+  expect(book.offers[0].bids).toEqual([]);
+  expect(book.loads).toHaveLength(0);
+  expect(wallet(players.blue).Food).toBe(4);
+  expect(players.red.district.network.shops[275].shift).toBe("vacant");
+});
+
+test("malformed messages, unowned cells, stale offers and arbitrary goods cannot debit an actor", () => {
+  const { red, blue, players, book } = room();
+  const before = structuredClone(players);
+  for (const invalid of [
+    null,
+    [],
+    { kind: "accept", id: 1, at: 274 },
+    { ...sale, units: 0 },
+    { ...sale, units: 241 },
+    { ...sale, cents: -1 },
+    { ...sale, cents: NaN },
+    { ...sale, cents: 1.75 },
+    { ...sale, good: "Money" },
+    { ...sale, at: "274" },
+    { ...sale, at: 276 },
+    { ...job, at: null },
+  ]) {
+    expect(red(invalid as DealAction)).toBe(false);
+  }
+  expect(players).toEqual(before);
+  expect(red(sale)).toBe(true);
+  expect(blue({ kind: "accept", id: 1, at: 274 })).toBe(false);
+  tickDeals(book, players, 49);
+  expect(book.history[0].outcome).toBe("expired");
+  expect(blue({ kind: "accept", id: 1, at: 276 })).toBe(false);
+  expect(players).toEqual(before);
+});

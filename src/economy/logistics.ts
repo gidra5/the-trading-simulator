@@ -23,6 +23,8 @@ const shifts = ["owner", "vacant", "home", "commute", "working", "return", "mach
 export const wageBands = [0, 1, 2] as const;
 type Band = (typeof wageBands)[number];
 type Shop = {
+  // Room-only reservation. Never trust a saved solo city's claimed employment.
+  partner?: { hire: number; cents: number; earned: number; outbound: number; imports: Partial<Record<Good, number>> };
   wageBand: Band;
   shift: (typeof shifts)[number];
   until: number;
@@ -54,6 +56,7 @@ type Options = {
   wage: () => number;
   seed: () => number;
   rapid: () => boolean;
+  labor: (area: Borough) => number;
   automation: () => boolean;
   post: (kind: "wages" | "build" | "neighbor", amount: number) => void;
   firms: (firms: DistrictSnapshot["neighbors"]["firms"]) => void;
@@ -77,7 +80,18 @@ const railEnabled = (d: DistrictSnapshot) => d.campaign.mode === "builder" || d.
 const longHaul = (from: number, to: number) => distance(from, to) > range && station(from) !== station(to);
 const trainTime = (a: number, b: number) => 2 + Math.ceil(Math.log2(1 + distance(a, b) / 96));
 const signed = (s: Shop) => s.shift !== "vacant" && s.shift !== "owner" && s.shift !== "machine";
-const binLimit = 24;
+export const binLimit = 24;
+export function warehouseLimit(d: DistrictSnapshot, depots: number) {
+  return (
+    48 +
+    (d.academy.perks.includes("survey") ? 50 : 0) +
+    (d.work.deals.Entrepreneur === "partner" ? 36 : 0) +
+    60 * (d.metro.open.length - 1) +
+    (d.academy.tech.includes("containers") ? 120 : 72) * depots +
+    d.stage * 24 +
+    Math.min(d.company.wins.hospital, 10) * 10
+  );
+}
 const product = (d: DistrictSnapshot, from: number) => {
   const site = d.network.sites.find((s) => s.i === from);
   if (site) return neighborsByBorough[site.firm].output;
@@ -121,6 +135,7 @@ export function validNetwork(d: DistrictSnapshot) {
         String(+i) === i &&
         d.plots[+i] &&
         plans[d.plots[+i]!.kind].output &&
+        s.partner === undefined &&
         shifts.includes(s.shift) &&
         wageBands.includes(s.wageBand) &&
         count(s.until) &&
@@ -157,6 +172,32 @@ export function validNetwork(d: DistrictSnapshot) {
   );
 }
 
+export function freightJourney(from: number, to: number, streets: Set<number>, land: (i: number) => Terrain) {
+  const via = new Map([[from, from]]);
+  for (const [at] of via) {
+    for (const next of adjoining(at)) {
+      if (via.has(next)) continue;
+      if (next === to) {
+        const path = [to, at];
+        while (path.at(-1) !== from) path.push(via.get(path.at(-1)!)!);
+        if (path.length > side * side) break;
+        return { path: path.reverse(), express: true };
+      }
+      if (streets.has(next)) via.set(next, at);
+    }
+  }
+  const path = [from];
+  const end = worldPosition(to);
+  let { x, y } = worldPosition(from);
+  while (x !== end.x || y !== end.y) {
+    const step = Math.sign(end.x - x);
+    if (step && (y === end.y || land(worldId(x + step, y)) !== "water")) x += step;
+    else y += Math.sign(end.y - y);
+    path.push(worldId(x, y));
+  }
+  return { path, express: false };
+}
+
 export function createLogistics(o: Options) {
   const { read, write, inventory, post } = o;
   const network = () => read().network;
@@ -166,8 +207,10 @@ export function createLogistics(o: Options) {
   const line = (i: number) => lines().find((l) => l.from === i);
   const available = (area: Borough) => {
     const residents = read().metro.population[area];
-    const hired = Object.entries(network().shops).filter(([i, s]) => boroughOf(+i) === area && signed(s)).length;
-    return Math.max(0, 12 + Math.floor(residents / 3) + read().council.code.immigration * 3 - hired);
+    const hired = Object.entries(network().shops).filter(
+      ([i, s]) => boroughOf(+i) === area && !s.partner?.hire && signed(s),
+    ).length;
+    return Math.max(0, 12 + Math.floor(residents / 3) + read().council.code.immigration * 3 + o.labor(area) - hired);
   };
   const setShop = (i: number, s: Shop) => write({ ...network(), shops: { ...network().shops, [i]: s } });
   const open = (i: number) => {
@@ -183,7 +226,7 @@ export function createLogistics(o: Options) {
   };
   const employ = (i: number) => {
     const s = shop(i);
-    if (!s || s.shift === "owner" || s.shift === "machine") return;
+    if (!s || s.partner?.hire || s.shift === "owner" || s.shift === "machine") return;
     if (s.shift === "vacant" && !available(boroughOf(i))) return;
     const shift = s.shift === "vacant" ? "home" : "vacant";
     write({
@@ -215,14 +258,22 @@ export function createLogistics(o: Options) {
         return;
       post("build", -150);
       inventory.removeResource(Resource.Engines, 2);
+      const machine = { ...s, shift: "machine" as const, until: 0 };
+      if (s.partner?.hire) machine.partner = { ...s.partner, hire: 0, cents: 0, earned: 0 };
       write({
         ...network(),
         trips: network().trips.filter((t) => t.good || t.destination !== i),
-        shops: { ...network().shops, [i]: { ...s, shift: "machine", until: 0 } },
+        shops: { ...network().shops, [i]: machine },
       });
     });
   const connect = (from: number, to: number | null) => {
-    if (to !== null && !accepts(read(), from, to)) return false;
+    if (
+      to !== null &&
+      (!accepts(read(), from, to) ||
+        shop(from)?.partner?.outbound ||
+        shop(to)?.partner?.imports[product(read(), from)!])
+    )
+      return false;
     const rest = lines().filter((l) => l.from !== from);
     if (to !== null) rest.push({ from, to, good: product(read(), from)! });
     write({ ...network(), lines: rest });
@@ -262,7 +313,11 @@ export function createLogistics(o: Options) {
       if (dest === null) {
         for (const g of goods) if (s.input[g]) inventory.addResource(g, s.input[g]!);
         if (s.output) inventory.addResource(product(read(), +i)!, s.output);
-      } else shops[dest] = signed(s) ? { ...s, shift: "home", until: 0 } : s;
+      } else {
+        const moved = { ...s };
+        delete moved.partner;
+        shops[dest] = signed(s) ? { ...moved, shift: s.partner?.hire ? "vacant" : "home", until: 0 } : moved;
+      }
     }
     const lines = n.lines.flatMap((l) => {
       const from = address(l.from),
@@ -303,31 +358,7 @@ export function createLogistics(o: Options) {
     }
     const key = from + "/" + to;
     if (routes.has(key)) return routes.get(key)!;
-    const via = new Map([[from, from]]);
-    for (const [at] of via) {
-      for (const next of adjoining(at)) {
-        if (via.has(next)) continue;
-        if (next === to) {
-          const path = [to, at];
-          while (path.at(-1) !== from) path.push(via.get(path.at(-1)!)!);
-          if (path.length > side * side) break;
-          const result = { path: path.reverse(), express: true };
-          routes.set(key, result);
-          return result;
-        }
-        if (streets.has(next)) via.set(next, at);
-      }
-    }
-    const path = [from];
-    const end = worldPosition(to);
-    let { x, y } = worldPosition(from);
-    while (x !== end.x || y !== end.y) {
-      const step = Math.sign(end.x - x);
-      if (step && (y === end.y || o.land(worldId(x + step, y)) !== "water")) x += step;
-      else y += Math.sign(end.y - y);
-      path.push(worldId(x, y));
-    }
-    const result = { path, express: false };
+    const result = freightJourney(from, to, streets, o.land);
     routes.set(key, result);
     return result;
   };
@@ -344,10 +375,15 @@ export function createLogistics(o: Options) {
   };
   const wageFloor = () => read().council.code.wages;
   const wage = (band: Band) => Math.round(o.wage() * 100 + Math.max(0, band - wageFloor()) * 20) / 100;
-  const rate = (i: number) => (signed(shop(i)) ? wage(shop(i).wageBand) : 0);
+  const rate = (i: number) => {
+    const s = shop(i);
+    if (!s || !signed(s)) return 0;
+    return s.partner?.hire ? Math.max(s.partner.cents / 100, o.wage()) : wage(s.wageBand);
+  };
   const setWage = (i: number, band: Band) => {
     const s = shop(i);
-    if (!s || !signed(s) || !wageBands.includes(band) || band < wageFloor() || s.wageBand === band) return;
+    if (!s || s.partner?.hire || !signed(s) || !wageBands.includes(band) || band < wageFloor() || s.wageBand === band)
+      return;
     setShop(i, { ...s, wageBand: band });
   };
   const source = (i: number) => {
@@ -377,13 +413,20 @@ export function createLogistics(o: Options) {
   const reason = (i: number, run: Production, s = shop(i), field = source(i)) => {
     if (!s) return "vacant";
     if (s.shift !== "working" && s.shift !== "owner" && s.shift !== "machine") return s.shift;
-    if (s.shift === "working" && wageFloor() < 2 && s.wageBand <= wageFloor() && inventory.circulation.strike() === i)
+    if (
+      s.shift === "working" &&
+      !s.partner?.hire &&
+      wageFloor() < 2 &&
+      s.wageBand <= wageFloor() &&
+      inventory.circulation.strike() === i
+    )
       return "strike";
     if (field && field.stock < run.amount) return "regrowing";
     if (inventory.resources().Money < rate(i)) return "wages";
     if (goods.some((g) => (s.input[g] ?? 0) < (run.cargo[g] ?? 0))) return "inputs";
     if (s.output + run.amount > binLimit) return "blocked";
-    if (!line(i) && inventory.resources()[run.output] + run.amount > o.capacity()) return "full";
+    if (!line(i) && !s.partner?.outbound && inventory.resources()[run.output] + run.amount > o.capacity())
+      return "full";
     return "running";
   };
   const tick = (active: number[], recipe: (i: number) => Production | null) => {
@@ -525,7 +568,7 @@ export function createLogistics(o: Options) {
       }
       const depot = nearest(i, "depot");
       for (const g of goods) {
-        if (!cargo[g] || lines().some((l) => l.to === i && l.good === g)) continue;
+        if (!cargo[g] || s.partner?.imports[g] || lines().some((l) => l.to === i && l.good === g)) continue;
         const ready = (s.input[g] ?? 0) + inbound(i, g);
         if (ready >= cargo[g]! * 2) continue;
         const units = Math.min(cargo[g]! * 3 - ready, Math.floor(inventory.resources()[g]));
@@ -540,7 +583,10 @@ export function createLogistics(o: Options) {
           inventory.circulation.note("land", "factory", output, amount);
         }
         const pay = rate(i);
-        if (pay) post("wages", -pay);
+        if (pay && s.partner?.hire) {
+          inventory.payContractor(pay);
+          s.partner = { ...s.partner, earned: s.partner.earned + Math.round(pay * 100) };
+        } else if (pay) post("wages", -pay);
         n.wages += pay;
         for (const g of goods) if (cargo[g]) s.input[g]! -= cargo[g]!;
         s.output += amount;
@@ -548,7 +594,7 @@ export function createLogistics(o: Options) {
         produced += amount;
         production[boroughOf(i)] += amount;
       }
-      if (!s.output) continue;
+      if (!s.output || s.partner?.outbound) continue;
       const route = line(i);
       const to = route?.to ?? depot;
       const buyer = site(to);

@@ -70,6 +70,9 @@ export const createInventory = () => {
     resources,
     circulation,
     transferCash,
+    // A named worker's batch is paid from the owner's actual cash. The room
+    // credits those same cents to the worker before publishing this cycle.
+    payContractor: (amount: number) => setResources((stock) => ({ ...stock, Money: stock.Money - amount })),
     addResource,
     removeResource,
     restore,

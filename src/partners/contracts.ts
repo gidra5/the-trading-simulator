@@ -1,0 +1,437 @@
+import { goods, plans, type DistrictSnapshot, type Good } from "../economy/district";
+import { binLimit, freightJourney, warehouseLimit } from "../economy/logistics";
+import { landAt } from "../economy/terrain";
+import { validCell, worldDistance } from "../economy/world";
+import type { GameSnapshot } from "../routes/game/createGame";
+import type { Seat } from "./simulation";
+
+type Players = Partial<Record<Seat, GameSnapshot>>;
+type Trip = DistrictSnapshot["network"]["trips"][number];
+type Shop = DistrictSnapshot["network"]["shops"][number];
+export const sides = ["hire", "sale", "buy"] as const;
+type Side = (typeof sides)[number];
+type Terms = { side: Side; at: number | null; good: Good; units: number; cents: number };
+type Bid = { id: number; seat: Seat; at: number | null; cents: number };
+type Cause = "idle" | "crew" | "cash" | "goods" | "storage" | "shipping" | "paused";
+type Listing = Terms & {
+  id: number;
+  author: Seat;
+  other: Seat | null;
+  there: number | null;
+  bids: Bid[];
+  until: number;
+  sent: number;
+  paid: number;
+  cause: Cause;
+};
+type Outcome = "complete" | "canceled" | "expired" | "default" | "removed";
+type Receipt = Pick<Listing, "id" | "side" | "author" | "other" | "good" | "sent" | "paid"> & { outcome: Outcome };
+type Load = { deal: number; buyer: Seat; at: number | null; trip: Trip };
+export type DealAction =
+  | ({ kind: "post" } & Terms)
+  | { kind: "cancel" | "withdraw"; id: number }
+  | { kind: "accept"; id: number; at: number | null }
+  | { kind: "bid"; id: number; at: number | null; cents: number }
+  | { kind: "award"; id: number; bid: number };
+export const newContracts = () => ({
+  next: 1,
+  cycle: 0,
+  offers: [] as Listing[],
+  loads: [] as Load[],
+  rides: [] as Trip[],
+  history: [] as Receipt[],
+});
+export type ContractsState = ReturnType<typeof newContracts>;
+export const dealTraffic = (book: ContractsState) => [...book.loads.map((l) => l.trip), ...book.rides];
+export const isEmployed = (book: ContractsState, seat: Seat) =>
+  book.offers.some((o) => o.side === "hire" && o.other === seat);
+const shopAt = (p: GameSnapshot, at: number | null) => (at === null ? null : p.district.network.shops[at]);
+const reserve = (s: Shop) => (s.partner ??= { hire: 0, cents: 0, earned: 0, outbound: 0, imports: {} });
+const cash = (p: GameSnapshot) => Math.floor(p.actor.inventory.resources.Money * 100 + 1e-7);
+const stock = (p: GameSnapshot) => p.actor.inventory.resources;
+const centsOK = (cents: number) => Number.isSafeInteger(cents) && cents >= 1 && cents <= 1_000_000;
+const opposite = (side: Side) => (side === "sale" ? "buy" : "sale");
+const withinLimit = (book: ContractsState, seat: Seat) =>
+  book.offers.filter((o) => o.author === seat || o.other === seat).length < 8;
+const floor = (p: GameSnapshot) =>
+  100 + p.district.council.code.wages * 20 + (p.district.council.laborMarket?.projects.labor ?? 0) * 5;
+
+export function eligibleEndpoint(d: DistrictSnapshot, side: Side, at: number | null, good: Good, id: number) {
+  if (at === null) return side !== "hire";
+  if (!validCell(at)) return false;
+  const shop = d.network.shops[at],
+    plot = d.plots[at];
+  if (!shop || !plot || plot.paused) return false;
+  const plan = plans[plot.kind],
+    binding = shop.partner;
+  if (side === "hire") return shop.shift === "vacant" && (!binding?.hire || binding.hire === id);
+  if (side === "sale")
+    return (
+      plan.output === good &&
+      (!binding?.outbound || binding.outbound === id) &&
+      !d.network.lines.some((l) => l.from === at)
+    );
+  return (
+    !!plan.inputs[good] &&
+    (!binding?.imports[good] || binding.imports[good] === id) &&
+    !d.network.lines.some((l) => l.to === at && l.good === good)
+  );
+}
+const depot = (p: GameSnapshot, site: number | null, peer: number | null) => {
+  if (site !== null) return site;
+  let best = 280;
+  for (const [key, plot] of Object.entries(p.district.plots)) {
+    if (plot.kind === "depot" && !plot.paused && worldDistance(+key, peer!) < worldDistance(best, peer!)) best = +key;
+  }
+  return best;
+};
+function path(seller: GameSnapshot, from: number | null, buyer: GameSnapshot, to: number | null) {
+  const a = depot(seller, from, to),
+    b = depot(buyer, to, from);
+  if (worldDistance(a, b) > 192) return null;
+  const streets = new Set([...seller.district.roads, ...buyer.district.roads]);
+  const route = freightJourney(a, b, streets, (i) => landAt(seller.settings.seed, i));
+  const speed = (route.express ? 14 : 5) + (seller.district.academy.tech.includes("trucking") ? 5 : 0);
+  return { path: route.path, duration: Math.max(1, Math.ceil((route.path.length - 1) / speed)) };
+}
+function capacity(p: GameSnapshot) {
+  const depots = Object.values(p.district.plots).filter((site) => site.kind === "depot" && !site.paused).length;
+  return warehouseLimit(p.district, depots);
+}
+function room(book: ContractsState, seat: Seat, p: GameSnapshot, at: number | null, good: Good) {
+  const d = p.district;
+  const inbound = book.loads.reduce(
+    (n, l) => n + (l.buyer === seat && l.at === at && l.trip.good === good ? l.trip.units : 0),
+    0,
+  );
+  if (at === null) return Math.floor(capacity(p) - stock(p)[good]) - inbound;
+  const inTown = d.network.trips.reduce((n, t) => n + (t.destination === at && t.good === good ? t.units : 0), 0);
+  return binLimit - (d.network.shops[at].input[good] ?? 0) - inbound - inTown;
+}
+function entry(p: GameSnapshot, kind: "wages" | "order" | "sale" | "purchase", amount: number) {
+  const d = p.district;
+  d.ledger = [{ kind, amount, cycle: d.cycle }, ...d.ledger.slice(0, 29)];
+  if (amount > 0) d.earned += amount;
+}
+function pay(seller: GameSnapshot, buyer: GameSnapshot, o: Listing, units: number) {
+  const cents = units * o.cents;
+  stock(buyer).Money = Math.max(0, stock(buyer).Money - cents / 100);
+  stock(seller).Money += cents / 100;
+  entry(seller, "sale", cents / 100);
+  entry(buyer, "purchase", -cents / 100);
+  o.sent += units;
+  o.paid += cents;
+}
+function payroll(employer: GameSnapshot, worker: GameSnapshot, o: Listing) {
+  const binding = shopAt(employer, o.at)?.partner;
+  if (!binding || binding.hire !== o.id || !binding.earned) return;
+  // The employer's logistics already debited the actual wage for this batch.
+  const earned = binding.earned / 100;
+  stock(worker).Money += earned;
+  worker.district.work.income += earned;
+  worker.district.work.shifts.freight++;
+  worker.actor.progression.metrics.Handwork++;
+  worker.district.academy.points++;
+  entry(employer, "wages", -earned);
+  entry(worker, "order", earned);
+  o.paid += binding.earned;
+  o.sent++;
+  binding.earned = 0;
+}
+function release(p: GameSnapshot, at: number | null, id: number, good: Good) {
+  const shop = shopAt(p, at),
+    b = shop?.partner;
+  if (!shop || !b) return;
+  if (b.hire === id) {
+    if (b.cents) {
+      if (shop.shift !== "machine") shop.shift = "vacant";
+      shop.until = 0;
+      const n = p.district.network;
+      n.trips = n.trips.filter((t) => t.good || t.destination !== at);
+    }
+    b.hire = b.cents = b.earned = 0;
+  }
+  if (b.outbound === id) b.outbound = 0;
+  if (b.imports[good] === id) delete b.imports[good];
+  if (!b.hire && !b.outbound && !Object.keys(b.imports).length) delete shop.partner;
+}
+function close(book: ContractsState, players: Players, o: Listing, outcome: Outcome) {
+  const a = players[o.author],
+    b = o.other && players[o.other];
+  if (o.side === "hire" && a && b) payroll(a, b, o);
+  if (a) release(a, o.at, o.id, o.good);
+  if (b) release(b, o.there, o.id, o.good);
+  book.offers.splice(book.offers.indexOf(o), 1);
+  const { id, side, author, other, good, sent, paid } = o;
+  book.history.unshift({ id, side, author, other, good, sent, paid, outcome });
+  book.history.length = Math.min(16, book.history.length);
+}
+function parties(o: Listing, other: Seat, there: number | null) {
+  return o.side === "sale"
+    ? { seller: o.author, from: o.at, buyer: other, to: there }
+    : { seller: other, from: there, buyer: o.author, to: o.at };
+}
+function sign(book: ContractsState, players: Players, o: Listing, bid: Omit<Bid, "id">, cycle: number, bind: boolean) {
+  const { seat, at, cents } = bid,
+    a = players[o.author],
+    b = players[seat];
+  if (!a || !b || o.author === seat || o.other || !withinLimit(book, seat) || !centsOK(cents)) return false;
+  if (!eligibleEndpoint(a.district, o.side, o.at, o.good, o.id)) return false;
+  let immediate = false;
+  if (o.side === "hire") {
+    const shop = shopAt(a, o.at);
+    if (
+      !shop ||
+      shop.partner?.hire !== o.id ||
+      at !== null ||
+      isEmployed(book, seat) ||
+      cents < floor(a) ||
+      cash(a) < cents
+    )
+      return false;
+    if (!bind) return true;
+    shop.partner.cents = cents;
+    shop.shift = "home";
+    shop.until = 0;
+    b.district.work.duty = null;
+  } else {
+    if (!eligibleEndpoint(b.district, opposite(o.side), at, o.good, o.id)) return false;
+    const { seller, from, buyer, to } = parties(o, seat, at);
+    const supply = players[seller]!,
+      demand = players[buyer]!;
+    immediate = from === null && to === null;
+    if (cash(demand) < cents * (immediate ? o.units : 1)) return false;
+    if (immediate) {
+      if (stock(supply)[o.good] < o.units || room(book, buyer, demand, to, o.good) < o.units) return false;
+    } else if (!path(supply, from, demand, to)) return false;
+    if (!bind) return true;
+    if (from !== null) reserve(shopAt(supply, from)!).outbound = o.id;
+    if (to !== null) reserve(shopAt(demand, to)!).imports[o.good] = o.id;
+    if (immediate) {
+      stock(supply)[o.good] -= o.units;
+      stock(demand)[o.good] += o.units;
+      o.cents = cents;
+      pay(supply, demand, o, o.units);
+    }
+  }
+  Object.assign(o, {
+    other: seat,
+    there: at,
+    cents,
+    until: cycle + 24,
+    bids: [],
+    cause: o.side === "hire" ? "crew" : "idle",
+  });
+  if (immediate) close(book, players, o, "complete");
+  return true;
+}
+export function deal(book: ContractsState, players: Players, seat: Seat, action: DealAction, cycle: number): boolean {
+  const actor = players[seat];
+  if (
+    !Object.hasOwn(players, seat) ||
+    !actor ||
+    !action ||
+    typeof action !== "object" ||
+    Object.getPrototypeOf(action) !== Object.prototype
+  )
+    return false;
+  if (action.kind === "post") {
+    const { side, good, units, at, cents } = action;
+    if (
+      !sides.includes(side) ||
+      !goods.includes(good) ||
+      !Number.isSafeInteger(units) ||
+      units < 1 ||
+      units > 240 ||
+      !centsOK(cents) ||
+      !withinLimit(book, seat)
+    )
+      return false;
+    if (!eligibleEndpoint(actor.district, side, at, good, 0)) return false;
+    if (side === "hire" && (cents < floor(actor) || cash(actor) < cents)) return false;
+    if (side === "sale" && at === null && stock(actor)[good] < units) return false;
+    if (side === "buy" && cash(actor) < cents) return false;
+    if (
+      book.offers.some(
+        (o) => o.author === seat && o.other === null && o.at === at && o.side === side && o.good === good,
+      )
+    )
+      return false;
+    const id = book.next++;
+    if (side === "hire") reserve(shopAt(actor, at)!).hire = id;
+    book.offers.push({
+      side,
+      at,
+      good,
+      units,
+      cents,
+      id,
+      author: seat,
+      other: null,
+      there: null,
+      bids: [],
+      until: cycle + 48,
+      sent: 0,
+      paid: 0,
+      cause: "idle",
+    });
+    return true;
+  }
+  const o = book.offers.find((x) => x.id === action.id);
+  if (!o) return false;
+  if (action.kind === "cancel") {
+    if (o.author !== seat && o.other !== seat) return false;
+    close(book, players, o, "canceled");
+    return true;
+  }
+  if (o.other || o.until <= cycle) return false;
+  if (action.kind === "award") {
+    const bid = o.bids.find((b) => b.id === action.bid);
+    return o.author === seat && !!bid && sign(book, players, o, bid, cycle, true);
+  }
+  if (o.author === seat) return false;
+  if (action.kind === "withdraw") {
+    const index = o.bids.findIndex((b) => b.seat === seat);
+    if (index < 0) return false;
+    o.bids.splice(index, 1);
+    return true;
+  }
+  if (action.kind === "accept") return sign(book, players, o, { seat, at: action.at, cents: o.cents }, cycle, true);
+  if (action.kind !== "bid") return false;
+  const bid = { seat, at: action.at, cents: action.cents };
+  if (!sign(book, players, o, bid, cycle, false)) return false;
+  o.bids = o.bids.filter((b) => b.seat !== seat);
+  o.bids.push({ ...bid, id: book.next++ });
+  return true;
+}
+
+// A load belongs to its buyer from the instant it is paid for. Cancellation
+// stops future loading. A demolished destination sends paid freight to stock.
+function unload(book: ContractsState, players: Players, cycle: number) {
+  const pending: Load[] = [];
+  for (const load of book.loads) {
+    const { trip, buyer } = load,
+      p = players[buyer];
+    if (!p) continue;
+    if (trip.due > cycle) {
+      pending.push(load);
+      continue;
+    }
+    const good = trip.good!,
+      plot = load.at === null ? null : p.district.plots[load.at];
+    const shop = plot && plans[plot.kind].inputs[good] ? shopAt(p, load.at) : null;
+    if (!shop) load.at = null;
+    const space = shop ? binLimit - (shop.input[good] ?? 0) : Math.floor(capacity(p) - stock(p)[good]);
+    const units = Math.max(0, Math.min(trip.units, space));
+    if (shop) shop.input[good] = (shop.input[good] ?? 0) + units;
+    else stock(p)[good] += units;
+    p.district.network.hauled += units;
+    trip.units -= units;
+    if (trip.units) pending.push(load);
+  }
+  book.loads = pending;
+}
+function dispatch(book: ContractsState, players: Players, o: Listing, cycle: number) {
+  const { seller, from, buyer, to } = parties(o, o.other!, o.there);
+  const source = players[seller]!,
+    target = players[buyer]!,
+    good = o.good;
+  const shop = shopAt(source, from),
+    client = shopAt(target, to);
+  if ((from !== null && shop?.partner?.outbound !== o.id) || (to !== null && client?.partner?.imports[good] !== o.id))
+    return close(book, players, o, "removed");
+  if ((from !== null && source.district.plots[from].paused) || (to !== null && target.district.plots[to].paused)) {
+    o.cause = "paused";
+    return;
+  }
+  if (book.loads.filter((l) => l.buyer === buyer).length >= 24) {
+    o.cause = "storage";
+    return;
+  }
+  const route = path(source, from, target, to);
+  if (!route) return close(book, players, o, "removed");
+  const available = shop ? shop.output : Math.floor(stock(source)[good]);
+  const money = Math.floor(cash(target) / o.cents),
+    space = room(book, buyer, target, to, good);
+  const units = Math.min(6, o.units - o.sent, available, money, space);
+  if (units <= 0) {
+    o.cause = money < 1 ? "cash" : space < 1 ? "storage" : "goods";
+    return;
+  }
+  if (shop) shop.output -= units;
+  else stock(source)[good] -= units;
+  pay(source, target, o, units);
+  target.district.network.purchases += units;
+  const due = cycle + route.duration;
+  book.loads.push({
+    deal: o.id,
+    buyer,
+    at: to,
+    trip: { kind: "contract", path: route.path, start: cycle, due, units, good, destination: to },
+  });
+  o.until = due + 24;
+  o.cause = "shipping";
+  if (o.sent === o.units) close(book, players, o, "complete");
+}
+export function tickDeals(book: ContractsState, players: Players, cycle: number) {
+  if (cycle <= book.cycle) return;
+  book.cycle = cycle;
+  book.rides = [];
+  unload(book, players, cycle);
+  for (const o of [...book.offers]) {
+    const a = players[o.author],
+      b = o.other && players[o.other];
+    if (!a || (o.other && !b)) {
+      close(book, players, o, "removed");
+      continue;
+    }
+    const shop = shopAt(a, o.at);
+    if (o.side === "hire" && shop?.partner?.hire !== o.id) {
+      close(book, players, o, "removed");
+      continue;
+    }
+    if (!b) {
+      if (cycle >= o.until) close(book, players, o, "expired");
+      else if (o.at !== null && !shop) close(book, players, o, "removed");
+      continue;
+    }
+    if (o.side === "hire") {
+      const before = o.sent;
+      payroll(a, b, o);
+      if (o.sent >= o.units) {
+        close(book, players, o, "complete");
+        continue;
+      }
+      if (o.sent > before) o.until = cycle + 24;
+      const commute = a.district.network.trips.filter((t) => !t.good && t.destination === o.at);
+      book.rides.push(...commute);
+      const onDuty = shop!.shift === "working";
+      o.cause = a.district.plots[o.at!].paused
+        ? "paused"
+        : !onDuty
+          ? "crew"
+          : cash(a) < Math.max(floor(a), o.cents)
+            ? "cash"
+            : o.sent === before
+              ? "goods"
+              : "idle";
+    }
+    if (cycle >= o.until) {
+      close(book, players, o, "default");
+      continue;
+    }
+    if (o.side !== "hire") dispatch(book, players, o, cycle);
+  }
+}
+export function releaseDeals(book: ContractsState, players: Players, seat: Seat) {
+  for (const o of [...book.offers]) {
+    if (o.author === seat || o.other === seat) close(book, players, o, "removed");
+    else o.bids = o.bids.filter((b) => b.seat !== seat);
+  }
+  // Settle already purchased cargo to the departing actor before their seat
+  // can be claimed by anyone else. Trucks sold to another actor remain theirs.
+  const departing = players[seat];
+  if (departing) for (const l of book.loads) if (l.buyer === seat) stock(departing)[l.trip.good!] += l.trip.units;
+  book.loads = book.loads.filter((l) => l.buyer !== seat);
+  book.rides = [];
+}

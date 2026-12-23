@@ -96,7 +96,7 @@ export function createResidents(
     const { network, plots, cycle, work, council: office } = read();
     const floor = office.code.wages;
     const hired = Object.entries(network.shops).filter(
-      ([id, s]) => !plots[+id]?.paused && !["owner", "vacant", "machine"].includes(s.shift),
+      ([id, s]) => !plots[+id]?.paused && !s.partner?.hire && !["owner", "vacant", "machine"].includes(s.shift),
     );
     const { residents, influence } = c.state();
     const qualified = hired.length >= 4 || work.shifts.papers + work.shifts.freight + work.shifts.library >= 30;
@@ -118,6 +118,7 @@ export function createResidents(
       const worker = read().network.shops[struck];
       const missed =
         worker?.shift === "working" &&
+        !worker.partner?.hire &&
         worker.wageBand <= office.code.wages &&
         office.code.wages < 2 &&
         !read().plots[struck]?.paused;
