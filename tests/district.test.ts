@@ -47,14 +47,18 @@ test("placement, pause and swapping change real production, inventory never over
   port.build(274, "mill");
   port.build(275, "forge");
   port.build(276, "turbine");
+  port.logistics.employ(275);
   port.advance(cycleMs);
-  expect(stock().Tools).toBe(3);
-  port.manage(276, "pause");
+  expect(stock().Tools).toBe(0);
+  expect(port.production(275)?.reason).toBe("commute");
   port.advance(cycleMs * 2);
-  expect(stock().Tools).toBe(5);
+  expect(port.state().network.trips.some((t) => t.good === "Tools" && t.units === 3)).toBe(true);
+  port.manage(276, "pause");
+  port.advance(cycleMs * 3);
+  expect(stock().Tools).toBe(3);
   port.move(274, 298);
   expect(port.production(275)?.connected).toBe(false);
-  port.advance(cycleMs * 3);
+  port.advance(cycleMs * 4);
   expect(stock().Tools).toBe(5);
   port.advance(cycleMs * 100);
   expect(stock().Tools).toBe(port.capacity());
@@ -150,6 +154,7 @@ test("a fresh city can finish Exchange Tower through production and trade alone"
       );
       const { state } = city;
       city.build(274, "farm");
+      city.logistics.recruit();
       for (let cycle = 1; cycle <= 400 && state().stage < stages.length; cycle++) {
         city.advance(cycleMs * cycle);
         const stage = stages[state().stage];
@@ -238,6 +243,7 @@ test("the fair only counts new work, awards a larger founding grant and can be r
   port.build(274, "farm");
   port.build(275, "farm");
   port.build(299, "farm");
+  port.logistics.recruit();
   port.build(298, "depot");
   port.startFair();
   expect(port.state().league.deadline).toBe(0);
@@ -249,10 +255,10 @@ test("the fair only counts new work, awards a larger founding grant and can be r
   expect(port.state().league.round).toBe(0);
   port.startFair();
   expect(port.state().league.exports).toBe(0);
-  // Four deliveries plus 180 units and 24 exports on the closing cycle.
+  // One farmer is commuting. The other two finish the final six units on the closing cycle.
   port.restore({
     ...port.state(),
-    league: { ...port.state().league, delivered: 4, produced: 171, exports: 20, deadline: 25 },
+    league: { ...port.state().league, delivered: 4, produced: 174, exports: 20, deadline: 25 },
   });
   const firstGoal = port.fairTargets().delivered;
   port.advance(cycleMs * 25);

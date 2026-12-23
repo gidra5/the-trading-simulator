@@ -101,6 +101,7 @@ function play(seed: number, charter: Charter, expand: boolean) {
     d.found("classic", "Jo");
     expect(stock().Money).toBe(0);
     d.build(worklist[0].i, worklist[0].kind);
+    d.logistics.recruit();
 
     for (let cycle = 1; cycle <= 1000 && !metropolisComplete(state()); cycle++) {
       // The freight index is an exogenous input in this economic test.

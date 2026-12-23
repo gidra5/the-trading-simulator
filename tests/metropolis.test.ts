@@ -31,10 +31,15 @@ test("a concession opens another district without linking factories across distr
   d.build(827, "forge");
   expect(d.production(827)?.connected).toBe(false);
   expect(d.production(827)?.regional).toBe(true);
+  d.logistics.employ(827);
   advance(1);
+  expect(stock().Tools).toBe(0);
+  advance(4);
   expect(stock().Tools).toBe(2);
-  expect(d.state().metro.production).toMatchObject({ riverside: 2, foundry: 2 });
+  expect(d.state().metro.production).toMatchObject({ riverside: 10, foundry: 4 });
   d.move(299, 826);
+  expect(d.state().plots[826]).toBeNull();
+  d.build(826, "mill");
   expect(d.production(827)?.connected).toBe(true);
   d.visit("uptown");
   expect(d.state().metro.current).toBe("foundry");

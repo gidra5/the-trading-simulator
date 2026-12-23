@@ -1,3 +1,4 @@
+import { validNetwork } from "../../economy/logistics";
 import { validCouncil } from "../../economy/council";
 import { jobs } from "../../economy/jobs";
 import { terrainFor, developable } from "../../economy/terrain";
@@ -19,7 +20,7 @@ import type { GameSnapshot } from "./state";
 
 // A save is a data file from outside the game. Check its structure before touching
 // the live simulation, including values used to drive loops and index recipes.
-const format = "capital-city/3";
+const format = "capital-city/4";
 export type SaveFile = GameSnapshot & { format: typeof format };
 
 const matchesShape = (value: unknown, example: unknown): boolean => {
@@ -73,6 +74,7 @@ const validSites = (d: SaveFile["district"], seed: number) => {
   const land = boroughs.flatMap((b) => terrainFor(seed, b));
   const usable = (i: number) => d.metro.open.includes(boroughOf(i)) && developable(land[i]);
   return (
+    d.network.sites.every((s) => usable(s.i)) &&
     d.plots.every((p, i) => !p || usable(i)) &&
     new Set(d.blueprint.map((x) => x.i)).size === d.blueprint.length &&
     d.blueprint.every(
@@ -91,6 +93,7 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   count(d.deliveries) &&
   count(d.legacy) &&
   Object.values(d.trucks).every(count) &&
+  validNetwork(d) &&
   validCouncil(d.council) &&
   count(d.orientation) &&
   d.orientation <= 20 &&

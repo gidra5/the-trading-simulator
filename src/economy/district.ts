@@ -1,3 +1,4 @@
+import { createLogistics, newNetwork } from "./logistics";
 import { newWork } from "./jobs";
 import { newCouncil, createCouncil } from "./council";
 import { careerPaths, ProgressionNode } from "../progression/data";
@@ -102,6 +103,7 @@ const cyclesPerTide = 12;
 const emptyRound = { deadline: 0, delivered: 0, produced: 0, exports: 0 };
 const initial = () => ({
   work: newWork(),
+  network: newNetwork(),
   council: newCouncil(),
   orientation: 0,
   campaign: newCampaign(),
@@ -461,7 +463,25 @@ export const createDistrict = (
         .map((t) => state().contracts.find((c) => c !== contract && c.town === t) ?? makeContract(t));
       set((s) => ({ ...s, contracts }));
     });
-  const isOpen = (i: number) => metro().open.includes(boroughOf(i)) && developable(land(i)) && !roads().has(i);
+  const isOpen = (i: number) =>
+    metro().open.includes(boroughOf(i)) &&
+    developable(land(i)) &&
+    !roads().has(i) &&
+    !state().network.sites.some((s) => s.i === i);
+  const logistics = createLogistics({
+    read: state,
+    write: (network) => set((s) => ({ ...s, network })),
+    inventory,
+    roads,
+    land,
+    free: isOpen,
+    capacity,
+    wage: () => council.wageFactor(),
+    rapid: () => learned("trucking"),
+    automation: () => learned("automation") || hired("engineer"),
+    post: log,
+    firms: (firms) => set((s) => ({ ...s, neighbors: { ...s.neighbors, firms } })),
+  });
   const roadCost = () => (builder() ? 0 : 3);
   const pave = (i: number) =>
     batch(() => {
@@ -482,6 +502,7 @@ export const createDistrict = (
       if (!isOpen(i) || state().plots[i] || permits() < plans[kind].unlock || resources().Money < paid) return;
       log("build", -paid);
       changePlot(i, { kind, paid, level: 1, paused: false });
+      if (plans[kind].output) logistics.open(i);
       if (!builder() && !state().deliveries && state().plots.filter(Boolean).length === 1) {
         const g = plans[kind].output!;
         set((s) => ({
@@ -536,6 +557,7 @@ export const createDistrict = (
       if (!p) return;
       if (action === "remove") {
         log("salvage", Math.floor(p.paid * 0.65));
+        logistics.relocate(i, null);
         changePlot(i, null);
       } else if (action === "pause") changePlot(i, { ...p, paused: !p.paused });
       else {
@@ -548,11 +570,13 @@ export const createDistrict = (
   const move = (from: number, to: number) =>
     batch(() => {
       if (!isOpen(to) || !state().plots[from] || draft().some((x) => x.i === to)) return;
+      if (boroughOf(from) !== boroughOf(to)) return;
+      logistics.relocate(from, to);
       const a = state().plots[from];
       changePlot(from, state().plots[to]);
       changePlot(to, a);
     });
-  const production = (i: number) => {
+  const recipe = (i: number) => {
     const p = state().plots[i];
     if (!p) return null;
     const { output, units, inputs } = plans[p.kind];
@@ -588,14 +612,20 @@ export const createDistrict = (
       Number(hired("engineer") && Object.keys(inputs).length > 0) +
       Number(connected) +
       Number(state().charter === "maker" && !Object.keys(inputs).length);
-    const status = p.paused
+    return { amount, output, cargo, connected, power, regional, freight, natural, weather };
+  };
+  const production = (i: number) => {
+    const run = recipe(i);
+    if (!run) return null;
+    const reason = logistics.reason(i, run);
+    const status = state().plots[i]!.paused
       ? "paused"
-      : !has(cargo)
-        ? "waiting"
-        : resources()[output] + amount > capacity()
-          ? "full"
-          : "running";
-    return { amount, output, cargo, status, connected, power, regional, freight, natural, weather } as const;
+      : reason === "full" || reason === "blocked"
+        ? "full"
+        : reason === "running"
+          ? "running"
+          : "waiting";
+    return { ...run, status, reason } as const;
   };
   const setRoute = (g: Good, rule: Sale | null) => {
     if (!count("depot") || (rule && (rule.floor < 0 || rule.reserve < 0))) return;
@@ -740,19 +770,11 @@ export const createDistrict = (
       set((s) => ({ ...s, expired: s.expired + 1 }));
       return makeContract(c.town);
     });
-    let produced = 0;
-    const productionByArea = { ...metro().production };
-    for (const i of developed().active) {
-      const run = production(i);
-      if (run?.status !== "running") continue;
-      consume(run.cargo);
-      addResource(run.output, run.amount);
-      produced += run.amount;
-      productionByArea[boroughOf(i)] += run.amount;
-    }
+    const { produced, production: productionByArea } = logistics.tick(developed().active, recipe);
     set((s) => ({ ...s, produced: s.produced + produced, contracts }));
     updateMetro({ production: productionByArea });
     settleCity();
+    logistics.settle();
     bank.tick();
     council.tick();
     if (settling() && hasCareer()) set((s) => ({ ...s, orientation: s.orientation + 1 }));
@@ -816,6 +838,7 @@ export const createDistrict = (
   return {
     state,
     bank,
+    logistics,
     council,
     government,
     waiting,

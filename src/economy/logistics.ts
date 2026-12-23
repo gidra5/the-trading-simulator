@@ -1,0 +1,450 @@
+import { batch } from "solid-js";
+import { basePrice, goods, plans, type Building, type Cargo, type DistrictSnapshot, type Good } from "./district";
+import { boroughOf, boroughs, offsetOf, type Borough } from "./metropolis";
+import { neighborsByBorough } from "./neighbors";
+import { adjoining, side, type Terrain } from "./terrain";
+import { Resource, type InventoryState } from "./inventory";
+
+type Site = { i: number; firm: Borough; kind: Building };
+type Line = { from: number; to: number; good: Good };
+const travel = ["commute", "return", "freight", "contract"] as const;
+type Trip = {
+  path: number[];
+  kind: (typeof travel)[number];
+  start: number;
+  due: number;
+  good: Good | null;
+  units: number;
+  destination: number | null;
+};
+const shifts = ["owner", "vacant", "home", "commute", "working", "return", "machine"] as const;
+type Shop = { shift: (typeof shifts)[number]; until: number; input: Cargo; output: number; batches: number };
+export const newNetwork = () => ({
+  sites: [] as Site[],
+  lines: [] as Line[],
+  trips: [] as Trip[],
+  shops: {} as Record<number, Shop>,
+  recruiting: false,
+  hauled: 0,
+  purchases: 0,
+  wages: 0,
+});
+type Network = ReturnType<typeof newNetwork>;
+type Production = { amount: number; cargo: Cargo; output: Good };
+type Options = {
+  read: () => DistrictSnapshot;
+  write: (network: Network) => void;
+  inventory: InventoryState;
+  roads: () => Set<number>;
+  land: (i: number) => Terrain;
+  free: (i: number) => boolean;
+  capacity: () => number;
+  wage: () => number;
+  rapid: () => boolean;
+  automation: () => boolean;
+  post: (kind: "wages" | "purchase" | "build" | "neighbor", amount: number) => void;
+  firms: (firms: DistrictSnapshot["neighbors"]["firms"]) => void;
+};
+const station = (i: number) => offsetOf(boroughOf(i)) + 11 * side + 16;
+const distance = (a: number, b: number) =>
+  Math.abs((a % side) - (b % side)) + Math.abs(Math.floor(a / side) - Math.floor(b / side));
+const signed = (s: Shop) => s.shift !== "vacant" && s.shift !== "owner" && s.shift !== "machine";
+const binLimit = 24;
+const product = (d: DistrictSnapshot, from: number) => {
+  const site = d.network.sites.find((s) => s.i === from);
+  if (site) return neighborsByBorough[site.firm].output;
+  const p = d.plots[from];
+  return p ? plans[p.kind].output : null;
+};
+function accepts(d: DistrictSnapshot, from: number, to: number) {
+  if (from === to || boroughOf(from) !== boroughOf(to)) return false;
+  const good = product(d, from);
+  const p = d.plots[to];
+  if (!good) return false;
+  if (p) return p.kind === "depot" || !!plans[p.kind].inputs[good];
+  const buyer = d.network.sites.find((s) => s.i === to);
+  return !!buyer && neighborsByBorough[buyer.firm].input === good && !!d.plots[from];
+}
+export function validNetwork(d: DistrictSnapshot) {
+  const n = d.network;
+  const count = (i: number) => Number.isSafeInteger(i) && i >= 0;
+  const index = (i: number) => count(i) && i < d.plots.length;
+  return (
+    [n.hauled, n.purchases].every(count) &&
+    n.wages >= 0 &&
+    new Set(n.sites.map((s) => s.i)).size === n.sites.length &&
+    n.sites.every(
+      (s) =>
+        index(s.i) &&
+        boroughs.includes(s.firm) &&
+        boroughOf(s.i) === s.firm &&
+        d.neighbors.firms[s.firm].active &&
+        plans[s.kind]?.output === neighborsByBorough[s.firm].output &&
+        !d.plots[s.i] &&
+        !d.roads.includes(s.i) &&
+        !d.blueprint.some((p) => p.i === s.i),
+    ) &&
+    new Set(n.lines.map((l) => l.from)).size === n.lines.length &&
+    n.lines.every((l) => index(l.from) && index(l.to) && accepts(d, l.from, l.to) && l.good === product(d, l.from)) &&
+    Object.entries(n.shops).every(
+      ([i, s]) =>
+        index(+i) &&
+        String(+i) === i &&
+        d.plots[+i] &&
+        plans[d.plots[+i]!.kind].output &&
+        shifts.includes(s.shift) &&
+        count(s.until) &&
+        count(s.output) &&
+        count(s.batches) &&
+        Object.entries(s.input).every(
+          ([k, v]) => goods.some((g) => g === k && plans[d.plots[+i]!.kind].inputs[g]) && count(v),
+        ),
+    ) &&
+    Object.values(n.shops).filter((s) => s.shift === "owner").length <= 1 &&
+    d.plots.every((p, i) => !p || !plans[p.kind].output || !!n.shops[i]) &&
+    n.trips.every(
+      (t) =>
+        travel.includes(t.kind) &&
+        count(t.start) &&
+        t.start <= d.cycle &&
+        count(t.due) &&
+        t.due > t.start &&
+        count(t.units) &&
+        t.path.length >= 2 &&
+        t.path.length <= side * side &&
+        t.path.every((p, i) => index(p) && (!i || adjoining(t.path[i - 1]).includes(p))) &&
+        (t.kind === "return" || t.kind === "commute"
+          ? t.good === null && t.units === 1
+          : goods.includes(t.good!) && t.units > 0) &&
+        (t.destination === null ||
+          (index(t.destination) && (!!n.shops[t.destination] || n.sites.some((s) => s.i === t.destination)))),
+    )
+  );
+}
+
+export function createLogistics(o: Options) {
+  const { read, write, inventory, post } = o;
+  const network = () => read().network;
+  const shop = (i: number) => network().shops[i];
+  const site = (i: number) => network().sites.find((s) => s.i === i);
+  const lines = () => network().lines;
+  const line = (i: number) => lines().find((l) => l.from === i);
+  const available = (area: Borough) => {
+    const residents = read().metro.population[area];
+    const hired = Object.entries(network().shops).filter(([i, s]) => boroughOf(+i) === area && signed(s)).length;
+    return Math.max(0, 12 + Math.floor(residents / 3) + read().council.code.immigration * 3 - hired);
+  };
+  const setShop = (i: number, s: Shop) => write({ ...network(), shops: { ...network().shops, [i]: s } });
+  const open = (i: number) => {
+    const founder = !Object.values(network().shops).some((s) => s.shift === "owner");
+    setShop(i, {
+      shift: founder ? "owner" : network().recruiting && available(boroughOf(i)) ? "home" : "vacant",
+      until: 0,
+      input: {},
+      output: 0,
+      batches: 0,
+    });
+  };
+  const employ = (i: number) => {
+    const s = shop(i);
+    if (!s || s.shift === "owner" || s.shift === "machine") return;
+    if (s.shift === "vacant" && !available(boroughOf(i))) return;
+    const shift = s.shift === "vacant" ? "home" : "vacant";
+    write({
+      ...network(),
+      trips: network().trips.filter((t) => t.good || t.destination !== i),
+      shops: { ...network().shops, [i]: { ...s, shift, until: 0 } },
+    });
+  };
+  const recruit = () =>
+    batch(() => {
+      write({ ...network(), recruiting: !network().recruiting });
+      if (network().recruiting)
+        for (const [i, s] of Object.entries(network().shops)) if (s.shift === "vacant") employ(+i);
+    });
+  const automate = (i: number) =>
+    batch(() => {
+      const s = shop(i);
+      if (
+        !s ||
+        s.shift === "machine" ||
+        !o.automation() ||
+        inventory.resources().Engines < 2 ||
+        inventory.resources().Money < 150
+      )
+        return;
+      post("build", -150);
+      inventory.removeResource(Resource.Engines, 2);
+      if (signed(s)) employ(i);
+      setShop(i, { ...s, shift: "machine", until: 0 });
+    });
+  const connect = (from: number, to: number | null) => {
+    if (to !== null && !accepts(read(), from, to)) return false;
+    const rest = lines().filter((l) => l.from !== from);
+    if (to !== null) rest.push({ from, to, good: product(read(), from)! });
+    write({ ...network(), lines: rest });
+    return true;
+  };
+  // Cargo belongs to its manifest until unloaded. Redirect existing deliveries
+  // on relocation and recover the bins before demolishing a workshop.
+  const relocate = (a: number, b: number | null) => {
+    const n = network();
+    const address = (i: number) => (i === a ? b : i === b ? a : i);
+    const shops = { ...n.shops };
+    delete shops[a];
+    if (b !== null) delete shops[b];
+    for (const [i, s] of Object.entries(n.shops)) {
+      if (+i !== a && +i !== b) continue;
+      const dest = address(+i);
+      if (dest === null) {
+        for (const g of goods) if (s.input[g]) inventory.addResource(g, s.input[g]!);
+        if (s.output) inventory.addResource(product(read(), +i)!, s.output);
+      } else shops[dest] = signed(s) ? { ...s, shift: "home", until: 0 } : s;
+    }
+    const lines = n.lines.flatMap((l) => {
+      const from = address(l.from),
+        to = address(l.to);
+      return from === null || to === null ? [] : [{ ...l, from, to }];
+    });
+    const trips = n.trips.flatMap((t) => {
+      if (t.destination === null || (t.destination !== a && t.destination !== b)) return [t];
+      return t.good ? [{ ...t, destination: address(t.destination) }] : [];
+    });
+    write({ ...n, shops, lines, trips });
+  };
+  const settle = () => {
+    const d = read(),
+      sites = [...network().sites];
+    for (const area of d.metro.open) {
+      const firm = d.neighbors.firms[area];
+      if (!firm.active || sites.filter((s) => s.firm === area).length >= Math.ceil(firm.level / 2)) continue;
+      const base = offsetOf(area) + side * 11 + 17;
+      const spot = Array.from({ length: side * side }, (_, k) => offsetOf(area) + k)
+        .filter((i) => o.free(i) && !d.plots[i] && !d.blueprint.some((x) => x.i === i))
+        .sort((a, b) => distance(a, base) - distance(b, base))[0];
+      if (spot === undefined) continue;
+      const kind = ({ riverside: "clinic", foundry: "forge", uptown: "farm", heights: "works" } as const)[area];
+      sites.push({ i: spot, firm: area, kind });
+    }
+    if (sites.length !== network().sites.length) write({ ...network(), sites });
+  };
+  // Streets carry express carts. Public footpaths use the two river ferries.
+  let streets: Set<number> | undefined;
+  const routes = new Map<string, { path: number[]; express: boolean }>();
+  const journey = (from: number, to: number) => {
+    if (streets !== o.roads()) {
+      streets = o.roads();
+      routes.clear();
+    }
+    const key = from + "/" + to;
+    if (routes.has(key)) return routes.get(key)!;
+    for (const express of [true, false]) {
+      const via = new Map([[from, from]]);
+      for (const [at] of via) {
+        for (const next of adjoining(at)) {
+          if (via.has(next)) continue;
+          if (next === to) {
+            const path = [to, at];
+            while (path.at(-1) !== from) path.push(via.get(path.at(-1)!)!);
+            path.reverse();
+            const result = { path, express };
+            routes.set(key, result);
+            return result;
+          }
+          if (express ? !streets.has(next) : o.land(next) === "water" && ![4, 16].includes(next % side)) continue;
+          via.set(next, at);
+        }
+      }
+    }
+    throw new Error("Unreachable workplace");
+  };
+  const rate = (i: number) => (signed(shop(i)) ? o.wage() : 0);
+  const price = (id: Borough, buy: boolean) => {
+    const plan = neighborsByBorough[id];
+    const trust = read().neighbors.firms[id].trust;
+    return Math.round(basePrice[buy ? plan.output : plan.input] * (buy ? 1.18 - trust * 0.05 : 0.9 + trust * 0.05));
+  };
+  const reason = (i: number, run: Production, s = shop(i)) => {
+    if (!s) return "vacant";
+    if (s.shift !== "working" && s.shift !== "owner" && s.shift !== "machine") return s.shift;
+    if (inventory.resources().Money < rate(i)) return "wages";
+    if (goods.some((g) => (s.input[g] ?? 0) < (run.cargo[g] ?? 0))) return "inputs";
+    if (s.output + run.amount > binLimit) return "blocked";
+    if (!line(i) && inventory.resources()[run.output] + run.amount > o.capacity()) return "full";
+    return "running";
+  };
+  const tick = (active: number[], recipe: (i: number) => Production | null) => {
+    const d = read(),
+      now = d.cycle;
+    const n = { ...network(), trips: [] as Trip[], shops: { ...network().shops } };
+    for (const [i, s] of Object.entries(n.shops)) n.shops[+i] = { ...s, input: { ...s.input } };
+    const firms = { ...d.neighbors.firms };
+    for (const id of d.metro.open) firms[id] = { ...firms[id] };
+    const production = { ...d.metro.production };
+    let produced = 0;
+    const go = (
+      from: number,
+      to: number,
+      kind: Trip["kind"],
+      destination: number | null,
+      good: Good | null,
+      units: number,
+    ) => {
+      const { path, express } = journey(from, to);
+      const speed = (express ? 14 : 5) + (o.rapid() ? 5 : 0);
+      const due = now + Math.ceil((path.length - 1) / speed);
+      n.trips.push({ kind, path, start: now, due, good, units, destination });
+      return due;
+    };
+    const nearest = (i: number, kind: "homes" | "depot") => {
+      let best = station(i);
+      for (const at of active)
+        if (d.plots[at]?.kind === kind && boroughOf(at) === boroughOf(i) && distance(at, i) < distance(best, i))
+          best = at;
+      return best;
+    };
+    for (const t of network().trips) {
+      if (t.due > now) {
+        n.trips.push(t);
+        continue;
+      }
+      const { destination: i, units, good } = t;
+      if (!good) continue;
+      if (i === null) {
+        const space = Math.max(0, Math.floor(o.capacity() - inventory.resources()[good]));
+        const landed = Math.min(space, units);
+        if (landed) inventory.addResource(good, landed);
+        if (landed < units) n.trips.push({ ...t, units: units - landed, due: now + 1 });
+        n.hauled += landed;
+      } else {
+        const buyer = site(i);
+        if (buyer) firms[buyer.firm].raw += units;
+        else {
+          const s = n.shops[i];
+          s.input[good] = (s.input[good] ?? 0) + units;
+        }
+        n.hauled += units;
+      }
+    }
+    const inbound = (i: number | null, g: Good) =>
+      n.trips.reduce((a, t) => a + (t.destination === i && t.good === g ? t.units : 0), 0);
+    const room = (i: number, g: Good) => {
+      const target = n.shops[i];
+      return target
+        ? binLimit - (target.input[g] ?? 0) - inbound(i, g)
+        : Math.floor(o.capacity() - inventory.resources()[g]) - inbound(null, g);
+    };
+    for (const { from, to, good } of lines()) {
+      const seller = site(from);
+      if (!seller || d.plots[to]?.paused) continue;
+      const block = firms[seller.firm];
+      const cost = price(seller.firm, true);
+      const qty = Math.min(6, block.stock, room(to, good), Math.floor(inventory.resources().Money / cost));
+      if (qty <= 0) continue;
+      post("purchase", -qty * cost);
+      block.stock -= qty;
+      block.sold += qty;
+      block.cash += qty * cost;
+      n.purchases += qty;
+      go(from, to, "contract", n.shops[to] ? to : null, good, qty);
+    }
+    for (const [key, s] of Object.entries(n.shops)) {
+      const i = +key;
+      const run = recipe(i);
+      if (!run) continue;
+      const { cargo, output, amount } = run;
+      const paused = d.plots[i]!.paused;
+      if (s.shift === "commute" && s.until <= now) {
+        s.shift = "working";
+        s.until = now + 8;
+      }
+      if (s.shift === "working" && (s.until <= now || paused)) {
+        s.shift = "return";
+        s.until = go(i, nearest(i, "homes"), "return", i, null, 1);
+      }
+      if (s.shift === "return" && s.until <= now) s.shift = "home";
+      if (paused || s.shift === "vacant") continue;
+      if (s.shift === "home") {
+        s.shift = "commute";
+        s.until = go(nearest(i, "homes"), i, "commute", i, null, 1);
+      }
+      const depot = nearest(i, "depot");
+      for (const g of goods) {
+        if (!cargo[g] || lines().some((l) => l.to === i && l.good === g)) continue;
+        const ready = (s.input[g] ?? 0) + inbound(i, g);
+        if (ready >= cargo[g]! * 2) continue;
+        const units = Math.min(cargo[g]! * 3 - ready, Math.floor(inventory.resources()[g]));
+        if (units <= 0) continue;
+        inventory.removeResource(g, units);
+        go(depot, i, "freight", i, g, units);
+      }
+      if (reason(i, run, s) === "running") {
+        const pay = rate(i);
+        if (pay) post("wages", -pay);
+        n.wages += pay;
+        for (const g of goods) if (cargo[g]) s.input[g]! -= cargo[g]!;
+        s.output += amount;
+        s.batches++;
+        produced += amount;
+        production[boroughOf(i)] += amount;
+      }
+      if (!s.output) continue;
+      const route = line(i);
+      const to = route?.to ?? depot;
+      const buyer = site(to);
+      if (buyer) {
+        const id = buyer.firm;
+        const block = firms[id];
+        const reserve = d.neighbors.offer?.borough === id ? d.neighbors.offer.bid : 0;
+        const cost = price(id, false);
+        const qty = Math.min(
+          6,
+          s.output,
+          Math.floor((block.cash - reserve) / cost),
+          binLimit - block.raw - inbound(to, output),
+        );
+        if (qty <= 0) continue;
+        block.cash -= qty * cost;
+        post("neighbor", qty * cost);
+        go(i, to, "contract", to, output, qty);
+        s.output -= qty;
+      } else if (!d.plots[to]?.paused) {
+        const limit = journey(i, to).express || o.rapid() ? 16 : 8;
+        const qty = Math.min(s.output, room(to, output), limit);
+        if (qty <= 0) continue;
+        if (s.shift === "owner" && !route) {
+          inventory.addResource(output, qty);
+          n.hauled += qty;
+        } else go(i, to, "freight", n.shops[to] ? to : null, output, qty);
+        s.output -= qty;
+      }
+    }
+    o.firms(firms);
+    write(n);
+    return { production, produced };
+  };
+  return {
+    tick,
+    open,
+    settle,
+    site,
+    shop,
+    available,
+    employ,
+    recruit,
+    rate,
+    connect,
+    line,
+    price,
+    automate,
+    canAutomate: o.automation,
+    reason,
+    relocate,
+    targets: (from: number) =>
+      [
+        ...Object.keys(network().shops).map(Number),
+        ...network().sites.map((s) => s.i),
+        ...read().plots.flatMap((p, i) => (p?.kind === "depot" ? [i] : [])),
+      ].filter((to) => accepts(read(), from, to)),
+  };
+}

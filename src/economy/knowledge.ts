@@ -8,6 +8,10 @@ export const techs = [
   "assembly",
   "sanitation",
   "dividends",
+  "trucking",
+  "automation",
+  "chemistry",
+  "electrics",
 ] as const;
 export type Technology = (typeof techs)[number];
 export const research: Record<Technology, { points: number; prior: Technology | null }> = {
@@ -19,6 +23,10 @@ export const research: Record<Technology, { points: number; prior: Technology | 
   assembly: { points: 240, prior: "switchyard" },
   sanitation: { points: 110, prior: "coldStorage" },
   dividends: { points: 180, prior: "library" },
+  trucking: { points: 100, prior: "machining" },
+  automation: { points: 320, prior: "assembly" },
+  chemistry: { points: 120, prior: "coldStorage" },
+  electrics: { points: 160, prior: "machining" },
 };
 export const opportunities = [
   "patent",

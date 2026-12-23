@@ -157,6 +157,10 @@ test("returning owners can opt into a bounded absence, paused and manual saves s
   dispose();
   const saved = files.get("resume")!;
   saved.settings.lastSaveAt = new Date(Date.now() - 3_600_000).toISOString();
+  const orientation = await startGame();
+  expect(orientation.away()).toBe(0);
+  dispose();
+  saved.district.orientation = 20;
   const resumed = await startGame();
   expect(resumed.away()).toBe(300_000);
   expect(time.time()).toBe(0);

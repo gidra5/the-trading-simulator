@@ -9,7 +9,7 @@ type Slots<T> = {
 
 const openDatabase = (): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {
-    const request = indexedDB.open("capital-city", 1);
+    const request = indexedDB.open("capital-city-4", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("games");
     request.onblocked = () => reject(new Error("Database blocked"));
     request.onerror = () => reject(request.error);
@@ -48,7 +48,7 @@ export const openBrowserSlots = async <T>(): Promise<Slots<T> | null> => {
       slot: (name) =>
         createOriginPrivateFileSystemStore({
           directory: () => directory,
-          name: () => `capital-city-${name}.json`,
+          name: () => `capital-city-4-${name}.json`,
           serializer: jsonSerializer,
         }),
     };
