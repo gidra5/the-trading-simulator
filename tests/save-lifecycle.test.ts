@@ -1,8 +1,10 @@
 import { createRoot } from "solid-js";
+import { existsSync, readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import { gameSaves, useGameSaves } from "../src/routes/game/saves";
 import { actor, district, market, resetProgress, settings, simulation, time } from "../src/routes/game/state";
 import { Resource } from "../src/economy/inventory";
+import { accounts } from "../src/economy/circulation";
 import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
 import { openBrowserSlots } from "../src/storage/browserSlots";
 import type { SaveFile } from "../src/routes/game/saveFormat";
@@ -37,6 +39,54 @@ afterEach(() => {
   vi.unstubAllGlobals();
   files.clear();
   resetProgress();
+});
+
+test("a local preview account migrates wallet, stock and open bids onto funded books once", async () => {
+  const saves = await startGame();
+  actor.inventory.addResource(Resource.Money, 300);
+  actor.progression.addMetric(ProgressionMetric.Handwork, 10);
+  actor.progression.advanceFrontier(ProgressionNode.Trading);
+  actor.account.addMoney(40);
+  actor.progression.addMetric(ProgressionMetric.Trades, 10);
+  actor.progression.advanceFrontier(ProgressionNode.TradingAdvanced);
+  const order = actor.account.placeLimitOrder("buy", 0.01, 100)!;
+  await saves.save();
+  const old = files.get("checkpoint")!;
+  Reflect.deleteProperty(old.actor.inventory, "circulation");
+  old.simulation.capital.total = { Money: 110_000, Stock: 110_000 };
+  old.actor.account.portfolio.Stock = 2;
+  old.actor.account.positionBasis = 2;
+  resetProgress();
+  await gameSaves.load();
+  expect(actor.account.portfolio()).toEqual({ Stock: 2, Money: 40 });
+  expect(simulation.snapshot().capital.total).toEqual({ Stock: 99_998, Money: 100_000 });
+  expect(actor.account.activeOrders()[0].id).toBe(order.order.id);
+  const wallet = actor.inventory.resources().Money;
+  const books = accounts(
+    actor.inventory.circulation.state(),
+    district.state(),
+    wallet,
+    actor.account.portfolio().Money,
+  );
+  expect(books.held).toBeCloseTo(books.issued, 6);
+  await saves.save();
+  const funded = actor.inventory.circulation.state();
+  resetProgress();
+  await gameSaves.load();
+  expect(actor.inventory.circulation.state()).toEqual(funded);
+});
+
+const riverside = "release/Riverside.json";
+test.runIf(existsSync(riverside))("the bundled Riverside save opens with funded market makers", async () => {
+  const file: SaveFile = JSON.parse(readFileSync(riverside, "utf8"));
+  files.set("resume", file);
+  const saves = await startGame();
+  expect(saves.warning()).toBe("");
+  expect(actor.inventory.resources()).toEqual(file.actor.inventory.resources);
+  expect(simulation.snapshot().capital.reserved).toEqual(file.simulation.capital.reserved);
+  expect(actor.account.exchangeBalances()).toEqual({ Stock: 100_000, Money: 100_000 });
+  const books = accounts(actor.inventory.circulation.state(), district.state(), actor.inventory.resources().Money, 0);
+  expect(books.held).toBeCloseTo(books.issued, 6);
 });
 
 test("pagehide saves the latest city without touching the player's checkpoint", async () => {
