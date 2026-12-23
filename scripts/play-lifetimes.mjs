@@ -175,17 +175,22 @@ const careers = {
       await tab("Career");
       await tab("Institute");
     };
+    const checkRate = (points) =>
+      page
+        .locator(".academy")
+        .getByText("Library shift +" + points + " pts ·")
+        .waitFor();
     await library(7);
-    await page.getByText(/^Library shift · 4 pts/).waitFor();
+    await checkRate(4);
     await click("Study · 36 pts");
-    await page.getByText(/^Library shift · 8 pts/).waitFor();
+    await checkRate(8);
     await library(15);
     await click("Study · 80 pts");
     const publish = () => button("Publish · 40 pts").first().click();
     await publish();
     await partnership();
     await library(23);
-    await page.getByText(/^Library shift · 16 pts/).waitFor();
+    await checkRate(16);
     for (const points of [28, 48, 110]) await click(`Study · ${points} pts`);
     for (let i = 0; i < 4; i++) await publish();
     assert.equal(await page.getByText("In print", { exact: true }).count(), 5);
