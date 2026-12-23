@@ -1,0 +1,203 @@
+.company-page .registration {
+  width: min(100%, 520px);
+  margin: clamp(6px, 3cqw, 42px) auto;
+  display: grid;
+  padding: clamp(24px, 4cqw, 43px);
+  gap: 14px;
+  justify-items: center;
+  background: #f9edcf;
+  color: #233649;
+  border: 4px double #ccae77;
+  outline: 1px solid #ccae77;
+  outline-offset: -13px;
+  border-radius: 3px;
+  box-shadow: 0 12px 26px #07172277;
+  text-align: center;
+}
+.registration h2 {
+  font:
+    bold clamp(23px, 4cqw, 29px)/1.1 Georgia,
+    serif;
+  color: #233649;
+}
+.company-page .registration p,
+.registration .field {
+  color: #395163;
+}
+.emboss {
+  background: #103c47;
+  color: #ffcd73;
+  padding: 11px;
+  border-radius: 50%;
+  border: 4px double #e3b15b;
+  box-shadow: 0 3px 0 #b59757;
+}
+.register-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42px;
+  align-items: end;
+  gap: 6px;
+  text-align: left;
+}
+.registration button[type="submit"] {
+  width: 100%;
+  min-height: 40px;
+}
+.register-actions button {
+  padding: 6px;
+  height: 36px;
+}
+.payroll,
+.city-works {
+  display: grid;
+  gap: 12px;
+}
+.staff-directory {
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid #496572;
+}
+.staff-file {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) 172px;
+  gap: 15px;
+  padding: 12px;
+  align-items: center;
+  background: #1b3345;
+}
+.staff-file + .staff-file {
+  border-top: 1px solid #496572;
+}
+.staff-file.onShift {
+  background: linear-gradient(90deg, #1d4947, #1d3a47);
+  box-shadow: inset 3px 0 #7ae2b6;
+}
+.staff-portrait {
+  width: 100%;
+  border-radius: 2px;
+  box-shadow: 0 3px 7px #091e3077;
+}
+.staff-details h3,
+.project-body h3 {
+  font-size: 16px;
+  color: #fff0cf;
+  line-height: 1.25;
+}
+.staff-details p,
+.project-body p {
+  font-size: 13px;
+}
+.staff-details p {
+  margin-top: 4px;
+}
+.staff-control {
+  display: grid;
+  gap: 6px;
+  justify-items: stretch;
+  font-size: 13px;
+}
+.staff-control span,
+.project-timing span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.staff-control span {
+  justify-content: center;
+}
+.staff-foot,
+.project-timing {
+  display: flex;
+  gap: 6px 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.staff-foot b {
+  font-size: 13px;
+}
+.civic-blueprints {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  gap: 12px;
+}
+.project-offer,
+.active-contract {
+  display: grid;
+  background: #1c3447;
+  border-radius: 5px;
+  border: 1px solid #4d6978;
+  overflow: hidden;
+}
+.project-offer {
+  grid-template-rows: 84px 1fr;
+}
+.job-illustration {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background-color: #204866;
+  background-image:
+    linear-gradient(#5284a344 1px, transparent 1px), linear-gradient(90deg, #5284a344 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+.project-body {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  padding: 15px;
+}
+.project-offer .project-body {
+  grid-template-rows: auto auto auto 1fr auto;
+}
+.project-timing {
+  align-items: center;
+}
+.active-contract {
+  grid-template-columns: minmax(180px, 30%) minmax(0, 1fr);
+}
+.cargo-progress {
+  display: flex;
+  height: 8px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #0f2231;
+}
+.cargo-progress i {
+  background: #6bceae;
+}
+.cargo-progress span {
+  background: repeating-linear-gradient(45deg, #ffd181 0 4px, #c79555 4px 8px);
+}
+@container (max-width: 700px) {
+  .staff-file {
+    grid-template-columns: 62px minmax(0, 1fr);
+    gap: 10px 12px;
+  }
+  .staff-control {
+    grid-column: 2;
+    justify-items: start;
+  }
+  .staff-control span {
+    justify-content: start;
+  }
+  .staff-portrait {
+    align-self: start;
+  }
+  .active-contract {
+    grid-template-columns: 1fr;
+    grid-template-rows: 84px 1fr;
+  }
+}
+@container (max-width:500px) {
+  .company-page [role="radiogroup"] {
+    width: 100%;
+  }
+  .company-page [role="radio"] {
+    flex: 1;
+    font-size: 13px;
+    padding: 6px 4px;
+  }
+}

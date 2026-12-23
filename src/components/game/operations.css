@@ -297,3 +297,16 @@
     width: 68px;
   }
 }
+
+.course-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.course-picker [role="radiogroup"] {
+  padding: 4px;
+  background: #1b3444;
+  border-radius: 6px;
+}
