@@ -1,0 +1,140 @@
+.game-shell > footer .feedback-trigger {
+  margin-left: auto;
+  padding: 3px 6px;
+  min-height: 30px;
+  gap: 6px;
+}
+.game-shell > footer .feedback-trigger ~ .save-status {
+  margin-left: 0;
+}
+.feedback-sheet {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 32rem);
+  min-width: 0;
+  white-space: normal;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.feedback-sheet > *,
+.feedback-sheet form,
+.feedback-history article {
+  min-width: 0;
+}
+.feedback-sheet h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--key);
+  font:
+    bold 24px/1.1 Georgia,
+    serif;
+}
+.feedback-sheet > .line {
+  border-bottom: 3px double #cda86d66;
+  padding-bottom: 10px;
+}
+.feedback-sheet p,
+.feedback-sheet form small,
+.feedback-history time {
+  color: var(--light);
+  margin: 0;
+}
+.feedback-sheet [role="radiogroup"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 6px;
+  padding: 3px;
+  background: #101f2d;
+}
+.feedback-sheet [role="radio"] {
+  padding: 6px;
+  min-height: 38px;
+  font-size: 14px;
+}
+.feedback-sheet form,
+.feedback-history {
+  display: grid;
+  gap: 12px;
+}
+.feedback-sheet form [type="submit"] {
+  min-height: 40px;
+  justify-self: end;
+}
+.feedback-sheet form .line {
+  align-items: start;
+}
+.feedback-sheet [role="alert"],
+.feedback-sheet a {
+  color: var(--key);
+}
+.feedback-sheet a {
+  user-select: all;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+}
+.feedback-history article {
+  background: #132635;
+  border: 1px solid var(--edge);
+  padding: 14px;
+  border-radius: 6px;
+}
+.feedback-history strong {
+  color: var(--paper);
+}
+.feedback-history time {
+  font-size: 12px;
+}
+.feedback-history p {
+  margin-top: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.feedback-status {
+  color: var(--key);
+  font-weight: 650;
+}
+.feedback-history section {
+  border-inline-start: 3px solid #6ccfad;
+  background: #1d383d;
+  padding: 10px 12px;
+  margin-top: 12px;
+}
+.feedback-history section strong {
+  color: #a4e9cb;
+}
+@media (max-width: 970px) {
+  .feedback-trigger span {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  .feedback-sheet [role="radio"] {
+    padding-inline: 3px;
+    font-size: 13px;
+  }
+  .feedback-sheet form [type="submit"] {
+    justify-self: stretch;
+  }
+  .game-shell > footer:has(.feedback-trigger) {
+    padding-inline: 6px;
+    gap: 5px;
+  }
+  .game-shell > footer .feedback-trigger {
+    padding: 3px;
+    min-width: 30px;
+  }
+  .game-shell > footer .vitals {
+    gap: 1px;
+  }
+}
+@media (max-width: 385px) {
+  .game-shell > footer .vitals button {
+    gap: 3px !important;
+  }
+}
+@media (max-width: 345px) {
+  .game-shell > footer .vitals span {
+    display: none;
+  }
+}

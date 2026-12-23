@@ -7,6 +7,7 @@ import { ProgressionNode } from "../../progression/data";
 import { actor, district, settings, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { formatMoney } from "./format";
+import { Feedback } from "./Feedback";
 import { autosaveIconConfig, autosaveStatusTitle, autosaveTooltipMessage } from "../../settings/autosaveStatus";
 
 const needIcons = { Food: Apple, Health: HeartPulse, Sleep: Moon, Stress: Brain };
@@ -50,6 +51,7 @@ export function Footer(props: { onLife: () => void; onSettings: () => void }) {
         <span class="worth">{t("account.footer.netWorth", { value: formatMoney(balance()) })}</span>
       </Show>
       <Show when={district.state().charter}>{(charter) => <span class="license">{t(`city.${charter()}`)}</span>}</Show>
+      <Feedback />
       <Button
         class="save-status"
         size="sm"
