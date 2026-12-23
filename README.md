@@ -82,6 +82,8 @@ The [market profile](docs/simulation-profiling.md) includes the command for repr
 
 On Linux, build the archives first and then run `pnpm desktop:deb` as a regular user with `dpkg-deb` available. This creates a Debian package with menu integration and the pinned Chromium helper’s required permissions. The build does not install it or change the machine’s settings.
 
+To verify a complete release set, copy the neighborhood test’s `Riverside.json` into `release/` and run `pnpm desktop:verify` with Python 3.11 or newer. It checks the standalone file, both archives, the installer contents and the example save before writing `release/SHA256SUMS`. It reads the installer without extracting it.
+
 The repository license is in [LICENSE](LICENSE). The build includes third-party notices. Desktop distribution outside this workspace, code signing and storefront submission are separate release steps.
 
 After extracting a desktop build, run `pnpm test:desktop /absolute/path/to/executable` from a graphical session. For Linux desktop automation use the extracted `capital-city-bin` executable. The portable `capital-city` launcher may choose the browser. The test uses an isolated profile, quits immediately after construction, then relaunches twice to verify both exit saving and a manual checkpoint.
