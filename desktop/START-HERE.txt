@@ -1,29 +1,48 @@
 CAPITAL CITY
 An American metropolis, one career at a time
 
-Extract the entire archive to a folder. Keep its files together.
-Open Capital City.exe on Windows or capital-city on Linux.
-Press F11 to enter or leave full screen.
-On Linux systems that restrict portable apps, the launcher opens the game
-in your browser. You can also open resources/app/index.html directly.
-Browser saves and desktop saves are separate. Use Export to move a game.
+Extract the entire archive and keep its files together. Open Capital City.exe
+on Windows or capital-city on Linux. F11 toggles full screen. On Linux systems
+that restrict portable apps, the launcher opens the game in your browser.
+You can also open resources/app/index.html directly. Play works offline.
 
 FIRST AVENUE
-Take a newspaper shift. After three shifts you can clock in for steady work.
-Ten shifts open Career. Pick any of nine professions. More are available as
-you earn. Look for letters and career honors in Work.
+Start with $0 and deliver papers in Work. After three shifts you can clock in
+or unload boxcars. The library opens after six shifts. At ten, open Career
+and pick a license. The clock waits until you clock in or choose a career.
+Daily needs stay covered for your first 20 cycles with a license.
+
+Crafting and After hours are available from the start. Grow food, gather
+timber, eat and rest. Later, keep workshop goods for meals and care or sell
+them. Check Work for career letters and honors to pass on to your family.
 
 CITY BUILDING
-Learn Entrepreneurship to open Riverside. Select a market garden or sawmill
-and a patch of open land. The first workshop is free. Drag the map to move
-and scroll to zoom. Plan layout lets you try a whole block before paying.
-For free construction in every neighborhood choose Open City at the title.
+Learn Entrepreneurship to open City. For free construction and rail from
+the start, choose Open City at the title. Drag to pan and scroll to zoom.
+Select the district name to claim land or enter coordinates. Under Saved
+places, name the map center and choose Save location to pin it.
 
-SAVING
-Your progress is stored locally. In Settings, Save keeps a separate checkpoint.
-Export a copy before moving to another machine or changing versions.
-Starting a new city replaces the autosave. Your checkpoint remains available.
+Place a market garden or sawmill. You run your first shop. On First Avenue,
+your first two deliveries can wait. Plan layout previews a block. Select
+your next workshop to hire a worker. Nearby homes shorten commutes.
 
-Space pauses while the game has focus and no control is selected.
-Use Crafting to make supplies and After hours to eat and rest.
-Open the gear for settings and saves or the skyline for the title. No account or internet required.
+Select a garden, choose Route output and pick a pharmacy. You can also sign
+supply contracts with neighboring firms. Follow shipments and wages in
+Goods > Logistics. Research Rail signals for routes longer than 192 blocks.
+
+CITY HALL
+Learn Government official to set policy. Choose a group, chair three
+hearings and win a majority. After your first win, negotiate a labor
+agreement before the first vote. Keep both promises to avoid a walkout.
+
+CONTROLS AND SAVES
+Space pauses outside interactive controls. Number keys open visible tabs.
+Select the skyline for the title or the gear for Settings. Save keeps a
+checkpoint even if you start a new city and replace the autosave. Browser
+and desktop saves are separate. Use Export and Import to move a game.
+
+PRIVATE FEEDBACK
+Open https://vmi3395973.contaboserver.net/game in your browser.
+Choose Feedback beside autosave to send a message. Your save stays local.
+Check My feedback in the same browser profile for replies. Anyone using
+that profile can read them. Clearing site cookies removes access.
