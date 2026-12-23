@@ -1,4 +1,5 @@
 export const operations = {
+  "city.ledger.auction": "Municipal auction",
   "ops.market": "Freight district",
   "ops.office": "Chamber of Commerce",
   "ops.diner": "Midnight diner",
