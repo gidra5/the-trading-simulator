@@ -12,7 +12,7 @@
 .need-reading h3,
 .timber-treat,
 .hand-item b,
-.hand-item > div {
+.hand-item .make-batch {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -243,7 +243,7 @@
 .hand-item button:first-child {
   flex: 1;
 }
-.hand-item button:last-child {
+.hand-item .make-batch button:last-child {
   color: #ffd68f;
 }
 .after-hours output {
@@ -502,4 +502,135 @@
     grid-column: 1/-1;
     align-self: start;
   }
+}
+.hand-workshop,
+.daily-routine {
+  display: grid;
+  gap: 10px;
+}
+.engineer-home .city-banner {
+  order: -3;
+}
+.engineer-home .hand-workshop {
+  order: -2;
+}
+.after-hours .daily-routine {
+  order: -1;
+}
+.after-hours .city-banner {
+  order: -3;
+}
+.routine-options {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(275px, 100%), 1fr));
+}
+.routine-options button {
+  justify-content: start;
+  text-align: left;
+  padding: 13px;
+  gap: 13px;
+  color: #b3f1cd;
+  border-color: #427766;
+  background: #1c403e;
+}
+.routine-options button:enabled:hover {
+  background: #24534c;
+}
+.routine-options button svg {
+  flex-shrink: 0;
+}
+.routine-options button span {
+  display: grid;
+  gap: 4px;
+}
+.after-hours .daily-routine .reward {
+  font-size: 14px;
+}
+.hand-item .stock {
+  gap: 4px 10px;
+}
+.hand-item .stock span {
+  font-size: 12px;
+}
+.hand-item .stock .met b {
+  color: #81e7ba;
+}
+.after-hours .market-direction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffdc91;
+}
+.market-direction svg {
+  flex-shrink: 0;
+}
+.after-hours .hand-item .cash-sale {
+  color: #adf7d8;
+  background: #204a48;
+  border-color: #3e7d72;
+}
+.after-hours .cash-sale:enabled:hover {
+  background: #236658;
+}
+.hand-item .make-batch {
+  align-self: end;
+}
+@container (min-width:925px) {
+  .professional .hand-bench {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .professional .hand-item {
+    padding: 11px;
+    grid-template-rows: auto minmax(40px, 1fr) auto auto;
+  }
+  .professional .make-batch {
+    gap: 5px;
+  }
+  .professional .make-batch button {
+    padding: 4px 7px;
+  }
+}
+@container (max-width:390px) {
+  .professional .hand-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+  }
+  .hand-inputs {
+    justify-self: start;
+  }
+  .professional .hand-inputs {
+    grid-column: 2;
+  }
+  .professional .cash-sale {
+    padding: 4px 8px;
+  }
+  .professional .make-batch {
+    gap: 4px;
+  }
+  .professional .make-batch button {
+    padding: 4px 6px;
+  }
+}
+.bench-break {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 10px;
+  gap: 7px;
+  background: #423027;
+  border: 1px solid #9c6845;
+  border-radius: 4px;
+}
+.after-hours .bench-break small {
+  color: #ffd9a8;
+}
+.bench-break button {
+  background: #643e2a;
+  border-color: #bf8960;
+  color: #ffe7c0;
 }

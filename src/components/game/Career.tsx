@@ -1,6 +1,9 @@
 import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import {
   Award,
+  BookOpen,
+  Footprints,
+  Gavel,
   Building2,
   Cog,
   FlaskConical,
@@ -27,6 +30,8 @@ import {
 } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
+import { goods, plans, type Good } from "../../economy/district";
+import { Stock } from "./EconomyBody";
 import { Need } from "../../economy/needs";
 import { Resource } from "../../economy/inventory";
 import { careerPaths, ProgressionMetric, ProgressionNode } from "../../progression/data";
@@ -374,8 +379,175 @@ const breaks = {
   Stress: { icon: Coffee, key: "R" },
   Sleep: { icon: Moon, key: "N" },
 } as const;
-const handcraft = [Resource.Food, Resource.Commodities, Resource.Medicine] as const;
-type Product = (typeof handcraft)[number];
+const personal = () => progression.isComplete(ProgressionNode.PersonalDevelopment);
+
+function Routines() {
+  const [last, announce] = createSignal("");
+  const routine = {
+    walk: {
+      icon: Footprints,
+      available: () => needs.needs().Food >= 8 && (needs.needs().Health <= 99 || needs.needs().Stress <= 99),
+      run: () => {
+        const before = needs.needs();
+        needs.consumeNeed(Need.Food, 8);
+        needs.fulfillNeed(Need.Health, 15);
+        needs.fulfillNeed(Need.Stress, 15);
+        announce(
+          t("ops.after.walk", {
+            health: Math.round(needs.needs().Health - before.Health),
+            calm: Math.round(needs.needs().Stress - before.Stress),
+          }),
+        );
+      },
+    },
+    read: {
+      icon: BookOpen,
+      available: () => needs.needs().Stress >= 8,
+      run: () => {
+        needs.consumeNeed(Need.Stress, 8);
+        district.study(8);
+        announce(t("ops.after.read"));
+      },
+    },
+  };
+  return (
+    <div class="daily-routine">
+      <div class="article-title">
+        <h2>{t("ops.personal")}</h2>
+        <b class="reward">{t("ops.studyBalance", { points: district.academy().points })}</b>
+      </div>
+      <div class="routine-options">
+        <For each={["walk", "read"] as const}>
+          {(id) => {
+            const { icon: Icon, available, run } = routine[id];
+            return (
+              <Button
+                aria-label={t(`ops.activity.${id}`)}
+                aria-describedby={`routine-${id}`}
+                disabled={needs.needs().Sleep < 4 || !available()}
+                onClick={() =>
+                  batch(() => {
+                    needs.consumeNeed(Need.Sleep, 4);
+                    run();
+                  })
+                }
+              >
+                <Icon size={28} aria-hidden="true" />
+                <span>
+                  <b>{t(`ops.activity.${id}`)}</b>
+                  <small id={`routine-${id}`}>{t(`ops.cost.${id}`)}</small>
+                </span>
+              </Button>
+            );
+          }}
+        </For>
+      </div>
+      <Show when={last()}>
+        <output class="met">{last()}</output>
+      </Show>
+    </div>
+  );
+}
+
+const recipes = {
+  Food: plans.farm.inputs,
+  Commodities: plans.mill.inputs,
+  Medicine: plans.clinic.inputs,
+  Tools: plans.forge.inputs,
+  Engines: plans.works.inputs,
+};
+
+function Handcraft(props: { make: (g: Resource) => void; rest: (timber: boolean) => void }) {
+  const [crafted, setCrafted] = createSignal("");
+  const stock = inventory.resources;
+  const cost = () => (personal() ? 2 : 3);
+  const canCraft = (g: Good) =>
+    stock()[g] < district.capacity() && needs.needs().Stress >= cost() && district.has(recipes[g]);
+  const make = (g: Good, quantity: number) => {
+    const start = stock()[g];
+    batch(() => {
+      for (let i = 0; i < quantity && canCraft(g); i++) props.make(g);
+    });
+    setCrafted(t("ops.made", { amount: (stock()[g] - start).toFixed(2), item: t(`resource.${g}`) }));
+  };
+  const enabled = (g: Good) =>
+    district.engineer() || (g !== Resource.Tools && g !== Resource.Engines && district.unlocked(g));
+  return (
+    <div class="hand-workshop" classList={{ professional: district.engineer() }}>
+      <div class="article-title">
+        <h2>{t(district.engineer() ? "ops.engineering" : "city.craft")}</h2>
+        <output class="met">{crafted()}</output>
+      </div>
+      <small>{t("ops.craft", { cost: cost(), available: Math.floor(needs.needs().Stress) })}</small>
+      <Show when={needs.needs().Stress < 35}>
+        <div class="bench-break">
+          <small>{t("ops.tired")}</small>
+          <Button size="sm" onClick={() => props.rest(false)}>
+            <Coffee size={16} aria-hidden="true" />
+            {t("ops.workshopBreak", { amount: personal() ? 45 : 30 })}
+          </Button>
+        </div>
+      </Show>
+      <Show when={district.engineer()}>
+        <small class="market-direction">
+          <Gavel size={15} aria-hidden="true" />
+          {t("ops.auctionHint")}
+        </small>
+      </Show>
+      <div class="hand-bench">
+        <For each={goods}>
+          {(g) => {
+            const label = () => t(`resource.${g}`);
+            const price = () => formatMoney(district.quoteTrade(g, 1, "sale").price);
+            const sell = () => {
+              const receipt = t("ops.soldDirect", { item: label(), price: price() });
+              district.trade(g, 1, "sale");
+              setCrafted(receipt);
+            };
+            return (
+              <Show when={enabled(g)}>
+                <div class="hand-item">
+                  <b>
+                    {label()} <span>{Math.floor(stock()[g] * 100) / 100}</span>
+                  </b>
+                  <Show when={Object.keys(recipes[g]).length} fallback={<small>{t("ops.emptyRecipe")}</small>}>
+                    <div class="hand-inputs" aria-label={t("ops.recipe")}>
+                      <Stock cargo={recipes[g]} />
+                    </div>
+                  </Show>
+                  <div class="make-batch">
+                    <Button size="sm" disabled={!canCraft(g)} onClick={() => make(g, 1)}>
+                      {t(`economy.needs.make.${g}`)}
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={!canCraft(g)}
+                      onClick={() => make(g, 5)}
+                      aria-label={t("ops.multiple", { item: label() })}
+                    >
+                      ×5
+                    </Button>
+                  </div>
+                  <Show when={district.engineer()}>
+                    <Button
+                      class="cash-sale"
+                      size="sm"
+                      aria-label={t("ops.sellDirect", { item: label(), price: price() })}
+                      disabled={stock()[g] < 1}
+                      onClick={sell}
+                    >
+                      {t("city.sell", { count: 1, price: price() })}
+                    </Button>
+                  </Show>
+                </div>
+              </Show>
+            );
+          }}
+        </For>
+      </div>
+    </div>
+  );
+}
 export function Life(props: {
   sleep: () => void;
   rest: (timber: boolean) => void;
@@ -385,17 +557,7 @@ export function Life(props: {
   heal: () => void;
 }) {
   let room!: HTMLDivElement;
-  const [crafted, setCrafted] = createSignal("");
   const stock = inventory.resources;
-  const canCraft = (g: Product) =>
-    stock()[g] < district.capacity() && needs.needs().Stress >= 3 && (g !== Resource.Medicine || stock().Food >= 2);
-  const make = (g: Product, quantity: number) => {
-    const start = stock()[g];
-    batch(() => {
-      for (let i = 0; i < quantity && canCraft(g); i++) props.make(g);
-    });
-    setCrafted(t("ops.made", { amount: (stock()[g] - start).toFixed(1), item: t(`resource.${g}`) }));
-  };
   const actions = {
     Food: props.eat,
     Health: props.heal,
@@ -407,6 +569,10 @@ export function Life(props: {
     Health: () => stock().Medicine < 1,
     Stress: () => false,
     Sleep: () => false,
+  };
+  const effects = (n: Need) => {
+    if (personal() && (n === Need.Food || n === Need.Stress)) return t(n === Need.Food ? "ops.meal" : "ops.relax");
+    return t(`ops.effect.${n}`);
   };
   onMount(() => {
     const key = (event: KeyboardEvent) => {
@@ -422,12 +588,14 @@ export function Life(props: {
     onCleanup(() => window.removeEventListener("keydown", key));
   });
   return (
-    <div class="city-page operations after-hours" ref={room}>
+    <div class="city-page operations after-hours" ref={room} classList={{ "engineer-home": district.engineer() }}>
       <CityBanner scene="diner" eyebrow={t("ops.diner")} title={t("city.life")} description={t("ops.health")} />
       <div class="article-title">
         <h2>{t("ops.condition")}</h2>
         <b classList={{ met: props.pay >= 100, "text-warning": props.pay < 100 }}>
-          {t("ops.pay", { percent: props.pay })}
+          {personal()
+            ? t("ops.payBonus", { pay: Math.round(props.pay * 1.2), percent: props.pay })
+            : t("ops.pay", { percent: props.pay })}
         </b>
       </div>
       <div class="night-counter">
@@ -456,7 +624,7 @@ export function Life(props: {
                     </div>
                   </div>
                 </div>
-                <small>{t(`ops.effect.${n}`)}</small>
+                <small>{effects(n)}</small>
                 <Button size="sm" onClick={actions[n]} disabled={disabled[n]()} aria-keyshortcuts={breaks[n].key}>
                   {t(`ops.action.${n}`)} <kbd aria-hidden="true">{breaks[n].key}</kbd>
                 </Button>
@@ -465,43 +633,16 @@ export function Life(props: {
           }}
         </For>
         <div class="timber-treat">
-          <small>{t("ops.warmth")}</small>
+          <small>{t(personal() ? "ops.fireBonus" : "ops.warmth")}</small>
           <Button size="sm" disabled={stock().Commodities < 1} onClick={() => props.rest(true)}>
             {t("ops.fire")}
           </Button>
         </div>
       </div>
-      <div class="article-title">
-        <h2>{t("city.craft")}</h2>
-        <output class="met">{crafted()}</output>
-      </div>
-      <small>{t("ops.craft")}</small>
-      <div class="hand-bench">
-        <For each={handcraft}>
-          {(g) => (
-            <Show when={district.unlocked(g)}>
-              <div class="hand-item">
-                <b>
-                  {t(`resource.${g}`)} <span>{stock()[g].toFixed(1)}</span>
-                </b>
-                <div>
-                  <Button size="sm" disabled={!canCraft(g)} onClick={() => make(g, 1)}>
-                    {t(`economy.needs.make.${g}`)}
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={!canCraft(g)}
-                    onClick={() => make(g, 5)}
-                    aria-label={t("ops.multiple", { item: t(`resource.${g}`) })}
-                  >
-                    ×5
-                  </Button>
-                </div>
-              </div>
-            </Show>
-          )}
-        </For>
-      </div>
+      <Show when={personal()}>
+        <Routines />
+      </Show>
+      <Handcraft make={props.make} rest={props.rest} />
     </div>
   );
 }
