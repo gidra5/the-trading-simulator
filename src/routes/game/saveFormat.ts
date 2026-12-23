@@ -1,3 +1,4 @@
+import { projects, roles } from "../../economy/company";
 import { cycleMs, buildings, charters, goods, stages } from "../../economy/district";
 import { priceScaleKinds, quotePriceKinds } from "../../market";
 import { encodings } from "../../storage/interface";
@@ -58,6 +59,8 @@ export const validSave = (data: SaveFile, shape: GameSnapshot): boolean => {
     data.market.orderBook.history.every((delta) => delta?.kind === "delta" && Array.isArray(delta.changes)) &&
     actor.progression.frontier.every(knownNode) &&
     actor.progression.scheduler.nodes.every(knownNode) &&
+    district.company.staff.every((role) => roles.includes(role)) &&
+    (district.company.project === null || projects.includes(district.company.project)) &&
     district.plots.length === shape.district.plots.length &&
     district.plots.every((p) => p === null || (buildings.includes(p?.kind) && p.level >= 1 && p.level <= 3)) &&
     (district.charter === null || charters.includes(district.charter)) &&

@@ -110,6 +110,7 @@ export function EconomyBody() {
     <div class="map-body">
       <div class="map-frame">
         <CityMap
+          publicWorks={district.company().wins}
           plots={state().plots}
           stage={state().stage}
           deliveries={state().deliveries}
@@ -122,7 +123,7 @@ export function EconomyBody() {
         />
         <div class="map-label">
           <MapPin size={16} />
-          {t("city.district")}
+          {district.company().name || t("city.district")}
         </div>
         <Show when={state().contracts.length}>
           <div class="map-clock">

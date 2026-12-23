@@ -57,7 +57,7 @@ export function Goods() {
       </div>
       <p>{t("city.demand")}</p>
       <Show when={district.depots()}>
-        <p>{t("city.routeHint")}</p>
+        <p>{t("city.routeHint", { count: 4 + Math.min(10, district.company().wins.bridge) })}</p>
       </Show>
       <For each={goods}>
         {(g) => (

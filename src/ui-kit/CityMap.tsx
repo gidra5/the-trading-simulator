@@ -128,6 +128,7 @@ function Waterfront(props: { deliveries: number }) {
 type CityMapProps = {
   plots: DistrictSnapshot["plots"];
   stage: number;
+  publicWorks: DistrictSnapshot["company"]["wins"];
   deliveries: number;
   isOpen: (i: number) => boolean;
   onSelect: (i: number) => void;
@@ -208,6 +209,37 @@ export function CityMap(props: CityMapProps) {
         )}
       </For>
       <Waterfront deliveries={props.deliveries} />
+      <Show when={props.publicWorks.bridge}>
+        <g transform="translate(480 500)" pointer-events="none">
+          <path d="M0 0L-420 210" stroke="#334655" stroke-width="46" />
+          <path d="M0 0L-420 210" stroke="#ffda84" stroke-width="2" stroke-dasharray="14 8" />
+          <For each={[-1, 1]}>
+            {(side) => (
+              <g transform={`translate(${12 * side} ${19 * side})`}>
+                <path d="M0 0L-420 210M-104 79V-36M-304 182V64" stroke="#a3452c" stroke-width="9" />
+                <path d="M0 0Q-48 18-104-36Q-200 138-304 64L-420 210" stroke="#ef8750" fill="none" stroke-width="5" />
+                <path d="M-131 4v62m-35-22v39m-36-5v23m-36-10v28m-36-34v52" stroke="#ed9863" stroke-width="3" />
+              </g>
+            )}
+          </For>
+        </g>
+      </Show>
+      <Show when={props.publicWorks.hospital}>
+        <g transform={at(-1, 1)}>
+          <Tower x={0} y={0} h={82} style={1} />
+          <path d="M-18-68v28m-12-20 24 12" stroke="#c23829" stroke-width="9" />
+        </g>
+      </Show>
+      <Show when={props.publicWorks.metro}>
+        <g transform={at(4.5, 1.5)}>
+          <Workshop kind="depot" active={true} />
+          <path d="M-36 0v-24" stroke="#223c4a" stroke-width="3" />
+          <circle cx="-36" cy="-24" r="13" fill="#3263af" stroke="#fff1d2" stroke-width="2" />
+          <text x="-36" y="-18" fill="white" text-anchor="middle" font-weight="bold">
+            M
+          </text>
+        </g>
+      </Show>
       <g transform={at(3.86, -1)}>
         <g class="rail">
           <For each={[0, 1, 2, 3]}>
@@ -298,7 +330,7 @@ export function CityMap(props: CityMapProps) {
           );
         }}
       </For>
-      <g transform={at(1, -1)} pointer-events="none">
+      <g transform={at(0.25, -0.75)} pointer-events="none">
         <Show when={props.stage > 0}>
           <Tower x={0} y={15} h={65 + props.stage * 40} style={4} />
         </Show>

@@ -1,3 +1,4 @@
+import { Company } from "../components/game/Company";
 import {
   batch,
   createEffect,
@@ -11,7 +12,7 @@ import {
   type Accessor,
 } from "solid-js";
 import { LoaderCircle } from "lucide-solid";
-import type { MarketState, PriceCandle, QuotePriceKind } from "../market/index";
+import type { MarketState, PriceCandle } from "../market/index";
 import { actor, market, district, settings, simulation, time } from "./game/state";
 import type { ChartViewport } from "../components/Chart";
 import { AccountBody } from "../components/game/AccountBody";
@@ -28,7 +29,7 @@ import { Resource } from "../economy/inventory";
 import { Need } from "../economy/needs";
 import { t } from "../i18n/game";
 import { ProgressionMetric, ProgressionNode } from "../progression/data";
-import { cycleMs, stages } from "../economy/district";
+import { stages } from "../economy/district";
 import { useGameSaves } from "./game/saves";
 import { Goods } from "../components/game/Goods";
 import { Career, Life } from "../components/game/Career";
@@ -54,7 +55,6 @@ const createAccountGameState = () => {
 
 const createMarketGameState = (options: { market: MarketState; time: Accessor<number>; active: Accessor<boolean> }) => {
   const startTime = options.time();
-  const priceSpread = createThrottledMemo(options.market.marketPriceSpread, pollingInterval);
 
   const [viewport, setViewport] = createSignal<ChartViewport>(
     {
@@ -109,7 +109,7 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
     candles,
     heatmap,
     histogram,
-    priceSpread,
+
     setViewport,
     viewport,
   };
@@ -173,33 +173,6 @@ const createEconomyGameState = () => {
   return { clickValue, pay, eatFood, useMedicine, makeResource, tick, earnMoney: () => earnMoney(1) };
 };
 
-const createAccountTelemetryState = () => {
-  let previousSample = {
-    cash: actor.inventory.resources().Money,
-    netWorth: actor.account.netWorth(),
-    time: time.time(),
-  };
-  const [cashPerMinute, setCashPerMinute] = createSignal(0);
-
-  createEffect(() => {
-    const sample = { cash: actor.inventory.resources().Money, netWorth: actor.account.netWorth(), time: time.time() };
-    const elapsed = sample.time - previousSample.time;
-
-    if (elapsed <= 0) {
-      previousSample = sample;
-      return;
-    }
-
-    const cashPerMinuteEmaTimeConstant = 60_000; // todo: move to settings
-    const instantCashPerMinute = ((sample.cash - previousSample.cash) / elapsed) * 60_000;
-    const alpha = 1 - Math.exp(-elapsed / cashPerMinuteEmaTimeConstant);
-    setCashPerMinute((current) => current + alpha * (instantCashPerMinute - current));
-    previousSample = sample;
-  });
-
-  return { cashPerMinute };
-};
-
 export default function GamePage() {
   const [activeTab, setActiveTab] = createSignal<Tab>("economy");
   const [isTimeSkipRunning, setIsTimeSkipRunning] = createSignal(false);
@@ -227,13 +200,14 @@ export default function GamePage() {
     const tabs: Tab[] = ["economy"];
     if (district.state().contracts.length) tabs.push("goods");
     if (district.state().contracts.length || actor.progression.metrics().Handwork > 0) tabs.push("skills");
+    if (district.state().deliveries >= 4) tabs.push("company");
     if (gates.market()) tabs.push("market");
     return tabs;
   });
   const accountState = createAccountGameState();
   const marketState = createMarketGameState({ market, time: time.time, active: () => activeTab() === "market" });
   const economy = createEconomyGameState();
-  const accountTelemetry = createAccountTelemetryState();
+
   const timeSkip = (durationMs: number): void => {
     if (isTimeSkipRunning()) return;
     const runId = timeSkipRunId + 1;
@@ -367,6 +341,9 @@ export default function GamePage() {
               <Match when={activeTab() === "economy"}>
                 <EconomyBody />
               </Match>
+              <Match when={activeTab() === "company"}>
+                <Company />
+              </Match>
               <Match when={activeTab() === "goods"}>
                 <Goods />
               </Match>
@@ -399,7 +376,7 @@ export default function GamePage() {
               <Match when={activeTab() === "account"}>
                 <AccountSidebar liquidations={accountState.liquidations()} orderHistory={accountState.orderHistory()} />
               </Match>
-              <Match when={["economy", "goods", "life", "skills"].includes(activeTab())}>
+              <Match when={["economy", "goods", "life", "skills", "company"].includes(activeTab())}>
                 <EconomySidebar wage={economy.clickValue()} onWork={economy.earnMoney} onLegacy={legacy} />
               </Match>
               <Match when={activeTab() === "settings"}>
@@ -409,11 +386,7 @@ export default function GamePage() {
           </aside>
         </div>
 
-        <Footer
-          autosaveStatus={settings.autosaveStatus}
-          cashPerMinute={accountTelemetry.cashPerMinute()}
-          priceSpread={marketState.priceSpread}
-        />
+        <Footer onLife={() => setActiveTab("life")} onSettings={() => setActiveTab("settings")} />
       </div>
       <Dialog open={won()} onOpenChange={setWon} class="w-96">
         <h2>{t("city.won")}</h2>

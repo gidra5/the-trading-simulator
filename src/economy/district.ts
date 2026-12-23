@@ -1,4 +1,5 @@
 import { batch, createMemo, createSignal } from "solid-js";
+import { newCompany, wages, progressBid, type Role, type Project } from "./company";
 import { clamp } from "../utils";
 import { createRng } from "../rng";
 import { Resource, type InventoryState } from "./inventory";
@@ -31,7 +32,18 @@ type Sale = { reserve: number; floor: number };
 type Ledger = {
   cycle: number;
   amount: number;
-  kind: "sale" | "order" | "route" | "purchase" | "build" | "salvage" | "project";
+  kind:
+    | "wages"
+    | "bid"
+    | "award"
+    | "refund"
+    | "sale"
+    | "order"
+    | "route"
+    | "purchase"
+    | "build"
+    | "salvage"
+    | "project";
 };
 export const stages: { deliveries: number; cash: number; cargo: Cargo }[] = [
   { deliveries: 3, cash: 140, cargo: { Commodities: 20, Food: 12 } },
@@ -42,6 +54,7 @@ export const cycleMs = 6000;
 const cyclesPerTide = 12;
 const plotOrder = [5, 6, 9, 10, 1, 2, 4, 7, 8, 11, 0, 3];
 const initial = () => ({
+  company: newCompany(),
   cycle: 0,
   deliveries: 0,
   stage: 0,
@@ -67,7 +80,9 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   const [state, set] = createSignal(initial());
   const { resources, addResource, removeResource } = inventory;
   const count = (kind: Building) => state().plots.filter((p) => p?.kind === kind && !p.paused).length;
-  const capacity = createMemo(() => 48 + 72 * count("depot") + state().stage * 24);
+  const capacity = createMemo(
+    () => 48 + 72 * count("depot") + state().stage * 24 + Math.min(state().company.wins.hospital, 10) * 10,
+  );
   const has = (cargo: Cargo) => goods.every((g) => resources()[g] >= (cargo[g] ?? 0));
   const consume = (cargo: Cargo) => {
     for (const g of goods) if (cargo[g]) removeResource(g, cargo[g]!);
@@ -76,24 +91,73 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     addResource(Money, amount);
     set((s) => ({
       ...s,
-      earned: s.earned + Math.max(0, kind === "salvage" ? 0 : amount),
+      earned: s.earned + Math.max(0, kind === "salvage" || kind === "refund" ? 0 : amount),
       ledger: [{ cycle: s.cycle, amount, kind }, ...s.ledger.slice(0, 29)],
     }));
   };
+  const unlocked = (g: Good) => buildings.some((b) => plans[b].output === g && plans[b].unlock <= state().deliveries);
   const tide = createMemo(() => Math.floor(state().cycle / cyclesPerTide));
   const event = createMemo(() => {
-    const index = ((seed() % goods.length) + tide()) % goods.length;
+    const available = goods.filter(unlocked);
+    const index = ((seed() % available.length) + tide()) % available.length;
     return { name: events[index], good: goods[index] };
   });
   const untilTide = () => (tide() + 1) * cyclesPerTide;
-  const unlocked = (g: Good) => buildings.some((b) => plans[b].output === g && plans[b].unlock <= state().deliveries);
+  const company = () => state().company;
+  const updateCompany = (change: Partial<ReturnType<typeof newCompany>>) =>
+    set((s) => ({ ...s, company: { ...s.company, ...change } }));
+  const hired = (role: Role) => company().staff.includes(role);
+  const register = (name: string) => {
+    if (!company().name && state().deliveries >= 4 && name.trim()) updateCompany({ name: name.trim().slice(0, 32) });
+  };
+  const hire = (role: Role) => {
+    if (!company().name) return;
+    const staff = company().staff;
+    updateCompany({ staff: hired(role) ? staff.filter((r) => r !== role) : [...staff, role] });
+  };
+  const payroll = () => company().staff.reduce((sum, r) => sum + wages[r], 0);
+  const bidFor = (project: Project) =>
+    batch(() => {
+      const c = company();
+      const offer = progressBid(project, c.wins[project]);
+      if (!c.name || c.project || resources().Money < offer.deposit || (project === "bridge" && !unlocked(Engines)))
+        return;
+      log("bid", -offer.deposit);
+      updateCompany({
+        project,
+        deadline: state().cycle + offer.cycles,
+        remaining: offer.cargo,
+        payment: offer.payment,
+        deposit: offer.deposit,
+      });
+    });
+  const supply = () =>
+    batch(() => {
+      const c = company();
+      if (!c.project) return;
+      const remaining = { ...c.remaining };
+      for (const g of goods) {
+        if (!remaining[g]) continue;
+        const units = Math.min(Math.floor(resources()[g]), remaining[g]!);
+        removeResource(g, units);
+        remaining[g]! -= units;
+        if (!remaining[g]) delete remaining[g];
+      }
+      if (Object.keys(remaining).length) {
+        updateCompany({ remaining });
+        return;
+      }
+      log("refund", c.deposit);
+      log("award", c.payment);
+      updateCompany({ project: null, remaining: {}, wins: { ...c.wins, [c.project]: c.wins[c.project] + 1 } });
+    });
   const price = (g: Good) => {
     const demand = (event().good === g ? 1.65 : 1) * (1 + state().pressure[g]);
     const index = state().charter === "broker" ? clamp(quote(), 0.85, 1.3) * 1.12 : 1;
     return Math.max(1, Math.round(basePrice[g] * demand * index * 100) / 100);
   };
   const bid = (g: Good) => Math.round(price(g) * (state().charter === "merchant" ? 1.15 : 1) * 100) / 100;
-  const ask = (g: Good) => Math.round(price(g) * 1.45 * 100) / 100;
+  const ask = (g: Good) => Math.round(price(g) * (hired("agent") ? 1.26 : 1.45) * 100) / 100;
   const trade = (g: Good, amount: number, kind: "sale" | "purchase" | "route") =>
     batch(() => {
       const buying = kind === "purchase";
@@ -126,7 +190,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       town,
       cargo,
       reward: Math.ceil(value * (1.55 + Math.min(relationships[town], 10) * 0.05)),
-      due: cycle + 14 + Math.floor(rng.sample() * 10),
+      due: cycle + 14 + Math.min(10, company().wins.metro) + Math.floor(rng.sample() * 10),
     };
   };
   const dispatch = (contract: Contract) =>
@@ -159,7 +223,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       if (!isOpen(i) || state().plots[i] || state().deliveries < plans[kind].unlock || resources().Money < paid) return;
       log("build", -paid);
       changePlot(i, { kind, paid, level: 1, paused: false });
-      if (!state().contracts.length) {
+      if (!state().deliveries && state().plots.filter(Boolean).length === 1) {
         const g = plans[kind].output!;
         set((s) => ({
           ...s,
@@ -203,6 +267,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     const amount =
       units * p.level +
       Number(power) +
+      Number(hired("engineer") && Object.keys(inputs).length > 0) +
       Number(connected) +
       Number(state().charter === "maker" && !Object.keys(inputs).length);
     const status = p.paused
@@ -225,6 +290,13 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     const pressure = { ...state().pressure };
     for (const g of goods) pressure[g] *= 0.9;
     set((s) => ({ ...s, cycle: s.cycle + 1, pressure }));
+    const c = company();
+    if (c.project && c.deadline <= state().cycle) updateCompany({ project: null, failed: c.failed + 1, remaining: {} });
+    const pay = payroll();
+    if (pay > 0) {
+      if (resources().Money >= pay) log("wages", -pay);
+      else updateCompany({ staff: [], strikes: c.strikes + 1 });
+    }
     const contracts = state().contracts.map((c) => {
       if (!c.due || c.due > state().cycle) return c;
       set((s) => ({ ...s, expired: s.expired + 1 }));
@@ -239,11 +311,22 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       produced += run.amount;
     }
     set((s) => ({ ...s, produced: s.produced + produced, contracts }));
+    if (hired("dispatcher") && state().cycle % 3 === 0) {
+      const ready = contracts.filter((c) => has(c.cargo)).sort((a, b) => a.due - b.due)[0];
+      if (ready) dispatch(ready);
+    }
     if (count("depot"))
       for (const g of goods) {
         const rule = state().routes[g];
         if (rule && bid(g) >= rule.floor)
-          trade(g, Math.min(count("depot") * 4, Math.floor(resources()[g] - rule.reserve)), "route");
+          trade(
+            g,
+            Math.min(
+              count("depot") * (4 + Math.min(10, company().wins.bridge)),
+              Math.floor(resources()[g] - rule.reserve),
+            ),
+            "route",
+          );
       }
   };
   const advance = (now: number) =>
@@ -268,6 +351,13 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   };
   return {
     state,
+    company,
+    register,
+    hire,
+    hired,
+    payroll,
+    bidFor,
+    supply,
     restore: (snapshot: DistrictSnapshot) => set(snapshot),
     advance,
     capacity,

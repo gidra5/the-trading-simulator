@@ -512,3 +512,79 @@ button:focus-visible {
     animation-iteration-count: 1 !important;
   }
 }
+.game-shell > footer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  color: var(--light);
+  gap: 18px;
+  white-space: nowrap;
+  overflow: visible;
+}
+.vitals {
+  display: flex;
+  gap: 12px;
+}
+.vitals button,
+.save-status {
+  padding: 2px !important;
+  gap: 6px !important;
+}
+.save-status {
+  margin-left: auto;
+}
+.license {
+  color: var(--key);
+}
+@media (max-width: 850px) {
+  .game-shell > footer {
+    padding: 0 10px;
+    gap: 10px;
+  }
+  .vitals {
+    gap: 6px;
+  }
+  .worth,
+  .license,
+  .save-status span {
+    display: none;
+  }
+}
+@media (max-width: 385px) {
+  .vitals span {
+    font-size: 10px;
+  }
+  .vitals {
+    gap: 1px;
+  }
+}
+@media (max-width: 530px) {
+  .topbar [data-popover-content] {
+    position: fixed;
+    top: 50px;
+    right: 10px;
+    max-width: 95vw;
+  }
+}
+.map-label {
+  max-width: 48%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.map-label svg {
+  flex-shrink: 0;
+}
+@media (min-width: 801px) and (max-width: 1130px) {
+  .topbar [role="radio"] {
+    padding-inline: 7px;
+  }
+  .brand {
+    font-size: 17px;
+  }
+}
+@media (max-width: 480px) {
+  .topbar [role="radio"] {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+}

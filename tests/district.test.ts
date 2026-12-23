@@ -95,3 +95,41 @@ test("landmark construction checks reputation, cash and cargo at every stage", (
   }
   expect(port.state().stage).toBe(stages.length);
 });
+
+test("staff earns wages before exports and resigns if payroll fails", () => {
+  const { port, stock, inventory } = start();
+  port.restore({ ...port.state(), deliveries: 4 });
+  port.register("Signal Works");
+  port.hire("engineer");
+  port.hire("agent");
+  inventory.addResource(Resource.Money, 14);
+  port.advance(cycleMs);
+  expect(stock().Money).toBe(0);
+  expect(port.company().staff.length).toBe(2);
+  port.advance(2 * cycleMs);
+  expect(port.company().staff.length).toBe(0);
+  expect(port.company().strikes).toBe(1);
+});
+
+test("public works accept partial loads and return deposits only when fulfilled", () => {
+  const { port, inventory, stock } = start();
+  port.restore({ ...port.state(), deliveries: 4 });
+  port.register("Signal Works");
+  inventory.addResource(Resource.Money, 180);
+  port.bidFor("metro");
+  expect(stock().Money).toBe(0);
+  inventory.addResource(Resource.Tools, 18);
+  port.supply();
+  expect(port.company().remaining).toEqual({ Commodities: 30 });
+  inventory.addResource(Resource.Commodities, 30);
+  port.supply();
+  port.supply();
+  expect(stock().Money).toBe(1030);
+  expect(port.company().wins.metro).toBe(1);
+  port.bidFor("metro");
+  expect(port.company().remaining).toEqual({ Tools: 27, Commodities: 45 });
+  port.advance(18 * cycleMs);
+  expect(port.company().failed).toBe(1);
+  expect(stock().Money).toBe(760);
+  expect(port.company().project).toBeNull();
+});

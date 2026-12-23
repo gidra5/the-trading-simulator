@@ -43,7 +43,7 @@ const palette: Record<PaletteColor, Record<PaletteLevel, Rgb>> = {
     xlow: [77, 52, 8],
     low: [142, 96, 18],
     base: [245, 181, 73],
-    high: [255, 211, 116],
+    high: [255, 195, 86],
     xhigh: [255, 240, 187],
   },
   pink: {
@@ -56,7 +56,7 @@ const palette: Record<PaletteColor, Record<PaletteLevel, Rgb>> = {
   cyan: {
     xlow: [7, 55, 66],
     low: [13, 100, 116],
-    base: [255, 195, 86],
+    base: [34, 211, 238],
     high: [103, 232, 249],
     xhigh: [190, 250, 255],
   },
@@ -94,7 +94,7 @@ const semanticColors = {
   border: color("white", "xlow", 80),
   "text-primary": color("white", "base"),
   "text-secondary": color("white", "low"),
-  "accent-primary": color("cyan", "base"),
+  "accent-primary": color("yellow", "high"),
   "accent-secondary": color("blue", "base"),
   success: color("green", "base"),
   warning: color("yellow", "base"),
@@ -155,7 +155,7 @@ export const paletteSwatches = [
   },
   {
     name: "Accent Primary",
-    source: "cyan-base-100",
+    source: "yellow-high-100",
     token: "accent-primary",
     value: semanticColors["accent-primary"],
   },

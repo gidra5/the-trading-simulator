@@ -8,8 +8,7 @@ import { ProgressionMetric, ProgressionNode } from "../progression/data";
 let nextAccountId = 0;
 
 export const assets = ["Money", "Stock"] as const;
-export type Asset = (typeof assets)[number];
-export type AssetPair = { buy: Asset; sell: Asset };
+type Asset = (typeof assets)[number];
 
 type Portfolio = Record<Asset, number>;
 type PendingOrder = {

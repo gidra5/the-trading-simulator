@@ -22,123 +22,111 @@ export type GameSnapshot = {
   time: SimulationTimeSnapshot;
 };
 
-export const {
-  actor,
-  district,
-  distributions,
-  market,
-  resetProgress,
-  restore,
-  saveSnapshot,
-  settings,
-  simulation,
-  snapshot,
-  time,
-} = createRoot(() => {
-  const settings = createSettings();
-  const currentRng = createMemo(() => createRng(settings.seed()));
-  const rng = (): number => currentRng().sample();
-  const distributions = createDistributions(rng);
-  const time = createSimulationTimeState();
-  const market = createMarketState({
-    time: time.time,
-    deltaSnapshotInterval: settings.deltaSnapshotInterval,
-    orderBookFanout: settings.orderBookFanout,
-    orderBookLevels: settings.orderBookLevels,
-    histogramPriceReference: settings.histogramPriceReference,
-    histogramFanout: settings.histogramFanout,
-  });
-  const { controller: orchestratorController, orchestrator } = createOrchestrator({ distributions });
-  const simulation = createTradingSimulationState({
-    market,
-    time,
-    initialCapital: { Money: 100_000, Stock: 100_000 },
-    eventStream: orchestrator.eventStream,
-    orderPlacement: orchestrator.orderPlacement,
-    cancellation: { ...orchestrator.cancellation, candidatesCount: settings.cancellationCandidatesCount },
-  });
-  const actor = createActor({
-    name: "Player",
-    market,
-    time,
-    progressionGraph,
-    sampleCraftingQuality: distributions.sampleLogNormal,
-    sampleSleepDuration: (durationMs) => Math.max(1, distributions.sampleNormal(durationMs, durationMs / 12)),
-    feeRate: () => 0.0001,
-    debtCapitalizationRate: () => 0.00001,
-    maintenanceMargin: () => 0.05,
+export const { actor, district, market, resetProgress, restore, saveSnapshot, settings, simulation, snapshot, time } =
+  createRoot(() => {
+    const settings = createSettings();
+    const currentRng = createMemo(() => createRng(settings.seed()));
+    const rng = (): number => currentRng().sample();
+    const distributions = createDistributions(rng);
+    const time = createSimulationTimeState();
+    const market = createMarketState({
+      time: time.time,
+      deltaSnapshotInterval: settings.deltaSnapshotInterval,
+      orderBookFanout: settings.orderBookFanout,
+      orderBookLevels: settings.orderBookLevels,
+      histogramPriceReference: settings.histogramPriceReference,
+      histogramFanout: settings.histogramFanout,
+    });
+    const { controller: orchestratorController, orchestrator } = createOrchestrator({ distributions });
+    const simulation = createTradingSimulationState({
+      market,
+      time,
+      initialCapital: { Money: 100_000, Stock: 100_000 },
+      eventStream: orchestrator.eventStream,
+      orderPlacement: orchestrator.orderPlacement,
+      cancellation: { ...orchestrator.cancellation, candidatesCount: settings.cancellationCandidatesCount },
+    });
+    const actor = createActor({
+      name: "Player",
+      market,
+      time,
+      progressionGraph,
+      sampleCraftingQuality: distributions.sampleLogNormal,
+      sampleSleepDuration: (durationMs) => Math.max(1, distributions.sampleNormal(durationMs, durationMs / 12)),
+      feeRate: () => 0.0001,
+      debtCapitalizationRate: () => 0.00001,
+      maintenanceMargin: () => 0.05,
 
-    needs: {
-      base: () => ({ Food: 100, Sleep: 100, Health: 100, Stress: 100 }),
-      decayRates: () => ({ Food: 1e-4, Sleep: 1e-4, Health: 1e-4, Stress: 1e-4 }),
-      thresholds: () => ({
-        Food: [0.35, 0.7, 0.9, 1.5],
-        Sleep: [0.35, 0.7, 0.9, 1.5],
-        Health: [0.35, 0.7, 0.9, 1.5],
-        Stress: [0.35, 0.7, 0.9, 1.5],
-      }),
-    },
-  });
-
-  const district = createDistrict(actor.inventory, settings.seed, market.midPrice);
-  const snapshot = (): GameSnapshot => ({
-    district: district.state(),
-    actor: actor.snapshot(),
-    market: market.snapshot(),
-    orchestrator: orchestratorController.snapshot(),
-    rng: currentRng().snapshot(),
-    settings: settings.snapshot(),
-    simulation: simulation.snapshot(),
-    time: time.snapshot(),
-  });
-
-  const restore = (snapshot: GameSnapshot): void =>
-    batch(() => {
-      settings.restore(snapshot.settings);
-      currentRng().restore(snapshot.rng);
-      orchestratorController.restore(snapshot.orchestrator);
-      time.restore(snapshot.time);
-      market.restore(snapshot.market);
-      simulation.restore(snapshot.simulation);
-      actor.restore(snapshot.actor);
-      district.restore(snapshot.district);
+      needs: {
+        base: () => ({ Food: 100, Sleep: 100, Health: 100, Stress: 100 }),
+        decayRates: () => ({ Food: 1e-4, Sleep: 1e-4, Health: 1e-4, Stress: 1e-4 }),
+        thresholds: () => ({
+          Food: [0.35, 0.7, 0.9, 1.5],
+          Sleep: [0.35, 0.7, 0.9, 1.5],
+          Health: [0.35, 0.7, 0.9, 1.5],
+          Stress: [0.35, 0.7, 0.9, 1.5],
+        }),
+      },
     });
 
-  const initialProgressSnapshot = structuredClone(snapshot());
-
-  const resetProgress = (): void => {
-    const currentSettings = settings.snapshot();
-
-    restore({
-      ...structuredClone(initialProgressSnapshot),
-      rng: createRng(currentSettings.seed).snapshot(),
-      settings: currentSettings,
+    const district = createDistrict(actor.inventory, settings.seed, market.midPrice);
+    const snapshot = (): GameSnapshot => ({
+      district: district.state(),
+      actor: actor.snapshot(),
+      market: market.snapshot(),
+      orchestrator: orchestratorController.snapshot(),
+      rng: currentRng().snapshot(),
+      settings: settings.snapshot(),
+      simulation: simulation.snapshot(),
+      time: time.snapshot(),
     });
-  };
 
-  const saveSnapshot = async (store: Store<GameSnapshot>): Promise<void> => {
-    const previousLastSaveAt = settings.lastSaveAt();
-    settings.setLastSaveAt(new Date().toISOString());
+    const restore = (snapshot: GameSnapshot): void =>
+      batch(() => {
+        settings.restore(snapshot.settings);
+        currentRng().restore(snapshot.rng);
+        orchestratorController.restore(snapshot.orchestrator);
+        time.restore(snapshot.time);
+        market.restore(snapshot.market);
+        simulation.restore(snapshot.simulation);
+        actor.restore(snapshot.actor);
+        district.restore(snapshot.district);
+      });
 
-    try {
-      await store.save(snapshot());
-    } catch (error) {
-      settings.setLastSaveAt(previousLastSaveAt);
-      throw error;
-    }
-  };
+    const initialProgressSnapshot = structuredClone(snapshot());
 
-  return {
-    actor,
-    district,
-    distributions,
-    market,
-    resetProgress,
-    restore,
-    saveSnapshot,
-    settings,
-    simulation,
-    snapshot,
-    time,
-  };
-});
+    const resetProgress = (): void => {
+      const currentSettings = settings.snapshot();
+
+      restore({
+        ...structuredClone(initialProgressSnapshot),
+        rng: createRng(currentSettings.seed).snapshot(),
+        settings: currentSettings,
+      });
+    };
+
+    const saveSnapshot = async (store: Store<GameSnapshot>): Promise<void> => {
+      const previousLastSaveAt = settings.lastSaveAt();
+      settings.setLastSaveAt(new Date().toISOString());
+
+      try {
+        await store.save(snapshot());
+      } catch (error) {
+        settings.setLastSaveAt(previousLastSaveAt);
+        throw error;
+      }
+    };
+
+    return {
+      actor,
+      district,
+      market,
+      resetProgress,
+      restore,
+      saveSnapshot,
+      settings,
+      simulation,
+      snapshot,
+      time,
+    };
+  });

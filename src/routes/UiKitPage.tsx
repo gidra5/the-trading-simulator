@@ -500,6 +500,7 @@ export default function UiKitPage() {
                 buildings[i] ? { kind: buildings[i], level: 1, paused: false, paid: 0 } : null,
               )}
               isOpen={(i) => i < 10}
+              publicWorks={{ metro: 1, hospital: 1, bridge: 1 }}
               stage={2}
               deliveries={5}
               selected={5}
