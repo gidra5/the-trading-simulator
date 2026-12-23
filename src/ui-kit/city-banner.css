@@ -22,7 +22,7 @@
   top: 0;
   right: 0;
   height: 100%;
-  width: 48%;
+  width: min(48%, clamp(325px, 40cqw, 425px));
   mask-image: linear-gradient(90deg, transparent, #000 32%);
 }
 .city-banner > div {
@@ -66,8 +66,8 @@
 }
 @container (max-width: 720px) {
   .city-banner > svg {
-    right: -7%;
-    width: 65%;
+    right: -5%;
+    width: min(60%, 325px);
     mask-image: linear-gradient(90deg, transparent 25%, #000 57%);
   }
 }

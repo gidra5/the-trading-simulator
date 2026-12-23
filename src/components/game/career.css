@@ -1,0 +1,328 @@
+.training,
+.hand-bench {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(20px, 4cqw, 42px);
+}
+.course-picker,
+.specialty-note,
+.course-title,
+.course-actions,
+.course-goal,
+.need-reading,
+.need-reading h3,
+.timber-treat,
+.hand-item b,
+.hand-item > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.course-picker,
+.course-actions,
+.course-title {
+  flex-wrap: wrap;
+}
+.course-picker,
+.course-title,
+.need-reading h3,
+.hand-item b {
+  justify-content: space-between;
+}
+.course-picker [role="radiogroup"] {
+  padding: 4px;
+  background: #1b3444;
+  border-radius: 6px;
+}
+.specialty-note {
+  padding: 12px 14px;
+  background: #3d392b;
+  color: #ffda8b;
+  border: 1px solid #977546;
+  border-radius: 4px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.specialty-note > span {
+  color: #f1ddba;
+}
+.training ol {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.training .course {
+  display: grid;
+  position: relative;
+  grid-template-columns: 39px minmax(0, 1fr);
+  gap: 14px;
+  padding-bottom: 22px;
+}
+.course:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 37px;
+  bottom: 0;
+  left: 19px;
+  width: 1px;
+  background: #405e73;
+}
+.course-stamp {
+  display: grid;
+  justify-content: center;
+  align-items: center;
+  height: 39px;
+  border-radius: 50%;
+  color: #d5e0e5;
+  background: #213d50;
+  border: 3px double #547285;
+}
+.course[data-status="available"] .course-stamp {
+  color: #ffd585;
+  background: #553f2a;
+  border-color: #d6a959;
+}
+.course[data-status="complete"] .course-stamp {
+  background: #194c48;
+  color: #99eecb;
+  border-color: #57b89c;
+}
+.course[data-status="inaccessible"] .course-stamp {
+  color: #98b2c2;
+  background: transparent;
+}
+.course[data-status="inaccessible"] h3 {
+  color: #a7bfcb;
+}
+.course[data-status="complete"]::before {
+  background: #559b8c;
+}
+.training h3,
+.after-hours h3 {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.course-title {
+  margin: 2px 0 3px;
+  gap: 4px;
+}
+.course-title .met,
+.course-goal span,
+.prerequisite {
+  font-size: 12px;
+}
+.prerequisite {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--light);
+}
+.course p {
+  font-size: 13px;
+}
+.course-actions {
+  gap: 4px 8px;
+  margin-top: 10px;
+}
+.course-actions button {
+  padding: 5px 12px;
+}
+.course-actions button[aria-pressed="true"] {
+  color: var(--key);
+}
+.course-goal {
+  margin-top: 9px;
+  color: #aabfca;
+}
+.course-gauge,
+.need-scale {
+  width: clamp(50px, 10cqw, 92px);
+  height: 6px;
+  background: #294657;
+  border-radius: 1px;
+  overflow: hidden;
+}
+.course-gauge i,
+.need-scale i {
+  display: block;
+  height: 100%;
+  background: #6bceae;
+}
+.night-counter {
+  background: #1a3244;
+  border: 1px solid #425e6f;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.need-row {
+  display: grid;
+  gap: 16px;
+  align-items: center;
+  padding: 15px 20px;
+  grid-template-columns: minmax(135px, 1fr) minmax(145px, 1.3fr) minmax(158px, auto);
+}
+.need-row + .need-row {
+  border-top: 1px solid #365164;
+}
+.need-reading {
+  --health: #8fe5bd;
+  color: var(--health);
+  gap: 14px;
+}
+.need-reading > div {
+  flex: 1;
+}
+.need-reading h3 {
+  color: #fff3dd;
+}
+.need-reading span {
+  color: var(--health);
+  font-size: 13px;
+}
+.need-reading.critical {
+  --health: #ff8777;
+}
+.need-reading.low {
+  --health: #ffd180;
+}
+.need-scale {
+  width: 100%;
+  margin-top: 7px;
+  height: 8px;
+  background: #0f2231;
+}
+.need-scale i {
+  background: var(--health);
+}
+.need-row button {
+  justify-content: space-between;
+  padding: 6px 10px 6px 13px;
+  color: #e4ebee;
+  background: #27485d;
+  border-color: #517689;
+}
+.need-row button:not(:disabled):hover {
+  background: #39657e;
+}
+.need-row kbd {
+  background: #193345;
+  border: 1px solid #49697b;
+  border-bottom-width: 2px;
+  color: #e6dabb;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font:
+    500 11px/1.1 system-ui,
+    sans-serif;
+}
+.timber-treat {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding: 12px 20px;
+  background: #253845;
+}
+.timber-treat button {
+  color: #ffd89f;
+  border-color: #af855a;
+  background: #543c2f;
+}
+.timber-treat button:enabled:hover {
+  background: #684d34;
+}
+.hand-bench {
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+}
+.hand-item {
+  display: grid;
+  padding: 14px;
+  gap: 10px;
+  border: 1px solid #4d6978;
+  border-radius: 5px;
+  background: #1b3345;
+}
+.hand-item b {
+  color: #f2e7ce;
+}
+.hand-item b span {
+  font-weight: 550;
+  color: #bccecf;
+}
+.hand-item button:first-child {
+  flex: 1;
+}
+.hand-item button:last-child {
+  color: #ffd68f;
+}
+.after-hours output {
+  font-size: 13px;
+}
+@container (max-width: 700px) {
+  .training {
+    grid-template-columns: 1fr;
+  }
+  .need-row {
+    grid-template-columns: minmax(0, 1fr) 150px;
+    padding: 13px;
+    gap: 10px 16px;
+  }
+  .need-row > small {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .need-reading {
+    gap: 8px;
+  }
+  .need-row > button {
+    justify-content: center;
+  }
+  .need-row kbd {
+    display: none;
+  }
+  .timber-treat {
+    padding: 13px;
+    justify-content: space-between;
+  }
+}
+@container (max-width: 390px) {
+  .need-row {
+    grid-template-columns: minmax(0, 1fr) 116px;
+  }
+  .need-row button {
+    padding: 6px 4px;
+  }
+  .need-reading svg {
+    display: none;
+  }
+  .hand-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .hand-item button {
+    padding: 4px 9px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .course-gauge i,
+  .need-scale i {
+    transition: width 0.25s ease-out;
+  }
+  .course[data-status="complete"] .course-stamp {
+    animation: ops-stamp 0.32s ease-out both;
+  }
+  @keyframes ops-stamp {
+    0% {
+      transform: scale(1.25) rotate(-8deg);
+      opacity: 0.2;
+    }
+    75% {
+      transform: scale(0.92) rotate(4deg);
+    }
+    100% {
+      transform: none;
+      opacity: 1;
+    }
+  }
+}
