@@ -1,35 +1,13 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
+import { controls } from "./career-controls.mjs";
 import { beginWork } from "./start-city.mjs";
 
 // Each license must support a complete activity on its own. Only interact
 // with visible controls, including the game's own pause and time skip.
 const url = process.argv[2] ?? "http://127.0.0.1:4182/game";
 const output = "test-results/capital-city/careers";
-
-function controls(page) {
-  const button = (name) => page.getByRole("button", { name, exact: true });
-  const click = (name) => button(name).click();
-  const tab = (name) => page.getByRole("radio", { name, exact: true }).click();
-  const cash = async () =>
-    Math.round(Number((await page.locator(".stockbar .money").innerText()).replace(/[$,]/g, "")) * 100);
-  const meter = async (name) =>
-    Number(await page.getByRole("meter", { name, exact: true }).getAttribute("aria-valuenow"));
-  const skip = async (seconds) => {
-    await click("Simulation speed");
-    await page.getByLabel("Skip interval").fill(seconds + "s");
-    await click("Skip time");
-    // The speed popover may still be fading out when the simulation modal opens.
-    await page.locator("dialog[aria-modal=true]").waitFor({ state: "hidden" });
-  };
-  const shifts = async (job, count) => {
-    await tab("Work");
-    const shift = page.locator(`[data-job="${job}"]`).getByRole("button", { name: /Take a shift/ });
-    for (let i = 0; i < count; i++) await shift.click();
-  };
-  return { page, button, click, tab, cash, meter, skip, shifts };
-}
 
 const careers = {
   async Investment({ page, button, click, cash, skip }) {
@@ -207,7 +185,7 @@ try {
       await page.goto(url);
       await beginWork(page);
       await ui.click("Pause");
-      assert.equal(await page.locator(".career-license").count(), 8);
+      assert.equal(await page.locator(".career-license").count(), 9);
       assert.equal(await page.locator(".career-license.earned").count(), 0);
       await ui.click(`Learn ${career} · $${career === "Handwork" ? "2" : "5"}.00`);
       await play(ui);
