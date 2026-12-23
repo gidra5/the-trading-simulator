@@ -231,3 +231,61 @@ test("malformed messages, unowned cells, stale offers and arbitrary goods cannot
   expect(blue({ kind: "accept", id: 1, at: 276 })).toBe(false);
   expect(players).toEqual(before);
 });
+
+test("a paid handbook transfers the actual course price, credits its publisher and advances a study plan", () => {
+  const { players, blue, red, book, wallet } = room();
+  const author = players.red.district.academy;
+  const reader = players.blue.district.academy;
+  author.tech = ["apprentices", "library", "machining", "switchyard"];
+  author.books = ["switchyard"];
+  reader.tech = ["machining"];
+  reader.plan = ["switchyard", "assembly", "automation"];
+  reader.points = 250;
+  const action = { kind: "read", author: "red", tech: "switchyard" } as const;
+  expect(red(action)).toBe(false);
+  expect(blue(action)).toBe(true);
+  expect(wallet(players.red).Money).toBe(100140);
+  expect(wallet(players.blue).Money).toBe(99860);
+  expect(reader.tech).toEqual(["machining", "switchyard", "assembly"]);
+  expect(reader.plan).toEqual(["automation"]);
+  expect(reader.points).toBe(10);
+  expect(reader.books).toEqual([]);
+  expect(author.books).toEqual(["switchyard"]);
+  expect(players.red.district.ledger[0]).toMatchObject({ kind: "royalties", amount: 140 });
+  expect(players.blue.district.ledger[0]).toMatchObject({ kind: "tuition", amount: -140 });
+  expect(book.history[0]).toMatchObject({
+    side: "book",
+    author: "red",
+    other: "blue",
+    tech: "switchyard",
+    paid: 14000,
+  });
+  expect(blue(action)).toBe(false);
+  expect(book.history).toHaveLength(1);
+});
+
+test("handbooks require an actual publisher, Institute access, prerequisites and sufficient cash", () => {
+  const { players, blue, book, wallet } = room();
+  const action = { kind: "read", author: "red", tech: "library" } as const;
+  const d = players.blue.district;
+  d.academy.tech = ["apprentices"];
+  players.red.district.academy.tech = ["apprentices", "library"];
+  expect(blue(action)).toBe(false);
+  players.red.district.academy.books = ["library"];
+  expect(blue({ ...action, author: "green" })).toBe(false);
+  expect(blue({ ...action, tech: "constructor" } as unknown as DealAction)).toBe(false);
+  d.academy.tech = [];
+  expect(blue(action)).toBe(false);
+  d.academy.tech = ["apprentices"];
+  wallet(players.blue).Money = 79.99;
+  expect(blue(action)).toBe(false);
+  wallet(players.blue).Money = 80;
+  d.campaign.mode = "classic";
+  d.deliveries = 0;
+  expect(blue(action)).toBe(false);
+  expect(book.history).toEqual([]);
+  expect(wallet(players.blue).Money).toBe(80);
+  d.deliveries = 5;
+  expect(blue(action)).toBe(true);
+  expect(wallet(players.blue).Money).toBe(0);
+});

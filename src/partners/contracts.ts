@@ -1,4 +1,6 @@
 import { goods, plans, type DistrictSnapshot, type Good } from "../economy/district";
+import { program, research, techs, type Technology } from "../economy/knowledge";
+import { ProgressionNode } from "../progression/data";
 import { binLimit, freightJourney, warehouseLimit } from "../economy/logistics";
 import { landAt } from "../economy/terrain";
 import { validCell, worldDistance } from "../economy/world";
@@ -25,9 +27,11 @@ type Listing = Terms & {
   cause: Cause;
 };
 type Outcome = "complete" | "canceled" | "expired" | "default" | "removed";
-type Receipt = Pick<Listing, "id" | "side" | "author" | "other" | "good" | "sent" | "paid"> & { outcome: Outcome };
+type Receipt = Pick<Listing, "id" | "author" | "other" | "sent" | "paid"> &
+  ((Pick<Listing, "side" | "good"> & { outcome: Outcome }) | { side: "book"; tech: Technology; outcome: "complete" });
 type Load = { deal: number; buyer: Seat; at: number | null; trip: Trip };
 export type DealAction =
+  | { kind: "read"; author: Seat; tech: Technology }
   | ({ kind: "post" } & Terms)
   | { kind: "cancel" | "withdraw"; id: number }
   | { kind: "accept"; id: number; at: number | null }
@@ -107,7 +111,11 @@ function room(book: ContractsState, seat: Seat, p: GameSnapshot, at: number | nu
   const inTown = d.network.trips.reduce((n, t) => n + (t.destination === at && t.good === good ? t.units : 0), 0);
   return binLimit - (d.network.shops[at].input[good] ?? 0) - inbound - inTown;
 }
-function entry(p: GameSnapshot, kind: "wages" | "order" | "sale" | "purchase", amount: number) {
+function entry(
+  p: GameSnapshot,
+  kind: "wages" | "order" | "sale" | "purchase" | "tuition" | "royalties",
+  amount: number,
+) {
   const d = p.district;
   d.ledger = [{ kind, amount, cycle: d.cycle }, ...d.ledger.slice(0, 29)];
   if (amount > 0) d.earned += amount;
@@ -154,6 +162,10 @@ function release(p: GameSnapshot, at: number | null, id: number, good: Good) {
   if (b.imports[good] === id) delete b.imports[good];
   if (!b.hire && !b.outbound && !Object.keys(b.imports).length) delete shop.partner;
 }
+function record(book: ContractsState, receipt: Receipt) {
+  book.history.unshift(receipt);
+  book.history.length = Math.min(16, book.history.length);
+}
 function close(book: ContractsState, players: Players, o: Listing, outcome: Outcome) {
   const a = players[o.author],
     b = o.other && players[o.other];
@@ -162,8 +174,7 @@ function close(book: ContractsState, players: Players, o: Listing, outcome: Outc
   if (b) release(b, o.there, o.id, o.good);
   book.offers.splice(book.offers.indexOf(o), 1);
   const { id, side, author, other, good, sent, paid } = o;
-  book.history.unshift({ id, side, author, other, good, sent, paid, outcome });
-  book.history.length = Math.min(16, book.history.length);
+  record(book, { id, side, author, other, good, sent, paid, outcome });
 }
 function parties(o: Listing, other: Seat, there: number | null) {
   return o.side === "sale"
@@ -234,6 +245,48 @@ export function deal(book: ContractsState, players: Players, seat: Seat, action:
     Object.getPrototypeOf(action) !== Object.prototype
   )
     return false;
+  if (action.kind === "read") {
+    const { author, tech } = action;
+    if (typeof author !== "string" || !Object.hasOwn(players, author) || seat === author || !techs.includes(tech))
+      return false;
+    const seller = players[author],
+      d = actor.district,
+      a = d.academy;
+    // Science is a root license. Five city deliveries also open the Institute.
+    if (
+      d.campaign.mode !== "builder" &&
+      d.deliveries < 5 &&
+      actor.actor.progression.frontier.includes(ProgressionNode.Science)
+    )
+      return false;
+    if (!seller?.district.academy.books.includes(tech) || a.tech.includes(tech)) return false;
+    // One dollar per study point. The server calculates the whole charge.
+    const { prior, points: fee } = research[tech];
+    if ((prior && !a.tech.includes(prior)) || cash(actor) < fee * 100) return false;
+    stock(actor).Money = Math.max(0, stock(actor).Money - fee);
+    stock(seller).Money += fee;
+    entry(actor, "tuition", -fee);
+    entry(seller, "royalties", fee);
+    a.tech.push(tech);
+    const goal = a.plan.at(-1);
+    a.plan = goal ? program(goal, a.tech) : [];
+    while (a.plan.length && a.points >= research[a.plan[0]].points) {
+      const next = a.plan.shift()!;
+      a.points -= research[next].points;
+      a.tech.push(next);
+    }
+    record(book, {
+      id: book.next++,
+      side: "book",
+      author,
+      other: seat,
+      tech,
+      sent: 1,
+      paid: fee * 100,
+      outcome: "complete",
+    });
+    return true;
+  }
   if (action.kind === "post") {
     const { side, good, units, at, cents } = action;
     if (

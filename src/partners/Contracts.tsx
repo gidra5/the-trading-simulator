@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  BookOpen,
   BriefcaseBusiness,
   ClipboardList,
   Factory,
@@ -14,6 +15,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { formatMoney } from "../components/game/format";
 import { lotNumber } from "../components/game/location";
 import { basePrice, goods, plans, type Good } from "../economy/district";
+import { research, type Technology } from "../economy/knowledge";
 import { t } from "../i18n/game";
 import { actor, district } from "../routes/game/state";
 import { Button } from "../ui-kit/Button";
@@ -406,6 +408,63 @@ export function ContractShift() {
   );
 }
 
+const subject = (tech: Technology) => t(`school.tech.${tech}`);
+function Publications() {
+  const [picked, pick] = createSignal("");
+  const catalog = createMemo(
+    () =>
+      online.peers().flatMap((p) =>
+        p.books
+          .filter((tech) => !district.learned(tech))
+          .map((tech) => ({
+            author: p.seat,
+            tech,
+            value: p.seat + "/" + tech,
+            label: subject(tech) + " · " + name(p.seat),
+          })),
+      ),
+    [],
+    { equals: sameOptions },
+  );
+  const current = () => catalog().find((row) => row.value === picked()) ?? catalog()[0];
+  return (
+    <Show when={current()}>
+      {(volume) => {
+        const price = () => research[volume().tech].points;
+        const need = () => research[volume().tech].prior;
+        const blocked = () => {
+          const prior = need();
+          if (prior && !district.learned(prior)) return t("school.need", { name: subject(prior) });
+          return stock().Money < price() ? t("deals.lowFunds") : "";
+        };
+        return (
+          <details class="contract-trucks contract-library">
+            <summary>
+              <BookOpen size={16} /> {t("deals.books", { count: catalog().length })}
+            </summary>
+            <div class="contract-row">
+              <Field label={t("deals.reader")}>
+                <Select options={catalog()} value={volume().value} onChange={(e) => pick(e.currentTarget.value)} />
+              </Field>
+              <Button
+                size="sm"
+                disabled={!!blocked()}
+                onClick={() => online.deal({ kind: "read", author: volume().author, tech: volume().tech })}
+              >
+                {t("deals.learn", { amount: formatMoney(price()) })}
+              </Button>
+            </div>
+            <small>{t(`school.benefit.${volume().tech}`)}</small>
+            <small classList={{ "text-warning": !!blocked() }}>
+              {blocked() || t("deals.bookHelp", { name: name(volume().author), count: price() })}
+            </small>
+          </details>
+        );
+      }}
+    </Show>
+  );
+}
+
 export function Contracts(props: Inspect) {
   const [view, setView] = createSignal<(typeof views)[number]>("open");
   const [editing, edit] = createSignal(false);
@@ -423,6 +482,10 @@ export function Contracts(props: Inspect) {
     { equals: sameOptions },
   );
   const rows = createMemo(() => ids(view() === "open"));
+  const latest = () => {
+    const r = book().history[0];
+    return r?.side === "book" && (r.author === mine() || r.other === mine()) ? r : null;
+  };
   return (
     <section class="contract-board">
       <header>
@@ -449,6 +512,23 @@ export function Contracts(props: Inspect) {
         />
       </Show>
       <Radio value={view()} onChange={setView} options={panes()} />
+      <Show when={view() === "open" && !editing()}>
+        <Show when={district.science()}>
+          <Publications />
+        </Show>
+        <Show when={latest()}>
+          {(r) => (
+            <small role="status">
+              {t("deals.bookPaid", {
+                reader: name(r().other!),
+                subject: subject(r().tech),
+                author: name(r().author),
+                amount: cost(r().paid),
+              })}
+            </small>
+          )}
+        </Show>
+      </Show>
       <Show
         when={view() === "history"}
         fallback={
@@ -473,8 +553,14 @@ export function Contracts(props: Inspect) {
                     {record.other && " · " + name(record.other)}
                   </b>
                   <small>
-                    {t(`deals.kind.${record.side}`)} · {record.sent}{" "}
-                    {record.side === "hire" ? t("deals.jobs") : product(record.good)}
+                    {record.side === "book" ? (
+                      t("deals.bookTitle", { subject: subject(record.tech) })
+                    ) : (
+                      <>
+                        {t(`deals.kind.${record.side}`)} · {record.sent}{" "}
+                        {record.side === "hire" ? t("deals.jobs") : product(record.good)}
+                      </>
+                    )}
                   </small>
                 </div>
                 <small>{t(`deals.outcome.${record.outcome}`)}</small>

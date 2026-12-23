@@ -1,4 +1,10 @@
 export const contracts = {
+  "deals.books": "Published handbooks · {{ count }}",
+  "deals.reader": "Subject and author",
+  "deals.learn": "Learn now · {{ amount }}",
+  "deals.bookHelp": "Pay {{ name }} directly and save {{ count }} study points.",
+  "deals.bookTitle": "Handbook · {{ subject }}",
+  "deals.bookPaid": "{{ reader }} learned {{ subject }} · {{ amount }} paid to {{ author }}",
   "deals.career": "Honors stay with your founder in this world. Family succession is available in solo play.",
   "deals.title": "Company board",
   "deals.subtitle": "Trade with other founders or take a shift on their production line.",
