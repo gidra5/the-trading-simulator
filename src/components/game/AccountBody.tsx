@@ -25,15 +25,13 @@ export const AccountBody = () => {
   const city = district.state;
   const finance = () => city().finance;
   const stakes = () => city().metro.open.filter((b) => finance().holdings[b] > 0);
-  const marketValue = () =>
-    stakes().reduce((sum, b) => sum + district.bank.stockPrice(b).bid * finance().holdings[b], 0);
   return (
     <div class="account-folio">
       <CityBanner
         scene="office"
         eyebrow={t("exchange.snapshot")}
-        title={t("account.footer.netWorth", { value: formatMoney(cash() + account.netWorth()) })}
-        description={trading() ? t("exchange.net") : t("exchange.next")}
+        title={t("account.footer.netWorth", { value: formatMoney(district.bank.netWorth() + account.netWorth()) })}
+        description={trading() || district.investor() || city().company.name ? t("exchange.net") : t("exchange.next")}
       />
       <Panel
         class="account-statement"
@@ -107,7 +105,7 @@ export const AccountBody = () => {
           </p>
         </Panel>
       </Show>
-      <Show when={city().company.name}>
+      <Show when={city().company.name || district.investor()}>
         <Panel
           class="account-statement"
           title={
@@ -118,9 +116,13 @@ export const AccountBody = () => {
           }
         >
           <div class="account-figures">
-            <Metric label={t("exchange.companyShares")} value={formatMoney(marketValue())} />
-            <Metric label={t("exchange.dividend")} value={formatMoney(finance().income)} tone="success" />
-            <Metric label={t("exchange.bond")} value={formatMoney(finance().bondDue ? 500 : 0)} />
+            <Metric label={t("exchange.companyShares")} value={formatMoney(district.bank.stockValue())} />
+            <Metric
+              label={t("exchange.dividend")}
+              value={formatMoney(finance().income)}
+              tone={finance().income < 0 ? "danger" : "success"}
+            />
+            <Metric label={t("exchange.bond")} value={formatMoney(district.bank.invested())} />
             <Metric
               label={t("exchange.debt")}
               value={formatMoney(finance().debt)}

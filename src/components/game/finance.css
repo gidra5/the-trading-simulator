@@ -1,0 +1,196 @@
+.bank-balances {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 3px double #cda86d66;
+  padding: 14px 0;
+}
+.bank-balances div {
+  padding-inline: 5%;
+  display: grid;
+  gap: 3px;
+}
+.bank-balances div + div {
+  border-left: 1px solid #46616f;
+}
+.bank-balances b {
+  font-size: clamp(17px, 2.1cqw, 22px);
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.bank-stake,
+.bank-issuer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.bank-stake h2,
+.bank-instruments h3 {
+  font:
+    bold clamp(20px, 2.5cqw, 25px)/1.12 Georgia,
+    "Liberation Serif",
+    serif;
+}
+.bank-stake button {
+  padding-inline: 12px;
+}
+.bank-stake b {
+  font-size: 14px;
+}
+.city-page .bank-short {
+  color: #ffd27c;
+}
+.bank-instruments {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 14px;
+}
+.bank-certificate,
+.bank-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: clamp(18px, 2.4cqw, 28px);
+  border-radius: 6px;
+}
+.bank-certificate {
+  gap: 18px;
+  color: #153945;
+  background: radial-gradient(ellipse at 38% 36%, #fff5d5 15%, #f0d7a8);
+  border: 4px double #c79759;
+  outline: 1px solid #b5945d;
+  outline-offset: -10px;
+}
+.bank-seal {
+  display: grid;
+  align-self: center;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 4px double #d6bd7f;
+  outline: 1px dashed #23604f;
+  outline-offset: 3px;
+  background: #15514d;
+  color: #ffdd9e;
+  font:
+    bold 22px/1 Georgia,
+    serif;
+  border-radius: 50%;
+  transform: rotate(-8deg);
+}
+.bank-certificate .bank-seal + div {
+  text-align: center;
+}
+.city-page .bank-certificate small,
+.city-page .bank-notes > small {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: 1.6px;
+  font-weight: 750;
+  color: #457368;
+}
+.bank-certificate h3 {
+  font-size: clamp(23px, 3cqw, 30px);
+}
+.city-page .bank-certificate p {
+  color: #305561;
+  text-align: center;
+}
+.bank-certificate > button {
+  margin-top: auto;
+  min-height: 38px;
+  background: #174552;
+  color: #ffefcf;
+}
+.bank-certificate > button:hover:not(:disabled) {
+  background: #206051;
+}
+.bank-notes {
+  border: 1px solid #4b6875;
+  background: #1b3345;
+  box-shadow: inset 0 4px #b87150;
+}
+.city-page .bank-notes > small {
+  color: #ffc365;
+  margin-bottom: 0;
+}
+.bank-notes h3 {
+  color: #ffebbe;
+}
+.bank-issuer {
+  border-top: 1px dashed #598095;
+  padding-top: 12px;
+  font-size: 14px;
+}
+.bank-issuer > div,
+.bank-running {
+  display: grid;
+  gap: 4px;
+}
+.bank-issuer > div > span {
+  color: #ffce81;
+}
+.bank-running {
+  font-size: 14px;
+  gap: 7px;
+  color: inherit;
+}
+.bank-running progress {
+  width: 100%;
+  height: 8px;
+  accent-color: #278973;
+}
+.bank-notes .bank-running progress {
+  accent-color: #88d5b5;
+}
+.city-page .bank-notes .bank-result {
+  background: #122838;
+  padding: 10px;
+  color: #ffe1a0;
+}
+.bank-statement {
+  background: var(--panel);
+}
+.bank-statement .line {
+  font-size: 14px;
+  text-transform: capitalize;
+  padding: 6px 0;
+}
+.bank-statement .line + .line {
+  border-top: 1px dotted #476372;
+}
+@container (max-width:720px) {
+  .bank-instruments {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bank-stake .actions {
+    order: 1;
+    width: 100%;
+    gap: 5px;
+  }
+  .bank-stake button {
+    flex: 1;
+    padding: 4px;
+  }
+  .bank-balances div {
+    padding-inline: 6px;
+  }
+  .bank-balances b {
+    font-size: 16px;
+  }
+  .bank-balances small {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .bank-certificate {
+    gap: 12px;
+  }
+  .bank-seal {
+    width: 52px;
+    height: 52px;
+    font-size: 18px;
+  }
+}

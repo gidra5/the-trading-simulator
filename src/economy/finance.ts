@@ -120,6 +120,11 @@ export function createFinance(
     apply("equity", amount, change);
   };
   const stockValue = () => boroughs.reduce((sum, b) => sum + balance().holdings[b] * stockPrice(b).bid, 0);
+  const invested = () => {
+    const { savings, bondDue, venture } = balance();
+    return savings + (bondDue ? 500 : 0) + (venture?.sold === null ? venture.stake : 0);
+  };
+  const netWorth = () => cash() + invested() + stockValue() - balance().debt;
   const profit = () => balance().income + balance().equityFlow + stockValue();
   const rate = () => (balance().policy === "housing" ? 0.06 : balance().policy === "freight" ? 0.04 : 0);
   const settle = (revenue: number) => {
@@ -177,6 +182,8 @@ export function createFinance(
     shares,
     stockPrice,
     stockValue,
+    invested,
+    netWorth,
     profit,
     rate,
     settle,

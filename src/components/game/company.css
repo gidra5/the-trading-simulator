@@ -201,3 +201,65 @@
     padding: 6px 4px;
   }
 }
+.crew-hall {
+  display: grid;
+  gap: 14px;
+}
+.crew-hall .staff-details h3 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 3px;
+  font:
+    bold 20px/1.12 Georgia,
+    serif;
+}
+.crew-hall .staff-details h3 em {
+  display: inline-block;
+  color: #ffc55d;
+  font:
+    800 10px/1.2 system-ui,
+    sans-serif;
+  letter-spacing: 1px;
+  border: 1px solid #ffc55da0;
+  padding: 3px 6px;
+  border-radius: 3px;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+}
+.crew-hall .staff-file {
+  padding: 16px;
+}
+.crew-hall .staff-control progress {
+  height: 8px;
+  width: 100%;
+  accent-color: #83d9ac;
+}
+.crew-hall .staff-foot {
+  font-size: 14px;
+  color: var(--light);
+}
+.crew-hall .staff-details > small.met {
+  color: #81d0af;
+}
+.company-page .course-picker [role="radiogroup"] {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+@container (max-width:520px) {
+  .crew-hall .staff-file {
+    padding: 12px;
+  }
+  .crew-hall .staff-details h3 {
+    font-size: 18px;
+  }
+  .crew-hall .staff-control {
+    grid-column: span 2;
+    justify-items: stretch;
+  }
+  .company-page .course-picker [role="radio"] {
+    padding: 6px;
+    font-size: 13px;
+  }
+}

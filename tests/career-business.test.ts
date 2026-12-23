@@ -111,6 +111,7 @@ test("a half-dollar certificate can be the first investment, pays back once and 
   bank.save(0.5);
   expect(cash()).toBe(0);
   expect(finance().savings).toBe(0.5);
+  expect(bank.netWorth()).toBe(0.5);
   expect(validInvestment(finance())).toBe(true);
   advance(11);
   expect(cash()).toBe(0);
@@ -118,6 +119,7 @@ test("a half-dollar certificate can be the first investment, pays back once and 
   expect(cash()).toBeCloseTo(0.6);
   advance(24);
   expect(bank.profit()).toBeCloseTo(0.1);
+  expect(bank.netWorth()).toBeCloseTo(0.6);
   expect(cash()).toBeCloseTo(0.6);
   expect(city.state().earned).toBe(0);
 });
@@ -147,6 +149,7 @@ test("a six-cycle note settles on actual local sales and the player cannot doubl
     expect(cash()).toBe(5);
     const note = finance().venture!;
     expect(note.sold).toBeNull();
+    expect(bank.netWorth()).toBe(10);
     expect(validInvestment(finance())).toBe(true);
     expect(validInvestment({ ...finance(), venture: { ...note, stake: 1e9 } })).toBe(false);
     advance(5);
@@ -155,6 +158,7 @@ test("a six-cycle note settles on actual local sales and the player cannot doubl
     const sold = city.state().neighbors.firms.riverside.sold - note.baseline;
     expect(finance().venture!.sold).toBe(sold);
     expect(cash()).toBe(sold >= note.target ? 13 : 8.5);
+    expect(bank.netWorth()).toBe(cash());
     outcomes.add(cash());
     advance(9);
     expect(bank.profit()).toBeCloseTo(cash() - 10);
@@ -169,6 +173,7 @@ test("investors hold and trade local equity without a registered company", () =>
   bank.shares("riverside", "buy");
   expect(bank.stockValue()).toBe(bank.stockPrice("riverside").bid);
   expect(bank.profit()).toBe(-6);
+  expect(bank.netWorth()).toBe(494);
   advance(23);
   expect(finance().income).toBeGreaterThan(0);
   bank.shares("riverside", "sell");

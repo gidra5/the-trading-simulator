@@ -2,6 +2,7 @@ import { For, Match, Show, Switch, createMemo, createSignal } from "solid-js";
 import { BadgeCheck, Clock3, Landmark, Shuffle } from "lucide-solid";
 import { roles, wages, projects, progressBid, type Role, type Project } from "../../economy/company";
 import { cycleMs, goods, type Cargo } from "../../economy/district";
+import { Resource } from "../../economy/inventory";
 import { t } from "../../i18n/game";
 import { actor, district, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
@@ -220,6 +221,84 @@ function Staff() {
   );
 }
 
+function ContractCrew() {
+  const { crew } = district;
+  const next = () => (crew.completed() < 4 ? 4 : 10);
+  return (
+    <div class="crew-hall">
+      <div class="article-title">
+        <h2>{t("crew.title")}</h2>
+        <b class="reward">{t("crew.places", { active: crew.active(), capacity: crew.capacity() })}</b>
+      </div>
+      <p>{t("crew.info")}</p>
+      <div class="staff-directory">
+        <For each={["dispatcher", "agent", "engineer"] as const}>
+          {(role) => {
+            const current = () => company().crew.bookings[role];
+            const offer = () => current() ?? crew.quote(role);
+            const seconds = createMemo(() => Math.ceil((offer().due * cycleMs - time.time()) / 1000));
+            const duration = () => ((offer().due - offer().start) * cycleMs) / 1000;
+            return (
+              <article class="staff-file" classList={{ onShift: !!current() }}>
+                <StaffPortrait role={role} />
+                <div class="staff-details">
+                  <small>{t(`crew.name.${role}`)}</small>
+                  <h3>
+                    {t(`crew.task.${role}`)}{" "}
+                    <Show when={offer().priority}>
+                      <em>{t("crew.rush")}</em>
+                    </Show>
+                  </h3>
+                  <p>{t("crew.pay", { amount: formatMoney(offer().payment), seconds: duration() })}</p>
+                  <Show when={company().crew.completed[role]}>
+                    <small class="met">
+                      {t("crew.experience", { amount: Math.min(5, company().crew.completed[role]) * 10 })}
+                    </small>
+                  </Show>
+                </div>
+                <div class="staff-control">
+                  <Show
+                    when={current()}
+                    fallback={
+                      <Button
+                        size="sm"
+                        variant={crew.canAssign(role) ? "primary" : "secondary"}
+                        disabled={!crew.canAssign(role)}
+                        onClick={() => crew.assign(role)}
+                      >
+                        {crew.active() === crew.capacity()
+                          ? t("crew.pause")
+                          : offer().cost
+                            ? t("crew.start", { cost: formatMoney(offer().cost) })
+                            : t("crew.free")}
+                      </Button>
+                    }
+                  >
+                    <span class="met">
+                      <Clock3 size={15} aria-hidden="true" />
+                      {t("crew.work", { amount: formatMoney(offer().payment), seconds: seconds() })}
+                    </span>
+                    <progress aria-label={t(`crew.task.${role}`)} value={duration() - seconds()} max={duration()} />
+                  </Show>
+                </div>
+              </article>
+            );
+          }}
+        </For>
+      </div>
+      <div class="staff-foot">
+        <b class="met">{t("crew.net", { amount: formatMoney(company().crew.net) })}</b>
+        <span>
+          {crew.capacity() === 3
+            ? t("crew.max", { count: crew.completed() })
+            : t("crew.unlock", { count: crew.completed(), next: next() })}
+        </span>
+      </div>
+      <small>{t("crew.again")}</small>
+    </div>
+  );
+}
+
 function WorkSite(props: { project: Project }) {
   const count = (cargo: Cargo) => goods.reduce((sum, g) => sum + (cargo[g] ?? 0), 0);
   const total = () => count(progressBid(props.project, company().wins[props.project]).cargo);
@@ -273,7 +352,7 @@ function Projects() {
               {(id) => {
                 const offer = createMemo(() => progressBid(id, company().wins[id]));
                 return (
-                  <Show when={id !== "bridge" || district.permits() >= 7}>
+                  <Show when={id !== "bridge" || district.unlocked(Resource.Engines)}>
                     <article class="project-offer">
                       <Blueprint project={id} />
                       <div class="project-body">
@@ -309,24 +388,37 @@ function Projects() {
 }
 
 export function Company() {
-  const [view, setView] = createSignal<"office" | "finance">("office");
-  const choices = createMemo(() =>
-    (["office", "finance"] as const).map((value) => ({ value, label: t(`ops.desk.${value}`) })),
-  );
+  type Desk = "office" | "finance" | "crew";
+  const [view, setView] = createSignal<Desk>(district.management() ? "crew" : "office");
+  const choices = createMemo(() => {
+    const desks: Desk[] = ["office"];
+    if (district.management()) desks.unshift("crew");
+    if (!district.investor()) desks.push("finance");
+    return desks.map((value) => ({ value, label: t(`ops.desk.${value}`) }));
+  });
   return (
     <div class="city-page operations company-page">
       <CityBanner
         scene="office"
         eyebrow={t("ops.office")}
         title={company().name || t("firm.start")}
-        description={company().name ? t("ops.officeHint") : t("firm.hint")}
+        description={
+          district.management()
+            ? company().name
+              ? t("crew.caption")
+              : t("crew.intro")
+            : company().name
+              ? t("ops.officeHint")
+              : t("firm.hint")
+        }
       />
       <Show when={company().name} fallback={<Registration />}>
-        <div class="course-picker">
-          <Radio options={choices()} value={view()} onChange={setView} />
-        </div>
-        <Show
-          when={view() === "finance"}
+        <Show when={choices().length > 1}>
+          <div class="course-picker">
+            <Radio options={choices()} value={view()} onChange={setView} />
+          </div>
+        </Show>
+        <Switch
           fallback={
             <>
               <Staff />
@@ -334,8 +426,13 @@ export function Company() {
             </>
           }
         >
-          <Finance />
-        </Show>
+          <Match when={view() === "crew" && district.management()}>
+            <ContractCrew />
+          </Match>
+          <Match when={view() === "finance" && !district.investor()}>
+            <Finance />
+          </Match>
+        </Switch>
       </Show>
     </div>
   );
