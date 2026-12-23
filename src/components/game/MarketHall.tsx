@@ -241,7 +241,7 @@ function Barter() {
       <div class="article-title">
         <h2>{t("hall.exchange")}</h2>
       </div>
-      <p>{t("hall.exchangeHelp")}</p>
+      <p>{t("hall.exchangeHelp", { seconds: (auction.swapCycles() * cycleMs) / 1000 })}</p>
       <div class="barter-goods">
         <Field label={t("hall.give")}>
           <Select options={names()} value={give()} onChange={(e) => setGive(e.currentTarget.value as Good)} />

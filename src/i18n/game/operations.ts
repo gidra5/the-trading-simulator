@@ -153,7 +153,7 @@ export const operations = {
   "hall.wait": "Take the leading bid in {{ seconds }}s or wait for a higher one.",
   "hall.collection": "Recent sales",
   "hall.exchange": "Barter counter",
-  "hall.exchangeHelp": "Ask for up to 10 units. Local prices set the exchange rate. One deal every 24s.",
+  "hall.exchangeHelp": "Ask for up to 10 units. Local prices set the exchange rate. One deal every {{ seconds }}s.",
   "hall.give": "You offer",
   "hall.take": "You receive",
   "hall.units": "Units to receive",

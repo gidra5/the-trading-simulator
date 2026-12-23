@@ -32,7 +32,7 @@ const summary = (r: Instruction) =>
 const status = (r: Instruction, code: ReturnType<typeof desk.state>) =>
   t(`desk.status.${code}`, {
     item: asset(r.give),
-    cycles: district.state().auction.nextSwap - district.state().cycle,
+    seconds: ((district.state().auction.nextSwap - district.state().cycle) * cycleMs) / 1000,
   });
 const initial = (): Instruction => ({
   give: Money,
@@ -84,8 +84,13 @@ function OrderQueue(props: { edit: (o: Order) => void; sample: () => void }) {
                 <strong>{summary(r)}</strong>
                 <span>{trigger(r)}</span>
                 <small>{t("desk.after", { reserve: quantities(r.give, r.reserve), left: r.left })}</small>
-                <small>{t("desk.duration", { interval: r.interval, left: r.expires - district.state().cycle })}</small>
-                <div class="desk-tools">
+                <small>
+                  {t("desk.duration", {
+                    interval: (r.interval * cycleMs) / 1000,
+                    left: ((r.expires - district.state().cycle) * cycleMs) / 1000,
+                  })}
+                </small>
+                <div class="desk-actions">
                   <Show when={index() > 0}>
                     <Button
                       variant="icon"
@@ -234,8 +239,8 @@ export function TradeDesk() {
     </Field>
   );
   const stock = (g: Resource) => actor.inventory.resources()[g];
-  const watchAsset = () => !["indexLow", "indexHigh", "always"].includes(rule().signal);
-  const checkLevel = () => !["demand", "always"].includes(rule().signal);
+  const watchAsset = () => ["below", "above", "bid", "ask", "demand"].includes(rule().signal);
+  const checkLevel = () => ["below", "above", "bid", "ask", "indexLow", "indexHigh"].includes(rule().signal);
   return (
     <div class="trade-desk">
       <form class="desk-column" ref={ticket} onSubmit={submit}>
@@ -304,7 +309,11 @@ export function TradeDesk() {
             {quantities(rule().give, quote().paid)} <ArrowRight size={17} /> {quantities(rule().take, quote().received)}
           </strong>
         </div>
-        <small>{t(barter() ? "desk.barter" : selling() ? "desk.sale" : "desk.purchase")}</small>
+        <small>
+          {t(barter() ? "desk.barter" : selling() ? "desk.sale" : "desk.purchase", {
+            seconds: (district.auction.swapCycles() * cycleMs) / 1000,
+          })}
+        </small>
         <Show when={standing()}>
           <div class="desk-pair-settings">
             {numeric(
@@ -354,6 +363,9 @@ export function TradeDesk() {
             </Show>
             <Show when={rule().signal === "demand"}>
               <small class="met">{t("desk.premium", { item: asset(district.event().good) })}</small>
+            </Show>
+            <Show when={rule().signal === "freshLow" || rule().signal === "freshHigh"}>
+              <small class="desk-breakout">{t("desk.breakout")}</small>
             </Show>
           </div>
           <div class="desk-time">

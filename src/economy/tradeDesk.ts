@@ -3,9 +3,21 @@ import { goods, type DistrictSnapshot, type Good } from "./district";
 import { Resource, resourceValues, type InventoryState } from "./inventory";
 
 const { Money } = Resource;
-export const signals = ["always", "below", "above", "demand", "bid", "ask", "indexHigh", "indexLow"] as const;
+export const signals = [
+  "always",
+  "below",
+  "above",
+  "demand",
+  "bid",
+  "ask",
+  "indexHigh",
+  "indexLow",
+  "freshHigh",
+  "freshLow",
+] as const;
 export const orderLimit = 6;
-type Ticket = { give: Resource; take: Resource; units: number };
+type Pair = { give: Resource; take: Resource };
+type Ticket = Pair & { units: number };
 export type Instruction = Ticket & {
   limit: number;
   reserve: number;
@@ -27,7 +39,11 @@ type Receipt = {
   paid: number;
   received: number;
 };
-export const newBook = () => ({ serial: 0, orders: [] as Order[], history: [] as Receipt[] });
+// Keep a single set of local closes in cents. This recovers all directed
+// pair histories without storing an entry for every possible combination.
+const windowSize = 48;
+type Close = { cycle: number; bid: number[]; ask: number[]; value: number[]; fee: number };
+export const newBook = () => ({ serial: 0, orders: [] as Order[], history: [] as Receipt[], samples: [] as Close[] });
 type Book = ReturnType<typeof newBook>;
 
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
@@ -35,8 +51,7 @@ const bounded = (n: number, max: number) => count(n) && n > 0 && n <= max;
 const value = (n: number) => n >= 0 && n <= 1_000_000;
 const amount = (asset: Resource, n: number) =>
   value(n) && (asset === Money ? Math.round(n * 100) / 100 === n : count(n));
-const pair = ({ give, take }: Pick<Ticket, "give" | "take">) =>
-  give !== take && resourceValues.includes(give) && resourceValues.includes(take);
+const pair = ({ give, take }: Pair) => give !== take && resourceValues.includes(give) && resourceValues.includes(take);
 const ticket = (t: Ticket) => pair(t) && bounded(t.units, 10);
 
 function validRule(r: Instruction) {
@@ -60,6 +75,16 @@ export function validBook(book: Book) {
     count(book.serial) &&
     book.orders.length <= orderLimit &&
     book.history.length <= 12 &&
+    book.samples.length <= windowSize &&
+    book.samples.every(
+      (row, i) =>
+        count(row.cycle) &&
+        (!i || row.cycle > book.samples[i - 1].cycle) &&
+        (row.fee === 10 || row.fee === 11) &&
+        [row.bid, row.ask, row.value].every(
+          (prices) => prices.length === goods.length && prices.every((cents) => bounded(cents, 100_000_000)),
+        ),
+    ) &&
     book.orders.every(
       (r) =>
         validRule(r) &&
@@ -97,8 +122,12 @@ export function createTradeDesk(
   inventory: InventoryState,
   capacity: () => number,
   enabled: () => boolean,
-  barter: (give: Good, take: Good, units: number) => { cost: number; status: string },
-  swap: (give: Good, take: Good, units: number) => void,
+  barter: {
+    quote: (give: Good, take: Good, units: number) => { cost: number; status: string };
+    swap: (give: Good, take: Good, units: number) => void;
+    value: (g: Good) => number;
+    fee: () => number;
+  },
   market: Exchange,
 ) {
   const book = () => read().auction.book;
@@ -106,7 +135,7 @@ export function createTradeDesk(
   const quote = (t: Ticket) => {
     const { give, take, units } = t;
     if (!ticket(t) || !enabled()) return { paid: 0, received: 0, status: "invalid" } as const;
-    const offer = give !== Money && take !== Money ? barter(give, take, units) : null;
+    const offer = give !== Money && take !== Money ? barter.quote(give, take, units) : null;
     const paid = offer?.cost ?? (give === Money && take !== Money ? market.quote(take, units, "purchase") : units);
     const received = take === Money && give !== Money ? market.quote(give, units, "sale") : units;
     const status =
@@ -119,10 +148,47 @@ export function createTradeDesk(
             : "ready";
     return { paid, received, status } as const;
   };
+  const close = (): Close => ({
+    cycle: read().cycle,
+    bid: goods.map((g) => Math.round(market.quote(g, 1, "sale") * 100)),
+    ask: goods.map((g) => Math.round(market.quote(g, 1, "purchase") * 100)),
+    value: goods.map(barter.value),
+    fee: barter.fee(),
+  });
+  const rate = ({ give, take }: Pair, sample: Close | null) => {
+    if (take === Money && give !== Money)
+      return sample ? sample.bid[goods.indexOf(give)] / 100 : market.quote(give, 1, "sale");
+    if (give === Money && take !== Money)
+      return sample ? sample.ask[goods.indexOf(take)] / 100 : market.quote(take, 1, "purchase");
+    if (give === Money || take === Money) throw new Error("A pair needs a good");
+    const worth = (g: Good) => (sample ? sample.value[goods.indexOf(g)] : barter.value(g));
+    return (worth(take) * (sample?.fee ?? barter.fee())) / (worth(give) * 10);
+  };
+  const tape = (pair: Pair) => {
+    const cycle = read().cycle;
+    const points = book()
+      .samples.filter((s) => s.cycle < cycle)
+      .map((s) => ({ cycle: s.cycle, value: rate(pair, s) }));
+    const prior = points.slice(-12).map((p) => p.value);
+    const current = rate(pair, null);
+    const trend =
+      prior.length < 3
+        ? "warming"
+        : current > Math.max(...prior)
+          ? "freshHigh"
+          : current < Math.min(...prior)
+            ? "freshLow"
+            : "inside";
+    points.push({ cycle, value: current });
+    return { points, current, trend, change: current / points[0].value - 1 } as const;
+  };
   const measure = (r: Instruction) => {
     switch (r.signal) {
       case "always":
         return 0;
+      case "freshHigh":
+      case "freshLow":
+        return tape(r).trend === r.signal ? 1 : 0;
       case "demand":
         return market.demand() === r.watch ? 1 : 0;
       case "below":
@@ -142,6 +208,8 @@ export function createTradeDesk(
     switch (r.signal) {
       case "always":
         return true;
+      case "freshHigh":
+      case "freshLow":
       case "demand":
         return n === 1;
       case "indexHigh":
@@ -175,7 +243,7 @@ export function createTradeDesk(
     const cash = stock().Money;
     if (give === Money && take !== Money) market.execute(take, units, "purchase");
     else if (take === Money && give !== Money) market.execute(give, units, "sale");
-    else if (give !== Money && take !== Money) swap(give, take, units);
+    else if (give !== Money && take !== Money) barter.swap(give, take, units);
     // Tax and shareholder payments settle in the same transaction. The
     // receipt shows spendable cash, while the limit is on the gross quote.
     const net = take === Money ? Math.round((stock().Money - cash) * 100) / 100 : q.received;
@@ -214,7 +282,7 @@ export function createTradeDesk(
   // Ordered rules are a small declarative program. Settle at most one
   // instruction per cycle, so an input cannot cascade into an instant loop.
   const tick = () => {
-    if (!book().orders.length) return;
+    if (!enabled() && !book().orders.length) return;
     const now = read().cycle;
     let filled = false;
     const next: Order[] = [];
@@ -236,10 +304,14 @@ export function createTradeDesk(
       if (now >= current.expires) record(current, current.id, "expire", 0, 0);
       else next.push(current);
     }
-    if (filled || next.length !== book().orders.length) change(next);
+    const b = book();
+    const orders = filled || next.length !== b.orders.length ? next : b.orders;
+    if (enabled()) write({ ...b, orders, samples: [...b.samples.slice(1 - windowSize), close()] });
+    else if (orders !== b.orders) change(orders);
   };
   return {
     enabled,
+    tape,
     quote,
     measure,
     state,

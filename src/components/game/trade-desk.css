@@ -18,7 +18,7 @@
   scroll-margin: 16px;
 }
 .desk-column h2,
-.desk-tools,
+.desk-actions,
 .desk-quote strong,
 .desk-journal li > div,
 .desk-place,
@@ -97,6 +97,7 @@
   border-radius: 6px;
   background: #172e3e;
 }
+.desk-breakout,
 .desk-conditions .field:first-child {
   grid-column: 1/-1;
 }
@@ -148,10 +149,10 @@
 .desk-journal li {
   font-size: 14px;
 }
-.desk-tools {
+.desk-actions {
   margin-top: 5px;
 }
-.desk-tools button:not(:has(svg)) {
+.desk-actions button:not(:has(svg)) {
   padding: 5px 9px;
 }
 .desk-journal {

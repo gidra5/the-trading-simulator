@@ -215,3 +215,75 @@ test("replacing a rule keeps its priority and cannot revive an expired order", (
   expect(desk.place(restock, 1)).toBe(false);
   expect(book().orders.map((r) => r.id)).toEqual([2]);
 });
+
+test("the tape records only unlocked cycles, recovers all directed relative rates and rejects corrupt data", () => {
+  const { desk, book, city, advance, licenses } = start();
+  licenses.clear();
+  advance(2);
+  expect(book().samples).toHaveLength(0);
+  licenses.add(ProgressionNode.Trading);
+  expect(desk.tape(restock).trend).toBe("warming");
+  advance(1);
+  const items = [Money, ...goods];
+  const pairs = items.flatMap((give) => items.filter((take) => give !== take).map((take) => ({ give, take })));
+  const references = pairs.map((pair) => desk.tape(pair).current);
+  for (const [i, pair] of pairs.entries()) {
+    const { paid, received } = desk.quote({ ...pair, units: 1 });
+    if (pair.take === Money) expect(references[i]).toBe(received);
+    else if (pair.give === Money) expect(references[i]).toBe(paid);
+    else expect(Math.ceil(references[i])).toBe(paid);
+  }
+  advance();
+  for (const [i, pair] of pairs.entries()) {
+    expect(desk.tape(pair).points[0]).toEqual({ cycle: 3, value: references[i] });
+  }
+  advance(54);
+  expect(book().samples).toHaveLength(48);
+  expect(validAuction(city.state().auction)).toBe(true);
+  const broken = structuredClone(city.state().auction);
+  broken.book.samples[0].bid[0] = 0;
+  expect(validAuction(broken)).toBe(false);
+  const reversed = structuredClone(city.state().auction);
+  reversed.book.samples.reverse();
+  expect(validAuction(reversed)).toBe(false);
+});
+
+test("pair breakouts use strictly earlier closes, never the active cycle or a tied quote", () => {
+  const { desk, city, advance, stock, book } = start();
+  const ticket = { ...restock, signal: "freshLow" as const, repeats: 1 };
+  const pressure = (value: number) =>
+    city.restore({ ...city.state(), pressure: { ...city.state().pressure, Food: value } });
+  advance(3);
+  const price = desk.tape(ticket).current;
+  expect(desk.tape(ticket).trend).toBe("warming");
+  advance();
+  // Pin the previous three closes to the current ask, independent of NPC demand.
+  const snapshot = structuredClone(city.state());
+  const ask = desk.tape(ticket).current;
+  for (const row of snapshot.auction.book.samples) row.ask[goods.indexOf(Food)] = Math.round(ask * 100);
+  city.restore(snapshot);
+  expect(desk.tape(ticket).trend).toBe("inside");
+  expect(desk.status(ticket)).toBe("signal");
+  pressure(0.3);
+  expect(desk.tape(ticket).trend).toBe("freshHigh");
+  expect(desk.status({ ...ticket, signal: "freshHigh" })).toBe("ready");
+  pressure(-0.45);
+  expect(desk.tape(ticket).current).toBeLessThan(price);
+  expect(desk.status(ticket)).toBe("ready");
+  desk.place(ticket, null);
+  advance();
+  expect(stock().Food).toBe(2);
+  expect(book().history[0].event).toBe("fill");
+});
+
+test("professional traders can swap a different pair after only two cycles", () => {
+  const { city, inv, desk, advance } = start();
+  city.restore({ ...city.state(), academy: { ...city.state().academy, mastery: { Trading: "specialist" } } });
+  inv.addResource(Tools, 20);
+  expect(city.auction.swapCycles()).toBe(2);
+  expect(desk.spot({ give: Tools, take: Food, units: 1 })).toBe(true);
+  advance();
+  expect(desk.spot({ give: Tools, take: Commodities, units: 1 })).toBe(false);
+  advance();
+  expect(desk.spot({ give: Tools, take: Commodities, units: 1 })).toBe(true);
+});

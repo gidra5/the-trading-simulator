@@ -148,11 +148,13 @@ export function createAuction(
   };
 
   // Barter uses the local relative prices, without the cash market's markup.
-  // Only one signed deal per four cycles, even if the player changes pairs.
+  // Every pair shares the same cooldown.
+  const swapCycles = () => (read().academy.mastery.Trading === "specialist" ? 2 : 4);
+  const fee = () => (read().charter === "broker" ? 10 : 11);
   const value = (g: Good) =>
     Math.round(100 * basePrice[g] * (1 + read().pressure[g]) * neighborPrice(read().neighbors, g));
   const quote = (give: Good, take: Good, units: number) => {
-    const cost = Math.ceil((units * value(take) * (read().charter === "broker" ? 10 : 11)) / (10 * value(give)));
+    const cost = Math.ceil((units * value(take) * fee()) / (10 * value(give)));
     if (!deskOpen() || read().cycle < current().nextSwap) return { cost, status: "closed" } as const;
     if (give === take) return { cost, status: "same" } as const;
     if (!Number.isInteger(units) || units < 1 || units > 10) return { cost, status: "invalid" } as const;
@@ -166,7 +168,7 @@ export function createAuction(
       if (status !== "ready") return;
       removeResource(give, cost);
       addResource(take, units);
-      write({ ...current(), nextSwap: read().cycle + 4, swaps: current().swaps + 1 });
+      write({ ...current(), nextSwap: read().cycle + swapCycles(), swaps: current().swaps + 1 });
     });
   const desk = createTradeDesk(
     read,
@@ -174,12 +176,12 @@ export function createAuction(
     inventory,
     capacity,
     deskOpen,
-    quote,
-    swap,
+    { quote, swap, value, fee },
     exchange,
   );
   return {
     desk,
+    swapCycles,
     tick() {
       bidding();
       desk.tick();
