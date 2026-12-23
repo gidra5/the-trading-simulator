@@ -217,7 +217,7 @@ function Skills() {
 
 export function Career() {
   const hasSchool = () =>
-    district.offered().length > 0 || district.academy().perks.length > 0 || district.state().deliveries >= 5;
+    district.offered().length > 0 || district.academy().perks.length > 0 || district.permits() >= 5;
   const [view, setView] = createSignal<"skills" | "school">(hasSchool() ? "school" : "skills");
   const school = () => hasSchool() && view() === "school";
   const choices = createMemo(() =>

@@ -24,7 +24,7 @@ export function Directory(props: { clear: () => void }) {
   return (
     <>
       <Show
-        when={state().deliveries >= 4}
+        when={district.permits() >= 4}
         fallback={
           <div class="map-label">
             <MapPin size={16} />

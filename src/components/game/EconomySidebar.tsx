@@ -97,7 +97,7 @@ export function EconomySidebar(props: {
           <small>{t("fair.record", { wins: fair().round, losses: fair().misses })}</small>
         </section>
       </Show>
-      <Show when={state().deliveries === 0}>
+      <Show when={state().deliveries === 0 && !district.builder()}>
         <section class="intro">
           <div class="kicker">
             <Flag size={15} />
@@ -107,7 +107,7 @@ export function EconomySidebar(props: {
           <p>{t(state().contracts.length ? "city.wait" : "city.welcome")}</p>
         </section>
       </Show>
-      <Show when={state().deliveries >= 2 && !state().charter}>
+      <Show when={district.permits() >= 2 && !state().charter}>
         <section>
           <h2>
             <Award size={20} />
@@ -231,7 +231,7 @@ export function EconomySidebar(props: {
                   {t("city.invest", { price: formatMoney(s().cash) })}
                 </Button>
                 <small>{t("city.goalHint")}</small>
-                <Show when={state().deliveries >= 4}>
+                <Show when={district.permits() >= 4}>
                   <small>{t("borough.hint")}</small>
                 </Show>
               </>

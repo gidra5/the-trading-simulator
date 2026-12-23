@@ -1,3 +1,4 @@
+import { validCampaign } from "../../economy/campaign";
 import { validAuction } from "../../economy/auction";
 import { orderCapacity, validRecurring } from "../../economy/account";
 import { policies } from "../../economy/finance";
@@ -78,6 +79,7 @@ const validDistrict = ({ district: d, time }: SaveFile, shape: GameSnapshot) =>
   boroughs.every((b) => count(d.finance.holdings[b]) && d.finance.holdings[b] <= 10 && count(d.finance.sales[b])) &&
   validNeighbors(d.neighbors) &&
   validAuction(d.auction) &&
+  validCampaign(d.campaign) &&
   d.metro.open.includes("riverside") &&
   d.metro.open.includes(d.metro.current) &&
   d.metro.open.every((area) => boroughs.includes(area)) &&

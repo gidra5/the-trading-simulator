@@ -108,7 +108,7 @@ export function EconomyBody() {
   const next = createMemo(
     () =>
       buildings
-        .filter((k) => plans[k].unlock > state().deliveries)
+        .filter((k) => plans[k].unlock > district.permits())
         .sort((a, b) => plans[a].unlock - plans[b].unlock)[0],
   );
   const remaining = createMemo(() => Math.ceil((cycleMs - (time.time() % cycleMs)) / 1000));
@@ -167,7 +167,7 @@ export function EconomyBody() {
               <div class="blueprints">
                 <For each={buildings}>
                   {(kind) => (
-                    <Show when={plans[kind].unlock <= state().deliveries}>
+                    <Show when={plans[kind].unlock <= district.permits()}>
                       <Button
                         class="plan"
                         title={t(`plan.${kind}`)}
@@ -192,7 +192,7 @@ export function EconomyBody() {
                   ? t("city.place", { name: t(`building.${preview()!}`) }) + " " + t(`plan.${preview()!}`)
                   : selected() !== null && !district.isOpen(selected()!)
                     ? t("city.locked")
-                    : state().deliveries
+                    : district.permits()
                       ? t("city.adjacency")
                       : t("city.select")}
               </small>

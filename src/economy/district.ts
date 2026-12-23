@@ -1,3 +1,4 @@
+import { foundingRecord, newCampaign, railRush, type Mode } from "./campaign";
 import { createAuction, newAuction } from "./auction";
 import { createFinance, newFinance, type FinanceEntry } from "./finance";
 import {
@@ -95,6 +96,7 @@ const cyclesPerTide = 12;
 const plotOrder = [5, 6, 9, 10, 1, 2, 4, 7, 8, 11, 0, 3];
 const emptyRound = { deadline: 0, delivered: 0, produced: 0, exports: 0 };
 const initial = () => ({
+  campaign: newCampaign(),
   league: { ...emptyRound, round: 0, misses: 0 },
   company: newCompany(),
   metro: newMetropolis(),
@@ -130,6 +132,9 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   const { resources, addResource, removeResource } = inventory;
   const count = (kind: Building) => state().plots.filter((p) => p?.kind === kind && !p.paused).length;
   const metro = () => state().metro;
+  const builder = () => state().campaign.mode === "builder";
+  const rush = () => state().campaign.mode === "rush";
+  const permits = () => (builder() ? 48 : state().deliveries);
   const local = (area: Borough) => localPlots(state(), area);
   const academy = () => state().academy;
   const learned = (tech: Technology) => academy().tech.includes(tech);
@@ -219,7 +224,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   };
   const learn = (tech: Technology) => {
     const { prior, points } = research[tech];
-    if (state().deliveries < 5 || learned(tech) || (prior && !learned(prior)) || academy().points < points) return;
+    if (permits() < 5 || learned(tech) || (prior && !learned(prior)) || academy().points < points) return;
     updateSchool({ points: academy().points - points, tech: [...academy().tech, tech] });
   };
   const publish = (tech: Technology) => {
@@ -228,11 +233,11 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   };
   const tutor = () =>
     batch(() => {
-      if (academy().tutorUntil > state().cycle || state().deliveries < 5 || resources().Money < 250) return;
+      if (academy().tutorUntil > state().cycle || permits() < 5 || resources().Money < 250) return;
       log("tuition", -250);
       updateSchool({ tutorUntil: state().cycle + 20 });
     });
-  const unlocked = (g: Good) => buildings.some((b) => plans[b].output === g && plans[b].unlock <= state().deliveries);
+  const unlocked = (g: Good) => buildings.some((b) => plans[b].output === g && plans[b].unlock <= permits());
   const tide = createMemo(() => Math.floor(state().cycle / cyclesPerTide));
   const event = createMemo(() => {
     const available = goods.filter(unlocked);
@@ -246,7 +251,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   const shiftSentiment = (delta: number) => set((s) => ({ ...s, sentiment: clamp(s.sentiment + delta, -0.6, 0.6) }));
   const hired = (role: Role) => company().staff.includes(role);
   const register = (name: string) => {
-    if (!company().name && state().deliveries >= 4 && name.trim()) updateCompany({ name: name.trim().slice(0, 32) });
+    if (!company().name && permits() >= 4 && name.trim()) updateCompany({ name: name.trim().slice(0, 32) });
   };
   const hire = (role: Role) => {
     if (!company().name) return;
@@ -354,7 +359,12 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       town,
       cargo,
       reward: Math.ceil(value * (1.55 + Math.min(relationships[town], 10) * 0.05)),
-      due: cycle + 14 + (perk("press") ? -4 : 0) + Math.min(10, company().wins.metro) + Math.floor(rng.sample() * 10),
+      due:
+        cycle +
+        (rush() ? 9 : 14) +
+        (perk("press") ? -4 : 0) +
+        Math.min(10, company().wins.metro) +
+        Math.floor(rng.sample() * 10),
     };
   };
   const canDispatch = (contract: Contract) => state().trucks[contract.town] <= state().cycle && has(contract.cargo);
@@ -373,17 +383,22 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
         trucks: { ...s.trucks, [town]: s.cycle + 3 },
         relationships: { ...s.relationships, [town]: s.relationships[town] + 1 },
       });
+      if (rush() && state().deliveries === railRush.target && s.cycle <= railRush.cycles) {
+        set((next) => ({ ...next, campaign: { ...next.campaign, finish: s.cycle } }));
+        log("award", railRush.prize);
+      }
       score("delivered", 1);
       shiftSentiment(0.2);
       log("order", Math.round(contract.reward * (1 + (streak - 1) * 0.1) * freightRate()));
       const contracts = towns
-        .slice(0, Math.min(3, state().deliveries + 1))
+        .slice(0, Math.min(3, permits() + 1))
         .map((t) => state().contracts.find((c) => c !== contract && c.town === t) ?? makeContract(t));
       set((s) => ({ ...s, contracts }));
     });
   const isOpen = (i: number) => {
     const area = boroughOf(i);
     if (!metro().open.includes(area)) return false;
+    if (builder()) return true;
     const available =
       area === "riverside"
         ? 4 + state().deliveries + state().stage
@@ -391,15 +406,15 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     return plotOrder.indexOf(i % plotsPerBorough) < available;
   };
   const first = () => state().plots.every((p) => !p) && state().deliveries === 0;
-  const cost = (kind: Building) => (first() ? 0 : plans[kind].cost);
+  const cost = (kind: Building) => (builder() || first() ? 0 : plans[kind].cost);
   const changePlot = (i: number, plot: Facility | null) => set((s) => ({ ...s, plots: s.plots.with(i, plot) }));
   const build = (i: number, kind: Building) =>
     batch(() => {
       const paid = cost(kind);
-      if (!isOpen(i) || state().plots[i] || state().deliveries < plans[kind].unlock || resources().Money < paid) return;
+      if (!isOpen(i) || state().plots[i] || permits() < plans[kind].unlock || resources().Money < paid) return;
       log("build", -paid);
       changePlot(i, { kind, paid, level: 1, paused: false });
-      if (!state().deliveries && state().plots.filter(Boolean).length === 1) {
+      if (!builder() && !state().deliveries && state().plots.filter(Boolean).length === 1) {
         const g = plans[kind].output!;
         set((s) => ({
           ...s,
@@ -407,7 +422,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
         }));
       }
     });
-  const upgradeCost = (p: Facility) => plans[p.kind].cost * p.level * 2;
+  const upgradeCost = (p: Facility) => (builder() ? 0 : plans[p.kind].cost * p.level * 2);
   const manage = (i: number, action: "pause" | "upgrade" | "remove") =>
     batch(() => {
       const p = state().plots[i];
@@ -649,15 +664,42 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
       set((s) => ({ ...s, stage: s.stage + 1 }));
     });
   const choose = (charter: Charter) => {
-    if (state().deliveries >= 2 && !state().charter) set((s) => ({ ...s, charter }));
+    if (permits() >= 2 && !state().charter) set((s) => ({ ...s, charter }));
+  };
+  const found = (mode: Mode, name: string) =>
+    batch(() => {
+      set((s) => ({ ...s, campaign: { ...s.campaign, started: true, mode, name } }));
+      if (mode === "builder") {
+        updateMetro({ open: [...boroughs] });
+        addResource(Money, 100000);
+        const contracts = towns.map(makeContract);
+        set((s) => ({ ...s, contracts }));
+      }
+    });
+  const succession = (name: string, book: Technology | null) => {
+    const s = state();
+    const legacy = nextLegacy();
+    const ancestors = [foundingRecord(s, seed()), ...s.campaign.ancestors.slice(0, 19)];
+    return () => {
+      inherit(legacy);
+      set((next) => ({
+        ...next,
+        campaign: { ...next.campaign, name, generation: s.campaign.generation + 1, inherited: book, ancestors },
+      }));
+      if (book) updateSchool({ tech: [book] });
+    };
   };
   const inherit = (legacy: number) => {
-    set((s) => ({ ...s, legacy }));
+    set((s) => ({ ...s, legacy, campaign: { ...s.campaign, started: true } }));
     addResource(Money, legacy * 50);
   };
   return {
     state,
     bank,
+    found,
+    builder,
+    permits,
+    succession,
     auction,
     arrivals,
     annex,

@@ -273,7 +273,7 @@ function Projects() {
               {(id) => {
                 const offer = createMemo(() => progressBid(id, company().wins[id]));
                 return (
-                  <Show when={id !== "bridge" || district.state().deliveries >= 7}>
+                  <Show when={id !== "bridge" || district.permits() >= 7}>
                     <article class="project-offer">
                       <Blueprint project={id} />
                       <div class="project-body">
