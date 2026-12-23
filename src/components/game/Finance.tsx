@@ -1,6 +1,6 @@
 import { Banknote, Landmark, Scale, Ticket, TrendingDown, TrendingUp } from "lucide-solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { investmentTarget, optionCycles, optionKinds, policies, principals } from "../../economy/finance";
+import { futures, investmentTarget, optionCycles, optionKinds, policies, principals } from "../../economy/finance";
 import { neighborsByBorough } from "../../economy/neighbors";
 import { actor, district } from "../../routes/game/state";
 import { t } from "../../i18n/game";
@@ -93,6 +93,91 @@ function OptionDesk() {
               </div>
             );
           }}
+        </For>
+      </Show>
+    </div>
+  );
+}
+
+function FuturesDesk() {
+  const active = () => finance().future?.close === null;
+  return (
+    <div class="bank-options">
+      <h2>
+        <TrendingUp size={21} />
+        {t("bank.futures")}
+      </h2>
+      <p>{t("bank.futureTerms", { amount: formatMoney(futures.margin), cycles: futures.cycles })}</p>
+      <Show when={finance().future}>
+        {(future) => {
+          const value = () => bank.futureValue(future());
+          return (
+            <section class="bank-ticket">
+              <div class="line flex-wrap">
+                <strong>
+                  {t(`neighbor.${future().borough}.firm`)} · {t(`bank.side.${future().side}`)}
+                </strong>
+                <b>
+                  {active()
+                    ? t("bank.expiry", { left: future().due - state().cycle, due: future().due })
+                    : t("bank.settled", { amount: formatMoney(value().payout), due: future().due })}
+                </b>
+              </div>
+              <div class="bank-prices">
+                <div>
+                  <small>{t("bank.margin")}</small>
+                  <b>{formatMoney(futures.margin)}</b>
+                </div>
+                <div>
+                  <small>{t("bank.entry")}</small>
+                  <b>{formatMoney(future().entry)}</b>
+                </div>
+                <div>
+                  <small>{t(active() ? "bank.current" : "bank.close")}</small>
+                  <b>{formatMoney(value().price)}</b>
+                </div>
+                <div>
+                  <small>{t(active() ? "bank.projected" : "bank.realized")}</small>
+                  <b class={value().net < 0 ? "text-warning" : "met"}>{formatMoney(value().net)}</b>
+                </div>
+              </div>
+              <Show
+                when={active()}
+                fallback={
+                  <Show when={!value().payout}>
+                    <small>{t("bank.marginCall")}</small>
+                  </Show>
+                }
+              >
+                <Button size="sm" onClick={bank.closeFuture}>
+                  {t("bank.exitFuture", { amount: formatMoney(value().payout) })}
+                </Button>
+              </Show>
+            </section>
+          );
+        }}
+      </Show>
+      <Show when={!active()}>
+        <For each={listed()}>
+          {(b) => (
+            <div class="bank-issuer">
+              <div>
+                <strong>{t(`neighbor.${b}.firm`)}</strong>
+                <span>
+                  {t("bank.entry")} · {formatMoney(bank.stockPrice(b).mark)}
+                </span>
+              </div>
+              <div class="bank-sides">
+                <For each={futures.sides}>
+                  {(side) => (
+                    <Button size="sm" disabled={money() < futures.margin} onClick={() => bank.openFuture(b, side)}>
+                      {t(`bank.side.${side}`)} · {formatMoney(futures.margin)}
+                    </Button>
+                  )}
+                </For>
+              </div>
+            </div>
+          )}
         </For>
       </Show>
     </div>
@@ -303,7 +388,7 @@ export function Finance() {
         <Collapse
           class="bank-statement"
           title={t("bank.more")}
-          open={!!(finance().option || finance().bondDue || bank.stockValue())}
+          open={!!(finance().option || finance().future || finance().bondDue || bank.stockValue())}
         >
           <Markets />
         </Collapse>
@@ -385,6 +470,9 @@ function Markets() {
         </Show>
         <Show when={district.investor()}>
           <OptionDesk />
+          <Show when={finance().option || bank.stockValue() || finance().future || state().work.deals.Investment}>
+            <FuturesDesk />
+          </Show>
         </Show>
       </Show>
       <Show when={district.company().name && state().stage >= 2}>

@@ -26,6 +26,14 @@ type Option = {
   due: number;
   close: number | null;
 };
+export const futures = { sides: ["long", "short"], margin: 10, cycles: 12 } as const;
+type Future = {
+  borough: Borough;
+  side: (typeof futures.sides)[number];
+  entry: number;
+  due: number;
+  close: number | null;
+};
 export const principals = [0.5, 5, 25, 50] as const;
 export const investmentTarget = 100;
 type Principal = (typeof principals)[number];
@@ -43,6 +51,7 @@ export const newFinance = () => ({
   shareCost: emptyHoldings(),
   venture: null as Venture | null,
   option: null as Option | null,
+  future: null as Future | null,
   policy: "standard" as Policy,
   nextBallot: 0,
   holdings: emptyHoldings(),
@@ -57,6 +66,7 @@ export const validInvestment = ({
   renewSavings,
   venture,
   option,
+  future,
   bondDue,
   bondPayout,
   holdings,
@@ -70,6 +80,14 @@ export const validInvestment = ({
   savings <= 50 &&
   count(savingsDue) &&
   (savings === 0) === (savingsDue === 0) &&
+  (future === null ||
+    (!!future &&
+      boroughs.includes(future.borough) &&
+      futures.sides.includes(future.side) &&
+      validPrice(future.entry) &&
+      count(future.due) &&
+      future.due > 0 &&
+      (future.close === null || validPrice(future.close)))) &&
   (option === null ||
     (!!option &&
       boroughs.includes(option.borough) &&
@@ -176,6 +194,29 @@ export function createFinance(
     const option = balance().option;
     return option?.close === null ? optionValue(option) : null;
   };
+  // A single-share future can hedge an existing holding. The clearing house
+  // closes the contract when collateral runs out, including across price gaps.
+  const openFuture = (borough: Borough, side: Future["side"]) => {
+    if (!investor() || !state().neighbors.firms[borough].active || balance().future?.close === null) return;
+    const future = { borough, side, entry: stockPrice(borough).mark, due: state().cycle + futures.cycles, close: null };
+    apply("equity", -futures.margin, { future });
+  };
+  const futureValue = (future: Future) => {
+    const price = future.close ?? stockPrice(future.borough).mark;
+    const move = (price - future.entry) * (future.side === "long" ? 1 : -1);
+    const payout = Math.max(0, futures.margin + move);
+    return { price, payout, net: payout - futures.margin };
+  };
+  const closeFuture = () => {
+    const future = balance().future;
+    if (!future || future.close !== null) return;
+    const { price, payout, net } = futureValue(future);
+    apply("maturity", payout, { future: { ...future, close: price, due: state().cycle }, income: incomeAfter(net) });
+  };
+  const futureGain = () => {
+    const future = balance().future;
+    return future?.close === null ? futureValue(future).net : 0;
+  };
   const averageCost = (b: Borough) => balance().shareCost[b] / balance().holdings[b];
   const shares = (b: Borough, action: "buy" | "sell") => {
     const current = balance().holdings[b];
@@ -197,15 +238,22 @@ export function createFinance(
   };
   const stockValue = () => boroughs.reduce((sum, b) => sum + balance().holdings[b] * stockPrice(b).bid, 0);
   const invested = () => {
-    const { savings, bondDue, venture } = balance();
-    return savings + (bondDue ? 500 : 0) + (venture?.sold === null ? venture.stake : 0);
+    const { savings, bondDue, venture, future } = balance();
+    return (
+      savings +
+      (bondDue ? 500 : 0) +
+      (venture?.sold === null ? venture.stake : 0) +
+      (future?.close === null ? futures.margin : 0)
+    );
   };
-  const netWorth = () => cash() + invested() + stockValue() + (openValue()?.payout ?? 0) - balance().debt;
+  const netWorth = () =>
+    cash() + invested() + stockValue() + (openValue()?.payout ?? 0) + futureGain() - balance().debt;
   const profit = () =>
     balance().income +
     stockValue() -
     boroughs.reduce((sum, b) => sum + balance().shareCost[b], 0) +
-    (openValue()?.net ?? 0);
+    (openValue()?.net ?? 0) +
+    futureGain();
   const rate = () =>
     0.03 * state().council.code.tax +
     (balance().policy === "housing" ? 0.06 : balance().policy === "freight" ? 0.04 : 0);
@@ -223,6 +271,8 @@ export function createFinance(
   const tick = () => {
     if (!firm() && !investor()) return;
     const cycle = state().cycle;
+    const future = balance().future;
+    if (future?.close === null && (cycle >= future.due || !futureValue(future).payout)) closeFuture();
     const option = balance().option;
     if (option?.close === null && cycle >= option.due) {
       const { price, payout, net } = optionValue(option);
@@ -284,6 +334,9 @@ export function createFinance(
     optionTerms,
     buyOption,
     optionValue,
+    openFuture,
+    closeFuture,
+    futureValue,
     stockPrice,
     stockValue,
     invested,

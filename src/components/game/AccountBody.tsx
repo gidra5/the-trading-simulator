@@ -138,6 +138,23 @@ export const AccountBody = () => {
               </div>
             )}
           </For>
+          <Show when={finance().future}>
+            {(position) => (
+              <Show when={position().close === null}>
+                <div class="line account-legend">
+                  <strong>
+                    {t(`neighbor.${position().borough}.firm`)} · {t(`bank.side.${position().side}`)}
+                  </strong>
+                  <span>
+                    {t("exchange.future", {
+                      amount: formatMoney(district.bank.futureValue(position()).payout),
+                      cycles: position().due - city().cycle,
+                    })}
+                  </span>
+                </div>
+              </Show>
+            )}
+          </Show>
         </Panel>
       </Show>
     </div>

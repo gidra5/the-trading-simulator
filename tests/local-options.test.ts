@@ -123,3 +123,80 @@ test("ten ten-cent interest payments unlock the first investment invitation", ()
   }
   expect(balance().income).toBe(1);
 });
+
+test("futures require the Investment license, an operating business and a full cash deposit", () => {
+  for (const [wallet, investor] of [
+    [10, false],
+    [9.99, true],
+  ] as const) {
+    const { bank, cash, advance, balance } = setup(wallet, investor);
+    advance(1);
+    bank.openFuture("riverside", "long");
+    expect(balance().future).toBeNull();
+    expect(cash()).toBe(wallet);
+  }
+  const { bank, advance, balance, cash } = setup(10, true);
+  bank.openFuture("riverside", "long");
+  advance(1);
+  bank.openFuture("uptown", "short");
+  expect(balance().future).toBeNull();
+  bank.openFuture("riverside", "long");
+  bank.openFuture("riverside", "short");
+  expect(balance().future).toMatchObject({ side: "long", due: 13 });
+  expect(cash()).toBe(0);
+  expect(bank.netWorth()).toBe(10);
+  expect(validInvestment(balance())).toBe(true);
+});
+
+test.each(["long", "short"] as const)("a %s future settles once at the last mark and supports early exit", (side) => {
+  const { bank, advance, balance, cash, city } = setup(40, true);
+  advance(1);
+  bank.openFuture("riverside", side);
+  const position = balance().future!;
+  advance(5);
+  const result = bank.futureValue(position);
+  expect(bank.netWorth()).toBe(40 + result.net);
+  expect(bank.profit()).toBe(result.net);
+  const saved = structuredClone(city.state());
+  bank.closeFuture();
+  expect(cash()).toBe(40 + result.net);
+  expect(balance().future).toMatchObject({ due: 6, close: result.price });
+  bank.closeFuture();
+  expect(cash()).toBe(40 + result.net);
+  expect(balance().income).toBe(result.net);
+  expect(validInvestment(balance())).toBe(true);
+  expect(validInvestment({ ...balance(), future: { ...position, entry: -1 } })).toBe(false);
+  expect(validInvestment({ ...balance(), future: { ...position, due: 0 } })).toBe(false);
+  expect(validInvestment({ ...balance(), future: { ...position, close: 99999 } })).toBe(false);
+  const loaded = setup(30, true);
+  loaded.city.restore(saved);
+  loaded.advance(7);
+  const mark = loaded.bank.stockPrice("riverside").mark;
+  const change = (side === "long" ? 1 : -1) * (mark - position.entry);
+  expect(loaded.cash()).toBe(40 + Math.max(-10, change));
+  expect(loaded.balance().future?.close).toBe(mark);
+  loaded.advance(12);
+  expect(loaded.cash()).toBe(40 + Math.max(-10, change));
+});
+
+test("a short hedge offsets price moves until a gap consumes the deposit", () => {
+  const { city, bank, cash, advance, balance } = setup(200, true);
+  advance(1);
+  bank.shares("riverside", "buy");
+  bank.openFuture("riverside", "short");
+  const wallet = cash();
+  const openValue = bank.netWorth();
+  const move = (amount: number) => {
+    const state = structuredClone(city.state());
+    state.neighbors.firms.riverside.cash += amount * 20;
+    city.restore(state);
+  };
+  move(4);
+  expect(bank.netWorth()).toBe(openValue);
+  move(25);
+  bank.tick();
+  expect(balance().future?.close).not.toBeNull();
+  expect(balance().income).toBe(-10);
+  expect(cash()).toBe(wallet);
+  expect(validInvestment(balance())).toBe(true);
+});

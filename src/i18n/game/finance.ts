@@ -4,7 +4,7 @@ export const finance = {
   "city.ledger.bond": "Savings and bonds",
   "city.ledger.maturity": "Investment payout",
   "city.ledger.dividend": "Dividends",
-  "city.ledger.equity": "Shares, notes and options",
+  "city.ledger.equity": "Shares, notes and derivatives",
   "city.ledger.listing": "Public offering",
   "city.ledger.tax": "City tax and shareholder payout",
   "bank.title": "Union Savings & Trust",
@@ -15,7 +15,7 @@ export const finance = {
   "bank.cash": "Available · {{ amount }}",
   "bank.gain": "Investment gains",
   "bank.gainHint":
-    "Interest, dividends and settled notes, plus gains or losses on shares and options at current prices.",
+    "Interest, dividends and settled notes, plus gains or losses on shares, options and futures at current prices.",
   "bank.valued": "Shares at bid",
   "bank.onDeposit": "On deposit",
   "bank.short": "Earn {{ amount }} more on First Avenue for your next investment.",
@@ -27,7 +27,7 @@ export const finance = {
   "bank.renew": "Renew {{ amount }} every 12 cycles and pay me the interest",
   "bank.stopRenew": "Uncheck to collect your deposit at the next maturity.",
   "bank.topUp": "Adding this stake restarts the 12 cycles. Total at maturity · {{ amount }}.",
-  "bank.more": "Bonds, shares & options",
+  "bank.more": "Bonds, shares & derivatives",
   "bank.shareBasis": "Average cost {{ cost }} · Net per share if sold now {{ gain }}",
   "bank.toHonor": "{{ amount }} more in settled returns to earn the Investment honor.",
   "bank.fixedTerms":
@@ -70,6 +70,15 @@ export const finance = {
   "bank.buy": "Buy · {{ amount }}",
   "bank.sell": "Sell · {{ amount }}",
   "bank.options": "Local stock options",
+  "bank.futures": "Single-share futures",
+  "bank.futureTerms":
+    "Post {{ amount }} for {{ cycles }} cycles. Long earns each dollar the share rises. Short earns each dollar it falls and can protect a share you own. Close early or settle in cash at expiry. The bank closes a losing position when the deposit runs out.",
+  "bank.margin": "Deposit",
+  "bank.entry": "Entry price",
+  "bank.side.long": "Long",
+  "bank.side.short": "Short",
+  "bank.marginCall": "The bank closed this position when its deposit ran out.",
+  "bank.exitFuture": "Close now · Collect {{ amount }}",
   "bank.optionTerms":
     "Pay a premium for one share’s price move over {{ cycles }} cycles. A call pays the rise above the strike. A put pays the drop below it. The bank settles in cash. The premium is the most you can lose.",
   "bank.kind.call": "Call",
