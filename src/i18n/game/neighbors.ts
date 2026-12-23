@@ -1,5 +1,8 @@
 export const neighbors = {
   "tabs.neighbors": "Neighbors",
+  "neighbor.openLetters":
+    "Local firms start writing to you after 3 freight deliveries or when you learn Investment or Management.",
+  "neighbor.invoice.owner": "Only {{ name }} can collect or dispute this invoice.",
   "city.ledger.neighbor": "Local supply deal",
   "neighbor.riverside.name": "Marisol Vega",
   "neighbor.riverside.role": "Union Diner cook",

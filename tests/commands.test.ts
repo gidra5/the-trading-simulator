@@ -1,4 +1,4 @@
-import { createRoot } from "solid-js";
+import { batch, createRoot } from "solid-js";
 import { afterEach, expect, test } from "vitest";
 import { cycleMs } from "../src/economy/district";
 import { Resource } from "../src/economy/inventory";
@@ -161,6 +161,16 @@ test("offer and disclosure responses are looked up on the host and a stale choic
   const { server, sent, sync } = mirror(client);
   district.respond(offer, "supply");
   const response = sent[0];
+  // An unlicensed founder sees peer deals, but another founder unlocking
+  // a local business cannot open NPC contracts for the whole table.
+  const newcomer = fresh();
+  newcomer.actor.inventory.addResource(Food, 12);
+  newcomer.district.restore({
+    ...newcomer.district.state(),
+    neighbors: structuredClone(server.district.state().neighbors),
+  });
+  expect(applyCommand(newcomer, response)).toBe(false);
+  expect(newcomer.district.state().neighbors.offer).toEqual(offer);
   district.bank.disclosures.open();
   const file = district.state().finance.bulletin!;
   district.bank.disclosures.answer(file, "trade");
@@ -170,6 +180,52 @@ test("offer and disclosure responses are looked up on the host and a stale choic
   server.district.restore({ ...latest, neighbors: { ...latest.neighbors, offer: { ...offer, closes: 19 } } });
   expect(applyCommand(server, response)).toBe(false);
   expect(server.district.state().neighbors.offer?.closes).toBe(19);
+});
+
+test("queue edits replay in order and finishing a scheduled license after reconciliation never emits a second toggle", () => {
+  const client = fresh();
+  const { progression } = client.actor;
+  for (let i = 0; i < 10; i++) client.economy.office.shift("papers");
+  progression.advanceFrontier(Entrepreneur);
+  const { sent, sync, server } = mirror(client);
+  const queue = progression.scheduler;
+  queue.toggle(Trading);
+  queue.toggle(Science);
+  queue.scheduleFirst(Science);
+  queue.move(Science, 1);
+  queue.scheduleLast(Trading);
+  queue.toggle(Science);
+  expect(sent).toHaveLength(6);
+  sync();
+  expect(server.actor.progression.scheduler.nodes()).toEqual([Trading]);
+  // A single reconciliation can release many queued actions together.
+  batch(() => {
+    for (let i = 0; i < 21; i++) client.economy.office.shift("papers");
+  });
+  expect(progression.isComplete(Trading)).toBe(true);
+  expect(queue.nodes()).toEqual([]);
+  expect(sent.filter((command) => command.group === "scheduler")).toEqual([]);
+  sync();
+  expect(server.actor.progression.isComplete(Trading)).toBe(true);
+});
+
+test("a clinic visit resolves the chair's own health and stress once on both sides", () => {
+  const client = licensed(Government);
+  const { district, actor } = client;
+  const { council } = district;
+  council.stand("labor");
+  const s = district.state();
+  district.restore({ ...s, council: { ...s.council, wins: 1, votes: 56 } });
+  actor.needs.consumeNeed(Need.Health, 44);
+  actor.needs.consumeNeed(Need.Stress, 36);
+  const { sync, sent, server } = mirror(client);
+  council.commission("health");
+  expect(council.enroll("health", "self")).toBe(true);
+  actor.needs.fulfillNeed(Need.Health, 25);
+  actor.needs.fulfillNeed(Need.Stress, 12);
+  expect(sent).toHaveLength(2);
+  sync();
+  expect(server.district.council.seats("health")).toBe(1);
 });
 
 test("public services spend real seats, the first booking grants study only once, and printing requires a mandate", () => {

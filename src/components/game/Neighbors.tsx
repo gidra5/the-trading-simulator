@@ -103,6 +103,10 @@ export function NeighborNote(props: { onOpen: () => void }) {
 }
 
 function Invoice() {
+  const otherCreditor = () => {
+    const seat = online.creditor();
+    return online.seat() && seat !== online.seat() ? seat : null;
+  };
   const active = () => {
     const bill = neighborhood().invoice;
     return bill && bill.phase !== "closed" && bill;
@@ -133,7 +137,16 @@ function Invoice() {
             <Show when={bill().phase === "hearing" && !bill().wait}>
               <small>{t("neighbor.invoice.recovery")}</small>
             </Show>
-            <Show when={action()}>
+            <Show when={otherCreditor()} keyed>
+              {(seat) => (
+                <small>
+                  {t("neighbor.invoice.owner", {
+                    name: online.peers().find((p) => p.seat === seat)?.name ?? t(`partners.seat.${seat}`),
+                  })}
+                </small>
+              )}
+            </Show>
+            <Show when={!otherCreditor() && action()}>
               <div class="neighbor-reply-row">
                 <Button size="sm" onClick={() => district.resolveInvoice(bill(), "cash")}>
                   {t("neighbor.invoice.compromise", { amount: formatMoney(bill().held) })}
@@ -146,7 +159,7 @@ function Invoice() {
                 </Show>
               </div>
             </Show>
-            <Show when={bill().phase === "cleared"}>
+            <Show when={!otherCreditor() && bill().phase === "cleared"}>
               <Button size="sm" variant="primary" onClick={() => district.resolveInvoice(bill(), "cash")}>
                 {t("neighbor.invoice.cash", { amount: formatMoney(bill().held) })}
               </Button>
@@ -422,8 +435,18 @@ export function Neighbors(props: Visit) {
       <Show when={online.seat()}>
         <Contracts inspect={props.inspect} />
       </Show>
-      <Invoice />
-      <Letter />
+      <Show
+        when={district.permits() >= 3 || district.investor() || district.management()}
+        fallback={
+          <div class="neighbor-reply">
+            <Mail size={24} aria-hidden="true" />
+            <p>{t("neighbor.openLetters")}</p>
+          </div>
+        }
+      >
+        <Invoice />
+        <Letter />
+      </Show>
       <Directory inspect={props.inspect} />
     </div>
   );

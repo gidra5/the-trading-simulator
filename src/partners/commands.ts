@@ -532,9 +532,17 @@ export function recordCommands(game: Game, emit: (command: Command) => void): ()
           game.district.state().charter === "broker";
         const stationary =
           action?.group === "district" && method === "center" && args[0] === game.district.state().metro.center;
+        // A batched restore can finish a queued license after the outer
+        // action returns. The queue then removes the newly completed node.
+        const completed =
+          action?.group === "scheduler" &&
+          method === "toggle" &&
+          game.actor.progression.isComplete(args[0] as ProgressionNode);
         // Capture the identity before the action replaces an order or offer.
         const command =
-          action && !broker && !stationary ? { group: action.group, method, args: action.encode(args) } : null;
+          action && !broker && !stationary && !completed
+            ? { group: action.group, method, args: action.encode(args) }
+            : null;
         const result = Reflect.apply(original, this, args);
         if (command) emit(command);
         return result;
