@@ -1,3 +1,4 @@
+import { createAuction, newAuction } from "./auction";
 import { createFinance, newFinance, type FinanceEntry } from "./finance";
 import {
   canAnnex,
@@ -66,6 +67,7 @@ type Ledger = {
   amount: number;
   kind:
     | FinanceEntry
+    | "auction"
     | "rent"
     | "annex"
     | "tuition"
@@ -97,6 +99,7 @@ const initial = () => ({
   company: newCompany(),
   metro: newMetropolis(),
   finance: newFinance(),
+  auction: newAuction(),
   academy: newAcademy(),
   neighbors: newNeighbors(),
   cycle: 0,
@@ -189,6 +192,14 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     record(kind, amount, revenue);
     if (revenue) bank.settle(revenue);
   };
+  const auction = createAuction(
+    state,
+    (auction) => set((s) => ({ ...s, auction })),
+    inventory,
+    (amount) => log("auction", amount),
+    seed,
+    capacity,
+  );
   const respond = createResponse(
     () => state().neighbors,
     (neighbors) => set((s) => ({ ...s, neighbors })),
@@ -610,6 +621,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
     updateMetro({ production: productionByArea });
     settleCity();
     bank.tick();
+    auction.tick();
     score("produced", produced);
     if (hired("dispatcher") && state().cycle % (perk("union") ? 2 : 3) === 0) {
       const ready = contracts.filter(canDispatch).sort((a, b) => a.due - b.due)[0];
@@ -646,6 +658,7 @@ export const createDistrict = (inventory: InventoryState, seed: () => number, qu
   return {
     state,
     bank,
+    auction,
     arrivals,
     annex,
     visit,

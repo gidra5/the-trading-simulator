@@ -1,3 +1,4 @@
+import { validAuction } from "../../economy/auction";
 import { orderCapacity, validRecurring } from "../../economy/account";
 import { policies } from "../../economy/finance";
 import { validNeighbors } from "../../economy/neighbors";
@@ -47,6 +48,7 @@ const ledgerKinds = [
   "tax",
   "neighbor",
   "annex",
+  "auction",
   "rent",
   "tuition",
   "royalties",
@@ -75,6 +77,7 @@ const validDistrict = ({ district: d, time }: SaveFile, shape: GameSnapshot) =>
   count(d.finance.bondDue) &&
   boroughs.every((b) => count(d.finance.holdings[b]) && d.finance.holdings[b] <= 10 && count(d.finance.sales[b])) &&
   validNeighbors(d.neighbors) &&
+  validAuction(d.auction) &&
   d.metro.open.includes("riverside") &&
   d.metro.open.includes(d.metro.current) &&
   d.metro.open.every((area) => boroughs.includes(area)) &&
