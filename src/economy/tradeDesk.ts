@@ -183,10 +183,11 @@ export function createTradeDesk(
     return true;
   };
   const change = (orders: Order[]) => write({ ...book(), orders });
-  const place = (r: Instruction) => {
+  const place = (r: Instruction, replacing: number | null) => {
     const b = book();
-    if (!enabled() || !validRule(r) || b.orders.length >= orderLimit) return false;
-    const id = b.serial + 1;
+    if (!enabled() || !validRule(r)) return false;
+    if (replacing === null ? b.orders.length >= orderLimit : !b.orders.some((o) => o.id === replacing)) return false;
+    const id = replacing ?? b.serial + 1;
     const placed = {
       ...r,
       id,
@@ -195,7 +196,8 @@ export function createTradeDesk(
       active: true,
       left: r.repeats,
     };
-    write({ ...b, serial: id, orders: [...b.orders, placed] });
+    if (replacing === null) write({ ...b, serial: id, orders: [...b.orders, placed] });
+    else change(b.orders.map((o) => (o.id === replacing ? placed : o)));
     return true;
   };
   const cancel = (id: number) =>
