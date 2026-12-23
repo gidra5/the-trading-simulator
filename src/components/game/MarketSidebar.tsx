@@ -13,7 +13,9 @@ import { formatNumber } from "../../utils";
 import { digits, formatAmount, formatMoney } from "./format";
 import { exchangeMoney, quotedPrice } from "./exchange";
 import { orderKindValues, orderSideValues, type OrderKind } from "./types";
-import { actor, market, time } from "../../routes/game/state";
+import { openOffers } from "../../partners/exchange";
+import { online } from "../../partners/online";
+import { actor, market, simulation, time } from "../../routes/game/state";
 import { ProgressionNode } from "../../progression/data";
 import "./exchange.css";
 
@@ -128,6 +130,14 @@ export const MarketSidebar: Component = () => {
     ([...orderKindValues, "recurring"] as const).map((value) => ({ value, label: t(`exchange.ticket.${value}`) })),
   );
   const capacity = () => (account.capacity() === Infinity ? "∞" : formatAmount(account.capacity()));
+  const peerOrders = createMemo(() => {
+    if (!online.seat()) return null;
+    const book = market.orderBook();
+    const dealers = simulation.snapshot().ownedOrders.orders;
+    const count = (side: OrderSide) =>
+      book[side].length - dealers[side].length - account.activeOrders().filter((o) => o.side === side).length;
+    return { bids: count("buy"), asks: count("sell") };
+  });
   const occupancy = () => t("exchange.slots", { used: account.activeOrders().length, max: capacity() });
   const permit = (bundle: boolean) => {
     const offer = account.offer(bundle);
@@ -259,6 +269,11 @@ export const MarketSidebar: Component = () => {
         }
       >
         <div class="grid gap-2">
+          <Show when={peerOrders()}>
+            {(orders) => (
+              <p class="font-body-primary-xs-rg text-text-secondary">{t("exchange.shared.orders", orders())}</p>
+            )}
+          </Show>
           <Show when={limits()}>
             <Radio
               class="broker-ticket"
@@ -340,7 +355,9 @@ export const MarketSidebar: Component = () => {
                     ? t("exchange.depositFirst")
                     : issue() === "shares" && !account.portfolio().Stock
                       ? t("exchange.flat")
-                      : t(`exchange.issue.${issue()}`)}
+                      : issue() === "capacity" && online.seat() && account.capacity() === openOffers
+                        ? t("exchange.shared.full")
+                        : t(`exchange.issue.${issue()}`)}
                 </p>
               )}
             </Show>
@@ -377,7 +394,7 @@ export const MarketSidebar: Component = () => {
             </>
           }
         >
-          <p>{t("exchange.permitText")}</p>
+          <p>{online.seat() ? t("exchange.shared.permit", { count: openOffers }) : t("exchange.permitText")}</p>
           <div class="flex gap-2">
             <For each={[false, true]}>
               {(bundle) => (
@@ -484,10 +501,16 @@ export const MarketSidebar: Component = () => {
               <b class="font-mono-primary-xs-rg">{exchangeMoney(account.exchangeBalances().Money)}</b>
             </div>
             <div class="flex justify-between gap-2">
-              <span>{t("exchange.reserves.stock")}</span>
-              <b class="font-mono-primary-xs-rg">{formatAmount(account.exchangeBalances().Stock)}</b>
+              <span>{t(online.seat() ? "exchange.shared.listed" : "exchange.reserves.stock")}</span>
+              <b class="font-mono-primary-xs-rg">
+                {formatAmount(
+                  online.seat()
+                    ? market.orderBook().sell.reduce((sum, o) => sum + o.size, 0)
+                    : account.exchangeBalances().Stock,
+                )}
+              </b>
             </div>
-            <p class="text-text-secondary">{t("exchange.reserves.hint")}</p>
+            <p class="text-text-secondary">{t(online.seat() ? "exchange.shared.hint" : "exchange.reserves.hint")}</p>
           </div>
         </Collapse>
       </Show>

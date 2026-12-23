@@ -8,7 +8,7 @@ import type { Game, GameSnapshot } from "../routes/game/createGame";
 type Exchange = Pick<GameSnapshot, "market" | "simulation" | "orchestrator">;
 const sides = ["buy", "sell"] as const;
 const makerDepth = 36;
-const openOffers = 72;
+export const openOffers = 72;
 const tapeLength = 64;
 
 // A hosted solo save must account for every reconstructed quote exactly

@@ -1,5 +1,11 @@
 export const exchange = {
   "exchange.board": "Capital City Exchange",
+  "exchange.shared.orders": "Other founders · {{ bids }} bids · {{ asks }} asks",
+  "exchange.shared.full": "All of your order slots are in use. Cancel an offer to free a slot.",
+  "exchange.shared.permit": "Pay from free cash. Each founder can hold up to {{ count }} open offers.",
+  "exchange.shared.listed": "Shares for sale",
+  "exchange.shared.hint":
+    "Everyone trades on this exchange. Best price goes first, then the oldest offer at that price. Your offers stay open while you’re away.",
   "exchange.slots": "Open offers · {{ used }} / {{ max }}",
   "exchange.permit": "Expand capacity",
   "exchange.permitText":

@@ -11,6 +11,7 @@ import {
   compactExchange,
   validOpeningBook,
 } from "../src/partners/exchange";
+import { openWorld, joinWorld, removeFounder, simulateWorld, viewWorld } from "../src/partners/world";
 import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
 import { createGame, type Game, type GameSnapshot } from "../src/routes/game/createGame";
 
@@ -302,6 +303,50 @@ test("four full desks remain on one bounded book and only the driver advances pr
   const orders = room.flatMap((p) => p.actor.account.activeOrders.map((o) => o.id));
   expect(new Set(orders).size).toBe(288);
   for (const p of room) expect(p.market).toEqual(room[0].market);
+});
+
+test("two careers can earn shares, cross the room book, and leave without abandoning a live order", () => {
+  const world = openWorld(null, "May", 42)!;
+  expect(joinWorld(world, "blue", "Lee")).toBe(true);
+  const shift = { group: "office", method: "shift", args: ["papers"] };
+  const study = (skill: ProgressionNode) => ({ group: "progression", method: "advanceFrontier", args: [skill] });
+  const broker = (method: (typeof brokerMethods)[number], ...args: unknown[]) => ({ group: "account", method, args });
+  const act = (seat: "blue" | "red", ...commands: Command[]) =>
+    expect(simulateWorld(world, 0, seat, { kind: "commands", commands }, ["blue", "red"])).toBe(true);
+  for (const seat of ["red", "blue"] as const) {
+    act(seat, ...Array(38).fill(shift), study(ProgressionNode.Handwork), study(ProgressionNode.HandworkProficiency));
+    act(seat, study(ProgressionNode.Hardworking), study(ProgressionNode.Trading), ...Array(36).fill(shift));
+    act(seat, ...Array(40).fill(shift));
+    act(seat, ...Array(30).fill(shift), broker("addMoney", 40));
+  }
+  for (let i = 0; i < 4; i++) simulateWorld(world, 3000, "red", null, ["blue", "red"]);
+  const player = (seat: "red" | "blue") => viewWorld(world, seat).player;
+  const account = (seat: "red" | "blue") => player(seat).actor.account;
+  act("blue", ...Array(4).fill(broker("placeMarketOrder", "buy", 1)));
+  expect(account("blue").portfolio.Stock).toBe(4);
+  act("blue", study(ProgressionNode.TradingAdvanced));
+  const game = empty();
+  game.restore(player("red"));
+  const { buy, sell } = game.market.marketPriceSpread();
+  const price = (buy + sell) / 2;
+  act("blue", broker("placeLimitOrder", "sell", price, 3));
+  expect(account("blue").activeOrders).toHaveLength(1);
+  const id = account("blue").activeOrders[0].id;
+  const exchange = () => player("red").actor.inventory.circulation.balances.exchange;
+  const before = exchange();
+  act("red", broker("placeMarketOrder", "buy", 2));
+  expect(account("red").portfolio.Stock).toBe(2);
+  expect(account("blue").portfolio.Stock).toBe(2);
+  expect(account("blue").activeOrders[0].size).toBe(1);
+  expect(exchange()).toBeCloseTo(before + price * 2 * 0.0002, 7);
+  expect(player("blue").market).toEqual(player("red").market);
+  expect(player("blue").actor.inventory.circulation.balances.exchange).toBe(exchange());
+  removeFounder(world, "blue");
+  game.restore(player("red"));
+  expect(game.market.hasOrder(id)).toBe(false);
+  expect(validOpeningBook(game)).toBe(true);
+  simulateWorld(world, 3000, "red", null, ["red"]);
+  expect(account("red").portfolio.Stock).toBe(2);
 });
 
 test("a full partner desk fits in 60 kB with a replayable tape through repeated restores", { timeout: 30_000 }, () => {
