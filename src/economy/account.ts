@@ -8,6 +8,7 @@ import { ProgressionMetric, ProgressionNode } from "../progression/data";
 let nextAccountId = 0;
 
 export const assets = ["Money", "Stock"] as const;
+export const tradingTarget = 8;
 type Asset = (typeof assets)[number];
 
 type Portfolio = Record<Asset, number>;
@@ -84,6 +85,8 @@ export type AccountSnapshot = {
   exitPlan: ExitPlan | null;
   netDeposits: number;
   fees: number;
+  positionBasis: number;
+  profitablePositions: number;
 };
 
 type AccountStateOptions = {
@@ -123,6 +126,10 @@ export const createAccount = (options: AccountStateOptions) => {
   const [lastExit, setLastExit] = createSignal<ExitReceipt | null>(null);
   const [exitPlan, setExitPlan] = createSignal<ExitPlan | null>(null);
   const [fees, setFees] = createSignal(0);
+  // Net cash paid since this position opened. Deposits, withdrawals and
+  // permit purchases neither earn a win nor change the break-even price.
+  const [positionBasis, setPositionBasis] = createSignal(0);
+  const [profitablePositions, setProfitablePositions] = createSignal(0);
   const [activeOrders, setActiveOrders] = createSignal<PendingOrder[]>([]);
   const [orderUpgrades, setOrderUpgrades] = createSignal(0);
   const [recurring, setRecurring] = createSignal<Recurring | null>(null);
@@ -266,6 +273,19 @@ export const createAccount = (options: AccountStateOptions) => {
     return { ...result, issue: covered ? null : "margin" };
   };
 
+  const exitEstimate = createMemo(() => {
+    const stock = portfolio().Stock;
+    if (!stock) return null;
+    const side = stock > 0 ? "sell" : "buy";
+    const exit = quote(side, Math.abs(stock), null);
+    const breakEven = positionBasis() / (stock * (1 - Math.sign(stock) * options.feeRate()));
+    return {
+      side: side as OrderSide,
+      breakEven: Math.max(0, breakEven),
+      profit: exit.issue || exit.size < Math.abs(stock) ? null : Math.sign(stock) * exit.total - positionBasis(),
+    };
+  });
+
   const fill = (
     side: OrderSide,
     orderId: number,
@@ -276,12 +296,23 @@ export const createAccount = (options: AccountStateOptions) => {
     if (!size) return;
     if (side === "sell" || kind === "liquidation") cancelRecurring();
     const fee = cost * options.feeRate();
-    const nextStock = portfolio().Stock + (side === "buy" ? size : -size);
-    if (Math.sign(nextStock) !== Math.sign(portfolio().Stock)) setExitPlan(null);
+    const stock = portfolio().Stock;
+    const quantity = side === "buy" ? size : -size;
+    const debit = (side === "buy" ? cost : -cost) + fee;
+    const nextStock = stock + quantity;
+    if (stock && Math.sign(nextStock) !== Math.sign(stock)) {
+      // An order can close one side and open the other. Split its execution
+      // value and fees in proportion to the shares on each side.
+      const remainder = debit * (nextStock / quantity);
+      if (kind !== "liquidation" && remainder - debit - positionBasis() > 1e-10)
+        setProfitablePositions((wins) => wins + 1);
+      setPositionBasis(remainder);
+      setExitPlan(null);
+    } else setPositionBasis((basis) => basis + debit);
     setFees((current) => current + fee);
     setPortfolio((p) => ({
       Stock: nextStock,
-      Money: p.Money + (side === "buy" ? -(cost + fee) : cost - fee),
+      Money: p.Money - debit,
     }));
     setLastExit(
       kind === "stop" || kind === "target" || kind === "liquidation" ? { kind, size, price: cost / size } : null,
@@ -345,6 +376,8 @@ export const createAccount = (options: AccountStateOptions) => {
     orderHistory: { entries: orderHistory(), nextEntryId },
     portfolio: portfolio(),
     fees: fees(),
+    positionBasis: positionBasis(),
+    profitablePositions: profitablePositions(),
     exitPlan: exitPlan(),
     netDeposits: netDeposits(),
   });
@@ -355,6 +388,8 @@ export const createAccount = (options: AccountStateOptions) => {
       setPortfolio(snapshot.portfolio);
       setNetDeposits(snapshot.netDeposits);
       setFees(snapshot.fees);
+      setPositionBasis(snapshot.positionBasis);
+      setProfitablePositions(snapshot.profitablePositions);
       setExitPlan(snapshot.exitPlan);
       setLastExit(null);
       setActiveOrders(snapshot.activeOrders);
@@ -422,6 +457,7 @@ export const createAccount = (options: AccountStateOptions) => {
       if (elapsed <= 0 || (Money >= 0 && Stock >= 0)) return;
       progression.addMetric(ProgressionMetric.LeveragedTime, elapsed);
       const growth = (1 + options.debtCapitalizationRate()) ** (elapsed / 60_000);
+      if (Money < 0 && Stock) setPositionBasis((basis) => basis - Money * (growth - 1));
       setPortfolio({
         Money: Money < 0 ? Money * growth : Money,
         Stock: Stock < 0 ? Stock * growth : Stock,
@@ -449,6 +485,8 @@ export const createAccount = (options: AccountStateOptions) => {
     lastExit,
     watchPosition,
     profit,
+    exitEstimate,
+    profitablePositions,
     netDeposits,
     fees,
     quote,

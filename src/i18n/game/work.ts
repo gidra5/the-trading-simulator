@@ -80,7 +80,7 @@ export const work = {
   "work.stamps": "Career honors",
   "work.honor.Entrepreneur": "Build all three floors of Exchange Tower.",
   "work.honor.Handwork": "Complete 200 paid shifts.",
-  "work.honor.Trading": "Fill 50 trades on the exchange.",
+  "work.honor.Trading": "Close eight positions at a profit after fees. Partial sales count once you exit.",
   "work.honor.Management": "Finish 24 jobs through the hiring hall.",
   "work.honor.Science": "Research and publish five handbooks.",
   "work.honor.Engineering": "Sell 12 inventions at auction.",

@@ -1,6 +1,7 @@
 import { batch } from "solid-js";
 import { type CareerPath, ProgressionMetric, ProgressionNode } from "../progression/data";
 import type { createActor } from "./actor";
+import { tradingTarget } from "./account";
 import type { createDistrict } from "./district";
 import { Resource } from "./inventory";
 import { Need } from "./needs";
@@ -74,7 +75,7 @@ export function createJobs(
     Government: 3,
     Entrepreneur: 3,
     Handwork: 200,
-    Trading: 50,
+    Trading: tradingTarget,
     PersonalDevelopment: 96,
     Science: 5,
     Engineering: 12,
@@ -85,7 +86,7 @@ export function createJobs(
     Government: () => district.state().council.wins,
     Entrepreneur: () => district.state().stage,
     Handwork: progress,
-    Trading: () => progression.metrics().Trades,
+    Trading: actor.account.profitablePositions,
     PersonalDevelopment: () => work().healthyCycles,
     Science: () => district.academy().books.length,
     Engineering: () => Object.values(district.state().auction.sold).reduce((a, b) => a + b, 0),
@@ -93,7 +94,9 @@ export function createJobs(
     Management: district.crew.completed,
   };
   const invited = (path: CareerPath) =>
-    progression.isComplete(path) && !work().deals[path] && earned[path]() >= invitations[path].threshold;
+    progression.isComplete(path) &&
+    !work().deals[path] &&
+    (path === ProgressionNode.Trading ? progression.metrics().Trades : earned[path]()) >= invitations[path].threshold;
   const reply = (path: CareerPath, choice: Decision) =>
     batch(() => {
       if (!invited(path)) return;

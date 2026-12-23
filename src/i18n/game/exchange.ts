@@ -74,6 +74,11 @@ export const exchange = {
   "exchange.power": "Free cash",
   "exchange.position": "Shares",
   "exchange.profit": "Trading profit",
+  "exchange.wins": "Profitable positions · {{ count }} / {{ goal }}",
+  "exchange.breakEven.sell": "Break-even bid {{ price }}",
+  "exchange.breakEven.buy": "Break-even ask {{ price }}",
+  "exchange.exitValue": "Close now · {{ profit }} after fees",
+  "exchange.exitUnavailable": "No full exit available",
   "exchange.profitHint":
     "Account value less net deposits, including fees and order upgrades. Open shares use the current exit price.",
   "exchange.fees": "Fees paid",

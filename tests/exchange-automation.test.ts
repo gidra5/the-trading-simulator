@@ -231,3 +231,50 @@ test("an exact budget leaves no dust on the book or in the player's shares", () 
   expect(market.orderBook().sell).toHaveLength(0);
   expect(account.recurring()?.status).toBe("complete");
 });
+
+test("profitable positions count full exits after both fees, through partial sales and reload", () => {
+  const { account, market } = setup();
+  market.makeOrder("sell", { price: 1, size: 2 });
+  account.placeMarketOrder("buy", 2);
+  expect(account.exitEstimate()?.breakEven).toBeCloseTo(1.01 / 0.99);
+  market.makeOrder("buy", { price: 1.01, size: 2 });
+  expect(account.exitEstimate()?.profit).toBeCloseTo(-0.0202);
+  account.placeMarketOrder("sell", 2);
+  expect(account.profitablePositions()).toBe(0);
+  expect(account.exitEstimate()).toBeNull();
+
+  market.makeOrder("sell", { price: 1, size: 2 });
+  account.placeMarketOrder("buy", 2);
+  market.makeOrder("buy", { price: 1.2, size: 1 });
+  expect(account.exitEstimate()?.profit).toBeNull();
+  account.placeMarketOrder("sell", 1);
+  expect(account.profitablePositions()).toBe(0);
+  const saved = account.snapshot();
+  account.addMoney(5);
+  account.restore(saved);
+  account.addMoney(-10);
+  account.buySlots(false);
+  market.makeOrder("buy", { price: 0.95, size: 1 });
+  expect(account.exitEstimate()?.profit).toBeCloseTo(0.1085);
+  account.placeMarketOrder("sell", 1);
+  expect(account.profitablePositions()).toBe(1);
+  expect(account.exitEstimate()).toBeNull();
+  account.restore(saved);
+  expect(account.profitablePositions()).toBe(0);
+  expect(account.exitEstimate()?.breakEven).toBeCloseTo((2.02 - 1.188) / 0.99);
+});
+
+test("reversing a position separates the old trade from the new short", () => {
+  const { account, market } = setup();
+  market.makeOrder("sell", { price: 1, size: 2 });
+  account.placeMarketOrder("buy", 2);
+  market.makeOrder("buy", { price: 1.1, size: 3 });
+  account.placeMarketOrder("sell", 3);
+  expect(account.profitablePositions()).toBe(1);
+  expect(account.exitEstimate()?.breakEven).toBeCloseTo((1.1 * 0.99) / 1.01);
+  market.makeOrder("sell", { price: 1, size: 1 });
+  expect(account.exitEstimate()?.profit).toBeCloseTo(0.079);
+  account.placeMarketOrder("buy", 1);
+  expect(account.profitablePositions()).toBe(2);
+  expect(account.exitEstimate()).toBeNull();
+});

@@ -10,6 +10,7 @@ import type { OrderBookHeatmapEntry, OrderBookHistogramEntry, PriceCandle } from
 import { Panel } from "../../ui-kit/Panel";
 import { Chart, type ChartViewport } from "../Chart";
 import { actor, district, market, settings } from "../../routes/game/state";
+import { tradingTarget } from "../../economy/account";
 import "./exchange.css";
 
 type MarketBodyProps = {
@@ -165,6 +166,25 @@ export const MarketBody: Component<MarketBodyProps> = (props) => {
         </div>
       </div>
       <div class="exchange-guide font-body-primary-sm-rg text-text-secondary">
+        <Show when={progression.metrics().Trades > 0}>
+          <div class="exchange-course mb-1">
+            <strong>{t("exchange.wins", { count: account.profitablePositions(), goal: tradingTarget })}</strong>
+            <Show when={account.exitEstimate()}>
+              {(exit) => (
+                <>
+                  <span>
+                    {t(`exchange.breakEven.${exit().side}`, { price: formatNumber(exit().breakEven, digits) })}
+                  </span>
+                  <Show when={exit().profit !== null} fallback={<span>{t("exchange.exitUnavailable")}</span>}>
+                    <b class={exit().profit! > 0 ? "text-success" : "text-danger"}>
+                      {t("exchange.exitValue", { profit: exchangeMoney(exit().profit!) })}
+                    </b>
+                  </Show>
+                </>
+              )}
+            </Show>
+          </div>
+        </Show>
         <Show when={district.state().deliveries}>
           <div class="mb-1" title={t("city.influence")}>
             <strong class={district.state().sentiment < 0 ? "text-warning" : "text-success"}>
