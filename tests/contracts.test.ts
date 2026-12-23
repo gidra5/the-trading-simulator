@@ -3,8 +3,10 @@ import { afterEach, expect, test } from "vitest";
 import { cycleMs } from "../src/economy/district";
 import { Resource } from "../src/economy/inventory";
 import { validNetwork } from "../src/economy/logistics";
+import { worldId } from "../src/economy/world";
 import { createGame, type Game, type GameSnapshot } from "../src/routes/game/createGame";
 import {
+  arrival,
   deal,
   dealTraffic,
   isEmployed,
@@ -64,6 +66,56 @@ function room() {
 
 const job = { kind: "post", side: "hire", at: 275, good: Commodities, units: 4, cents: 175 } as const;
 const sale = { kind: "post", side: "sale", at: 274, good: Food, units: 18, cents: 250 } as const;
+test("contract trucks use an express street built by a third founder", () => {
+  const { red, blue, book, simulate, step } = room();
+  simulate("gold", (g) => {
+    for (const i of [250, 251, 252]) g.district.pave(i);
+  });
+  expect(red(sale)).toBe(true);
+  expect(blue({ kind: "accept", id: 1, at: 276 })).toBe(true);
+  step();
+  expect(book.loads[0].trip.path).toEqual([274, 250, 251, 252, 276]);
+});
+
+test("either party can supply Rail signals and a paid cross-map train completes its last mile after departure", () => {
+  const { red, blue, players, book, wallet } = room();
+  const buyer = players.blue.district;
+  const target = worldId(491023, -451213);
+  const source = players.red.district;
+  source.campaign.mode = buyer.campaign.mode = "classic";
+  buyer.plots[target] = buyer.plots[276];
+  buyer.network.shops[target] = buyer.network.shops[276];
+  delete buyer.plots[276];
+  delete buyer.network.shops[276];
+  const accept = { kind: "accept", id: 1, at: target } as const;
+  expect(red(sale)).toBe(true);
+  expect(blue(accept)).toBe(false);
+  buyer.academy.tech.push("switchyard");
+  expect(blue(accept)).toBe(true);
+  source.network.shops[274].output = 5;
+  tickDeals(book, players, 1);
+  expect(wallet(players.blue).Money).toBe(99987.5);
+  expect(wallet(players.red).Money).toBe(100012.5);
+  const load = book.loads[0];
+  expect(load.trip.kind).toBe("transfer");
+  const due = arrival(load);
+  releaseDeals(book, players, "red");
+  expect(book.offers).toHaveLength(0);
+  tickDeals(book, players, load.trip.due);
+  expect(load.trip.kind).toBe("rail");
+  expect(load.trip.path).toHaveLength(2);
+  expect(arrival(load)).toBe(due);
+  tickDeals(book, players, load.trip.due);
+  expect(load.trip.kind).toBe("contract");
+  expect(load.trip.path.at(-1)).toBe(target);
+  expect(load.trip.due).toBe(due);
+  expect(buyer.network.shops[target].input.Food ?? 0).toBe(0);
+  tickDeals(book, players, due);
+  expect(buyer.network.shops[target].input.Food).toBe(5);
+  expect(book.loads).toHaveLength(0);
+  expect(wallet(players.blue).Money).toBe(99987.5);
+});
+
 test("a named employee commutes, earns real wages only on completed batches and goes back to ordinary work", () => {
   const { players, book, red, blue, wallet, step, simulate } = room();
   expect(red({ ...job, at: 274 })).toBe(false);

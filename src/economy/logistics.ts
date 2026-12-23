@@ -76,9 +76,16 @@ const station = (i: number) => {
   return nearest;
 };
 const range = 192;
-const railEnabled = (d: DistrictSnapshot) => d.campaign.mode === "builder" || d.academy.tech.includes("switchyard");
+export const railEnabled = (d: DistrictSnapshot) =>
+  d.campaign.mode === "builder" || d.academy.tech.includes("switchyard");
 const longHaul = (from: number, to: number) => distance(from, to) > range && station(from) !== station(to);
 const trainTime = (a: number, b: number) => 2 + Math.ceil(Math.log2(1 + distance(a, b) / 96));
+export function railLink(from: number, to: number) {
+  if (!longHaul(from, to)) return null;
+  const start = station(from),
+    end = station(to);
+  return { start, end, cycles: trainTime(start, end) };
+}
 const signed = (s: Shop) => s.shift !== "vacant" && s.shift !== "owner" && s.shift !== "machine";
 export const binLimit = 24;
 export function warehouseLimit(d: DistrictSnapshot, depots: number) {
@@ -361,11 +368,9 @@ export function createLogistics(o: Options) {
     return Math.ceil((path.length - 1) / ((express ? 14 : 5) + (o.rapid() ? 5 : 0)));
   };
   const transit = (from: number, to: number) => {
-    const rail = longHaul(from, to);
-    if (!rail) return { rail, cycles: duration(from, to) };
-    const a = station(from),
-      b = station(to);
-    return { rail, cycles: duration(from, a) + trainTime(a, b) + duration(b, to) };
+    const link = railLink(from, to);
+    if (!link) return { rail: false, cycles: duration(from, to) };
+    return { rail: true, cycles: duration(from, link.start) + link.cycles + duration(link.end, to) };
   };
   const wageFloor = () => read().council.code.wages;
   const wage = (band: Band) => Math.round(o.wage() * 100 + Math.max(0, band - wageFloor()) * 20) / 100;

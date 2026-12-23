@@ -1,4 +1,5 @@
 import { boroughOf, boroughs, type Borough } from "../economy/metropolis";
+import { railEnabled } from "../economy/logistics";
 import type { GameSnapshot } from "../routes/game/createGame";
 import type { Command } from "./commands";
 import { isEmployed, type ContractsState, type DealAction } from "./contracts";
@@ -17,6 +18,7 @@ export function publicFounder(seat: Seat, p: GameSnapshot) {
     books: p.district.academy.books,
     plots,
     roads,
+    railway: railEnabled(p.district),
     trips: network.trips,
     shops: network.shops,
     labor,

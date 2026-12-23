@@ -1,7 +1,7 @@
 import { goods, plans, type DistrictSnapshot, type Good } from "../economy/district";
 import { program, research, techs, type Technology } from "../economy/knowledge";
 import { ProgressionNode } from "../progression/data";
-import { binLimit, freightJourney, warehouseLimit } from "../economy/logistics";
+import { binLimit, freightJourney, railEnabled, railLink, warehouseLimit } from "../economy/logistics";
 import { landAt } from "../economy/terrain";
 import { validCell, worldDistance } from "../economy/world";
 import type { GameSnapshot } from "../routes/game/createGame";
@@ -29,7 +29,10 @@ type Listing = Terms & {
 type Outcome = "complete" | "canceled" | "expired" | "default" | "removed";
 type Receipt = Pick<Listing, "id" | "author" | "other" | "sent" | "paid"> &
   ((Pick<Listing, "side" | "good"> & { outcome: Outcome }) | { side: "book"; tech: Technology; outcome: "complete" });
-type Load = { deal: number; buyer: Seat; at: number | null; trip: Trip };
+type Leg = { kind: "contract" | "transfer" | "rail"; path: number[]; duration: number };
+type Load = { deal: number; buyer: Seat; at: number | null; trip: Trip & Pick<Leg, "kind">; onward?: Leg[] };
+export const arrival = (load: Load) =>
+  load.trip.due + (load.onward?.reduce((sum, stage) => sum + stage.duration, 0) ?? 0);
 export type DealAction =
   | { kind: "read"; author: Seat; tech: Technology }
   | ({ kind: "post" } & Terms)
@@ -80,22 +83,42 @@ export function eligibleEndpoint(d: DistrictSnapshot, side: Side, at: number | n
     !d.network.lines.some((l) => l.to === at && l.good === good)
   );
 }
-const depot = (p: GameSnapshot, site: number | null, peer: number | null) => {
+type Plots = DistrictSnapshot["plots"];
+const depot = (plots: Plots, site: number | null, peer: number | null) => {
   if (site !== null) return site;
   let best = 280;
-  for (const [key, plot] of Object.entries(p.district.plots)) {
+  for (const [key, plot] of Object.entries(plots)) {
     if (plot.kind === "depot" && !plot.paused && worldDistance(+key, peer!) < worldDistance(best, peer!)) best = +key;
   }
   return best;
 };
-function path(seller: GameSnapshot, from: number | null, buyer: GameSnapshot, to: number | null) {
-  const a = depot(seller, from, to),
-    b = depot(buyer, to, from);
-  if (worldDistance(a, b) > 192) return null;
-  const streets = new Set([...seller.district.roads, ...buyer.district.roads]);
-  const route = freightJourney(a, b, streets, (i) => landAt(seller.settings.seed, i));
-  const speed = (route.express ? 14 : 5) + (seller.district.academy.tech.includes("trucking") ? 5 : 0);
-  return { path: route.path, duration: Math.max(1, Math.ceil((route.path.length - 1) / speed)) };
+export function connection(source: Plots, from: number | null, target: Plots, to: number | null) {
+  const start = depot(source, from, to),
+    end = depot(target, to, from);
+  return { start, end, rail: railLink(start, end) };
+}
+function itinerary(
+  players: Players,
+  seller: GameSnapshot,
+  buyer: GameSnapshot,
+  from: number | null,
+  to: number | null,
+) {
+  const { start, end, rail } = connection(seller.district.plots, from, buyer.district.plots, to);
+  const streets = new Set(Object.values(players).flatMap((p) => p.district.roads));
+  const bonus = seller.district.academy.tech.includes("trucking") ? 5 : 0;
+  const truck = (a: number, b: number, kind: "transfer" | "contract"): Leg => {
+    const route = freightJourney(a, b, streets, (i) => landAt(seller.settings.seed, i));
+    const speed = (route.express ? 14 : 5) + bonus;
+    return { kind, path: route.path, duration: Math.max(1, Math.ceil((route.path.length - 1) / speed)) };
+  };
+  if (!rail) return [truck(start, end, "contract")];
+  if (!railEnabled(seller.district) && !railEnabled(buyer.district)) return null;
+  const legs: Leg[] = [];
+  if (start !== rail.start) legs.push(truck(start, rail.start, "transfer"));
+  legs.push({ kind: "rail", path: [rail.start, rail.end], duration: rail.cycles });
+  if (rail.end !== end) legs.push(truck(rail.end, end, "contract"));
+  return legs;
 }
 function capacity(p: GameSnapshot) {
   const depots = Object.values(p.district.plots).filter((site) => site.kind === "depot" && !site.paused).length;
@@ -213,7 +236,7 @@ function sign(book: ContractsState, players: Players, o: Listing, bid: Omit<Bid,
     if (cash(demand) < cents * (immediate ? o.units : 1)) return false;
     if (immediate) {
       if (stock(supply)[o.good] < o.units || room(book, buyer, demand, to, o.good) < o.units) return false;
-    } else if (!path(supply, from, demand, to)) return false;
+    } else if (!itinerary(players, supply, demand, from, to)) return false;
     if (!bind) return true;
     if (from !== null) reserve(shopAt(supply, from)!).outbound = o.id;
     if (to !== null) reserve(shopAt(demand, to)!).imports[o.good] = o.id;
@@ -369,6 +392,11 @@ function unload(book: ContractsState, players: Players, cycle: number) {
     const { trip, buyer } = load,
       p = players[buyer];
     if (!p) continue;
+    // Keep ownership and the booked itinerary even if the supplier leaves.
+    while (load.onward?.length && trip.due <= cycle) {
+      const { kind, path, duration } = load.onward.shift()!;
+      Object.assign(trip, { kind, path, start: trip.due, due: trip.due + duration });
+    }
     if (trip.due > cycle) {
       pending.push(load);
       continue;
@@ -404,7 +432,7 @@ function dispatch(book: ContractsState, players: Players, o: Listing, cycle: num
     o.cause = "storage";
     return;
   }
-  const route = path(source, from, target, to);
+  const route = itinerary(players, source, target, from, to);
   if (!route) return close(book, players, o, "removed");
   const available = shop ? shop.output : Math.floor(stock(source)[good]);
   const money = Math.floor(cash(target) / o.cents),
@@ -418,14 +446,16 @@ function dispatch(book: ContractsState, players: Players, o: Listing, cycle: num
   else stock(source)[good] -= units;
   pay(source, target, o, units);
   target.district.network.purchases += units;
-  const due = cycle + route.duration;
-  book.loads.push({
+  const [{ kind, path, duration }, ...onward] = route;
+  const load: Load = {
     deal: o.id,
     buyer,
     at: to,
-    trip: { kind: "contract", path: route.path, start: cycle, due, units, good, destination: to },
-  });
-  o.until = due + 24;
+    trip: { kind, path, start: cycle, due: cycle + duration, units, good, destination: to },
+  };
+  if (onward.length) load.onward = onward;
+  book.loads.push(load);
+  o.until = arrival(load) + 24;
   o.cause = "shipping";
   if (o.sent === o.units) close(book, players, o, "complete");
 }

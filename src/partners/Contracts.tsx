@@ -7,6 +7,7 @@ import {
   HandCoins,
   MapPin,
   Plus,
+  TrainFront,
   Truck,
   UsersRound,
   X,
@@ -23,7 +24,7 @@ import { Field } from "../ui-kit/Field";
 import { Radio } from "../ui-kit/Radio";
 import { Select } from "../ui-kit/Select";
 import { TextInput } from "../ui-kit/TextInput";
-import { eligibleEndpoint, isEmployed, sides, type ContractsState } from "./contracts";
+import { arrival, connection, eligibleEndpoint, isEmployed, sides, type ContractsState } from "./contracts";
 import { online } from "./online";
 import type { Seat } from "./seats";
 import "./contracts.css";
@@ -201,8 +202,14 @@ function Reply(props: { o: Contract }) {
   const at = () => (hire() || !choices().some((p) => p.value === endpoint()) ? null : lot(endpoint()));
   const direct = () => !hire() && at() === null && o().at === null;
   const bid = () => o().bids.find((b) => b.seat === mine());
+  const rail = createMemo(() => {
+    const author = peer(o().author);
+    if (!author || hire() || direct()) return null;
+    return connection(author.plots, o().at, district.state().plots, at()).rail;
+  });
   const gate = () => {
     if (hire() && isEmployed(book(), mine())) return t("deals.employed");
+    if (rail() && !district.logistics.railway() && !peer(o().author)?.railway) return t("deals.railNeeded");
     if (buying()) {
       const unitPrice = counter() ? price(value()) : o().cents;
       if (stock().Money * 100 + 1e-7 < unitPrice * (direct() ? o().units : 1)) return t("deals.lowFunds");
@@ -249,7 +256,10 @@ function Reply(props: { o: Contract }) {
         </Button>
       </div>
       <small classList={{ "text-warning": !!gate() }}>
-        {gate() || t(hire() ? "deals.takeHelp" : direct() ? "deals.direct" : "deals.transport")}
+        {gate() ||
+          (rail()
+            ? t("deals.rail", { count: rail()!.cycles })
+            : t(hire() ? "deals.takeHelp" : direct() ? "deals.direct" : "deals.transport"))}
       </small>
       <Show when={bid()}>
         {(b) => (
@@ -573,27 +583,33 @@ export function Contracts(props: Inspect) {
       <Show when={book().loads.length}>
         <details class="contract-trucks">
           <summary>
-            <Truck size={17} /> {t("deals.shipments")} · {book().loads.length}
+            {book().loads.some((l) => l.trip.kind === "rail") ? <TrainFront size={17} /> : <Truck size={17} />}
+            {t("deals.shipments")} · {book().loads.length}
           </summary>
           <For each={book().loads}>
-            {({ buyer, at, trip }) => (
-              <div class="contract-meta">
-                <b>
-                  {t("deals.cargo", {
-                    units: trip.units,
-                    name: product(trip.good!),
-                    buyer: name(buyer) + " · " + place(buyer, at),
-                  })}
-                </b>
-                <small>
-                  {trip.due <= book().cycle
-                    ? t("deals.hold")
-                    : trip.due === book().cycle + 1
-                      ? t("deals.etaOne")
-                      : t("deals.eta", { count: trip.due - book().cycle })}
-                </small>
-              </div>
-            )}
+            {(load) => {
+              const { buyer, at, trip } = load;
+              const left = () => arrival(load) - book().cycle;
+              return (
+                <div class="contract-meta">
+                  <b>
+                    {t("deals.cargo", {
+                      units: trip.units,
+                      name: product(trip.good!),
+                      buyer: name(buyer) + " · " + place(buyer, at),
+                    })}
+                  </b>
+                  <small>
+                    {t(`deals.leg.${trip.kind}`)} ·{" "}
+                    {left() <= 0
+                      ? t("deals.hold")
+                      : left() === 1
+                        ? t("deals.etaOne")
+                        : t("deals.eta", { count: left() })}
+                  </small>
+                </div>
+              );
+            }}
           </For>
         </details>
       </Show>
