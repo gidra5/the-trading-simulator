@@ -4,7 +4,7 @@ An American metropolis, one career at a time
 Extract the entire archive and keep its files together. Open Capital City.exe
 on Windows or capital-city on Linux. F11 toggles full screen. On Linux systems
 that restrict portable apps, the launcher opens the game in your browser.
-You can also open resources/app/index.html directly. Play works offline.
+You can also open resources/app/index.html directly. Solo play works offline.
 
 FIRST AVENUE
 Start with $0 and deliver papers in Work. After three shifts you can clock in
@@ -30,12 +30,24 @@ Select a garden, choose Route output and pick a pharmacy. You can also sign
 supply contracts with neighboring firms. Follow shipments and wages in
 Goods > Logistics. Research Rail signals for routes longer than 192 blocks.
 
+Use Map layers beside zoom to compare terrain, find a vacant workshop
+or trace deliveries between your suppliers and factories.
+
+PLAY TOGETHER
+Choose Play together at the title to open City Partners in your browser.
+Go to Team to invite up to three friends. Each partner can take one shift
+per cycle and can spend the shared treasury. Select a lot to send a signal.
+The host manages invitations and the clock. Return in the same browser to
+keep your seat. Clearing cookies loses access. Shared cities expire after
+30 inactive days. Your solo city stays separate.
+
 CITY HALL
 Learn Government official to set policy. Choose a group, chair three
 hearings and win a majority. After your first win, negotiate a labor
 agreement before the first vote. Keep both promises to avoid a walkout.
 
 CONTROLS AND SAVES
+Press / to find a tab or focus an available control.
 Space pauses outside interactive controls. Number keys open visible tabs.
 Select the skyline for the title or the gear for Settings. Save keeps a
 checkpoint even if you start a new city and replace the autosave. Browser

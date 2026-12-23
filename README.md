@@ -1,6 +1,6 @@
 # Capital City
 
-Step off the train on First Avenue with empty pockets. Pick up a shift, choose a career and decide what to leave your family. Capital City is a single-player game set in a fictional American metropolis. The economy, stock exchange and neighborhoods all run locally.
+Step off the train on First Avenue with empty pockets. Pick up a shift, choose a career and decide what to leave your family. Play your own career offline or start an online company with up to three friends. Solo cities, the stock exchange and your family history stay on your device.
 
 ## Start playing
 
@@ -13,6 +13,14 @@ On Debian or Ubuntu, the **capital-city-amd64.deb** installer adds a Capital Cit
 - **Open City** starts with Entrepreneurship, all four districts, rail freight, free construction and upgrades, and $100,000. The rest of the economy still runs.
 
 **Crafting** and **After hours** are available immediately. Grow food, gather timber, eat or rest. Learn Engineering or finish three freight orders to open **Crafting → Workshop**. Sell the finished goods or keep bread, preserves, soap and first aid kits for **After hours**. Higher quality restores more.
+
+### Play together
+
+Choose **Play together** on the title screen or open [City Partners](https://vmi3395973.contaboserver.net/partners). Desktop and offline copies open the hosted game in your browser. The host starts a city and shares the code from **Team** privately. Enter it under **Join** in another browser profile.
+
+Your company starts with $180. Build a free garden or sawmill, then hire a worker for the next shop. Each partner can take one shift per cycle. Save study points for research after five shipments. Send a signal from a lot to ask for a worker or supplies. A teammate can select the signal to find the lot. Complete four landmarks together or keep building after the last one.
+
+Only invite people you trust. Everyone can spend cash, change routes and remove buildings. The host sets the clock, locks invitations, replaces codes, removes players and can delete the city. Return with the same browser profile and cookies to keep your seat. The city rests when nobody is playing and expires after 30 inactive days. The shared company has room for 160 buildings and 240 road tiles. It has its own save on the server.
 
 ### Explore a finished block
 
@@ -34,6 +42,15 @@ For a working example, import **Riverside.json** through **Settings → Import**
 
 Handwork costs $2. The first specialty costs $5. Additional specialties cost progressively more. Queue a license to buy it automatically when you can afford it. A career letter in **Work** offers a one-time check or a lasting partnership. Collect a career honor to start the next generation with a family grant and an optional apprenticeship. A published handbook also passes down a technology.
 
+### Develop a second specialty
+
+- In **Work**, follow **The Night Line** after the introductory period. Keep a neighborhood project on your own schedule or take a deadline for better pay. Three decisions shape this generation’s benefits and the family album.
+- In **Career → Training**, choose a focus after a career offer. Look ahead in the Institute’s three branches, queue a goal and study the prerequisites in order. Trade published field guides with neighbors for courses you haven’t learned.
+- **After hours** offers a boarding room, apartment or cottage after 30 shifts, a license and the introductory period. Clothing and water support paid shifts. Going without them keeps your ordinary pay. After 24 supplied shifts, choose a home improvement.
+- In **Crafting → Workshop**, compare the inputs for 41 products in six trades. Plan a guild order to see which batch to make next. Fund equipment and build expertise. Reach master rank or earn $2,000 in workshop revenue to offer a numbered edition. Choose how to advertise, watch sales and decide when to mark down remaining stock.
+- In **Goods → Trade desk**, compare live exchange rates, inspect past closes or price a larger lot. Set a limit, reserve and trigger to leave a standing order. A rule can watch another pair. A purchase uses money, a sale pays money and swaps use whole goods. All 30 directions across the six assets are available as you unlock them.
+- Selling to a neighbor on credit involves a risk of refusal. Check the escrow and choose between immediate settlement and a claim. Investors may receive a private tip. Reporting it, trading and settling an investigation lead to different payouts and possible suspensions.
+
 ### Serve on the council
 
 Open **City Hall** after learning Government official. Choose a constituency and chair three hearings. Bills show their projected support, treasury impact and political cost. Keep your pledge for seven extra points in the election. A tie goes to your challenger. You can leave between hearings and come back when you’re ready.
@@ -50,7 +67,11 @@ Policies affect wages, hiring, clinics, taxes, credit and trade. Your first win 
 6. Check shipments and wages in **Goods → Logistics**. Set reserves and minimum prices for depot exports in **Goods**. Research **Automatic controls** or hire a company engineer to install machinery.
 7. Follow **Landmarks** to complete Exchange Tower, Grand Terminal and Metropolitan Hall. With 22 deliveries you can then claim Crown Heights. Empire Spire needs local production and three World’s Fair medals.
 
+Use **Map layers** next to zoom to find suitable farmland, woodland and iron. **Workers** shows vacancies and commutes. **Freight** shows on-site output and draws arrows to connected customers. Select **Find a problem** to cycle between workshops needing attention.
+
 ### Controls and saves
+
+- Press **/** or choose the magnifying glass to pause and find an unlocked tab or a control on the current page. Arrow keys move through results. Enter opens a tab or focuses a control so you can check the price first. Escape closes search.
 
 - Use the clock to pause, run at 1× to 8× or advance up to two minutes. Space pauses outside interactive controls. Number keys open visible tabs in order. Select the skyline to return to the title.
 - Open **After hours** or select a need in the status bar. Meals, sleep, medicine and breaks keep you healthy. At critical levels, work pays half. Recovery at the infirmary costs 10% of the cash you carry.
@@ -92,6 +113,8 @@ Run these in a second terminal against the preview server. Browser scripts accep
 - `pnpm test:campaign` plays from a blank profile to Exchange Tower. `node scripts/play-metropolis.mjs` targets all four landmarks. `pnpm test:city` imports an advanced city for late-game checks.
 - `pnpm test:planning` covers the camera, planning, sharing, saves and time controls. `node scripts/play-world.mjs` tests cross-district routes, pins and rail. `pnpm test:neighborhood` creates and reloads `test-results/capital-city/Riverside.json`.
 - `node scripts/play-workshop.mjs http://127.0.0.1:4182/game` checks household supplies. See the [feedback service guide](server/feedback/README.md) for private inbox tests.
+
+Additional playtests cover the trade desk, merchant defaults, story chapters, training, home improvements, editions and search. Run `pnpm test:rooms` to check the private service and two four-founder campaigns. After a production build, `pnpm test:partners` uses a local in-memory service and two browser profiles. See [running City Partners](server/partners/README.md) for deployment.
 
 The [market profile](docs/simulation-profiling.md) includes the command for reproducing the eight-hour model test.
 
