@@ -381,8 +381,12 @@ export function createLogistics(o: Options) {
         n.trips.push(t);
         continue;
       }
-      const { destination: i, units, good } = t;
+      const { units, good } = t;
       if (!good) continue;
+      const stop = t.path.at(-1)!;
+      // If the original customer is now beyond cart range, store the
+      // shipment in shared storage instead of starting an unlicensed train.
+      const i = t.destination !== null && !railEnabled(d) && longHaul(stop, t.destination) ? null : t.destination;
       // Each manifest advances from a local collection cart to the train
       // and then a delivery cart. A million-block trip needs just two stops.
       if (i !== null && (t.kind === "transfer" || t.kind === "rail")) {
@@ -394,7 +398,6 @@ export function createLogistics(o: Options) {
       }
       // Finish the current leg at its real stop before forwarding a load
       // to a relocated customer. Long diversions must also use the train.
-      const stop = t.path.at(-1)!;
       if (i !== null && stop !== i) {
         go(stop, i, t.kind, i, good, units);
         continue;

@@ -197,3 +197,23 @@ test("disconnecting a route cannot send a cart beyond its range before rail is r
   expect(ops.shop(remote).input.Commodities).toBe(2);
   expect(validNetwork(d.state())).toBe(true);
 });
+
+test("an inbound cart outside the current rail concession unloads to storage without losing its load", () => {
+  const { d, ops, n, step, stock } = start();
+  d.build(274, "mill");
+  d.build(275, "forge");
+  expect(ops.connect(274, 275)).toBe(true);
+  step();
+  d.manage(274, "pause");
+  ops.connect(274, null);
+  const remote = worldId(15 - 480, 11);
+  expect(d.move(275, remote)).toBeNull();
+  const units = n().trips.find((t) => t.good === Resource.Commodities)!.units;
+  d.restore({ ...d.state(), campaign: { ...d.state().campaign, mode: "classic" } });
+  expect(validNetwork(d.state())).toBe(true);
+  step(3);
+  expect(validNetwork(d.state())).toBe(true);
+  expect(stock().Commodities).toEqual(units);
+  expect(n().trips.some((t) => t.good)).toBe(false);
+  expect(ops.shop(remote).input.Commodities).toBeUndefined();
+});
