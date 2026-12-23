@@ -101,9 +101,42 @@ export function TripTraffic(props: {
   preference.addEventListener("change", update);
   onCleanup(() => preference.removeEventListener("change", update));
   const time = createMemo(() => props.cycle + (reduced() ? 0.5 : props.progress));
+  const routes = createMemo(() =>
+    props.trips.map((trip) => {
+      const path = trip.path.map((i) => i - props.offset);
+      const route = mapJourney(path, props.roads, props.land, props.occupied);
+      const active = () => props.inspect !== null && path.includes(props.inspect);
+      return { trip, path, route, active };
+    }),
+  );
   return (
     <g pointer-events="none" aria-hidden="true">
       <defs>
+        <g id={"paths" + props.id}>
+          <For each={routes()}>
+            {({ trip, route, active }) => (
+              <Show when={active()}>
+                <path
+                  d={route.d}
+                  stroke="#122d42"
+                  stroke-width="9"
+                  opacity=".78"
+                  fill="none"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d={route.d}
+                  stroke={linePaint[trip.kind]}
+                  stroke-width="4"
+                  fill="none"
+                  stroke-linecap="round"
+                  stroke-dasharray="10 9"
+                />
+              </Show>
+            )}
+          </For>
+        </g>
         <g id={"van" + props.id}>
           <DeliveryTruck away={false} />
         </g>
@@ -120,12 +153,9 @@ export function TripTraffic(props: {
           <RiverLaunch />
         </g>
       </defs>
-      <For each={props.trips}>
-        {(trip) => {
-          const path = trip.path.map((i) => i - props.offset);
-          const route = createMemo(() => mapJourney(path, props.roads, props.land, props.occupied));
-          const point = createMemo(() => route().at((time() - trip.start) / (trip.due - trip.start)));
-          const active = () => props.inspect !== null && path.includes(props.inspect);
+      <For each={routes()}>
+        {({ trip, path, route, active }) => {
+          const point = createMemo(() => route.at((time() - trip.start) / (trip.due - trip.start)));
           const sprite = () =>
             point().water
               ? "launch"
@@ -139,25 +169,6 @@ export function TripTraffic(props: {
           const scale = () => (point().water ? 1.12 : !trip.good ? 1.55 : point().street ? 1.04 : 0.84);
           return (
             <g class="map-trip" data-kind={trip.kind} data-from={path[0]} data-to={path.at(-1)}>
-              <Show when={active()}>
-                <path
-                  d={route().d}
-                  stroke="#122d42"
-                  stroke-width="9"
-                  opacity=".78"
-                  fill="none"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-                <path
-                  d={route().d}
-                  stroke={linePaint[trip.kind]}
-                  stroke-width="4"
-                  fill="none"
-                  stroke-linecap="round"
-                  stroke-dasharray="10 9"
-                />
-              </Show>
               <g transform={`translate(${point().left} ${point().top})`}>
                 <Show when={active()}>
                   <ellipse rx="23" ry="11" fill="#10233677" stroke={linePaint[trip.kind]} stroke-width="3" />

@@ -29,16 +29,13 @@ export function createMapCamera(surface: () => SVGSVGElement) {
   const row = createMemo(() => Math.round(camera().y / 50));
   const size = createMemo(() => Math.ceil(width() / 100) * 100);
   const depth = createMemo(() => Math.ceil(height() / 50) * 50);
-  const visible = createMemo(() => {
-    const x = bucket() * 100,
-      y = row() * 50;
-    return order.filter(
-      ({ left, top, i }) =>
-        Math.abs(left - x) < size() / 2 + 155 &&
-        top > y - depth() / 2 - 80 &&
-        top < y + depth() / 2 + (i === 7 * side + 11 ? 285 : 175),
-    );
-  });
+  const inView = (left: number, top: number, height: number) =>
+    Math.abs(left - bucket() * 100) < size() / 2 + 155 &&
+    top > row() * 50 - depth() / 2 - 80 &&
+    top < row() * 50 + depth() / 2 + height;
+  const visible = createMemo(() =>
+    order.filter(({ left, top, i }) => inView(left, top, i === 7 * side + 11 ? 285 : 175)),
+  );
 
   function move(x: number, y: number, zoom = camera().zoom) {
     const limit = center * Math.min(1, (zoom - minZoom()) * 3);
@@ -144,6 +141,7 @@ export function createMapCamera(surface: () => SVGSVGElement) {
     width,
     height,
     visible,
+    inView,
     down,
     drag,
     dragging,

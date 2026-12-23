@@ -127,6 +127,10 @@ export function CityMap(props: CityMapProps) {
   createEffect(
     on(selected, (i) => {
       if (i !== null && positions[i]) {
+        if (!camera.visible().includes(positions[i])) {
+          hover(null);
+          focus(null);
+        }
         camera.reveal(i);
         setCursor(i);
       }
@@ -185,8 +189,20 @@ export function CityMap(props: CityMapProps) {
   const roadPlans = createMemo(() => {
     const indices = new Set<number>();
     for (const [index, kind] of blueprint()) if (kind === "road") indices.add(index);
+    const i = props.preview === "road" ? target() : null;
+    if (i !== null && !kind(i) && props.isOpen(i)) indices.add(i);
     return indices;
   });
+  const variant = (i: number) => (seed() + i * 7919 + (i % side) * i) % 97;
+  // Empty ground is already in the terrain layer. Only create a drawing for
+  // lots with scenery, while keeping every visible cell selectable.
+  const scenery = createMemo(() =>
+    camera.visible().filter(({ i }) => {
+      if (blueprint().has(i) || plots()[i] || sites().has(i)) return true;
+      if (roads().has(i) || roadPlans().has(i)) return false;
+      return land()[i] !== "water" && (land()[i] !== "grass" || variant(i) % 8 === 0);
+    }),
+  );
   const zoom = () => camera.camera().zoom;
   const overviewPoints = createMemo(() =>
     positions.filter(({ i }) => kind(i) || land()[i] === "station" || land()[i] === "landmark"),
@@ -305,14 +321,10 @@ export function CityMap(props: CityMapProps) {
             <rect x="-13" y="-13" width="26" height="26" rx="6" fill="#db7240" stroke="#fff0bd" stroke-width="2.5" />
             <path d="M-8-6H8M-8 0H8M-8 6H8" stroke="#fff0bd" stroke-width="3" />
           </g>
-          <g id={id + "road1idle"}>
-            <path d="M-50-25L50 25" stroke="#f6e8ac" stroke-width="46" />
-            <path d="M-50-25L50 25" stroke="#354d5b" stroke-width="38" />
-            <path d="M-50-25L50 25" stroke="#f0e2ba" stroke-width="3" stroke-dasharray="12 7" />
-          </g>
         </defs>
         <g pointer-events="none" aria-hidden="true">
           <Landscape
+            inView={camera.inView}
             id={id}
             land={land()}
             survey={survey()}
@@ -327,12 +339,12 @@ export function CityMap(props: CityMapProps) {
             station={station()}
             plans={roadPlans()}
           />
-          <For each={camera.visible()}>
+          <use href={"#paths" + id} />
+          <For each={scenery()}>
             {({ i, at }) => {
               const plot = createMemo(() => plots()[i]);
               const plan = () => blueprint().get(i);
               const activity = createMemo(() => (plot() ? marker(i) : "running"));
-              const variant = () => (props.seed + i * 7919 + (i % side) * i) % 97;
               return (
                 <g transform={at}>
                   <Show
@@ -347,17 +359,15 @@ export function CityMap(props: CityMapProps) {
                             when={sites().get(i)}
                             keyed
                             fallback={
-                              <Show when={!roads().has(i)}>
-                                <Scenery
-                                  id={id}
-                                  terrain={land()[i]}
-                                  variant={variant()}
-                                  borough={props.borough}
-                                  stage={props.stage}
-                                  metro={props.publicWorks.metro > 0}
-                                  hospital={props.publicWorks.hospital > 0}
-                                />
-                              </Show>
+                              <Scenery
+                                id={id}
+                                terrain={land()[i]}
+                                variant={variant(i)}
+                                borough={props.borough}
+                                stage={props.stage}
+                                metro={props.publicWorks.metro > 0}
+                                hospital={props.publicWorks.hospital > 0}
+                              />
                             }
                           >
                             {(site) => (
@@ -411,7 +421,7 @@ export function CityMap(props: CityMapProps) {
                           href={"#" + id + p.kind + p.level + (activity() === "running" ? "running" : "idle")}
                           style={
                             p.kind === "homes"
-                              ? { "--brick": ["#c96942", "#cf8556", "#b6513c", "#e5975c"][variant() % 4] }
+                              ? { "--brick": ["#c96942", "#cf8556", "#b6513c", "#e5975c"][variant(i) % 4] }
                               : {}
                           }
                         />
@@ -453,13 +463,15 @@ export function CityMap(props: CityMapProps) {
             const label = () =>
               t("city.lot", {
                 number: i + 1,
-                name: blueprint().has(i)
-                  ? t("map.plan", { name: name(blueprint().get(i)!) })
-                  : kind(i)
-                    ? name(kind(i)!)
-                    : developable(terrain())
-                      ? t("city.free")
-                      : t(`map.${terrain()}`),
+                name: sites().has(i)
+                  ? t(`neighbor.${sites().get(i)!.firm}.firm`)
+                  : blueprint().has(i)
+                    ? t("map.plan", { name: name(blueprint().get(i)!) })
+                    : kind(i)
+                      ? name(kind(i)!)
+                      : developable(terrain())
+                        ? t("city.free")
+                        : t(`map.${terrain()}`),
               });
             const resource = () =>
               props.preview === "farm"
@@ -474,7 +486,7 @@ export function CityMap(props: CityMapProps) {
                 class="lot"
                 role="button"
                 aria-label={label()}
-                aria-description={description(i)}
+                aria-description={sites().has(i) ? name(sites().get(i)!.kind) : description(i)}
                 aria-pressed={props.selected === i}
                 data-cell={i}
                 data-terrain={terrain()}
@@ -507,7 +519,9 @@ export function CityMap(props: CityMapProps) {
         <Show when={target() !== null && props.preview && !kind(target()!) && props.isOpen(target()!)}>
           <g transform={positions[target()!].at} pointer-events="none">
             <path d={diamond} fill="#ffffff" opacity=".23" />
-            <use href={"#" + id + props.preview + "1idle"} opacity=".84" />
+            <Show when={props.preview !== "road"}>
+              <use href={"#" + id + props.preview + "1idle"} opacity=".84" />
+            </Show>
           </g>
         </Show>
       </svg>

@@ -208,16 +208,16 @@ function cityBlocks(land: Terrain[]) {
   const blocks = [];
   for (let y = -8; y < side; y++) {
     for (let x = -8; x < side + 8; x++) {
-      if (x >= 0 && x <= side && y >= 0) continue;
+      if (x === -1 || x === 0 || (x > 0 && x <= side && y >= 0)) continue;
       const column = x < 0 ? 0 : side - 1;
       if (land[column + y * side] === "water" || land[column + (y - 1) * side] === "water") continue;
-      const edge = (x === -1 && y >= 0) || (y === -1 && x >= 0 && x < side);
+      const edge = (x === -2 && y >= 0) || (y === -1 && x >= 0 && x < side);
       const n = Math.abs(x * 31 + y * 17 + x * y * 7);
       if (!edge && (n % 4 === 1 || x % 4 === 0 || y % 4 === 0)) continue;
       const left = (x - y) * 100;
       const top = (x + y - side + 1) * 50;
       const scale = edge ? 0.9 : 0.65 + (n % 5) * 0.06;
-      blocks.push({ at: `translate(${left} ${top}) scale(${scale})`, top, variant: (n + Math.floor(n / 7)) % 4 });
+      blocks.push({ at: `translate(${left} ${top}) scale(${scale})`, left, top, variant: (n + Math.floor(n / 7)) % 4 });
     }
   }
   return blocks.sort((a, b) => a.top - b.top);
@@ -225,6 +225,7 @@ function cityBlocks(land: Terrain[]) {
 
 export function Landscape(props: {
   id: string;
+  inView: (left: number, top: number, height: number) => boolean;
   borough: Borough;
   land: Terrain[];
   survey: ReturnType<typeof drawSurvey>;
@@ -233,8 +234,17 @@ export function Landscape(props: {
 }) {
   const tree = "#tree" + props.id;
   const blocks = createMemo(() => cityBlocks(props.land));
-  const waterway = createMemo(() => positions.filter((p) => p.x === 10 && props.land[p.i] === "water"));
+  const skyline = createMemo(() => blocks().filter(({ left, top }) => props.inView(left, top, 230)));
+  const channel = (x: number) => positions.filter((p) => p.x === x && props.land[p.i] === "water");
+  const waterway = createMemo(() => channel(10));
   const docks = () => waterway()[0];
+  const bridge = createMemo(() => channel(13));
+  const ferryLandings = createMemo(() =>
+    [4, 16].flatMap((x) => {
+      const water = channel(x);
+      return [water[0].at + " translate(50 -25)", water.at(-1)!.at + " translate(-50 25) scale(-1 -1)"];
+    }),
+  );
   return (
     <>
       <defs>
@@ -352,7 +362,7 @@ export function Landscape(props: {
         </pattern>
       </defs>
       <path d="M-7500-5000H7500V5000H-7500Z" fill={`url(#town${props.id})`} />
-      <For each={blocks()}>{({ at, variant }) => <use href={"#skyline" + props.id + variant} transform={at} />}</For>
+      <For each={skyline()}>{({ at, variant }) => <use href={"#skyline" + props.id + variant} transform={at} />}</For>
       <path d="M-7500-5000H7500V5000H-7500Z" fill="#1e3f505c" />
       <Show
         when={props.borough === "riverside"}
@@ -385,7 +395,30 @@ export function Landscape(props: {
         <path d={props.survey.shore} stroke="#ecd191" stroke-width="10" transform="translate(0 -3)" />
         <path d={props.survey.shore} stroke="#fff0b0" stroke-width="3" transform="translate(0 -6)" />
       </g>
+      <Show when={props.bridge}>
+        <g transform={`${bridge()[0].at} translate(54 -27) scale(${(bridge().length * 100 + 8) / 254})`}>
+          <path d="M0 0l-254 127" stroke="#3c4656" stroke-width="42" />
+          <path d="M0 0l-254 127" stroke="#ffdf95" stroke-width="3" stroke-dasharray="12 10" />
+          <path d="M-55 43V-59M-185 109V6M-209 96V-7M-79 32V-72" stroke="#aa4634" stroke-width="9" />
+          <path
+            d="M0 0Q-34 2-55-59Q-81 31-185 6Q-206 104-254 127M-55-59L-79-72M-185 6L-209-7"
+            stroke="#f58349"
+            stroke-width="5"
+            fill="none"
+          />
+        </g>
+      </Show>
       <RailLine />
+      <For each={ferryLandings()}>
+        {(at) => (
+          <g transform={at}>
+            <path d="M-21-9L-61 11-27 28 13 8Z" fill="#79533c" />
+            <path d="M-21-12L-61 8-27 25 13 5Z" fill="#d19754" stroke="#fdd592" stroke-width="2" />
+            <path d="M-26-8L-55 7M-19-4L-48 11M-12 0L-41 15M-5 4L-34 19" stroke="#895637" stroke-width="1.8" />
+            <path d="M-53 4l21 11M-31-7l21 11" stroke="#544337" stroke-width="4" stroke-dasharray="4 15" />
+          </g>
+        )}
+      </For>
       <Show when={docks()}>
         {(dock) => (
           <g transform={dock().at}>
@@ -405,19 +438,6 @@ export function Landscape(props: {
                 />
               </g>
             </g>
-            <Show when={props.bridge}>
-              <g transform={`translate(330 85) scale(${(waterway().length + 1) * 0.39})`}>
-                <path d="M0 0l-254 127" stroke="#3c4656" stroke-width="42" />
-                <path d="M0 0l-254 127" stroke="#ffdf95" stroke-width="3" stroke-dasharray="12 10" />
-                <path d="M-55 43V-59M-185 109V6M-209 96V-7M-79 32V-72" stroke="#aa4634" stroke-width="9" />
-                <path
-                  d="M0 0Q-34 2-55-59Q-81 31-185 6Q-206 104-254 127M-55-59L-79-72M-185 6L-209-7"
-                  stroke="#f58349"
-                  stroke-width="5"
-                  fill="none"
-                />
-              </g>
-            </Show>
           </g>
         )}
       </Show>
@@ -499,9 +519,7 @@ export function Scenery(props: {
         </Show>
       </Match>
       <Match when={props.terrain === "grass"}>
-        <Show when={props.variant % 8 === 0}>
-          <use href={tree} transform={`translate(${(props.variant % 3) * 24 - 24} 12) scale(.62)`} />
-        </Show>
+        <use href={tree} transform={`translate(${(props.variant % 3) * 24 - 24} 12) scale(.62)`} />
       </Match>
       <Match when={props.terrain === "ore"}>
         <use
