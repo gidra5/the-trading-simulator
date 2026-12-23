@@ -28,6 +28,12 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
         if (!previous || gameSaves.busy()) return;
         const path = current.find((id) => !previous.includes(id));
         if (path) announce(t("mail.received", { name: t(`mail.from.${path}`) }));
+        else if (
+          previous.some(
+            (id) => !current.includes(id) && message() === t("mail.received", { name: t(`mail.from.${id}`) }),
+          )
+        )
+          announce("");
       },
     ),
   );
@@ -71,6 +77,10 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
       if (story.briefing && !last.briefing) return announce(t("night.arrival"));
       if (story.misses > last.misses) return announce(t("night.missed"));
       if (story.active?.secured && !last.active?.secured) return announce(t("night.earned"));
+      if (story.finished.length > last.finished.length && message() === t("night.earned")) return announce("");
+      const goal = prev.academy.plan.at(-1);
+      if (goal && !s.academy.plan.length && s.academy.tech.includes(goal))
+        return announce(t("school.completed", { name: t(`school.tech.${goal}`) }));
       if (s.league.round > prev.league.round) return announce(t("fair.gold"));
       if (s.league.misses > prev.league.misses) return announce(t("fair.miss"));
       if (s.company.strikes > prev.company.strikes) return announce(t("firm.quit"));

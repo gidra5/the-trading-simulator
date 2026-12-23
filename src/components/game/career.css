@@ -703,3 +703,107 @@
 .supply-pack button:enabled:hover {
   background: #306961;
 }
+.practice {
+  display: grid;
+  gap: 10px;
+}
+.practice .article-title {
+  flex-wrap: wrap;
+}
+.practice p {
+  line-height: 1.45;
+  font-size: 14px;
+}
+.practice-picker,
+.practice-option h3,
+.practice-board header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.practice-picker button {
+  padding: 6px 10px;
+}
+.practice-picker button[aria-pressed="true"] {
+  border-color: #e0b558;
+  background: #433d2b;
+  color: #ffdf89;
+}
+.practice-board {
+  display: grid;
+  grid-template-columns: minmax(155px, 0.68fr) repeat(2, minmax(0, 1fr));
+  border-radius: 6px;
+  background: #172e3d;
+  border: 1px solid #385266;
+}
+.practice-board header {
+  padding: 15px;
+  gap: 12px;
+  background: linear-gradient(115deg, #293e49, #1c3540);
+}
+.practice-board header div:last-child {
+  flex: 1 1 11ch;
+}
+.practice-board header strong {
+  font:
+    700 19px/1.2 Georgia,
+    serif;
+  color: #f8cf78;
+}
+.practice-board header small {
+  display: block;
+  line-height: 1.45;
+  margin-top: 5px;
+}
+.practice-seal {
+  display: grid;
+  place-items: center;
+  width: 47px;
+  height: 47px;
+  border: 3px double #d6aa59;
+  color: #ffcd6b;
+  border-radius: 50%;
+}
+.practice-option {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 6px;
+  padding: 15px;
+  border-left: 1px solid #385266;
+  align-content: start;
+}
+.practice .practice-option p {
+  font-size: 13px;
+}
+.practice-option button {
+  justify-self: start;
+  padding: 6px 10px;
+}
+.practice-option.practicing {
+  grid-column: span 2;
+  background: #123b40;
+}
+.practice-option.practicing h3 {
+  color: #94dfc5;
+}
+@container (max-width:760px) {
+  .practice-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .practice-board header {
+    grid-column: 1/-1;
+  }
+}
+@container (max-width:560px) {
+  .practice-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .practice-option.practicing {
+    grid-column: auto;
+  }
+  .practice-option {
+    border-left: 0;
+    border-top: 1px solid #385266;
+  }
+}

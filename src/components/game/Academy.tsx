@@ -1,24 +1,262 @@
-import { BookOpen, GraduationCap, Check, Award, ChevronRight } from "lucide-solid";
+import {
+  Award,
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  GraduationCap,
+  ListEnd,
+  LockKeyhole,
+  Snowflake,
+  BookMarked,
+  Cog,
+  HeartPulse,
+  LibraryBig,
+  Container,
+  Tractor,
+  UsersRound,
+  Factory,
+  Newspaper,
+  Wheat,
+  TrainFront,
+  Landmark,
+  Handshake,
+  Trees,
+  Truck,
+  CircuitBoard,
+  Bot,
+  FlaskConical,
+  Pill,
+  Shirt,
+  Anvil,
+  GlassWater,
+  Focus,
+  Zap,
+  MapPinned,
+} from "lucide-solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { district, actor } from "../../routes/game/state";
-import { research, techs, thresholds } from "../../economy/knowledge";
+import { program, research, techs, thresholds, type Technology } from "../../economy/knowledge";
 import { shiftStudy } from "../../economy/jobs";
 import { t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
 import { formatMoney } from "./format";
+import "./academy.css";
+
 const { academy, learned, offered } = district;
+const roots = ["coldStorage", "apprentices", "machining"] as const;
+const icons = {
+  coldStorage: Snowflake,
+  apprentices: Handshake,
+  machining: Cog,
+  library: BookMarked,
+  switchyard: TrainFront,
+  assembly: Factory,
+  sanitation: HeartPulse,
+  dividends: Landmark,
+  trucking: Truck,
+  automation: CircuitBoard,
+  chemistry: FlaskConical,
+  electrics: Zap,
+  textiles: Shirt,
+  metallurgy: Anvil,
+  glassworks: GlassWater,
+  precision: Focus,
+  printing: Newspaper,
+  powerGrid: Zap,
+  agronomy: Tractor,
+  dietary: Wheat,
+  antibiotics: Pill,
+  forestry: Trees,
+  containers: Container,
+  zoning: MapPinned,
+  correspondence: LibraryBig,
+  syndication: UsersRound,
+  robotics: Bot,
+};
+const children = (id: Technology) => techs.filter((k) => research[k].prior === id);
+const descend = (id: Technology): Technology[] => [id, ...children(id).flatMap(descend)];
+const name = (id: Technology) => t(`school.tech.${id}`);
+const ready = (id: Technology) => {
+  const prior = research[id].prior;
+  return learned(id) || !prior || learned(prior);
+};
+const line = (path: Technology[]) => path.map(name).join(" → ");
+const total = (path: Technology[]) => path.reduce((n, k) => n + research[k].points, 0);
+const libraryRate = () => shiftStudy("library", district);
+const shiftsNeeded = (price: number) => Math.ceil((price - academy().points) / libraryRate());
+
+function ResearchTree() {
+  const [showCatalog, setCatalog] = createSignal(false);
+  const [selection, select] = createSignal<Technology | null>(null);
+  const future = createMemo(() => techs.filter((k) => !ready(k) && !academy().plan.includes(k)).length);
+  const planned = () => academy().plan;
+  return (
+    <>
+      <Show when={planned().length}>
+        <div class="curriculum" aria-live="polite">
+          <div>
+            <strong>
+              <ListEnd size={17} />
+              {t("school.active")} · {t("school.cost", { points: total(planned()) })}
+            </strong>
+            <p>{line(planned())}</p>
+          </div>
+          <Button size="sm" onClick={() => district.planResearch(null)}>
+            {t("school.cancel")}
+          </Button>
+        </div>
+      </Show>
+      <div class="line flex-wrap">
+        <small>{t("school.tree")}</small>
+        <Show when={future()}>
+          <Button size="sm" aria-expanded={showCatalog()} onClick={() => setCatalog(!showCatalog())}>
+            {showCatalog() ? t("school.collapse") : t("school.expand", { count: future() })}
+          </Button>
+        </Show>
+      </div>
+      <div class="tech-lines syllabus">
+        <For each={roots}>
+          {(root) => {
+            const branch = descend(root);
+            return (
+              <div class="discipline" data-branch={root}>
+                <div class="branch-heading">
+                  <strong>{t(`school.branch.${root}`)}</strong>
+                  <span>
+                    {branch.filter(learned).length} / {branch.length}
+                  </span>
+                </div>
+                <For each={branch.filter((k) => showCatalog() || ready(k) || planned().includes(k))}>
+                  {(tech) => {
+                    const Icon = icons[tech];
+                    const { points, prior } = research[tech];
+                    const depth = program(tech, []).length - 1;
+                    const selected = () => selection() === tech;
+                    const queued = () => planned().includes(tech);
+                    const path = createMemo(() => program(tech, academy().tech));
+                    const price = () => total(path());
+                    return (
+                      <article
+                        data-tech={tech}
+                        classList={{
+                          known: learned(tech),
+                          future: !ready(tech),
+                          selected: selected(),
+                          queued: queued(),
+                        }}
+                        style={{ "--depth": depth }}
+                      >
+                        <Button
+                          variant="ghost"
+                          class="subject"
+                          aria-expanded={selected()}
+                          aria-label={t("school.preview", { subject: name(tech) })}
+                          onClick={() => select(selected() ? null : tech)}
+                        >
+                          <span class="subject-icon">
+                            <Icon size={18} />
+                          </span>
+                          <strong>{name(tech)}</strong>
+                          <Show when={learned(tech)}>
+                            <Check size={15} />
+                          </Show>
+                          <Show when={selected()} fallback={<ChevronRight size={15} />}>
+                            <ChevronDown size={15} />
+                          </Show>
+                        </Button>
+                        <p>{t(`school.benefit.${tech}`)}</p>
+                        <Show when={selected()}>
+                          <div class="research-path">
+                            <Show when={!learned(tech) && !queued()}>
+                              <small>{line(path())}</small>
+                              <p>{t("school.automatic")}</p>
+                              <Button size="sm" onClick={() => district.planResearch(tech)}>
+                                <ListEnd size={16} />
+                                {t(planned().length ? "school.replace" : "school.plan", { points: price() })}
+                              </Button>
+                            </Show>
+                            <Show when={children(tech).length}>
+                              <small>
+                                {t("school.unlocks")} · {children(tech).map(name).join(", ")}
+                              </small>
+                            </Show>
+                            <Show when={!learned(tech) && price() > academy().points}>
+                              <small>{t("school.distance", { count: shiftsNeeded(price()) })}</small>
+                            </Show>
+                            <Show when={learned(tech) && !children(tech).length}>
+                              <small>{line(program(tech, []))}</small>
+                            </Show>
+                          </div>
+                        </Show>
+                        <Show
+                          when={!learned(tech)}
+                          fallback={
+                            <Show when={learned("library")}>
+                              <Show
+                                when={!academy().books.includes(tech)}
+                                fallback={
+                                  <small>
+                                    <BookMarked size={14} />
+                                    {t("school.printed")}
+                                  </small>
+                                }
+                              >
+                                <Button
+                                  size="sm"
+                                  disabled={academy().points < district.bookCost()}
+                                  onClick={() => district.publish(tech)}
+                                >
+                                  {t("school.book", { cost: district.bookCost() })}
+                                </Button>
+                              </Show>
+                            </Show>
+                          }
+                        >
+                          <div class="course-price">
+                            <Show
+                              when={ready(tech)}
+                              fallback={
+                                <small>
+                                  <LockKeyhole size={13} />
+                                  {t("school.need", { name: name(prior!) })}
+                                </small>
+                              }
+                            >
+                              <Button
+                                size="sm"
+                                disabled={academy().points < points}
+                                onClick={() => district.learn(tech)}
+                              >
+                                {t("school.buy", { count: points })}
+                              </Button>
+                            </Show>
+                            <Show when={queued()}>
+                              <small>
+                                <ListEnd size={14} />
+                                {t("school.queued")}
+                              </small>
+                            </Show>
+                          </div>
+                          <Show when={ready(tech) && academy().points < points}>
+                            <progress aria-label={name(tech)} max={points} value={academy().points} />
+                          </Show>
+                        </Show>
+                      </article>
+                    );
+                  }}
+                </For>
+              </div>
+            );
+          }}
+        </For>
+      </div>
+    </>
+  );
+}
 
 export function Academy() {
   const tutorLeft = () => academy().tutorUntil - district.state().cycle;
-  const [showCatalog, setCatalog] = createSignal(false);
-  const available = createMemo(() =>
-    techs.filter((tech) => {
-      const { prior } = research[tech];
-      return !prior || learned(prior) || learned(tech);
-    }),
-  );
-  const libraryRate = () => shiftStudy("library", district);
-  const shiftsNeeded = (price: number) => Math.ceil((price - academy().points) / libraryRate());
   return (
     <div class="academy">
       <Show when={offered().length}>
@@ -53,6 +291,7 @@ export function Academy() {
         <h2>
           <GraduationCap size={21} />
           {t("school.title")}
+          <small>{t("school.catalog", { current: academy().tech.length, total: techs.length })}</small>
         </h2>
         <div class="line">
           <strong class="reward">{t("school.points", { count: academy().points })}</strong>
@@ -72,71 +311,14 @@ export function Academy() {
           </strong>
           <Show
             when={learned("library")}
-            fallback={<p>{t(learned("apprentices") ? "school.press" : "school.first")}</p>}
+            fallback={
+              <p>{learned("apprentices") ? t("school.press", { cost: district.bookCost() }) : t("school.first")}</p>
+            }
           >
-            <p>{t("school.library", { amount: formatMoney(district.perk("endowment") ? 28 : 14) })}</p>
+            <p>{t("school.library", { amount: formatMoney(district.royaltyRate()) })}</p>
           </Show>
         </div>
-        <Show when={available().length < techs.length}>
-          <div class="line flex-wrap">
-            <small>{t("school.catalog", { current: academy().tech.length, total: techs.length })}</small>
-            <Button size="sm" aria-expanded={showCatalog()} onClick={() => setCatalog(!showCatalog())}>
-              {showCatalog() ? t("school.collapse") : t("school.expand", { count: techs.length - available().length })}
-            </Button>
-          </div>
-        </Show>
-        <div class="tech-lines">
-          <For each={showCatalog() ? techs : available()}>
-            {(tech) => {
-              const { prior, points } = research[tech];
-              return (
-                <article classList={{ known: learned(tech) }}>
-                  <div>
-                    <strong>
-                      <Show when={learned(tech)} fallback={<BookOpen size={16} />}>
-                        {" "}
-                        <Check size={16} />
-                      </Show>
-                      {t(`school.tech.${tech}`)}
-                    </strong>
-                    <p>{t(`school.benefit.${tech}`)}</p>
-                  </div>
-                  <Show
-                    when={!learned(tech)}
-                    fallback={
-                      <Show when={learned("library")}>
-                        <Show when={!academy().books.includes(tech)} fallback={<small>{t("school.printed")}</small>}>
-                          <Button size="sm" disabled={academy().points < 40} onClick={() => district.publish(tech)}>
-                            {t("school.book")}
-                          </Button>
-                        </Show>
-                      </Show>
-                    }
-                  >
-                    <Show
-                      when={!prior || learned(prior)}
-                      fallback={
-                        <small>
-                          <ChevronRight size={14} />
-                          {t("school.need", { name: t(`school.tech.${prior!}`) })}
-                        </small>
-                      }
-                    >
-                      <div class="grid gap-1">
-                        <Show when={shiftsNeeded(points) > 0}>
-                          <small>{t("school.distance", { count: shiftsNeeded(points) })}</small>
-                        </Show>
-                        <Button size="sm" disabled={academy().points < points} onClick={() => district.learn(tech)}>
-                          {t("school.buy", { count: points })}
-                        </Button>
-                      </div>
-                    </Show>
-                  </Show>
-                </article>
-              );
-            }}
-          </For>
-        </div>
+        <ResearchTree />
       </Show>
     </div>
   );

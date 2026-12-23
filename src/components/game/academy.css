@@ -1,0 +1,162 @@
+.academy .syllabus {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(14px, 2cqw, 26px);
+}
+.discipline {
+  --field: #8ddbc4;
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.discipline[data-branch="apprentices"] {
+  --field: #f4c679;
+}
+.discipline[data-branch="machining"] {
+  --field: #95caff;
+}
+.branch-heading,
+.curriculum,
+.course-price {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.branch-heading {
+  padding: 8px 0;
+  color: var(--field);
+  border-top: 2px solid currentColor;
+}
+.branch-heading strong {
+  font:
+    bold 19px Georgia,
+    serif;
+}
+.branch-heading span {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.curriculum {
+  border: 1px solid #6ab59e;
+  background: #14383a;
+  border-radius: 6px;
+  padding: 12px;
+}
+.curriculum strong {
+  color: #8ddbc4;
+}
+.curriculum p {
+  margin-top: 4px;
+  font-size: 14px;
+}
+.syllabus .discipline article {
+  position: relative;
+  margin-left: calc(var(--depth) * 10px);
+  border-radius: 0 6px 6px 0;
+  border-left: 2px solid var(--field);
+  background: #1b3444;
+  padding: 10px 12px;
+  gap: 7px;
+}
+.syllabus article:not(:first-of-type)::before {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 22px;
+  border: solid color-mix(in srgb, var(--field) 65%, transparent);
+  border-width: 0 0 2px 2px;
+  left: -10px;
+  top: -7px;
+  border-radius: 0 0 0 4px;
+}
+.syllabus .discipline .known {
+  border-color: #81cf9e;
+  background: #15373c;
+}
+.syllabus .discipline .future {
+  background: #172a38;
+  border-color: #50687a;
+}
+.syllabus .discipline .queued,
+.syllabus .discipline .selected {
+  outline: 1px solid var(--field);
+}
+.syllabus .discipline .future strong {
+  color: #bed1dc;
+}
+.syllabus .discipline article p {
+  margin: 0;
+  line-height: 1.45;
+  color: #cadbe5;
+}
+.syllabus .subject {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0;
+  color: #fff9ed;
+  text-align: left;
+  font-size: 14px;
+}
+.subject svg {
+  flex: none;
+}
+.subject svg:last-child:not(:only-child) {
+  margin-left: auto;
+}
+.subject-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: #112535;
+  color: var(--field);
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+}
+.syllabus .course-price {
+  width: 100%;
+}
+.syllabus button:not(.subject) {
+  padding: 5px 10px;
+}
+.syllabus progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  accent-color: var(--field);
+  background: #354c5a;
+}
+.syllabus progress::-webkit-progress-bar {
+  background: #354c5a;
+}
+.syllabus progress::-webkit-progress-value {
+  background: var(--field);
+}
+.research-path {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  background: #112535;
+  border-radius: 4px;
+}
+.research-path small {
+  color: var(--field);
+}
+@container (max-width:780px) {
+  .academy .syllabus {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .academy h2 {
+    flex-wrap: wrap;
+  }
+}
+.academy h2 small {
+  margin-left: auto;
+  font:
+    500 13px/1.5 system-ui,
+    sans-serif;
+}

@@ -241,6 +241,12 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
                           </small>
                         )}
                       </Show>
+                      <Show when={district.canMaster(id)}>
+                        <small>{t("mastery.training")}</small>
+                      </Show>
+                      <Show when={district.academy().mastery[id]}>
+                        {(track) => <small class="seal">{t(`mastery.${track()}.${id}`)}</small>}
+                      </Show>
                       <Show when={!done()}>
                         <small>{t(`work.honor.${id}`)}</small>
                         <Show

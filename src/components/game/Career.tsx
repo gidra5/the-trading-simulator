@@ -36,7 +36,8 @@ import { goods, plans, type Good } from "../../economy/district";
 import { Stock } from "./EconomyBody";
 import { Need } from "../../economy/needs";
 import { Resource } from "../../economy/inventory";
-import { careerPaths, ProgressionMetric, ProgressionNode } from "../../progression/data";
+import { masteryCost, tracks as specialties } from "../../economy/knowledge";
+import { careerPaths, ProgressionMetric, ProgressionNode, type CareerPath } from "../../progression/data";
 import { Button } from "../../ui-kit/Button";
 import { CityBanner } from "../../ui-kit/CityBanner";
 import { Radio } from "../../ui-kit/Radio";
@@ -184,6 +185,103 @@ function Course(props: { node: ProgressionNode; learn: Learn }) {
   );
 }
 
+const licenses = () => careerPaths.filter(progression.isComplete);
+const pendingMastery = () => careerPaths.filter(district.canMaster);
+
+function Specialties() {
+  const [picked, inspect] = createSignal<CareerPath>();
+  const current = () => picked() ?? pendingMastery()[0] ?? licenses()[0];
+  const points = () => district.academy().points;
+  return (
+    <Show keyed when={current()}>
+      {(path) => {
+        const chosen = () => district.academy().mastery[path];
+        const unlocked = () => district.canMaster(path);
+        const Icon = symbols[path];
+        return (
+          <div class="practice">
+            <div class="article-title">
+              <h2>{t("mastery.title")}</h2>
+              <small>{t("mastery.progress", { points: points(), cost: masteryCost })}</small>
+            </div>
+            <p>{t("mastery.guide")}</p>
+            <Show when={licenses().length > 1}>
+              <div class="practice-picker">
+                <For each={licenses()}>
+                  {(key) => {
+                    const Badge = symbols[key];
+                    return (
+                      <Button size="sm" aria-pressed={path === key} onClick={() => inspect(key)}>
+                        <Badge size={15} />
+                        {title(key)}
+                        <Show when={district.academy().mastery[key]}>
+                          <Check size={15} />
+                        </Show>
+                      </Button>
+                    );
+                  }}
+                </For>
+              </div>
+            </Show>
+            <div class="practice-board" data-career={path}>
+              <header>
+                <div class="practice-seal">
+                  <Icon size={28} />
+                </div>
+                <div>
+                  <strong>{title(path)}</strong>
+                  <Show when={!chosen()} fallback={<small class="met">{t("mastery.enrolled")}</small>}>
+                    <Show when={unlocked()} fallback={<small>{t(`mastery.gate.${path}`)}</small>}>
+                      <Show when={points() < masteryCost}>
+                        <small>{t("mastery.remaining", { count: masteryCost - points() })}</small>
+                      </Show>
+                    </Show>
+                  </Show>
+                </div>
+              </header>
+              <For each={specialties.filter((key) => !chosen() || key === chosen())}>
+                {(track) => {
+                  const name = t(`mastery.${track}.${path}`);
+                  return (
+                    <div class="practice-option" classList={{ practicing: !!chosen() }}>
+                      <h3>
+                        <Show
+                          when={chosen()}
+                          fallback={
+                            <Show when={!unlocked()}>
+                              <LockKeyhole size={15} />
+                            </Show>
+                          }
+                        >
+                          <BadgeCheck size={19} />
+                        </Show>
+                        {name}
+                      </h3>
+                      <p>{t(`mastery.effect.${track}.${path}`)}</p>
+                      <Show when={unlocked()}>
+                        <Button
+                          size="sm"
+                          disabled={points() < masteryCost}
+                          onClick={() => {
+                            inspect(path);
+                            district.specialize(path, track);
+                          }}
+                        >
+                          {t("mastery.enroll", { course: name, cost: masteryCost })}
+                        </Button>
+                      </Show>
+                    </div>
+                  );
+                }}
+              </For>
+            </div>
+          </div>
+        );
+      }}
+    </Show>
+  );
+}
+
 const tracksOpen = () => ({
   craft: progression.isComplete(Handwork) || progression.metrics().Handwork >= graph.Hardworking.milestones.Handwork!,
   finance: progression.isComplete(Trading),
@@ -200,6 +298,7 @@ function Skills(props: { learn: Learn }) {
           </div>
         )}
       </Show>
+      <Specialties />
       <div class="training">
         <For each={(["craft", "finance"] as const).filter((key) => tracksOpen()[key])}>
           {(track) => {
@@ -331,7 +430,9 @@ export function Career(props: { onLearn: Learn }) {
   const choices = createMemo(() =>
     (["licenses", "skills", "school"] as const)
       .filter(
-        (key) => key === "licenses" || (key === "skills" ? Object.values(tracksOpen()).some(Boolean) : hasSchool()),
+        (key) =>
+          key === "licenses" ||
+          (key === "skills" ? !!licenses().length || Object.values(tracksOpen()).some(Boolean) : hasSchool()),
       )
       .map((value) => ({ value, label: t(`ops.track.${value}`) })),
   );
@@ -354,6 +455,12 @@ export function Career(props: { onLearn: Learn }) {
       <div class="course-picker">
         <Show when={choices().length > 1} fallback={<h2>{t("ops.track.licenses")}</h2>}>
           <Radio options={choices()} value={view()} onChange={setView} />
+        </Show>
+        <Show when={view() === "licenses" && pendingMastery().length}>
+          <Button size="sm" onClick={() => setView("skills")}>
+            <Award size={16} />
+            {t("mastery.ready", { count: pendingMastery().length })}
+          </Button>
         </Show>
         <Show
           when={district.offered().length && !school()}
