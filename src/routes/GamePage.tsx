@@ -1,5 +1,6 @@
 import { createRngSeed } from "../rng";
 import { useCitySound } from "./game/sound";
+import { CityNews } from "../components/game/CityNews";
 import { Company } from "../components/game/Company";
 import {
   batch,
@@ -342,6 +343,7 @@ export default function GamePage() {
         />
 
         <StockBar />
+        <CityNews pay={economy.pay()} />
         <Show when={saves.warning()}>
           <div role="alert" class="text-warning px-3">
             {saves.warning()}

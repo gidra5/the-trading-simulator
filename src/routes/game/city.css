@@ -588,3 +588,22 @@ button:focus-visible {
     font-size: 12px;
   }
 }
+.city-news {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+}
+.city-news > div {
+  position: absolute;
+  left: 50%;
+  top: 16px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(94vw, 460px);
+  text-align: center;
+}
+@media (max-width: 800px) {
+  .city-news > div {
+    top: 44px;
+  }
+}

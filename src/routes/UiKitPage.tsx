@@ -1,3 +1,4 @@
+import { Notice } from "../ui-kit/Notice";
 import { CityMap } from "../ui-kit/CityMap";
 import { buildings } from "../economy/district";
 import {
@@ -510,6 +511,9 @@ export default function UiKitPage() {
               status={() => "running"}
             />
           </div>
+        </Panel>
+        <Panel title="Live updates">
+          <Notice message="Freight delivered · +$55.00" />
         </Panel>
         <Panel title="Palette">
           <div class="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">

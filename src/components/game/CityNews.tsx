@@ -1,0 +1,57 @@
+import { createEffect, createSignal, on, onCleanup } from "solid-js";
+import { buildings, plans, stages } from "../../economy/district";
+import { t } from "../../i18n/game";
+import { district } from "../../routes/game/state";
+import { gameSaves } from "../../routes/game/saves";
+import { Notice } from "../../ui-kit/Notice";
+import { formatMoney } from "./format";
+
+export function CityNews(props: { pay: number }) {
+  const [message, setMessage] = createSignal("");
+  let timeout: number;
+  const announce = (text: string) => {
+    window.clearTimeout(timeout);
+    setMessage(text);
+    timeout = window.setTimeout(() => setMessage(""), 3800);
+  };
+  onCleanup(() => window.clearTimeout(timeout));
+
+  createEffect(
+    on(
+      () => props.pay,
+      (pay) => {
+        if (pay < 100) announce(t("city.halfPay"));
+      },
+      { defer: true },
+    ),
+  );
+  createEffect(
+    on(district.state, (s, prev) => {
+      if (!prev || gameSaves.busy() || prev.legacy !== s.legacy || prev.cycle > s.cycle) return announce("");
+      if (s.league.round > prev.league.round) return announce(t("fair.gold"));
+      if (s.league.misses > prev.league.misses) return announce(t("fair.miss"));
+      if (s.company.strikes > prev.company.strikes) return announce(t("firm.quit"));
+      if (s.company.failed > prev.company.failed) return announce(t("firm.lost"));
+      if (s.company.wins !== prev.company.wins && prev.company.project)
+        return announce(
+          t("firm.built", { name: t(`firm.job.${prev.company.project}`), amount: formatMoney(s.company.payment) }),
+        );
+      if (s.stage > prev.stage && s.stage < stages.length) return announce(t("city.floorBuilt"));
+      if (s.deliveries > prev.deliveries) {
+        const plan = buildings.find((kind) => plans[kind].unlock === s.deliveries);
+        const unlock = plan ? t(`building.${plan}`) : s.deliveries === 4 ? t("tabs.company") : "";
+        const order = s.ledger.find((entry) => entry.kind === "order");
+        if (order && (unlock || s.ledger[0] === order))
+          announce(
+            t("city.receipt", { amount: formatMoney(order.amount) }) +
+              (unlock ? " · " + t("city.unlock", { name: unlock }) : ""),
+          );
+      }
+    }),
+  );
+  return (
+    <div class="city-news">
+      <Notice message={message()} />
+    </div>
+  );
+}
