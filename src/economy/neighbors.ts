@@ -15,7 +15,18 @@ export const neighborsByBorough = {
   { request: Good; input: Good; output: Good; recipe: number; yield: number; crew: number }
 >;
 const actions = ["waiting", "buying", "working", "selling", "holding", "growing"] as const;
-const decisions = ["supply", "give", "pass", "late"] as const;
+const decisions = ["supply", "give", "pass", "late", "credit", "collected", "settled"] as const;
+const phases = ["pending", "default", "hearing", "cleared", "closed"] as const;
+type Invoice = {
+  borough: Borough;
+  phase: (typeof phases)[number];
+  wait: number;
+  units: number;
+  face: number;
+  held: number;
+  risk: number;
+  standing: Record<Borough, number>;
+};
 type Decision = (typeof decisions)[number];
 type Invitation = { borough: Borough; closes: number; units: number; bid: number; requested: number };
 const firm = () => ({
@@ -36,6 +47,7 @@ const firm = () => ({
 export const newNeighbors = () => ({
   firms: { riverside: firm(), foundry: firm(), uptown: firm(), heights: firm() },
   offer: null as Invitation | null,
+  invoice: null as Invoice | null,
   last: null as { borough: Borough; decision: Decision; amount: number } | null,
   visits: 0,
   cooldown: 0,
@@ -66,6 +78,59 @@ export function neighborPrice(state: Neighbors, good: Good) {
     return neighborsByBorough[id].request === good ? sum + trust * 0.03 + (festival ? 0.25 : 0) : sum;
   }, 0);
   return 1 + state.flow[good] + goodwill;
+}
+
+// Only a voluntary credit sale can default. Half of the cash bid goes to
+// escrow immediately. The buyer has five shifts to cover the balance.
+function terms(state: Neighbors, offer: Invitation) {
+  if (state.invoice && state.invoice.phase !== "closed") return null;
+  if (offer.bid < 2 || !boroughs.some((b) => state.firms[b].deals)) return null;
+  const { borough, units } = offer;
+  const firm = state.firms[borough];
+  const standing = state.invoice?.standing ?? { riverside: 0, foundry: 0, uptown: 0, heights: 0 };
+  const risk = Math.max(5, 35 - 8 * standing[borough] - 4 * firm.trust - 2 * (firm.level - 1));
+  return {
+    borough,
+    units,
+    standing,
+    risk,
+    phase: "pending" as const,
+    wait: 5,
+    face: Math.ceil(offer.bid * 1.5),
+    held: Math.floor(offer.bid / 2),
+  };
+}
+
+function stepInvoice(state: Neighbors, context: Context) {
+  const bill = state.invoice;
+  if (!bill || (bill.phase !== "pending" && bill.phase !== "hearing")) return;
+  if (bill.wait > 1) {
+    state.invoice = { ...bill, wait: bill.wait - 1 };
+    return;
+  }
+  const id = bill.borough;
+  const firm = state.firms[id];
+  const reserved = state.offer?.borough === id ? state.offer.bid : 0;
+  const balance = bill.face - bill.held;
+  const available = firm.cash - reserved;
+  if (bill.phase === "pending") {
+    const roll = createRng(context.seed + context.cycle * 997 + boroughs.indexOf(id)).sample();
+    const refused = roll * 100 < bill.risk || available < balance;
+    const score = Math.max(-2, Math.min(2, bill.standing[id] + (refused ? -1 : 1)));
+    const standing = { ...bill.standing, [id]: score };
+    if (refused) {
+      state.invoice = { ...bill, phase: "default", wait: 0, standing };
+      return;
+    }
+    state.firms[id] = { ...firm, cash: firm.cash - balance };
+    state.invoice = { ...bill, phase: "cleared", wait: 0, held: bill.face, standing };
+    return;
+  }
+  // An order attaches only uncommitted cash. If the firm is broke the
+  // supplier can still take escrow, or wait for the next sale.
+  const due = Math.min(balance, available);
+  state.firms[id] = { ...firm, cash: firm.cash - due };
+  state.invoice = { ...bill, wait: 0, held: bill.held + due, phase: due === balance ? "cleared" : "hearing" };
 }
 
 export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
@@ -144,6 +209,7 @@ export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
     } else block.action = "waiting";
     next.firms[id] = block;
   }
+  stepInvoice(next, context);
   if (next.offer) return next;
   if (next.cooldown) {
     next.cooldown--;
@@ -174,18 +240,28 @@ export function createResponse(
   inventory: InventoryState,
   pay: (amount: number) => void,
 ) {
-  return (offer: Invitation, decision: Exclude<Decision, "late">) =>
+  const respond = (offer: Invitation, decision: Exclude<Decision, "late" | "collected" | "settled">) =>
     batch(() => {
       const state = read();
       if (state.offer !== offer) return;
       const id = offer.borough;
       const block = { ...state.firms[id] };
       const plan = neighborsByBorough[id];
-      if (decision === "supply") {
+      let invoice = state.invoice;
+      if (decision === "supply" || decision === "credit") {
         if (offer.bid <= 0 || inventory.resources()[plan.input] < offer.units) return;
+        if (decision === "credit") {
+          invoice = terms(state, offer);
+          if (!invoice) return;
+          block.cash -= invoice.held;
+        } else {
+          pay(offer.bid);
+          block.cash -= offer.bid;
+          // Rebuild a damaged credit record with cash sales.
+          if (invoice && invoice.standing[id] < 0)
+            invoice = { ...invoice, standing: { ...invoice.standing, [id]: invoice.standing[id] + 1 } };
+        }
         inventory.removeResource(plan.input, offer.units);
-        pay(offer.bid);
-        block.cash -= offer.bid;
         block.raw += offer.units;
         block.deals++;
       } else if (decision === "give") {
@@ -198,17 +274,67 @@ export function createResponse(
       write({
         ...state,
         firms: { ...state.firms, [id]: block },
+        invoice,
         offer: null,
         cooldown: 5,
-        last: { borough: id, decision, amount: decision === "supply" ? offer.bid : 0 },
+        last: {
+          borough: id,
+          decision,
+          amount: decision === "supply" ? offer.bid : decision === "credit" ? invoice!.face : 0,
+        },
       });
     });
+  const resolveInvoice = (bill: Invoice, action: "petition" | "cash") =>
+    batch(() => {
+      const state = read();
+      if (state.invoice !== bill || bill.phase === "closed" || bill.phase === "pending") return;
+      if (action === "petition") {
+        if (bill.phase !== "default") return;
+        write({ ...state, invoice: { ...bill, phase: "hearing", wait: 6 } });
+        return;
+      }
+      pay(bill.held);
+      write({
+        ...state,
+        invoice: { ...bill, phase: "closed", wait: 0, held: 0 },
+        last: {
+          borough: bill.borough,
+          decision: bill.phase === "cleared" ? "collected" : "settled",
+          amount: bill.held,
+        },
+      });
+    });
+  return { respond, resolveInvoice, creditTerms: (offer: Invitation) => terms(read(), offer) };
 }
 
 export function validNeighbors(state: Neighbors) {
   const count = (value: number) => Number.isSafeInteger(value) && value >= 0;
-  const { offer, last } = state;
+  const { offer, last, invoice } = state;
   return (
+    (invoice === null ||
+      (boroughs.includes(invoice.borough) &&
+        state.firms[invoice.borough].active &&
+        phases.includes(invoice.phase) &&
+        count(invoice.units) &&
+        invoice.units > 0 &&
+        count(invoice.face) &&
+        invoice.face >= 3 &&
+        count(invoice.wait) &&
+        invoice.wait <= 6 &&
+        (invoice.phase === "pending"
+          ? invoice.wait > 0 && invoice.wait <= 5
+          : invoice.phase === "hearing" || invoice.wait === 0) &&
+        count(invoice.risk) &&
+        invoice.risk >= 5 &&
+        invoice.risk <= 51 &&
+        count(invoice.held) &&
+        (invoice.phase === "closed"
+          ? invoice.held === 0
+          : invoice.phase === "cleared"
+            ? invoice.held === invoice.face
+            : invoice.held > 0 && invoice.held < invoice.face) &&
+        !!invoice.standing &&
+        boroughs.every((b) => Number.isInteger(invoice.standing[b]) && Math.abs(invoice.standing[b]) <= 2))) &&
     count(state.visits) &&
     count(state.cooldown) &&
     state.cooldown <= 5 &&

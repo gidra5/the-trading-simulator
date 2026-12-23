@@ -112,6 +112,31 @@ export const neighbors = {
   "neighbor.action.growing": "Opened a new production line",
   "neighbor.result.give": "You backed {{ name }}. Local demand for {{ item }} is up.",
   "neighbor.result.supply": "You sold a shipment to {{ firm }} for {{ price }}.",
+  "neighbor.result.credit": "{{ firm }} received your shipment and owes {{ price }}.",
+  "neighbor.result.collected": "Collected {{ price }} from {{ firm }}.",
+  "neighbor.result.settled": "Settled with {{ firm }} for {{ price }} and waived the balance.",
+  "neighbor.invoice.extend": "Sell on credit · {{ amount }}",
+  "neighbor.invoice.terms":
+    "Due in {{ count }} cycles. The buyer deposits {{ held }} today. There’s a {{ risk }}% chance they refuse the balance, and they may run out of cash.",
+  "neighbor.invoice.pending": "Invoice outstanding",
+  "neighbor.invoice.pending.detail":
+    "Payment due in {{ count }} cycles. {{ held }} in escrow. Refusal risk {{ risk }}%.",
+  "neighbor.invoice.default": "Buyer in default",
+  "neighbor.invoice.default.detail":
+    "The buyer kept your shipment and missed payment. Their credit rating fell. Take {{ held }} now and waive the rest, or pursue the full balance in court.",
+  "neighbor.invoice.hearingRequest": "File a claim · 6 cycles",
+  "neighbor.invoice.hearing": "Collection order",
+  "neighbor.invoice.hearing.detail":
+    "Hearing in {{ count }} cycles. The court will collect from the buyer’s available cash. You can still settle for {{ held }}.",
+  "neighbor.invoice.recovery": "The court is collecting from future sales as funds become available.",
+  "neighbor.invoice.cleared": "Funds ready",
+  "neighbor.invoice.cleared.detail": "The full amount is in escrow. Collect the funds to open another credit sale.",
+  "neighbor.invoice.closed": "Invoice closed",
+  "neighbor.invoice.closed.detail": "This invoice has been paid or settled.",
+  "neighbor.invoice.rating":
+    "Credit rating {{ score }} · On-time payments lower risk. Cash sales repair a negative rating.",
+  "neighbor.invoice.compromise": "Settle for {{ amount }}",
+  "neighbor.invoice.cash": "Collect {{ amount }}",
   "neighbor.result.pass": "You passed on the invitation from {{ name }}.",
   "neighbor.result.late": "The invitation from {{ name }} expired.",
   "neighbor.level": "Level {{ level }}",

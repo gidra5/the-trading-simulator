@@ -266,7 +266,7 @@ export const createDistrict = (
     capacity,
     engineer,
   );
-  const respond = createResponse(
+  const { respond, resolveInvoice, creditTerms } = createResponse(
     () => state().neighbors,
     (neighbors) => set((s) => ({ ...s, neighbors })),
     inventory,
@@ -907,6 +907,8 @@ export const createDistrict = (
     fund,
     housing,
     respond,
+    resolveInvoice,
+    creditTerms,
     spoilage,
     academy,
     learned,

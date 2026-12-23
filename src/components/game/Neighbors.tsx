@@ -8,6 +8,8 @@ import {
   Mail,
   MapPin,
   Sparkles,
+  ReceiptText,
+  Scale,
   Star,
 } from "lucide-solid";
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
@@ -58,20 +60,98 @@ function Trust(props: { borough: Borough }) {
 }
 
 export function NeighborNote(props: { onOpen: () => void }) {
+  const attention = () => {
+    const bill = neighborhood().invoice;
+    return bill && (bill.phase === "default" || bill.phase === "cleared") && bill;
+  };
   return (
-    <Show when={neighborhood().offer} keyed>
-      {(offer) => (
-        <Button class="neighbor-note" variant="ghost" onClick={props.onOpen} title={t("neighbor.invite")}>
-          <NeighborPortrait borough={offer.borough} />
+    <Show
+      when={attention()}
+      fallback={
+        <Show when={neighborhood().offer} keyed>
+          {(offer) => (
+            <Button class="neighbor-note" variant="ghost" onClick={props.onOpen} title={t("neighbor.invite")}>
+              <NeighborPortrait borough={offer.borough} />
+              <span>
+                <b>{t("neighbor.mail", { name: name(offer.borough) })}</b>
+                <small>
+                  {t(`neighbor.${offer.borough}.story.${chapter(offer.borough)}`)} · {deadline(offer.closes)}
+                </small>
+              </span>
+              <ChevronRight size={17} aria-hidden="true" />
+            </Button>
+          )}
+        </Show>
+      }
+    >
+      {(bill) => (
+        <Button class="neighbor-note" variant="ghost" onClick={props.onOpen}>
+          <ReceiptText size={22} />
           <span>
-            <b>{t("neighbor.mail", { name: name(offer.borough) })}</b>
+            <b>{t(`neighbor.invoice.${bill().phase}`)}</b>
             <small>
-              {t(`neighbor.${offer.borough}.story.${chapter(offer.borough)}`)} · {deadline(offer.closes)}
+              {rival(bill().borough)} · {formatMoney(bill().face)}
             </small>
           </span>
           <ChevronRight size={17} aria-hidden="true" />
         </Button>
       )}
+    </Show>
+  );
+}
+
+function Invoice() {
+  const active = () => {
+    const bill = neighborhood().invoice;
+    return bill && bill.phase !== "closed" && bill;
+  };
+  return (
+    <Show when={active()}>
+      {(bill) => {
+        const action = () => bill().phase === "default" || bill().phase === "hearing";
+        return (
+          <section class="neighbor-invoice">
+            <div class="line flex-wrap">
+              <h2>
+                <ReceiptText size={20} />
+                {t(`neighbor.invoice.${bill().phase}`)}
+              </h2>
+              <strong>{formatMoney(bill().face)}</strong>
+            </div>
+            <b>
+              {rival(bill().borough)} · {item(neighborsByBorough[bill().borough].input)} × {bill().units}
+            </b>
+            <p>
+              {t(`neighbor.invoice.${bill().phase}.detail`, {
+                count: bill().wait,
+                held: formatMoney(bill().held),
+                risk: bill().risk,
+              })}
+            </p>
+            <Show when={bill().phase === "hearing" && !bill().wait}>
+              <small>{t("neighbor.invoice.recovery")}</small>
+            </Show>
+            <Show when={action()}>
+              <div class="neighbor-reply-row">
+                <Button size="sm" onClick={() => district.resolveInvoice(bill(), "cash")}>
+                  {t("neighbor.invoice.compromise", { amount: formatMoney(bill().held) })}
+                </Button>
+                <Show when={bill().phase === "default"}>
+                  <Button size="sm" variant="primary" onClick={() => district.resolveInvoice(bill(), "petition")}>
+                    <Scale size={16} />
+                    {t("neighbor.invoice.hearingRequest")}
+                  </Button>
+                </Show>
+              </div>
+            </Show>
+            <Show when={bill().phase === "cleared"}>
+              <Button size="sm" variant="primary" onClick={() => district.resolveInvoice(bill(), "cash")}>
+                {t("neighbor.invoice.cash", { amount: formatMoney(bill().held) })}
+              </Button>
+            </Show>
+          </section>
+        );
+      }}
     </Show>
   );
 }
@@ -179,6 +259,27 @@ function Letter() {
                   </Button>
                   <small>{t("neighbor.stock", { count: stock(input) })}</small>
                 </div>
+                <Show when={district.creditTerms(offer)}>
+                  {(terms) => (
+                    <div class="neighbor-credit">
+                      <Button
+                        size="sm"
+                        disabled={stock(input) < offer.units}
+                        onClick={() => district.respond(offer, "credit")}
+                      >
+                        <ReceiptText size={15} />
+                        {t("neighbor.invoice.extend", { amount: formatMoney(terms().face) })}
+                      </Button>
+                      <small>
+                        {t("neighbor.invoice.terms", {
+                          count: terms().wait,
+                          held: formatMoney(terms().held),
+                          risk: terms().risk,
+                        })}
+                      </small>
+                    </div>
+                  )}
+                </Show>
               </div>
             </div>
             <Button class="neighbor-pass" variant="ghost" size="sm" onClick={() => district.respond(offer, "pass")}>
@@ -272,6 +373,16 @@ function Directory(props: Visit) {
             {t("neighbor.deals", { count: selected().deals })} ·{" "}
             {t("neighbor.funds", { amount: formatMoney(selected().cash) })}
           </small>
+          <Show when={neighborhood().invoice}>
+            {(bill) => {
+              const rating = () => bill().standing[picked()];
+              return (
+                <small class="block">
+                  {t("neighbor.invoice.rating", { score: rating() > 0 ? "+" + rating() : String(rating()) })}
+                </small>
+              );
+            }}
+          </Show>
         </div>
         <div class="neighbor-flow">
           <div>
@@ -306,6 +417,7 @@ function Directory(props: Visit) {
 export function Neighbors(props: Visit) {
   return (
     <div class="neighbors-page">
+      <Invoice />
       <Letter />
       <Directory inspect={props.inspect} />
     </div>

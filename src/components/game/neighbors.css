@@ -400,3 +400,32 @@ button.neighbor-pass {
     }
   }
 }
+.neighbor-credit,
+.neighbor-invoice {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.neighbor-credit {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid #486071;
+}
+.neighbor-invoice {
+  padding: clamp(16px, 3cqi, 25px);
+  border-left: 4px solid var(--key);
+  border-radius: 6px;
+  background: #1b3345;
+}
+.neighbor-invoice > .line {
+  width: 100%;
+  color: var(--key);
+}
+.neighbor-invoice h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    bold 21px/1.2 Georgia,
+    serif;
+}

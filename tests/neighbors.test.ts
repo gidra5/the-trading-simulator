@@ -27,7 +27,7 @@ const setup = (open: readonly Borough[], charter: Charter | null) => {
     workforce: { riverside: 6, foundry: 6, uptown: 6, heights: 6 },
   };
   let s = newNeighbors();
-  const respond = createResponse(
+  const { respond, resolveInvoice, creditTerms } = createResponse(
     () => s,
     (next) => (s = next),
     inventory,
@@ -40,7 +40,7 @@ const setup = (open: readonly Borough[], charter: Charter | null) => {
     }
     return s;
   };
-  return { run, respond, inventory, state: () => s, context };
+  return { run, respond, resolveInvoice, creditTerms, inventory, state: () => s, context };
 };
 
 test("local firms only move prices in open neighborhoods after the third delivery", () => {
