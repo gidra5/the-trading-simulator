@@ -29,6 +29,7 @@ export type WorldView = {
   peers: Peer[];
   contracts: ContractsState;
   chair: Seat | null;
+  creditor: Seat | null;
   otherMoney: number;
   breakUntil: number;
 };

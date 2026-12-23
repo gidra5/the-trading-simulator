@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 node server/partners/build.mjs
-node --test server/partners/partners.check.mjs
+node --test server/partners/*.check.mjs
 group=capital-partners
 getent group "$group" >/dev/null || groupadd --system "$group"
 id capital-partners >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --gid "$group" capital-partners

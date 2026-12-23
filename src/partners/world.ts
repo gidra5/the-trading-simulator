@@ -46,6 +46,7 @@ export function viewWorld(w: World, s: Seat): WorldView {
     peers: peers(w, s).map((k) => publicFounder(k, active(w, k))),
     contracts: w.contracts,
     chair: w.chair,
+    creditor: w.creditor,
     otherMoney: others(w, s),
     breakUntil: w.breaks[s]?.until ?? 0,
   };

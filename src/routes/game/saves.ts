@@ -4,7 +4,7 @@ import { newHousehold } from "../../economy/household";
 import { newStory } from "../../economy/story";
 import { newAuction } from "../../economy/auction";
 import { offsetOf } from "../../economy/metropolis";
-import { batch, createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import { batch, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { t } from "../../i18n/game";
 import { openBrowserSlots } from "../../storage/browserSlots";
 import type { Store } from "../../storage/interface";
@@ -250,6 +250,13 @@ export const gameSaves = {
 };
 
 export const useGameSaves = () => {
+  // Save the solo frame before entering a world. While online the server
+  // owns the clock and a pagehide event must never copy that actor here.
+  createEffect(
+    on(online.starting, (entering) => {
+      if (entering && district.state().campaign.started) void autosave();
+    }),
+  );
   onMount(() => {
     setWarning("");
     setDamaged(false);

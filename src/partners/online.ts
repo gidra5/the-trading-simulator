@@ -206,6 +206,7 @@ export const online = {
   starting,
   busy: () => busy() || starting(),
   chair: () => view()?.chair ?? null,
+  creditor: () => view()?.creditor ?? null,
   otherMoney: () => view()?.otherMoney ?? 0,
   breakUntil: () => view()?.breakUntil ?? 0,
   lobby: () => {
