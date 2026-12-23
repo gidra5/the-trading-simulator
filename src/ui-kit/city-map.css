@@ -5,7 +5,9 @@
   overflow: hidden;
   touch-action: none;
   cursor: grab;
-  background: #68928a;
+  background:
+    repeating-linear-gradient(26.565deg, #9bb9a912 0 1px, transparent 1px 42px),
+    repeating-linear-gradient(-26.565deg, #9bb9a912 0 1px, transparent 1px 42px), linear-gradient(#2b4853, #193341);
   user-select: none;
   isolation: isolate;
 }
@@ -111,9 +113,6 @@
     transform: scaleY(0.8);
   }
 }
-.city-map .inbound {
-  animation-direction: reverse;
-}
 .city-map .pedestrian {
   animation: sidewalk linear alternate infinite;
 }
@@ -129,9 +128,6 @@
   fill: var(--sky, transparent);
   opacity: 0.75;
   transition: fill 2s;
-}
-.city-map .foreground-wash {
-  opacity: 0.43;
 }
 .city-map[data-time="sunset"] {
   --sky: #da503331;
@@ -522,5 +518,27 @@
   }
   .city-view .map-weather-report strong {
     font-size: 13px;
+  }
+}
+
+/* A hiring notice occupies the bottom-left corner. On a phone it can
+   span the full width of the map, so both controls need their own row. */
+.map-frame:has(> .hiring-hall) .map-forecast {
+  bottom: 62px;
+}
+@container (max-width: 1000px) {
+  .map-frame:has(> .hiring-hall) .map-readout {
+    bottom: 62px;
+  }
+}
+@container (max-width: 740px) {
+  .map-frame:has(> .hiring-hall) .map-readout {
+    top: 47px;
+    bottom: auto;
+  }
+}
+@container (max-width: 530px) {
+  .map-frame:has(> .hiring-hall) .map-camera {
+    bottom: 62px;
   }
 }
