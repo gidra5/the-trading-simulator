@@ -4,7 +4,8 @@ import type { Terrain } from "../economy/terrain";
 import { worldId, worldPosition } from "../economy/world";
 import { BoroughBlock } from "./BoroughScenery";
 import { CityTree, Fountain } from "./CivicBuildings";
-import { project, type createMapCamera } from "./mapCamera";
+import { terrainArt } from "./terrainArt";
+import type { createMapCamera } from "./mapCamera";
 import { CityLandmark } from "./CityLandmark";
 
 const palette = [
@@ -61,10 +62,10 @@ function Tower(props: { x: number; y: number; h: number; style: number }) {
   );
 }
 
-const green = ["#96b968", "#99bb69", "#9cbd6c", "#9ebe6e", "#a1c071"];
-const timber = ["#77a65e", "#82ad59", "#8ab461", "#7aa859", "#85ad57"];
-const soil = ["#c7ab61", "#cdb16a", "#d2ae66", "#d6b36b", "#d2b368"];
-const stone = ["#a4ac7a", "#a2af80", "#a9b083", "#aab080", "#adb588"];
+const green = ["#9abb69", "#9fbe6e", "#a3c16c", "#9fbe6e", "#a5c36f"];
+const timber = ["#84ad5d", "#8fb65e", "#91b762", "#87b061", "#89af60"];
+const soil = ["#baba67", "#bdbc66", "#b2b866", "#c2be68", "#b9c066"];
+const stone = ["#98ac78", "#9dae79", "#a7b27c", "#99a978", "#9eaf7a"];
 const colors: Record<Terrain, readonly string[]> = {
   grass: green,
   grove: timber,
@@ -133,6 +134,14 @@ export function drawSurvey(camera: View, terrain: (i: number) => Terrain, seed: 
   const water: Point[] = [];
   let locked = "";
   let ground = "";
+  let grass = "",
+    flowers = "",
+    glints = "",
+    shade = "",
+    waves = "",
+    ripples = "",
+    reeds = "",
+    tips = "";
   for (const i of camera.visible()) {
     const { left, top } = camera.position(i);
     const { x, y } = worldPosition(i);
@@ -140,15 +149,53 @@ export function drawSurvey(camera: View, terrain: (i: number) => Terrain, seed: 
     ground += d;
     if (!open.includes(boroughOf(i))) locked += d;
     const kind = terrain(i);
+    const hash = Math.imul(x, 0x9e3779b1) ^ Math.imul(y, 0x85ebca77) ^ Math.imul(seed, 0xc2b2ae3d);
+    const bits = (hash ^ (hash >>> 16)) >>> 0;
+    const dx = ((bits >>> 6) % 91) - 45;
+    const dy = ((bits >>> 17) % 35) - 17;
+    const start = `M${left + dx} ${top + dy}`;
     if (kind === "water") {
       water.push({ left, top });
+      if ((bits & 7) < 5) waves += `M${left + dx * 0.5 - 10} ${top + dy}h${9 + (bits % 22)}m9 0h5`;
+      if (bits % 5 !== 0) ripples += `M${left - dx * 0.5 - 16} ${top - dy}h${10 + (bits % 35)}`;
+      // Anchor reed beds in the shallows on a real bank, clear of the
+      // center of the water tile so boats have room to pass.
+      if (bits % 3 === 0) {
+        const a = bits & 1 ? 1 : -1,
+          b = bits & 2 ? 1 : -1;
+        const j = worldId(x + (a + b) / 2, y + (b - a) / 2);
+        if (j !== -1 && terrain(j) !== "water") {
+          const root = `M${left + a * 32} ${top + b * 16}`;
+          reeds += root + "l-9-18 9 10 1-19 4 22 9-11-8 18Zm-16 0-5-13 6 6 5-10-3 17Z";
+          tips += root + "m1-24v-6m-11 13-2-5m6 22h12m-27 4h6";
+        }
+      }
       continue;
+    }
+    if (kind === "grass" || kind === "loam" || kind === "grove") {
+      if (bits % 4 === 0) glints += start + "l17-9 29 1-20 4-13 7Z";
+      if (bits % 3 === 0) shade += `M${left - dx} ${top - dy}l14-6m10 3 6-2`;
+      if ((bits & 7) < 4) grass += start + (bits % 2 ? "l-4-10m7 10 3-13m2 14 6-7" : "l2-7m4 10 6-9");
+      if (bits % 11 === 0) flowers += start + "m-13-3h4m-10 5h3m8-13h4";
     }
     const tones = colors[kind];
     const color = tones[Math.abs(seed + Math.floor(x / 2) * 17 + Math.floor(y / 3) * 31 + x * y) % tones.length];
     groups.set(color, (groups.get(color) ?? "") + d);
   }
-  return { paths: Array.from(groups), water: waterContours(water), locked, ground };
+  return {
+    paths: Array.from(groups),
+    water: waterContours(water),
+    locked,
+    ground,
+    grass,
+    glints,
+    shade,
+    flowers,
+    waves,
+    ripples,
+    reeds,
+    tips,
+  };
 }
 
 // Sample a wider neighborhood for the draggable overview, keyed to a fixed
@@ -180,28 +227,23 @@ function Fir() {
     </g>
   );
 }
-function Quartz(props: { ridge: boolean }) {
+function Doe() {
   return (
-    <g transform={props.ridge ? "scale(1.7 2.4)" : "scale(1)"}>
-      <path d="M-54-4L-30-18 17-23 56-4 21 21-24 19Z" fill="#495349" opacity=".5" />
-      <path d="M-46 0L-29-24-11-32 19-25 43-3 12 16-22 12Z" fill="#696c6d" />
-      <path d="M-46 0L-29-24-11-32 0-17-22 12Z" fill="#aaa59c" />
-      <path d="M-29-24L-11-32 19-25 0-17Z" fill="#dfd0b1" />
-      <path d="M0-17L19-25 22-4 12 16-5 12Z" fill="#898487" />
-      <path d="M-47 13L-33-4-10-7 11 8-2 23-25 25Z" fill="#555e62" />
-      <path d="M-47 13L-33-4-10-7-8 8-25 25Z" fill="#8a8982" />
-      <path d="M-33-4L-10-7 11 8-8 8Z" fill="#c6bdab" />
-      <Show when={!props.ridge}>
-        <path
-          d="M-30-16L-19-23-8-17-20-10ZM-12-10L-6-4 0-9-5-14ZM23-7L32-10 38-3 29 1Z"
-          fill="#ef8341"
-          stroke="#faae60"
-          stroke-width="2"
-        />
-      </Show>
+    <g>
+      <ellipse cx="4" cy="2" rx="17" ry="5" fill="#3c472a" opacity=".3" />
+      <path d="M-9-9l-3 8M-5-11l1 11M6-9L5 0M9-10l4 10" fill="none" stroke="#573930" stroke-width="2.2" />
+      <path d="M-13-13L-8-18 5-17 10-23 13-21 11-11 4-7-8-7Z" fill="#9e5534" />
+      <path d="M-14-13l4-5 7 3-4 5-5 1ZM3-15l6-8 2 3-2 6Z" fill="#d58d49" />
+      <path d="M-11-12l-6-4 4 8ZM-3-9h9l-3 3h-7Z" fill="#fff3cd" />
+      <g class="doe-head">
+        <path d="M8-22l-4-7 6 3 3-6 2 7 8 4-4 3-9-1Z" fill="#ad6136" />
+        <path d="M15-20l7-1-3 4-6-1Z" fill="#ffe2ad" />
+        <path d="M13-23h2m5 2h3" stroke="#352a25" stroke-width="2.6" />
+      </g>
     </g>
   );
 }
+
 export function Landscape(props: {
   id: string;
   camera: View;
@@ -209,11 +251,6 @@ export function Landscape(props: {
   survey: ReturnType<typeof drawSurvey>;
   bridge: boolean;
 }) {
-  const tree = "#tree" + props.id;
-  const shift = (width: number, height: number) => {
-    const { left, top } = project(0, 0, props.camera.origin());
-    return `translate(${left % width} ${top % height})`;
-  };
   const channel = (x: number) =>
     Array.from({ length: 11 }, (_, n) => worldId(x, n + 15)).filter((i) => props.land(i) === "water");
   const waterway = createMemo(() => channel(10));
@@ -239,105 +276,50 @@ export function Landscape(props: {
         <g id={"fir" + props.id}>
           <Fir />
         </g>
-        <g id={"ore" + props.id}>
-          <Quartz ridge={false} />
-        </g>
-        <g id={"ridge" + props.id}>
-          <Quartz ridge={true} />
-        </g>
-        <g id={"loam" + props.id}>
-          <path d="M-79 0L-7-36 56-5-16 31Z" fill="#98613e" />
-          <path d="M-79-3L-7-39 56-8-16 28Z" fill="#b78143" />
-          <path d="M-71-3l62-31M-59 3l62-31M-47 9l62-31M-35 15l62-31M-23 21l62-31" stroke="#ddae57" stroke-width="4" />
-          <path
-            d="M-71-5l62-31M-59 1l62-31M-47 7l62-31M-35 13l62-31M-23 19l62-31"
-            stroke="#ffda79"
-            stroke-width="2.5"
-          />
-          <path d="M12 25L67-3M19 27V14M43 15V2M62 5V-8" stroke="#84582e" stroke-width="3" fill="none" />
-          <path d="M12 23L67-5" stroke="#ffe0a2" stroke-width="1.8" />
-          <path d="M28 22v-12m0 7l8-10m-8 7l-6-9M52 11V-3m0 6l8-5" stroke="#6b8844" stroke-width="3" />
-        </g>
-        <For each={[0, 1, 2, 3]}>
-          {(n) => (
-            <g id={"grove" + props.id + n}>
-              <use href={tree} transform={`translate(-41 1) scale(${0.8 + n * 0.13})`} />
-              <use href={"#fir" + props.id} x={-10 + n * 4} y="-12" />
-              <use href={n % 2 ? tree : "#fir" + props.id} transform="translate(36 8) scale(.91)" />
-              <use href={tree} transform="translate(-8 25) scale(.76)" />
-              <path d="M-60 12l6-3 7 3m51 16l8-4 9 4" stroke="#c2db7e" stroke-width="3" fill="none" />
-            </g>
+        <For each={terrainArt}>
+          {({ n, grove, loam, ore, ridge }) => (
+            <>
+              <g id={"grove" + props.id + n}>
+                <For each={grove}>{({ href, at }) => <use href={"#" + href + props.id} transform={at} />}</For>
+              </g>
+              <For each={Object.entries({ loam, ore, ridge })}>
+                {([kind, layers]) => (
+                  <g id={kind + props.id + n}>
+                    <For each={layers}>{([fill, d]) => <path fill={fill} d={d} />}</For>
+                  </g>
+                )}
+              </For>
+            </>
           )}
         </For>
-        <pattern
-          patternTransform={shift(196, 88)}
-          width="196"
-          height="88"
-          id={"ripples" + props.id}
-          patternUnits="userSpaceOnUse"
-        >
-          <path
-            d="M8 11h34m8 0h8M140 47h28m7 0h8M31 64h12"
-            stroke="#aceaeb"
-            stroke-width="3"
-            opacity=".65"
-            stroke-linecap="round"
-          />
-          <path
-            d="M34 32h47M137 14h23M89 81h47"
-            stroke="#227f99"
-            opacity=".48"
-            stroke-width="4"
-            stroke-linecap="round"
-          />
-        </pattern>
-        <pattern
-          patternTransform={shift(363, 244)}
-          id={"meadow" + props.id}
-          width="363"
-          height="244"
-          patternUnits="userSpaceOnUse"
-        >
-          <path
-            d="M19 42l22-11 38 1-30 6-14 8ZM187 100l21-10 24 11-27-6ZM280 165l48-22-9 9-24 13Z"
-            fill="#eef59f"
-            opacity=".23"
-          />
-          <path
-            d="M50 72l1-7m1 4 5-7m4 8 2-4M257 13l-2-7m7 6 3-8M138 179l-5-8m9 8 1-13m4 12 5-9M339 86l-2-9m6 11 5-11"
-            stroke="#4d8744"
-            stroke-width="2.7"
-            opacity=".72"
-          />
-          <path
-            d="M64 182l15-6m140 16 15 7m7-27 21 9M91 13l14 7"
-            stroke="#4a7b3a"
-            stroke-width="4"
-            stroke-linecap="round"
-            opacity=".27"
-          />
-          <path
-            d="M119 170h4m-9 7h3m8-16h4m177-90h3m6-4h3m-17 1h2"
-            stroke="#ffed96"
-            stroke-width="4.3"
-            stroke-linecap="round"
-          />
-        </pattern>
+        <g id={"doe" + props.id}>
+          <Doe />
+        </g>
       </defs>
       <path d={props.survey.ground} fill="#9cbd6c" stroke="#9cbd6c" stroke-width="2" />
       <For each={props.survey.paths}>{([fill, d]) => <path d={d} fill={fill} stroke={fill} stroke-width="1.25" />}</For>
       <path d={props.survey.ground} class="seasonal-ground" fill="transparent" />
-      <path d={props.survey.ground} fill={`url(#meadow${props.id})`} />
+      <path d={props.survey.glints} fill="#eef59f" opacity=".22" />
+      <g fill="none" stroke-linecap="round">
+        <path d={props.survey.shade} stroke="#527c3a" stroke-width="4" opacity=".28" />
+        <path d={props.survey.grass} stroke="#508643" stroke-width="2.6" opacity=".69" />
+        <path d={props.survey.flowers} stroke="#fff1a7" stroke-width="4.3" />
+      </g>
       <path d={props.survey.water} fill="#2b94a9" />
       <path d={props.survey.water} stroke="#51bbbe" fill="none" stroke-width="43" opacity=".55" />
       <path d={props.survey.water} stroke="#77d1c5" fill="none" stroke-width="27" />
-      <path d={props.survey.water} fill={`url(#ripples${props.id})`} />
+      <g fill="none" stroke-linecap="round">
+        <path d={props.survey.waves} stroke="#a8e7e0" stroke-width="3" opacity=".6" />
+        <path d={props.survey.ripples} stroke="#197893" stroke-width="4" opacity=".5" />
+      </g>
       <g fill="none" stroke-linecap="round">
         <path d={props.survey.water} stroke="#647a48" stroke-width="19" />
         <path d={props.survey.water} stroke="#bd8653" stroke-width="14" />
         <path d={props.survey.water} stroke="#ecd191" stroke-width="10" transform="translate(0 -3)" />
         <path d={props.survey.water} stroke="#fff0b0" stroke-width="3" transform="translate(0 -6)" />
       </g>
+      <path d={props.survey.reeds} fill="#416d42" />
+      <path d={props.survey.tips} stroke="#ebcc74" stroke-width="3.5" stroke-linecap="round" />
       <Show when={props.bridge && bridge().some((i) => props.camera.inView().has(i))}>
         <g
           transform={`${props.camera.position(bridge()[0]).at} translate(54 -27) scale(${(bridge().length * 100 + 8) / 254})`}
@@ -469,31 +451,30 @@ export function Scenery(props: {
         </Show>
       </Match>
       <Match when={props.terrain === "grass"}>
-        <use href={tree} transform={`translate(${(props.variant % 3) * 24 - 24} 12) scale(.62)`} />
-      </Match>
-      <Match when={props.terrain === "ore"}>
-        <use
-          href={"#ore" + props.id}
-          transform={`translate(${(props.variant % 3) * 13 - 13} ${props.variant % 7}) scale(${0.7 + (props.variant % 5) * 0.1})`}
-        />
-        <Show when={props.variant % 3 !== 0}>
-          <use href={"#ore" + props.id} transform={`translate(${props.variant % 2 ? 34 : -32} -13) scale(.53)`} />
-        </Show>
-      </Match>
-      <Match when={props.terrain === "ridge"}>
-        <use
-          href={"#ridge" + props.id}
-          transform={`translate(0 ${(props.variant % 11) - 6}) scale(${0.82 + (props.variant % 5) * 0.05} ${0.64 + (props.variant % 7) * 0.09})`}
-        />
-        <Show when={props.variant % 3 === 0}>
-          <use href={"#fir" + props.id} transform="translate(43 20) scale(.73)" />
+        <Show
+          when={props.variant === 80}
+          fallback={
+            <use
+              href={props.variant % 5 === 1 ? "#fir" + props.id : tree}
+              transform={`translate(${(props.variant % 3) * 24 - 24} ${(props.variant % 19) - 6}) scale(${0.44 + (props.variant % 7) * 0.07})`}
+            />
+          }
+        >
+          <use href={"#doe" + props.id} transform="translate(-8 9) scale(1.14)" />
         </Show>
       </Match>
       <Match when={props.terrain !== "water"}>
         <use
-          href={"#" + props.terrain + props.id + (props.terrain === "grove" ? props.variant % 4 : "")}
-          transform={props.variant % 2 ? "scale(-1 1)" : undefined}
+          href={"#" + props.terrain + props.id + (props.variant % terrainArt.length)}
+          transform={
+            props.terrain === "ridge"
+              ? `translate(0 ${(props.variant % 8) - 7}) scale(.9 ${0.68 + (props.variant % 6) * 0.1})`
+              : `translate(${((props.variant % 5) - 2) * 4} ${(props.variant % 13) - 7}) scale(${0.77 + (props.variant % 7) * 0.035})`
+          }
         />
+        <Show when={props.terrain === "ridge" && props.variant % 4 === 0}>
+          <use href={"#fir" + props.id} transform="translate(39 16) scale(.61)" />
+        </Show>
       </Match>
     </Switch>
   );

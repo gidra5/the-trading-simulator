@@ -2,6 +2,9 @@ import { createRoot } from "solid-js";
 import { expect, test } from "vitest";
 import { createMapCamera, homeCell } from "../src/ui-kit/mapCamera";
 import { worldId, worldMin, worldMax, worldPosition, validCell } from "../src/economy/world";
+import { drawSurvey } from "../src/ui-kit/CityLandscape";
+import { landAt } from "../src/economy/terrain";
+import { boroughs } from "../src/economy/metropolis";
 
 function withCamera(check: (camera: ReturnType<typeof createMapCamera>) => void) {
   return createRoot((dispose) => {
@@ -50,4 +53,23 @@ test("the four founding blocks share an uninterrupted grid and stable projection
       expect(camera.position(source).left - camera.pixel().left).toBe(-100);
       expect(camera.position(source).top - camera.pixel().top).toBe(-50);
     }
+  }));
+
+test("shore contours, flowers and reeds are stable after travelling to the edge of the survey", () =>
+  withCamera((camera) => {
+    const seed = 1729;
+    const survey = () => drawSurvey(camera, (i) => landAt(seed, i), seed, boroughs);
+    const river = worldId(23, 23);
+    camera.focus(river);
+    const first = survey();
+    expect(first.water).toMatch(/^M.*Z$/);
+    expect(first.reeds).toContain("M");
+    expect(first.flowers).toContain("M");
+    expect(first.locked).toBe("");
+    for (const i of [worldId(-499952, 499979), worldId(worldMin, worldMax), worldId(worldMax, worldMin)]) {
+      camera.focus(i);
+      expect(JSON.stringify(survey())).not.toMatch(/NaN|undefined|Infinity/);
+    }
+    camera.focus(river);
+    expect(survey()).toEqual(first);
   }));

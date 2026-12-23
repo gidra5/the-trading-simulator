@@ -255,6 +255,7 @@
 }
 .city-map[data-season="winter"] {
   --pine: #cee2d5;
+  --stone-light: #edf2e8;
 }
 .city-map[data-weather="wind"] .rotor {
   animation-duration: 2.6s;
@@ -540,5 +541,22 @@
 @container (max-width: 530px) {
   .map-frame:has(> .hiring-hall) .map-camera {
     bottom: 62px;
+  }
+}
+
+.city-map .doe-head {
+  transform-origin: 10px -20px;
+  animation: grazing 11s ease-in-out infinite;
+}
+@keyframes grazing {
+  0%,
+  35%,
+  76%,
+  100% {
+    transform: rotate(0deg);
+  }
+  47%,
+  62% {
+    transform: rotate(55deg);
   }
 }
