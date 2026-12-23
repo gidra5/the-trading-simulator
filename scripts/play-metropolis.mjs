@@ -42,9 +42,10 @@ const blocks = [
   [mill, forge, works, depot, "Brokerage", wind, works, forge, garden, clinic, works, mill],
 ];
 const priority = [9, 5, 10, 6, 1, 8, 4, 0, 2, 7, 11, 3];
+const developed = new Set();
 const playBlock = async (area) =>
   page.evaluate(
-    ({ region, layout, order }) => {
+    ({ region, layout, order, upgrade }) => {
       const all = (selector) => Array.from(document.querySelectorAll(selector));
       const find = (selector, pattern) => all(selector).find((el) => pattern.test(el.textContent.trim()));
       const press = (selector, pattern) => find(selector, pattern)?.click();
@@ -74,7 +75,7 @@ const playBlock = async (area) =>
         spent.push(layout[index]);
       }
       press(".hiring-hall button", /^Hire for all sites/);
-      if (shipped >= 3) {
+      if (upgrade && shipped >= 3) {
         for (const index of order) {
           if (!/(Market garden|Sawmill)$/.test(note(index))) continue;
           select(index);
@@ -111,14 +112,20 @@ const playBlock = async (area) =>
         medals,
         spent,
         completed,
+        stockpile: region === 3 && all(".works-level i.finished").length >= 2,
         target: next?.textContent,
         sites: order.filter((i) => note(i).includes(layout[i])).length,
       };
     },
-    { region: area, layout: blocks[area], order: area ? [...blocks[area].keys()] : priority },
+    {
+      region: area,
+      upgrade: !developed.has(area),
+      layout: blocks[area],
+      order: area ? [...blocks[area].keys()] : priority,
+    },
   );
 
-const trade = async (area) =>
+const trade = async (stockpile) =>
   page.evaluate(
     (reserves) => {
       const panels = [...document.querySelectorAll(".commodity")];
@@ -143,9 +150,10 @@ const trade = async (area) =>
             sell.click();
         }
       });
+      return panels.length === 5 && panels.every((panel) => panel.querySelector(".freight-rule.shipping"));
     },
-    // Keep bulk materials for Empire Spire after buying development rights.
-    area === 3 ? [900, 420, 550, 720, 680] : [66, 62, 46, 54, 24],
+    // Leave room for local production until the Spire reaches its last stage.
+    stockpile ? [900, 420, 550, 720, 680] : [66, 62, 46, 54, 24],
   );
 
 const travel = async (area) => {
@@ -170,7 +178,7 @@ const company = async (tower, deliveries) => {
     await page.getByLabel("Company name").fill("Union Industries");
     await click("Register for free");
   }
-  await page.evaluate(
+  return page.evaluate(
     ({ tower, deliveries }) => {
       const money = Number(document.querySelector(".stockbar .money").textContent.replace(/[$,]/g, ""));
       for (const worker of document.querySelectorAll(".staff-file:not(.onShift)")) {
@@ -188,6 +196,8 @@ const company = async (tower, deliveries) => {
       [...document.querySelectorAll(".project-body button")]
         .find((b) => b.textContent.includes("Send available supplies"))
         ?.click();
+      const projects = [...document.querySelectorAll(".project-offer")];
+      return projects.length === 3 && projects.every((row) => !row.innerText.includes("Completed 0"));
     },
     { tower, deliveries },
   );
@@ -248,7 +258,9 @@ try {
     research = 0,
     elapsed = 0,
     deliveries = 0;
-  let medals = 0;
+  let medals = 0,
+    configured = null,
+    companyComplete = false;
   const completed = new Set();
   for (let turn = 0; turn < 140 && !finished; turn++) {
     if (elapsed >= 300) {
@@ -256,6 +268,7 @@ try {
       elapsed = 0;
     }
     const block = await playBlock(area);
+    if (block.sites === 12) developed.add(area);
     deliveries = block.shipped;
     medals = Math.max(medals, block.medals);
     if (turn % 3 === 0 || block.spent.length)
@@ -292,11 +305,12 @@ try {
       await tab("City");
       console.log("Exchange Tower built and Entrepreneurship mastered");
     }
-    if (deliveries >= 4 && (!tower || turn % 3 === 0)) await company(tower, deliveries);
-    if (deliveries >= 5 && (research < 8 || turn % 8 === 0)) research = await study();
-    if (deliveries > 0) {
+    if (!companyComplete && deliveries >= 4 && (!tower || turn % 3 === 0))
+      companyComplete = await company(tower, deliveries);
+    if (deliveries >= 5 && research < 8) research = await study();
+    if (deliveries > 0 && configured !== block.stockpile) {
       await tab("Goods");
-      await trade(area);
+      if (await trade(block.stockpile)) configured = block.stockpile;
     }
     await tab("City");
     if (tower && block.sites === 12) {

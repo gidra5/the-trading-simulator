@@ -1,5 +1,11 @@
 # Career playtests
 
+## 2026-12-23 · Entrepreneurship completes the nine RC4 lifetimes
+
+The [metropolis run](../scripts/play-metropolis.mjs) started with a new worker on the same static RC4 preview. Alex earned Entrepreneurship, developed 48 sites across four boroughs and completed all four landmarks. The victory screen reported 158 tenants, 602 deliveries and three gold medals. Rose inherited the license and $350. The family album retained Alex’s results. Chromium reported no page errors.
+
+The first attempt filled storage before the Empire Spire’s local production requirement. The revised run kept the depots shipping until the final stage, then set bulk reserves. It reached the $32,000 stage on turn 54, began sending supplies by turn 57 and completed the Spire on turn 72. The whole run took 13 minutes 27 seconds for 144 minutes of city time. These results cover the static RC4 build before the new circulation rules.
+
 ## 2026-12-23 · Solo succession on the RC4 preview
 
 The [lifetime tests](../scripts/play-lifetimes.mjs) used fresh Chromium profiles on the static 1.0.0-rc.4 preview (`index-BbA4YQXY.js`). All seven founders earned their honors, saved, reloaded and passed their license and $50 to Rose. Wallets at collection were Trading $1.50, Investment $190.90, Management $1,126.50, Science $91.65, Personal development $0.50, Engineering $5,747.50 and Handwork $762.56. Science first stopped on an outdated label. The corrected test verified +4, +8 and +16 study points per library shift, five published handbooks and $70 in royalties.
