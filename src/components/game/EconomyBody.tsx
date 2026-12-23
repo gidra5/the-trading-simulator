@@ -139,7 +139,7 @@ function PartnerSite(props: { i: number; owner: MapFounder; inspect: (i: number)
           {(s) => (
             <>
               <b>{t(`industry.${s().shift}`)}</b>
-              <span>{t("industry.batches", { count: s().batches })}</span>
+              <span>{s().batches === 1 ? t("industry.oneBatch") : t("industry.batches", { count: s().batches })}</span>
             </>
           )}
         </Show>
@@ -205,11 +205,14 @@ function PartnerSite(props: { i: number; owner: MapFounder; inspect: (i: number)
         <For each={offers()} fallback={<small>{t(plot() ? "sharedMap.intro" : "sharedMap.route")}</small>}>
           {(offer) => (
             <b class="reward">
-              {t(`sharedMap.offer.${offer.side}`, {
-                count: offer.units,
-                good: t(`resource.${offer.good}`),
-                price: formatMoney(offer.cents / 100),
-              })}
+              {t(
+                offer.side === "hire" && offer.units === 1 ? "sharedMap.singleHire" : `sharedMap.offer.${offer.side}`,
+                {
+                  count: offer.units,
+                  good: t(`resource.${offer.good}`),
+                  price: formatMoney(offer.cents / 100),
+                },
+              )}
             </b>
           )}
         </For>

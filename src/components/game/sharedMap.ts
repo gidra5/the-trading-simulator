@@ -40,10 +40,11 @@ export function sharedMapView(district: DistrictSnapshot, peers: readonly Peer[]
 export function sharedStatus(owner: MapFounder, i: number) {
   const plot = owner.plots[i];
   if (plot.paused) return "paused";
-  const shop = owner.shops[i];
-  if (!shop) return "running";
   const plan = plans[plot.kind];
-  if (shop.output + plot.level * plan.units > binLimit) return "full";
+  if (!plan.output) return "running";
+  const shop = owner.shops[i];
+  if (!shop || (shop.shift !== "owner" && shop.shift !== "working" && shop.shift !== "machine")) return "waiting";
   for (const g of goods) if ((shop.input[g] ?? 0) < (plan.inputs[g] ?? 0) * plot.level) return "waiting";
+  if (shop.output + plot.level * plan.units > binLimit) return "full";
   return "running";
 }

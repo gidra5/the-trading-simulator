@@ -36,9 +36,7 @@ test("the public map renders another founder's streets and workshops without tra
     expect(view.network.shops[276].shift).toBe("owner");
     expect(view.network.shops[277].shift).toBe("vacant");
     expect(sharedStatus(owner, 276)).toBe("waiting");
-    expect(sharedStatus(owner, 277)).toBe("running");
-    owner.shops[277].output = binLimit;
-    expect(sharedStatus(owner, 277)).toBe("full");
+    expect(sharedStatus(owner, 277)).toBe("waiting");
     expect(mine.isOpen(277)).toBe(false);
     expect(mine.isOpen(278)).toBe(false);
     mine.build(277, "farm");
@@ -46,6 +44,35 @@ test("the public map renders another founder's streets and workshops without tra
     mine.manage(277, "remove");
     expect(mine.state()).toEqual(before);
     expect(sharedMapView(mine.state(), [], null).plots).toBe(mine.state().plots);
+    dispose();
+  });
+});
+
+test("the public map follows the owner's production status through every shift and a blocked delivery", () => {
+  createRoot((dispose) => {
+    const local = createGame();
+    const peer = createGame();
+    peer.district.found("builder", "Cam");
+    peer.district.build(276, "clinic");
+    const state = structuredClone(peer.district.state());
+    const shop = state.network.shops[276];
+    const compare = () => {
+      peer.district.restore(structuredClone(state));
+      const founder = { ...publicFounder("blue", peer.snapshot()), online: true };
+      const view = sharedMapView(local.district.state(), [founder], null);
+      expect(sharedStatus(view.owners.get(276)!, 276)).toBe(peer.district.production(276)!.status);
+    };
+    shop.input.Food = 2;
+    for (const shift of ["vacant", "home", "commute", "working", "return", "owner", "machine"] as const) {
+      shop.shift = shift;
+      compare();
+    }
+    shop.output = binLimit;
+    compare();
+    shop.input.Food = 0;
+    compare();
+    state.plots[276].paused = true;
+    compare();
     dispose();
   });
 });

@@ -12,6 +12,7 @@ export const sharedMap = {
   "sharedMap.input": "{{ good }} on hand {{ count }}/{{ needed }}",
   "sharedMap.deals": "View contracts",
   "sharedMap.intro": "Use Neighbors to offer work or trade directly with this founder.",
+  "sharedMap.singleHire": "Hiring · 1 batch at {{ price }}",
   "sharedMap.offer.hire": "Hiring · {{ count }} batches at {{ price }} each",
   "sharedMap.offer.sale": "Selling {{ count }} {{ good }} at {{ price }} each",
   "sharedMap.offer.buy": "Buying {{ count }} {{ good }} at {{ price }} each",

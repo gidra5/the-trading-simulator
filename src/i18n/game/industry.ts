@@ -73,6 +73,7 @@ export const industry = {
   "industry.fleet": "{{ orders }} trips · {{ units }} goods delivered",
   "industry.schedule": "{{ count }} workplaces · {{ pay }} paid in wages",
   "industry.linked": "{{ amount }} from {{ source }}",
+  "industry.oneBatch": "1 batch",
   "industry.batches": "{{ count }} batches",
   "industry.all": "Workplaces",
   "school.tech.trucking": "Motor freight",
