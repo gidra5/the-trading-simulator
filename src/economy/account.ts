@@ -198,9 +198,25 @@ export const createAccount = (options: AccountStateOptions) => {
   };
 
   const reserved = createMemo(() => commitments(activeOrders()));
+  const solo = { cash: 0, stock: 0, loans: 0, shorts: 0, orderLimit: Infinity };
+  const [claims, setClaims] = createSignal(solo);
+  // Only the active actor settles against the city ledger. Keep every other
+  // broker's holdings and standing orders available for their own settlements.
+  const reserveForPeers = (peers: AccountSnapshot[], orderLimit: number) => {
+    const held = { ...solo, orderLimit };
+    for (const peer of peers) {
+      const { Money, Stock } = peer.portfolio;
+      const orders = commitments(peer.activeOrders);
+      held.cash += orders.asks;
+      held.stock += Math.max(0, Stock) + orders.bids;
+      held.loans += Math.max(0, -Money);
+      held.shorts += Math.max(0, -Stock);
+    }
+    setClaims(held);
+  };
   const exchangeBalances = createMemo(() => ({
-    Money: inventory.circulation.balance("exchange"),
-    Stock: exchangeStock(portfolio().Stock),
+    Money: Math.max(0, inventory.circulation.balance("exchange") - claims().cash),
+    Stock: Math.max(0, exchangeStock(portfolio().Stock) - claims().stock),
   }));
   const availablePortfolio = createMemo(() => ({
     Money: portfolio().Money - (reserved().cash ? reserved().cash * (1 + options.feeRate()) : 0),
@@ -215,8 +231,8 @@ export const createAccount = (options: AccountStateOptions) => {
   };
   const withdrawable = () => (portfolio().Stock < 0 ? 0 : Math.max(0, availablePortfolio().Money));
   const advanced = () => progression.isComplete(ProgressionNode.TradingAdvanced);
-  const capacity = () => orderCapacity(orderUpgrades());
-  const offer = (bundle: boolean) => slotOffer(orderUpgrades(), bundle);
+  const capacity = () => Math.min(claims().orderLimit, orderCapacity(orderUpgrades()));
+  const offer = (bundle: boolean) => (capacity() >= claims().orderLimit ? null : slotOffer(orderUpgrades(), bundle));
   const buySlots = (bundle: boolean) => {
     const upgrade = offer(bundle);
     if (!advanced() || !upgrade || withdrawable() < upgrade.cost) return false;
@@ -328,7 +344,7 @@ export const createAccount = (options: AccountStateOptions) => {
     if (side === "buy") {
       if (quantity + reserved().bids > backing.Stock + 1e-9) return { ...result, issue: "float" };
     } else {
-      if (quantity - available.Stock > issuedShares) return { ...result, issue: "float" };
+      if (quantity - available.Stock > issuedShares - claims().shorts) return { ...result, issue: "float" };
       if (cost + reserved().asks > backing.Money + 1e-9) return { ...result, issue: "liquidity" };
     }
     if (!borrowing) return { ...result, issue: null };
@@ -342,7 +358,8 @@ export const createAccount = (options: AccountStateOptions) => {
     const reducing =
       nextStock === 0 ||
       (Math.sign(nextStock) === Math.sign(portfolio().Stock) && Math.abs(nextStock) < Math.abs(portfolio().Stock));
-    if (!reducing && -nextCash > backing.Money) return { ...result, issue: "liquidity" };
+    if (!reducing && nextCash < 0 && -nextCash + claims().loans > backing.Money)
+      return { ...result, issue: "liquidity" };
     const covered = reducing || nextCash + value >= Math.abs(value) / 2;
     return { ...result, issue: covered ? null : "margin" };
   };
@@ -459,6 +476,7 @@ export const createAccount = (options: AccountStateOptions) => {
     for (const unsubscribe of subscriptions.values()) unsubscribe();
     subscriptions.clear();
     batch(() => {
+      setClaims(solo);
       setPortfolio(snapshot.portfolio);
       setNetDeposits(snapshot.netDeposits);
       setFees(snapshot.fees);
@@ -562,6 +580,7 @@ export const createAccount = (options: AccountStateOptions) => {
     id,
     portfolio,
     exchangeBalances,
+    reserveForPeers,
     withdrawable,
     exitPlan,
     lastExit,

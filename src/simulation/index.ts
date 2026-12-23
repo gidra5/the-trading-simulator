@@ -240,7 +240,7 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
   // TODO: external factors like news, events, reports, etc. All infer a "sentiment" of the market
   // TODO: macro laws?
   // https://chatgpt.com/c/69e01063-a9c8-8390-a2db-4f314b4d59f1
-  const tick = (dt: number): void => {
+  const tick = (dt: number, activity = 1): void => {
     options.eventStream.applyMarketParameterEvents(dt, capital);
 
     // Settle at the requested clock time. Summing fractional event gaps a
@@ -256,13 +256,15 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
       options.eventStream.baselineActivity(),
       options.eventStream.excitationMatrix(),
       decay,
-      dt,
+      dt * activity,
       excitedInterest,
       (index, dt) => {
         const event = events[index];
         assert(event !== undefined);
 
-        simulateEvent(event, dt);
+        // A shared city can sample a thinner order stream without slowing
+        // meals, margin interest, exits or the player's other clock effects.
+        simulateEvent(event, dt / activity);
       },
     );
 

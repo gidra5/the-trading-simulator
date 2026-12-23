@@ -414,6 +414,10 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
   const restore = (snapshot: OrderBookSnapshot): void => {
     historyIndex = null;
     checkpoint = { ...snapshot.checkpoint, orderBook: cloneOrderBookFrom(snapshot.checkpoint.orderBook) };
+    // A compact checkpoint can contain the most recent revision without
+    // retaining any earlier deltas (for example after a large sweep).
+    emptyOrderBookChange.revision = checkpoint.revision;
+    emptyOrderBookChange.timestamp = checkpoint.timestamp;
     setOrderBookHistory(cloneOrderBookHistory(snapshot.history));
   };
 
