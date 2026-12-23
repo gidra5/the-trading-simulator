@@ -31,7 +31,6 @@ export const feedback = {
   "feedback.error.limited": "Please wait a few minutes before sending more feedback.",
   "feedback.error.unavailable":
     "Couldn’t confirm delivery. Your draft is here. Reopen Feedback to check for a copy before sending again.",
-  "feedback.offline":
-    "Feedback is available in the online game. Open the link in your browser and choose Feedback beside autosave.",
+  "feedback.offline": "Open the feedback form in your browser. Your game and save stay on this device.",
   "feedback.unavailable": "Feedback is temporarily unavailable. Close this window and try again later.",
 } as const;

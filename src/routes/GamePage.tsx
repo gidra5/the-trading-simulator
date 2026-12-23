@@ -247,6 +247,7 @@ export default function GamePage() {
     previousComplete = metropolisComplete(district.state());
     previousStage = stage;
   });
+  const [feedback, showFeedback] = createSignal(false);
   const [menu, openMenu] = createSignal(false);
   const [succession, showSuccession] = createSignal(false);
   const title = () => menu() || !district.state().campaign.started;
@@ -377,7 +378,8 @@ export default function GamePage() {
     if (saves.ready() && actor.sleep.sleeping() && !actor.needs.dead() && !isTimeSkipRunning())
       timeSkip(actor.sleep.wakeAt() - time.time());
   });
-  const blocked = () => !saves.ready() || saves.away() > 0 || title() || succession() || won() || actor.needs.dead();
+  const blocked = () =>
+    feedback() || !saves.ready() || saves.away() > 0 || title() || succession() || won() || actor.needs.dead();
   onMount(() => {
     const keys = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || blocked() || isTimeSkipRunning()) return;
@@ -561,7 +563,11 @@ export default function GamePage() {
           </aside>
         </div>
 
-        <Footer onLife={() => setActiveTab("life")} onSettings={() => setActiveTab("settings")} />
+        <Footer
+          onFeedback={showFeedback}
+          onLife={() => setActiveTab("life")}
+          onSettings={() => setActiveTab("settings")}
+        />
       </div>
       <Dialog class="w-96" open={saves.away() > 0} onOpenChange={saves.dismissAway}>
         <h2>{t("time.welcome")}</h2>

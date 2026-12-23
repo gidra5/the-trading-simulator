@@ -1,7 +1,6 @@
 import { MessageSquare, Send, X } from "lucide-solid";
-import { createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { locale, t } from "../../i18n/game";
-import { settings } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Dialog } from "../../ui-kit/Dialog";
 import { Field } from "../../ui-kit/Field";
@@ -23,7 +22,7 @@ type FeedbackItem = {
   updatedAt: string;
 };
 type Failure = "cookies" | "invalid" | "limited" | "unavailable";
-const live = "https://vmi3395973.contaboserver.net/game";
+const live = "https://vmi3395973.contaboserver.net/game#feedback";
 const endpoint = "/api/feedback";
 
 const eligible = () =>
@@ -62,7 +61,7 @@ function History(props: { items: FeedbackItem[] }) {
   );
 }
 
-export function Feedback() {
+export function Feedback(props: { onOpenChange: (open: boolean) => void }) {
   const [open, setOpen] = createSignal(false);
   const [state, setState] = createSignal<"loading" | "ready" | "offline" | "unavailable">("loading");
   const [view, setView] = createSignal<"compose" | "history">("compose");
@@ -74,12 +73,10 @@ export function Feedback() {
   const [error, setError] = createSignal<Failure | null>(null);
   const length = () => draft().trim().length;
   const valid = () => Array.from(draft().trim()).length >= 5 && length() <= 2000;
-  let resume = false;
   let loading: AbortController | undefined;
   const release = () => {
     loading?.abort();
-    if (resume) settings.setIsSimulationPaused(false);
-    resume = false;
+    props.onOpenChange(false);
   };
   onCleanup(release);
 
@@ -142,8 +139,7 @@ export function Feedback() {
   const toggle = (show: boolean) => {
     setOpen(show);
     if (!show) return release();
-    resume = !settings.isSimulationPaused();
-    if (resume) settings.setIsSimulationPaused(true);
+    props.onOpenChange(true);
     if (sending()) return;
     setError(null);
     setSent(false);
@@ -151,6 +147,12 @@ export function Feedback() {
     setState("loading");
     void request(false);
   };
+  onMount(() => {
+    if (location.hash === "#feedback" && eligible()) {
+      history.replaceState(history.state, "", location.pathname + location.search);
+      toggle(true);
+    }
+  });
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     if (!valid() || sending() || state() !== "ready") return;

@@ -37,6 +37,20 @@ for (let run = 0; run < 3; run++) {
     } else {
       await button("Lot 276 · Market garden").waitFor();
       await page.screenshot({ path: join(output, "desktop.png") });
+      // Record the browser handoff without opening a browser on the test host.
+      await app.evaluate(({ shell }) => {
+        globalThis.openedLinks = [];
+        shell.openExternal = async (target) => globalThis.openedLinks.push(target);
+      });
+      await button("Feedback").click();
+      const link = page.getByRole("link", { name: /game#feedback$/ });
+      await link.click();
+      await page.evaluate(() => window.open("https://example.invalid/", "_blank") && undefined);
+      assert.deepEqual(await app.evaluate(() => globalThis.openedLinks), [
+        "https://vmi3395973.contaboserver.net/game#feedback",
+      ]);
+      assert.equal(app.windows().length, 1);
+      await button("Close feedback").click();
     }
     console.log("Desktop session", run + 1, await page.title());
   } finally {

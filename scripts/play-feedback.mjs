@@ -55,7 +55,7 @@ try {
   assert.deepEqual(calls, []);
   await click("Feedback");
   if (url.protocol === "file:") {
-    await page.getByRole("link", { name: "https://vmi3395973.contaboserver.net/game" }).waitFor();
+    await page.getByRole("link", { name: "https://vmi3395973.contaboserver.net/game#feedback" }).waitFor();
     assert.deepEqual(calls, []);
     console.log("The offline game offered a browser link without contacting the feedback service.");
   } else {
@@ -109,9 +109,15 @@ try {
     await shot("history");
     await close();
     if (!real) {
+      await page.goto("about:blank");
+      await page.goto(url.href + "#feedback");
+      await field.waitFor();
+      assert.equal(new URL(page.url()).hash, "");
+      await close();
+      await button("Start working").waitFor({ state: "hidden" });
       html = true;
       await click("Feedback");
-      await page.getByRole("link", { name: "https://vmi3395973.contaboserver.net/game" }).waitFor();
+      await page.getByRole("link", { name: "https://vmi3395973.contaboserver.net/game#feedback" }).waitFor();
       assert.equal(await field.count(), 0);
     } else {
       const visitor = await browser.newPage();

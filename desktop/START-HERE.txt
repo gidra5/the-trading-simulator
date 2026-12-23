@@ -42,7 +42,8 @@ checkpoint even if you start a new city and replace the autosave. Browser
 and desktop saves are separate. Use Export and Import to move a game.
 
 PRIVATE FEEDBACK
-Open https://vmi3395973.contaboserver.net/game in your browser.
-Choose Feedback beside autosave to send a message. Your save stays local.
+Choose Feedback beside autosave and follow the link to your browser.
+You can also open https://vmi3395973.contaboserver.net/game#feedback.
+Your save stays local.
 Check My feedback in the same browser profile for replies. Anyone using
 that profile can read them. Clearing site cookies removes access.

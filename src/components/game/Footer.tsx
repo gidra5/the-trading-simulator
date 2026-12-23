@@ -11,7 +11,7 @@ import { Feedback } from "./Feedback";
 import { autosaveIconConfig, autosaveStatusTitle, autosaveTooltipMessage } from "../../settings/autosaveStatus";
 
 const needIcons = { Food: Apple, Health: HeartPulse, Sleep: Moon, Stress: Brain };
-export function Footer(props: { onLife: () => void; onSettings: () => void }) {
+export function Footer(props: { onLife: () => void; onSettings: () => void; onFeedback: (open: boolean) => void }) {
   const save = settings.autosaveStatus;
   const seconds = createMemo(() => Math.floor(time.time() / 1000));
   const balance = createMemo(() => district.bank.netWorth() + actor.account.netWorth());
@@ -51,7 +51,7 @@ export function Footer(props: { onLife: () => void; onSettings: () => void }) {
         <span class="worth">{t("account.footer.netWorth", { value: formatMoney(balance()) })}</span>
       </Show>
       <Show when={district.state().charter}>{(charter) => <span class="license">{t(`city.${charter()}`)}</span>}</Show>
-      <Feedback />
+      <Feedback onOpenChange={props.onFeedback} />
       <Button
         class="save-status"
         size="sm"

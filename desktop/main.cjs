@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, Menu, session } = require("electron");
+const { app, BrowserWindow, dialog, Menu, session, shell } = require("electron");
 const path = require("node:path");
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -22,7 +22,16 @@ else {
       show: false,
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
-    game.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    // This one fixed destination is the offline game's only browser handoff.
+    const feedback = "https://vmi3395973.contaboserver.net/game#feedback";
+    game.webContents.setWindowOpenHandler(({ url }) => {
+      if (url === feedback) {
+        shell.openExternal(feedback).catch(() => {
+          dialog.showErrorBox("Could not open your browser", "Open this address to send feedback.\n" + feedback);
+        });
+      }
+      return { action: "deny" };
+    });
     game.webContents.on("will-navigate", (e) => e.preventDefault());
     // The final renderer disappears before a pagehide write can commit on quit.
     let closing = false;

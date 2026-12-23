@@ -26,7 +26,7 @@ export function Title(props: { resume: () => void; start: (mode: Mode, seed: num
   };
   onMount(() => {
     const escape = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || (e.target as Element).closest?.("[role=dialog]")) return;
       if (page() !== "main") back();
       else if (campaign().started) props.resume();
     };
