@@ -2,7 +2,7 @@ import { boroughOf, boroughs, type Borough } from "../economy/metropolis";
 import type { GameSnapshot } from "../routes/game/createGame";
 import type { Command } from "./commands";
 import { isEmployed, type ContractsState, type DealAction } from "./contracts";
-import type { Seat } from "./simulation";
+import type { Seat } from "./seats";
 
 export function publicFounder(seat: Seat, p: GameSnapshot) {
   const { company, network, plots, roads, metro, deliveries } = p.district;

@@ -17,7 +17,7 @@ function quota() {
     }
     const bucket = addresses.get(address) ?? { calls: 0, rooms: 0, joins: 0 };
     if (all >= 9000 || bucket.calls >= 480) return false;
-    if ((op === "create" || op === "open") && ++bucket.rooms > 6) return false;
+    if (op === "open" && ++bucket.rooms > 6) return false;
     if (op === "join" && ++bucket.joins > 24) return false;
     all++;
     bucket.calls++;

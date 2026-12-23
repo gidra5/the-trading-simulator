@@ -13,7 +13,7 @@ import {
   tickDeals,
   type DealAction,
 } from "../src/partners/contracts";
-import type { Seat } from "../src/partners/simulation";
+import type { Seat } from "../src/partners/seats";
 
 const roots: VoidFunction[] = [];
 afterEach(() => roots.splice(0).forEach((dispose) => dispose()));

@@ -4,7 +4,7 @@ import { recordCommands, type Command } from "./commands";
 import { neighborhood, type WorldAction, type WorldView } from "./common";
 import { newContracts, type DealAction } from "./contracts";
 import { compactExchange, openOffers } from "./exchange";
-import type { Seat } from "./simulation";
+import type { Seat } from "./seats";
 
 type Room = {
   id: string;
@@ -15,7 +15,7 @@ type Room = {
   locked: boolean;
   members: { seat: Seat; online: boolean }[];
 };
-type Summary = { id: string; seat: Seat; kind: string; seed: number; host: string; updated: number };
+type Summary = { id: string; seat: Seat; seed: number; host: string; updated: number };
 type Failure =
   | "offline"
   | "cookies"
@@ -138,7 +138,7 @@ async function send(message: Message | null) {
     batch(() => {
       link(true);
       if (data.error === "missing" || (data.rooms && current)) disconnect();
-      if (data.rooms) list(data.rooms.filter((r) => r.kind === "world"));
+      if (data.rooms) list(data.rooms);
       if (data.id) apply(data);
       if (!sync || data.error || error() === "offline" || error() === "rates") warn(data.error ?? null);
     });
@@ -202,7 +202,6 @@ export const online = {
   room,
   worlds,
   error,
-  linked,
   starting,
   busy: () => busy() || starting(),
   chair: () => view()?.chair ?? null,

@@ -12,12 +12,11 @@ import { applyCommand } from "./commands";
 import { neighborhood, publicFounder, type WorldAction, type WorldView } from "./common";
 import { deal, isEmployed, newContracts, releaseDeals, tickDeals } from "./contracts";
 import { advanceExchange, bindBroker, compactExchange, validOpeningBook } from "./exchange";
-import { seats, type Seat } from "./simulation";
+import { seats, type Seat } from "./seats";
 
 type World = {
   kind: "world";
   seed: number;
-  speed: number;
   players: Partial<Record<Seat, GameSnapshot>>;
   contracts: ReturnType<typeof newContracts>;
   chair: Seat | null;
@@ -135,7 +134,6 @@ export function openWorld(input: SaveFile | null, name: string, seed: number): W
       const w: World = {
         kind: "world",
         seed: player.settings.seed,
-        speed: 1,
         players: { red: player },
         contracts: newContracts(),
         chair: null,

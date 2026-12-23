@@ -23,7 +23,7 @@ import { Select } from "../ui-kit/Select";
 import { TextInput } from "../ui-kit/TextInput";
 import { eligibleEndpoint, isEmployed, sides, type ContractsState } from "./contracts";
 import { online } from "./online";
-import type { Seat } from "./simulation";
+import type { Seat } from "./seats";
 import "./contracts.css";
 
 type Contract = ContractsState["offers"][number];

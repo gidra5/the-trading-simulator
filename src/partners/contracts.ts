@@ -3,7 +3,7 @@ import { binLimit, freightJourney, warehouseLimit } from "../economy/logistics";
 import { landAt } from "../economy/terrain";
 import { validCell, worldDistance } from "../economy/world";
 import type { GameSnapshot } from "../routes/game/createGame";
-import type { Seat } from "./simulation";
+import type { Seat } from "./seats";
 
 type Players = Partial<Record<Seat, GameSnapshot>>;
 type Trip = DistrictSnapshot["network"]["trips"][number];
