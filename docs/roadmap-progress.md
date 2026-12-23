@@ -1,5 +1,28 @@
 # Capital City • Roadmap progress
 
+## 2026-12-23 · First Avenue and the eight careers
+
+This entry supersedes the earlier city-only checklist. It follows [Roadmap.md](../Roadmap.md). First Avenue starts with zero cash, no real estate, and one job. After ten shifts the player can choose any of the seven careers in section 2 or Entrepreneurship. The map only appears after Entrepreneurship. Open City is the explicit exception for creative play.
+
+| Roadmap | What the player can do | Scope or limit |
+|---|---|---|
+| 1 · Game and interface | Choose a founder, seed and scenario. Play through the desktop or browser interface with contextual tabs, illustrated maps, music, effects, a live market chart, keyboard controls, settings, autosave, checkpoint, file transfer and opt-in catch-up. | Single-player. English text and one dark theme. The UI kit has examples at `/ui-kit`. No network play, telemetry, external advertising or store integration. |
+| 2 · Progression | Mix eight paths, queue training, unlock order slots and credit, choose a business specialty, answer a letter in each career and earn honors. Research eight technologies, choose milestone perks and publish books. | Additional specialties become more expensive. A career can reach succession independently. |
+| 3 · Economy | Build supply chains, meet payroll, fund civic projects, buy housing, earn rent, vote on ordinances, issue equity, borrow, buy fixed-income products and trade shares and prepaid options on operating rivals. Advertise limited editions and sell them at auction. | Rivals buy, produce, sell, hold stock, expand and negotiate. No futures market, insider trading or deliberate contract fraud. |
+| 4 · Family | Name an heir, choose a family apprenticeship, pass on a handbook, retain a grant and keep the last 20 founders in an album. | Each generation gets a fresh seed and a fresh balance sheet. |
+| 5 · Economic controls | Work shifts, automate a job, craft goods, trade, hire a crew, dispatch freight, set export reserves and price floors, hire a tutor, study or teach through books. | Each system opens through a license, deliveries or both. |
+| 6 · Trading | Place market and limit orders, borrow against a portfolio, schedule recurring trades, set exits, buy goods in bulk, barter and auction inventions. | Preset rules and goods swaps. No player scripting language or general currency-pair exchange. |
+| 7 · Narrator | Read the city wire, track incoming offers and production forecasts, and respond to market shocks. Freight and missed contracts affect market activity. Neighbors react to supply, prices and trust. | Economic events and written vignettes shape each run. There is no separate campaign director with adaptive difficulty. |
+| 8 · Time travel | Revisit one of the last three one-minute snapshots for 5% of the cash held at that point. | Rewinds last for the current session. A manual checkpoint remains separate. |
+| 9–11 · Survival | Eat, rest, sleep, interrupt recovery, make medicine, use timber for comfort, trade health for faster work and protect perishable stock. Skills and condition change pay and crafting output. | A collapse offers infirmary recovery or a fresh start. Item quality is reflected in effective yield. |
+| 12–14 · Endgame and story | Complete four three-stage landmarks and escalating World’s Fairs. Race the daily Rail Rush or build freely. Choose between immediate checks and permanent partnerships, then train a child. | Career stories and neighborhood goals provide the narrative. No separate scripted story campaign. |
+| 15 · Political economy | Work for wages, run a small business, employ a workforce, take a company public and vote on taxes, housing and freight subsidies. | One founder can occupy several roles. Government and the four social classes are not separately playable factions. |
+| 16 · City building | Explore four seeded 24×24 districts with rivers, railways, distinct soils, trees, deposits, seasons, weather, local populations and 11 kinds of buildings. Sketch roads and buildings as a saved plan, inspect cost, undo, construct and relocate. | The 2,304 cells include water, rail and other protected terrain. The city has district boundaries. |
+
+### How to verify
+
+[Career playthroughs](../scripts/play-careers.mjs) exercise each first license from zero. [Family playthrough](../scripts/play-family.mjs) takes a worker through an offer, reload, mastery, inheritance and the album. [Planning playthrough](../scripts/play-planning.mjs) covers a saved seven-site plan, camera controls, a postcard, paid rewind, manual checkpoint and catch-up. [Campaign playthrough](../scripts/play-campaign.mjs) reaches the tower from a blank profile. The [full campaign report](full-campaign.md) includes all four landmarks and three gold medals across 18 model runs, including comparisons of compact and expanded neighborhoods.
+
 ## 2026-12-23 • The four districts
 
 The numbers follow [Roadmap.md](../Roadmap.md). This is a working checklist. A feature counts as playable when a player can reach it from the game, its effects survive a save and the relevant path has been exercised. A small version of a feature is described by what it actually does.
