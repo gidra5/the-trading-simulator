@@ -10,6 +10,10 @@ Open **Capital City.html** in a recent Chromium browser. For desktop play, extra
 - **Rail Rush** gives you a different shared seed each UTC day. Try to make 20 deliveries within 96 production cycles for a $2,500 prize. The city stays open after the race.
 - **Open City** starts with Entrepreneurship, all four neighborhoods, free construction and upgrades, and $100,000. The rest of the economy still runs.
 
+### Explore a finished block
+
+For a working example, import **Riverside.json** through **Settings → Import** after starting a game. Import replaces the current autosave, so keep a checkpoint first if you want to return. The example is paused in Open City with 63 buildings and 56 road segments. Zoom out one step to see the freight station and the industrial blocks. Choose Freight to dispatch orders or Goods to set up exports. Use Resume when you want the city to run.
+
 ### Pick your first license
 
 | Path | First move | Long-term goal |
@@ -66,7 +70,7 @@ pnpm build
 pnpm serve --host 127.0.0.1 --port 4182 --strictPort
 ```
 
-In a second terminal, run `pnpm test:city` for saves, trading, public works, the fair and phone layout. It imports an advanced city for late-game checks. Run `pnpm test:campaign` to play from a blank profile through Exchange Tower using only the interface. Run `pnpm test:careers` for the eight independent starting paths, `pnpm test:family` for an apprenticeship across generations and `pnpm test:planning` for planning, camera, sharing, checkpoint, catch-up and rewind. These scripts accept an alternative URL as their first argument and write screenshots under `test-results/capital-city/`.
+In a second terminal, run `pnpm test:city` for saves, trading, public works, the fair and phone layout. It imports an advanced city for late-game checks. Run `pnpm test:campaign` to play from a blank profile through Exchange Tower using only the interface. Run `pnpm test:careers` for the eight independent starting paths, `pnpm test:family` for an apprenticeship across generations and `pnpm test:planning` for planning, camera, sharing, checkpoint, catch-up and rewind. Run `pnpm test:neighborhood` to build a 119-site example, simulate 12 cycles and export and reload `test-results/capital-city/Riverside.json`. These scripts accept an alternative URL as their first argument and write screenshots under `test-results/capital-city/`.
 
 The [market profile](docs/simulation-profiling.md) includes the command for reproducing the eight-hour model test.
 
