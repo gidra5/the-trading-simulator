@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { createEffect, onCleanup, Show, type Component, type JSX } from "solid-js";
+import { createEffect, createUniqueId, onCleanup, onMount, Show, type Component, type JSX } from "solid-js";
 import { createAnimatedPresence } from "./animation";
 
 type PopoverAlign = "start" | "end";
@@ -18,7 +18,9 @@ type PopoverProps = {
 };
 
 export const Popover: Component<PopoverProps> = (props) => {
-  let root: HTMLDivElement | undefined;
+  let root!: HTMLDivElement;
+  let trigger!: HTMLElement;
+  const triggerId = createUniqueId();
   const align = () => props.align ?? "end";
   const placement = () => props.placement ?? "bottom";
   const presence = createAnimatedPresence({
@@ -28,14 +30,22 @@ export const Popover: Component<PopoverProps> = (props) => {
 
   const openOnHover = (): boolean => props.openOnHover ?? false;
 
+  onMount(() => {
+    trigger = root.firstElementChild as HTMLElement;
+    trigger.id ||= triggerId;
+    trigger.setAttribute("aria-haspopup", "dialog");
+  });
+
   createEffect(() => {
     if (!props.open) return;
 
     const closeOnOutsidePointerDown = (event: PointerEvent): void => {
-      if (!root?.contains(event.target as Node)) props.onOpenChange(false);
+      if (!root.contains(event.target as Node)) props.onOpenChange(false);
     };
     const closeOnEscape = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") props.onOpenChange(false);
+      if (event.key !== "Escape") return;
+      if (root.contains(event.target as Node)) event.stopPropagation();
+      props.onOpenChange(false);
     };
 
     document.addEventListener("pointerdown", closeOnOutsidePointerDown);
@@ -44,6 +54,7 @@ export const Popover: Component<PopoverProps> = (props) => {
     onCleanup(() => {
       document.removeEventListener("pointerdown", closeOnOutsidePointerDown);
       document.removeEventListener("keydown", closeOnEscape);
+      if (root.contains(document.activeElement)) trigger.focus({ preventScroll: true });
     });
   });
 
@@ -61,6 +72,7 @@ export const Popover: Component<PopoverProps> = (props) => {
       {props.trigger}
       <Show when={presence.isRendered()}>
         <div
+          aria-labelledby={trigger?.id || triggerId}
           class={clsx(
             "absolute z-50 w-72 rounded border border-solid border-border bg-surface-primary p-3 shadow-lg shadow-black/40",
             align() === "start" ? "left-0" : "right-0",
