@@ -38,11 +38,10 @@ export const newContracts = () => ({
   cycle: 0,
   offers: [] as Listing[],
   loads: [] as Load[],
-  rides: [] as Trip[],
   history: [] as Receipt[],
 });
 export type ContractsState = ReturnType<typeof newContracts>;
-export const dealTraffic = (book: ContractsState) => [...book.loads.map((l) => l.trip), ...book.rides];
+export const dealTraffic = (book: ContractsState) => book.loads.map((l) => l.trip);
 export const isEmployed = (book: ContractsState, seat: Seat) =>
   book.offers.some((o) => o.side === "hire" && o.other === seat);
 const shopAt = (p: GameSnapshot, at: number | null) => (at === null ? null : p.district.network.shops[at]);
@@ -376,7 +375,6 @@ function dispatch(book: ContractsState, players: Players, o: Listing, cycle: num
 export function tickDeals(book: ContractsState, players: Players, cycle: number) {
   if (cycle <= book.cycle) return;
   book.cycle = cycle;
-  book.rides = [];
   unload(book, players, cycle);
   for (const o of [...book.offers]) {
     const a = players[o.author],
@@ -403,8 +401,6 @@ export function tickDeals(book: ContractsState, players: Players, cycle: number)
         continue;
       }
       if (o.sent > before) o.until = cycle + 24;
-      const commute = a.district.network.trips.filter((t) => !t.good && t.destination === o.at);
-      book.rides.push(...commute);
       const onDuty = shop!.shift === "working";
       o.cause = a.district.plots[o.at!].paused
         ? "paused"
@@ -433,5 +429,4 @@ export function releaseDeals(book: ContractsState, players: Players, seat: Seat)
   const departing = players[seat];
   if (departing) for (const l of book.loads) if (l.buyer === seat) stock(departing)[l.trip.good!] += l.trip.units;
   book.loads = book.loads.filter((l) => l.buyer !== seat);
-  book.rides = [];
 }

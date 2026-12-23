@@ -81,7 +81,7 @@ test("a named employee commutes, earns real wages only on completed batches and 
   expect(players.blue.district.work.duty).toBe(null);
   expect(isEmployed(book, "blue")).toBe(true);
   step();
-  expect(dealTraffic(book).some((t) => t.kind === "commute")).toBe(true);
+  expect(players.red.district.network.trips.some((t) => t.kind === "commute")).toBe(true);
   expect(wallet(players.blue).Money).toBe(100000);
   step();
   expect(wallet(players.red).Money).toBeCloseTo(99998.25);
@@ -109,6 +109,7 @@ test("factory contracts ship the real output buffer against buyer cash and occup
   expect(wallet(players.red).Food).toBe(0);
   expect(wallet(players.blue).Food).toBe(7);
   const load = book.loads[0].trip;
+  expect(dealTraffic(book)).toEqual([load]);
   expect(load).toMatchObject({ path: [274, 275, 276], kind: "contract", units: 3, good: Food, start: 1, due: 2 });
   expect(wallet(players.red).Money).toBe(100007.5);
   expect(wallet(players.blue).Money).toBe(99992.5);

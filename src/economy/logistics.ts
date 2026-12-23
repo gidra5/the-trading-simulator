@@ -102,7 +102,7 @@ function accepts(d: DistrictSnapshot, from: number, to: number) {
   if (from === to || (distance(from, to) > range && !railEnabled(d))) return false;
   const good = product(d, from);
   const p = d.plots[to];
-  if (!good) return false;
+  if (!good || d.network.shops[from]?.partner?.outbound || d.network.shops[to]?.partner?.imports?.[good]) return false;
   if (p) return p.kind === "depot" || !!plans[p.kind].inputs[good];
   const buyer = d.network.sites.find((s) => s.i === to);
   return !!buyer && neighborsByBorough[buyer.firm].input === good && !!d.plots[from];
@@ -267,13 +267,7 @@ export function createLogistics(o: Options) {
       });
     });
   const connect = (from: number, to: number | null) => {
-    if (
-      to !== null &&
-      (!accepts(read(), from, to) ||
-        shop(from)?.partner?.outbound ||
-        shop(to)?.partner?.imports[product(read(), from)!])
-    )
-      return false;
+    if (to !== null && !accepts(read(), from, to)) return false;
     const rest = lines().filter((l) => l.from !== from);
     if (to !== null) rest.push({ from, to, good: product(read(), from)! });
     write({ ...network(), lines: rest });

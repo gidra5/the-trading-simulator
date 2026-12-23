@@ -29,7 +29,7 @@ const destination = (i: number) => t("industry.send", { name: label(i), number: 
 export function HiringHall(props: { area: Borough; inspect: (i: number) => void }) {
   const vacancies = createMemo(() =>
     Object.entries(network().shops)
-      .filter(([i, s]) => boroughOf(+i) === props.area && s.shift === "vacant")
+      .filter(([i, s]) => boroughOf(+i) === props.area && s.shift === "vacant" && !s.partner?.hire)
       .map(([i]) => +i),
   );
   return (
@@ -98,7 +98,7 @@ export function SupplyLine(props: {
         <Show
           when={route()}
           fallback={
-            <Show when={!firm()}>
+            <Show when={!firm() && !ops.shop(origin())?.partner?.outbound}>
               <small title={t("industry.store")}>
                 <Truck size={15} />
                 {t("industry.storage")}
@@ -121,9 +121,19 @@ export function SupplyLine(props: {
             </>
           )}
         </Show>
-        <Button size="sm" onClick={() => props.pick(true)}>
-          {t(firm() ? "industry.sign" : "industry.link")}
-        </Button>
+        <Show
+          when={!ops.shop(origin())?.partner?.outbound}
+          fallback={
+            <b>
+              <Truck size={15} />
+              {t("deals.reserved")}
+            </b>
+          }
+        >
+          <Button size="sm" onClick={() => props.pick(true)}>
+            {t(firm() ? "industry.sign" : "industry.link")}
+          </Button>
+        </Show>
       </Show>
     </div>
   );
@@ -222,7 +232,13 @@ export function WorkshopStaff(props: { i: number }) {
             : t("industry.clock", { count: shop().until - state().cycle })}
         </small>
       </Show>
-      <Show when={shop().shift !== "owner" && shop().shift !== "machine"}>
+      <Show when={shop().partner?.hire}>
+        <b>{idle() ? t("deals.listed") : t("deals.liveCrew", { amount: formatMoney(ops.rate(props.i)) })}</b>
+      </Show>
+      <Show when={Object.keys(shop().partner?.imports ?? {}).length}>
+        <small>{t("deals.reserved")}</small>
+      </Show>
+      <Show when={!shop().partner?.hire && shop().shift !== "owner" && shop().shift !== "machine"}>
         <Button
           size="sm"
           variant={idle() ? "primary" : "ghost"}
@@ -439,7 +455,17 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
                         <div>
                           <Show
                             when={route()}
-                            fallback={<small>{t(source() ? "industry.market" : "industry.storage")}</small>}
+                            fallback={
+                              <small>
+                                {t(
+                                  source()
+                                    ? "industry.market"
+                                    : ops.shop(i)?.partner?.outbound
+                                      ? "deals.reserved"
+                                      : "industry.storage",
+                                )}
+                              </small>
+                            }
                           >
                             {(l) => <small>{destination(l().to)}</small>}
                           </Show>

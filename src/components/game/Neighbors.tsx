@@ -1,3 +1,5 @@
+import { Contracts } from "../../partners/Contracts";
+import { online } from "../../partners/online";
 import {
   ArrowRight,
   ArrowRightLeft,
@@ -417,6 +419,9 @@ function Directory(props: Visit) {
 export function Neighbors(props: Visit) {
   return (
     <div class="neighbors-page">
+      <Show when={online.seat()}>
+        <Contracts inspect={props.inspect} />
+      </Show>
       <Invoice />
       <Letter />
       <Directory inspect={props.inspect} />

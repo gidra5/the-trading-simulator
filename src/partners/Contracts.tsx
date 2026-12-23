@@ -1,0 +1,496 @@
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  ClipboardList,
+  Factory,
+  HandCoins,
+  MapPin,
+  Plus,
+  Truck,
+  UsersRound,
+  X,
+} from "lucide-solid";
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { formatMoney } from "../components/game/format";
+import { lotNumber } from "../components/game/location";
+import { basePrice, goods, plans, type Good } from "../economy/district";
+import { t } from "../i18n/game";
+import { actor, district } from "../routes/game/state";
+import { Button } from "../ui-kit/Button";
+import { Field } from "../ui-kit/Field";
+import { Radio } from "../ui-kit/Radio";
+import { Select } from "../ui-kit/Select";
+import { TextInput } from "../ui-kit/TextInput";
+import { eligibleEndpoint, isEmployed, sides, type ContractsState } from "./contracts";
+import { online } from "./online";
+import type { Seat } from "./simulation";
+import "./contracts.css";
+
+type Contract = ContractsState["offers"][number];
+type Side = Contract["side"];
+type Inspect = { inspect: (i: number) => void };
+const views = ["open", "live", "history"] as const;
+const stock = () => actor.inventory.resources();
+const mine = () => online.seat()!;
+const book = () => online.contracts();
+const peer = (seat: Seat) => online.peers().find((p) => p.seat === seat);
+const name = (seat: Seat) =>
+  seat === mine() ? t("deals.you") : peer(seat)?.company || peer(seat)?.name || t(`deals.seat.${seat}`);
+const place = (seat: Seat, at: number | null) => {
+  if (at === null) return t("deals.storage");
+  const plot = seat === mine() ? district.state().plots[at] : peer(seat)?.plots[at];
+  const number = lotNumber(at);
+  return plot ? t("deals.site", { name: t(`building.${plot.kind}`), number }) : t("deals.lot", { number });
+};
+const product = (g: Good) => t(`resource.${g}`);
+const points = (side: Side, good: Good) => {
+  const d = district.state();
+  const list = Object.keys(d.network.shops)
+    .map(Number)
+    .filter((at) => eligibleEndpoint(d, side, at, good, 0))
+    .map((at) => ({ value: String(at), label: place(mine(), at) }));
+  if (side !== "hire") list.unshift({ value: "", label: t("deals.warehouse") });
+  return list;
+};
+const lot = (value: string) => (value === "" ? null : Number(value));
+const cost = (cents: number) => formatMoney(cents / 100);
+const total = (o: Pick<Contract, "side" | "units" | "good" | "cents">) =>
+  o.side === "hire"
+    ? t("deals.jobTotal", { quantity: o.units, amount: cost(o.cents) })
+    : t("deals.orderTotal", { quantity: o.units, amount: cost(o.cents), item: product(o.good) });
+const status = (o: Pick<Contract, "sent" | "paid">, units: number) =>
+  t("deals.progress", { done: o.sent, total: units, amount: cost(o.paid) });
+const price = (s: string) => Math.round(Number(s) * 100);
+const options = (view: (typeof views)[number]) => t(`deals.${view}`);
+
+function Posting(props: { finish: () => void }) {
+  const [side, change] = createSignal<Side>("sale");
+  const [good, choose] = createSignal<Good>(goods[0]);
+  const [source, pick] = createSignal("");
+  const [amount, quantity] = createSignal("6");
+  const [value, ask] = createSignal(String(basePrice[goods[0]]));
+  const hire = () => side() === "hire";
+  const locations = createMemo(() => points(side(), good()));
+  const chosen = () => locations().find((l) => l.value === source())?.value ?? locations()[0]?.value ?? "";
+  const at = () => lot(chosen());
+  const terms = () => {
+    const cell = at();
+    const item = hire() && cell !== null ? plans[district.state().plots[cell].kind].output! : good();
+    return { side: side(), at: cell, good: item, units: Number(amount()), cents: price(value()) };
+  };
+  const reset = (s: Side, item: Good) => {
+    change(s);
+    choose(item);
+    pick("");
+    quantity(s === "hire" ? "8" : "6");
+    ask(String(s === "hire" ? Math.max(1.5, district.council.wageFactor()) : basePrice[item]));
+  };
+  const gate = () => {
+    const o = terms(),
+      mineOffers = book().offers.filter((a) => a.author === mine() || a.other === mine());
+    if (mineOffers.length >= 8) return t("deals.limit");
+    if (hire() && o.at === null) return t("deals.jobHelp");
+    if (
+      mineOffers.some((a) => a.author === mine() && !a.other && a.side === o.side && a.at === o.at && a.good === o.good)
+    )
+      return t("deals.duplicate");
+    if (o.side === "sale" && o.at === null && stock()[o.good] < o.units) return t("deals.lowStock");
+    if (o.side !== "sale" && stock().Money * 100 + 1e-7 < o.cents) return t("deals.lowFunds");
+    return "";
+  };
+  return (
+    <form
+      class="contract-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (gate()) return;
+        online.deal({ kind: "post", ...terms() });
+        props.finish();
+      }}
+    >
+      <Radio
+        value={side()}
+        options={sides.map((value) => ({ value, label: t(`deals.side.${value}`) }))}
+        onChange={(s) => reset(s, good())}
+      />
+      <div class="contract-grid">
+        <Show when={!hire()}>
+          <Field label={t("deals.goods")}>
+            <Select
+              value={good()}
+              options={goods.map((value) => ({ value, label: product(value) }))}
+              onChange={(e) => reset(side(), e.currentTarget.value as Good)}
+            />
+          </Field>
+        </Show>
+        <Field label={t(hire() ? "deals.vacancy" : side() === "sale" ? "deals.from" : "deals.to")}>
+          <Select
+            value={chosen()}
+            options={locations()}
+            disabled={!locations().length}
+            onChange={(e) => pick(e.currentTarget.value)}
+          />
+        </Field>
+        <Field label={t(hire() ? "deals.jobs" : "deals.units")}>
+          <TextInput
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="240"
+            required
+            value={amount()}
+            onInput={(e) => quantity(e.currentTarget.value)}
+          />
+        </Field>
+        <Field label={t(hire() ? "deals.perBatch" : "deals.perUnit")}>
+          <TextInput
+            type="number"
+            inputmode="decimal"
+            min={hire() ? district.council.wageFactor() : 0.01}
+            max="10000"
+            step="0.01"
+            required
+            value={value()}
+            onInput={(e) => ask(e.currentTarget.value)}
+          />
+        </Field>
+      </div>
+      <div class="contract-meta">
+        <b>{t("deals.quote", { amount: cost(terms().cents * terms().units) })}</b>
+        <small>
+          {side() === "sale"
+            ? t("deals.onHand", {
+                quantity: at() === null ? Math.floor(stock()[good()]) : district.logistics.shop(at()!).output,
+              })
+            : t("deals.balance", { amount: formatMoney(stock().Money) })}
+        </small>
+      </div>
+      <small>
+        {hire()
+          ? t("deals.minimum", { amount: formatMoney(district.council.wageFactor()) })
+          : t(at() === null ? "deals.direct" : "deals.transport")}
+      </small>
+      <Show when={!hire() && locations().length === 1}>
+        <small>{t("deals.noFactory")}</small>
+      </Show>
+      <div class="contract-row">
+        <Button type="submit" size="sm" variant="primary" disabled={!!gate()}>
+          {t(`deals.submit.${side()}`)}
+        </Button>
+        <small classList={{ "text-warning": !!gate() }}>{gate() || t("deals.expires")}</small>
+      </div>
+    </form>
+  );
+}
+
+function Reply(props: { o: Contract }) {
+  const o = () => props.o;
+  const hire = () => o().side === "hire",
+    buying = () => o().side === "sale";
+  const [endpoint, pick] = createSignal("");
+  const [counter, toggle] = createSignal(false);
+  const [value, ask] = createSignal((o().cents / 100).toFixed(2));
+  const choices = createMemo(() => points(buying() ? "buy" : "sale", o().good));
+  const at = () => (hire() || !choices().some((p) => p.value === endpoint()) ? null : lot(endpoint()));
+  const direct = () => !hire() && at() === null && o().at === null;
+  const bid = () => o().bids.find((b) => b.seat === mine());
+  const gate = () => {
+    if (hire() && isEmployed(book(), mine())) return t("deals.employed");
+    if (buying()) {
+      const unitPrice = counter() ? price(value()) : o().cents;
+      if (stock().Money * 100 + 1e-7 < unitPrice * (direct() ? o().units : 1)) return t("deals.lowFunds");
+      if (direct() && stock()[o().good] + o().units > district.capacity()) return t("deals.lowSpace");
+    } else if (direct() && stock()[o().good] < o().units) return t("deals.lowStock");
+    return "";
+  };
+  return (
+    <form
+      class="contract-reply"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (gate()) return;
+        if (counter()) online.deal({ kind: "bid", id: o().id, at: at(), cents: price(value()) });
+        else online.deal({ kind: "accept", id: o().id, at: at() });
+        toggle(false);
+      }}
+    >
+      <div class="contract-row">
+        <Show when={!hire()}>
+          <Field label={t(buying() ? "deals.to" : "deals.from")}>
+            <Select value={String(at() ?? "")} options={choices()} onChange={(e) => pick(e.currentTarget.value)} />
+          </Field>
+        </Show>
+        <Show when={counter()}>
+          <Field label={t(hire() ? "deals.perBatch" : "deals.perUnit")}>
+            <TextInput
+              type="number"
+              inputmode="decimal"
+              min={hire() ? district.council.wageFactor() : 0.01}
+              max="10000"
+              step=".01"
+              required
+              value={value()}
+              onInput={(e) => ask(e.currentTarget.value)}
+            />
+          </Field>
+        </Show>
+        <Button type="submit" variant="primary" size="sm" disabled={!!gate()}>
+          {t(counter() ? "deals.sendBid" : hire() || direct() ? `deals.accept.${o().side}` : "deals.connect")}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => toggle(!counter())}>
+          {t(counter() ? "city.cancel" : "deals.counter")}
+        </Button>
+      </div>
+      <small classList={{ "text-warning": !!gate() }}>
+        {gate() || t(hire() ? "deals.takeHelp" : direct() ? "deals.direct" : "deals.transport")}
+      </small>
+      <Show when={bid()}>
+        {(b) => (
+          <div class="contract-row">
+            <b>{t("deals.bid", { name: name(mine()), amount: cost(b().cents) })}</b>
+            <Button type="button" size="sm" onClick={() => online.deal({ kind: "withdraw", id: o().id })}>
+              {t("deals.withdraw")}
+            </Button>
+          </div>
+        )}
+      </Show>
+    </form>
+  );
+}
+
+function Notice(props: Inspect & { offer: Contract }) {
+  const o = () => props.offer,
+    own = () => o().author === mine(),
+    involved = () => own() || o().other === mine();
+  const Icon = props.offer.side === "hire" ? BriefcaseBusiness : props.offer.side === "sale" ? Factory : HandCoins;
+  const route = (seat: Seat, at: number | null) => (
+    <Show
+      when={at !== null}
+      fallback={
+        <span>
+          {name(seat)} · {place(seat, at)}
+        </span>
+      }
+    >
+      <Button type="button" size="sm" variant="ghost" onClick={() => props.inspect(at!)}>
+        <MapPin size={14} />
+        {name(seat)} · {place(seat, at)}
+      </Button>
+    </Show>
+  );
+  return (
+    <article class="contract-note" data-deal={o().id}>
+      <header>
+        <div>
+          <span class="contract-badge" data-seat={o().author}>
+            <Icon size={20} />
+          </span>
+          <b>
+            {name(o().author)} · {t(`deals.kind.${o().side}`)}
+          </b>
+        </div>
+        <small>{t(o().other ? "deals.stall" : "deals.until", { count: Math.max(0, o().until - book().cycle) })}</small>
+      </header>
+      <div class="contract-meta">
+        <strong>{total(o())}</strong>
+        <b>{t("deals.quote", { amount: cost(o().units * o().cents) })}</b>
+      </div>
+      <div class="contract-route">
+        <Show when={o().side === "buy" && o().other}>
+          {(other) => (
+            <>
+              {route(other(), o().there)}
+              <ArrowRight size={14} />
+            </>
+          )}
+        </Show>
+        {route(o().author, o().at)}
+        <Show when={o().side === "sale" && o().other}>
+          {(other) => (
+            <>
+              <ArrowRight size={14} />
+              {route(other(), o().there)}
+            </>
+          )}
+        </Show>
+        <Show when={o().side === "hire" && o().other}>
+          {(other) => (
+            <span>
+              <UsersRound size={15} />
+              {name(other())}
+            </span>
+          )}
+        </Show>
+      </div>
+      <Show when={o().other}>
+        <div class="contract-meta">
+          <strong>{status(o(), o().units)}</strong>
+          <small>{t(`deals.cause.${o().cause}`)}</small>
+        </div>
+        <progress max={o().units} value={o().sent} aria-label={status(o(), o().units)} />
+      </Show>
+      <Show when={own()}>
+        <For each={o().bids}>
+          {(bid) => (
+            <div class="contract-row">
+              <strong>{t("deals.bid", { name: name(bid.seat), amount: cost(bid.cents) })}</strong>
+              <Show when={o().side !== "hire"}>
+                <small>{place(bid.seat, bid.at)}</small>
+              </Show>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => online.deal({ kind: "award", id: o().id, bid: bid.id })}
+              >
+                {t("deals.award")}
+              </Button>
+            </div>
+          )}
+        </For>
+      </Show>
+      <Show
+        when={involved()}
+        fallback={
+          <Show when={!o().other}>
+            <Reply o={o()} />
+          </Show>
+        }
+      >
+        <div class="contract-row">
+          <Button size="sm" onClick={() => online.deal({ kind: "cancel", id: o().id })}>
+            {t(o().other ? "deals.end" : "deals.cancel")}
+          </Button>
+          <Show when={o().other && o().side !== "hire"}>
+            <small>{t("deals.routeHelp")}</small>
+          </Show>
+        </div>
+      </Show>
+    </article>
+  );
+}
+
+export function ContractShift() {
+  return (
+    <Show when={online.seat() && book().offers.find((o) => o.side === "hire" && o.other === online.seat())}>
+      {(o) => (
+        <section class="work-invite contract-shift">
+          <h3>
+            <BriefcaseBusiness size={19} />
+            {t("deals.activeJob", { name: name(o().author) })}
+          </h3>
+          <b>
+            {status(o(), o().units)} · {t(`deals.cause.${o().cause}`)}
+          </b>
+          <small>{t("deals.onDuty")}</small>
+          <div>
+            <Button size="sm" onClick={() => online.deal({ kind: "cancel", id: o().id })}>
+              {t("deals.end")}
+            </Button>
+          </div>
+        </section>
+      )}
+    </Show>
+  );
+}
+
+export function Contracts(props: Inspect) {
+  const [view, setView] = createSignal<(typeof views)[number]>("open");
+  const [editing, edit] = createSignal(false);
+  const ids = (open: boolean) =>
+    book()
+      .offers.filter((o) => (open ? !o.other : !!o.other))
+      .map((o) => o.id);
+  const panes = createMemo(() =>
+    views.map((value) => ({
+      value,
+      label: options(value) + " · " + (value === "history" ? book().history.length : ids(value === "open").length),
+    })),
+  );
+  const rows = createMemo(() => ids(view() === "open"));
+  return (
+    <section class="contract-board">
+      <header>
+        <div>
+          <h2>
+            <ClipboardList size={23} />
+            {t("deals.title")}
+          </h2>
+          <small>{t("deals.subtitle")}</small>
+        </div>
+        <Button size="sm" variant={editing() ? "ghost" : "primary"} onClick={() => edit(!editing())}>
+          <Show when={editing()} fallback={<Plus size={16} />}>
+            <X size={16} />
+          </Show>
+          {t(editing() ? "deals.discard" : "deals.post")}
+        </Button>
+      </header>
+      <Show when={editing()}>
+        <Posting
+          finish={() => {
+            edit(false);
+            setView("open");
+          }}
+        />
+      </Show>
+      <Radio value={view()} onChange={setView} options={panes()} />
+      <Show
+        when={view() === "history"}
+        fallback={
+          <Show when={rows().length} fallback={<p class="contracts-empty">{t(`deals.empty.${view()}`)}</p>}>
+            <For each={rows()}>
+              {(id) => (
+                <Show when={book().offers.find((o) => o.id === id)}>
+                  {(o) => <Notice offer={o()} inspect={props.inspect} />}
+                </Show>
+              )}
+            </For>
+          </Show>
+        }
+      >
+        <Show when={book().history.length} fallback={<p class="contracts-empty">{t("deals.empty.history")}</p>}>
+          <For each={book().history}>
+            {(record) => (
+              <div class="contract-receipt">
+                <div>
+                  <b>
+                    {name(record.author)}
+                    {record.other && " · " + name(record.other)}
+                  </b>
+                  <small>
+                    {t(`deals.kind.${record.side}`)} · {record.sent}{" "}
+                    {record.side === "hire" ? t("deals.jobs") : product(record.good)}
+                  </small>
+                </div>
+                <small>{t(`deals.outcome.${record.outcome}`)}</small>
+                <strong>{cost(record.paid)}</strong>
+              </div>
+            )}
+          </For>
+        </Show>
+      </Show>
+      <Show when={book().loads.length}>
+        <details class="contract-trucks">
+          <summary>
+            <Truck size={17} /> {t("deals.shipments")} · {book().loads.length}
+          </summary>
+          <For each={book().loads}>
+            {({ buyer, at, trip }) => (
+              <div class="contract-meta">
+                <b>
+                  {t("deals.cargo", {
+                    units: trip.units,
+                    name: product(trip.good!),
+                    buyer: name(buyer) + " · " + place(buyer, at),
+                  })}
+                </b>
+                <small>
+                  {trip.due > book().cycle ? t("deals.eta", { count: trip.due - book().cycle }) : t("deals.hold")}
+                </small>
+              </div>
+            )}
+          </For>
+        </details>
+      </Show>
+    </section>
+  );
+}

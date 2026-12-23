@@ -1,3 +1,5 @@
+import { online } from "../../partners/online";
+import { ContractShift } from "../../partners/Contracts";
 import { Mail, BadgeCheck, BookOpen, Box, BriefcaseBusiness, Check, Clock3, Newspaper, Star } from "lucide-solid";
 import { createMemo, For, Show } from "solid-js";
 import { createJobs, invitations, jobs, requiredShifts, shiftStudy } from "../../economy/jobs";
@@ -30,7 +32,7 @@ export function Work(props: WorkProps) {
           <p>{t(shifts() >= 10 ? "work.later" : "work.intro")}</p>
         </div>
       </div>
-      <Show when={office.story.visible()}>
+      <Show when={!online.seat() && office.story.visible()}>
         <NightLine guide={office.story} />
       </Show>
       <div class="job-board">
@@ -63,67 +65,69 @@ export function Work(props: WorkProps) {
             </section>
           )}
         </Show>
-        <For each={jobs}>
-          {(job) => {
-            const Icon = icons[job];
-            const ongoing = () => duty() === job;
-            const bonus = () => office.premium() === job;
-            return (
-              <Show when={shifts() >= requiredShifts[job]}>
-                <article data-job={job} classList={{ working: ongoing() }}>
-                  <div class="field-stamp">
-                    <Icon size={28} />
-                  </div>
-                  <div class="job-description">
-                    <h3>
-                      {t(`work.job.${job}`)}
-                      <Show when={bonus()}>
-                        <span>
-                          <Star size={12} />
-                          {t("work.offer")}
-                        </span>
+        <Show when={!district.employed()} fallback={<ContractShift />}>
+          <For each={jobs}>
+            {(job) => {
+              const Icon = icons[job];
+              const ongoing = () => duty() === job;
+              const bonus = () => office.premium() === job;
+              return (
+                <Show when={shifts() >= requiredShifts[job]}>
+                  <article data-job={job} classList={{ working: ongoing() }}>
+                    <div class="field-stamp">
+                      <Icon size={28} />
+                    </div>
+                    <div class="job-description">
+                      <h3>
+                        {t(`work.job.${job}`)}
+                        <Show when={bonus()}>
+                          <span>
+                            <Star size={12} />
+                            {t("work.offer")}
+                          </span>
+                        </Show>
+                      </h3>
+                      <p>{t(`work.hint.${job}`, { points: shiftStudy(job, district) })}</p>
+                    </div>
+                    <div class="job-actions">
+                      <Show when={shifts() >= 3}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-pressed={ongoing()}
+                          disabled={!ongoing() && !office.canWork(job)}
+                          onClick={() => office.clock(ongoing() ? null : job)}
+                        >
+                          <Clock3 size={15} />
+                          {t(ongoing() ? "work.leave" : "work.duty")}
+                        </Button>
                       </Show>
-                    </h3>
-                    <p>{t(`work.hint.${job}`, { points: shiftStudy(job, district) })}</p>
-                  </div>
-                  <div class="job-actions">
-                    <Show when={shifts() >= 3}>
                       <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-pressed={ongoing()}
-                        disabled={!ongoing() && !office.canWork(job)}
-                        onClick={() => office.clock(ongoing() ? null : job)}
+                        variant={job === "papers" ? "primary" : "secondary"}
+                        disabled={!office.canWork(job)}
+                        onClick={() => office.shift(job)}
                       >
-                        <Clock3 size={15} />
-                        {t(ongoing() ? "work.leave" : "work.duty")}
+                        {t("work.shift")} <b>{t("work.gain", { amount: formatMoney(office.pay(job)) })}</b>
                       </Button>
-                    </Show>
-                    <Button
-                      variant={job === "papers" ? "primary" : "secondary"}
-                      disabled={!office.canWork(job)}
-                      onClick={() => office.shift(job)}
-                    >
-                      {t("work.shift")} <b>{t("work.gain", { amount: formatMoney(office.pay(job)) })}</b>
-                    </Button>
-                  </div>
-                </article>
-              </Show>
-            );
-          }}
-        </For>
-        <Show when={shifts() < 6}>
-          <p class="job-tip">{t(shifts() < 3 ? "work.first3" : "work.first6")}</p>
-        </Show>
-        <Show when={shifts() >= 3}>
-          <div class="work-status">
-            <BriefcaseBusiness size={19} />
-            <div>
-              <b>{duty() ? t("work.clocked", { job: t(`work.job.${duty()!}`) }) : t("work.auto")}</b>
-              <p>{t(duty() ? "work.time" : "work.note")}</p>
+                    </div>
+                  </article>
+                </Show>
+              );
+            }}
+          </For>
+          <Show when={shifts() < 6}>
+            <p class="job-tip">{t(shifts() < 3 ? "work.first3" : "work.first6")}</p>
+          </Show>
+          <Show when={shifts() >= 3}>
+            <div class="work-status">
+              <BriefcaseBusiness size={19} />
+              <div>
+                <b>{duty() ? t("work.clocked", { job: t(`work.job.${duty()!}`) }) : t("work.auto")}</b>
+                <p>{t(duty() ? "work.time" : "work.note")}</p>
+              </div>
+              <span class="wages-total">{formatMoney(stamp())}</span>
             </div>
-            <span class="wages-total">{formatMoney(stamp())}</span>
-          </div>
+          </Show>
         </Show>
       </div>
     </div>
@@ -214,8 +218,8 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
           </div>
           <Show when={shifts() >= 10} fallback={<p>{t("work.first")}</p>}>
             <Show when={completed().length} fallback={<p>{t("work.ready")}</p>}>
-              <p>{t(district.builder() ? "work.practice" : "work.mission")}</p>
-              <Show when={!district.builder() && state().work.honors.length}>
+              <p>{t(online.seat() ? "deals.career" : district.builder() ? "work.practice" : "work.mission")}</p>
+              <Show when={!online.seat() && !district.builder() && state().work.honors.length}>
                 <Button variant="primary" onClick={props.succeed}>
                   {t("work.retire", { grant: formatMoney(50 * district.nextLegacy()) })}
                 </Button>
