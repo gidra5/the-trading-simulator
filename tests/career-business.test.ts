@@ -5,6 +5,9 @@ import { createInventory, Resource } from "../src/economy/inventory";
 import { validInvestment } from "../src/economy/finance";
 import { validCrew } from "../src/economy/company";
 import { ProgressionNode } from "../src/progression/data";
+import { createJobs } from "../src/economy/jobs";
+import { actor, district, time, restore, resetProgress, snapshot } from "../src/routes/game/state";
+import { validSave, versionedStore, type SaveFile } from "../src/routes/game/saveFormat";
 
 const { Management, Investment, Trading } = ProgressionNode;
 const career = (license: ProgressionNode, wallet: number) =>
@@ -180,4 +183,49 @@ test("investors hold and trade local equity without a registered company", () =>
   expect(bank.stockValue()).toBe(0);
   expect(cash() - 500).toBeCloseTo(bank.profit());
   expect(city.company().name).toBe("");
+});
+
+test("ten paper shifts fund a first investment and a saved crew returns alongside the sales note", async () => {
+  const shape = snapshot();
+  const work = createJobs(actor, district, () => 0.55);
+  const next = (cycles: number) => {
+    time.advance(cycles * cycleMs);
+    district.advance(time.time());
+  };
+  try {
+    district.found("classic", "Jo");
+    for (let i = 0; i < 10; i++) work.shift("papers");
+    actor.progression.advanceFrontier(Investment);
+    expect(actor.inventory.resources().Money).toBe(0.5);
+    district.bank.save(0.5);
+    expect(actor.inventory.resources().Money).toBe(0);
+    next(12);
+    district.bank.back("riverside", 0.5);
+    for (let i = 0; i < 10; i++) work.shift("papers");
+    actor.progression.advanceFrontier(Management);
+    district.register("Tin Roof");
+    district.crew.assign("dispatcher");
+    next(1);
+    expect(district.crew.active()).toBe(1);
+    expect(district.state().finance.venture?.sold).toBeNull();
+    let file!: SaveFile;
+    await versionedStore({
+      save: async (data) => {
+        file = JSON.parse(JSON.stringify(data));
+      },
+      load: async () => file,
+    }).save(snapshot());
+    expect(validSave(file, shape)).toBe(true);
+    next(10);
+    const expected = actor.inventory.resources().Money;
+    resetProgress();
+    restore(file);
+    next(10);
+    expect(actor.inventory.resources().Money).toBe(expected);
+    expect(district.crew.completed()).toBe(1);
+    expect(district.state().finance.venture?.sold).toEqual(expect.any(Number));
+    expect(district.state().plots.some(Boolean)).toBe(false);
+  } finally {
+    resetProgress();
+  }
 });

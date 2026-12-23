@@ -23,13 +23,13 @@ export const finance = {
   "bank.deposit": "Deposit {{ amount }}",
   "bank.redeem": "{{ amount }} due in {{ left }} cycles",
   "bank.fixedTerms":
-    "Get {{ amount }} back in 12 cycles. Deposit up to $50. Each top-up starts a new 12-cycle term for the whole certificate.",
+    "Get {{ amount }} back in 12 cycles (72s). Deposit up to $50. Each top-up starts a new 12-cycle term for the whole certificate.",
   "bank.cap": "You can add up to {{ amount }} more.",
   "bank.max": "Certificate fully funded",
   "bank.note": "Business sales notes",
   "bank.risk": "Six cycles · Capital at risk",
   "bank.rules":
-    "Choose one firm. If it meets its sales target in six cycles, you get {{ win }}. If it falls short, you get {{ loss }} back.",
+    "Choose one firm. If it meets its sales target in six cycles (36s), you get {{ win }}. If it falls short, you get {{ loss }} back.",
   "bank.back": "Back for {{ amount }}",
   "bank.target": "Sell {{ units }} × {{ good }}",
   "bank.opening": "The first firm opens next cycle.",
