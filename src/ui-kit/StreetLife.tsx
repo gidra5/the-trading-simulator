@@ -81,7 +81,14 @@ const cargoPaint = {
   Tools: "#458bbc",
   Engines: "#e44e3a",
 };
-const linePaint = { commute: "#b7ffea", return: "#b7ffea", freight: "#ffcf64", contract: "#a9eeff" };
+const linePaint = {
+  commute: "#b7ffea",
+  return: "#b7ffea",
+  freight: "#ffcf64",
+  contract: "#a9eeff",
+  transfer: "#ffae77",
+  rail: "#ffae77",
+};
 
 // The clock owns movement. A pause, speed change or restored save never leaves
 // a truck on its own independent animation timeline.

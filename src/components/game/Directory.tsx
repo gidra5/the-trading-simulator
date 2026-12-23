@@ -90,6 +90,7 @@ export function Directory(props: { jump: (i: number) => void }) {
         </form>
         <For each={boroughs}>
           {(b) => {
+            const count = () => district.local(b).length;
             const owns = () => metro().open.includes(b);
             const here = () => metro().current === b;
             return (
@@ -114,7 +115,7 @@ export function Directory(props: { jump: (i: number) => void }) {
                     }
                   >
                     <small>
-                      {t("borough.lots", { count: district.local(b).filter(Boolean).length })} ·{" "}
+                      {count() === 1 ? t("borough.oneLot") : t("borough.lots", { count: count() })} ·{" "}
                       {t("borough.tenants", { count: metro().population[b], capacity: district.housing(b) })}
                     </small>
                   </Show>

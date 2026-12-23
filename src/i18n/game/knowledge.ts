@@ -50,7 +50,7 @@ export const knowledge = {
   "school.benefit.apprentices": "Double the study points from work and crafting.",
   "school.benefit.machining": "Produce one more tool per shop.",
   "school.benefit.library": "Write books and earn royalties.",
-  "school.benefit.switchyard": "Export three more units per depot.",
+  "school.benefit.switchyard": "Export three more units per depot and connect suppliers at any distance by rail.",
   "school.benefit.assembly": "Produce one more engine per motor works.",
   "school.benefit.sanitation": "House six more people per apartment building.",
   "school.benefit.dividends": "Collect 50% more dividends from local investments.",

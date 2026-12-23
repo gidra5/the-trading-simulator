@@ -1,4 +1,4 @@
-import { ArrowRight, Truck, UsersRound, X } from "lucide-solid";
+import { ArrowRight, TrainFront, Truck, UsersRound, X } from "lucide-solid";
 import { For, Show, createMemo } from "solid-js";
 import { goods, plans } from "../../economy/district";
 import { lotNumber as lot } from "./location";
@@ -15,6 +15,11 @@ const network = () => state().network;
 const label = (i: number) => {
   const neighbor = ops.site(i);
   return neighbor ? t(`neighbor.${neighbor.firm}.firm`) : t(`building.${state().plots[i]!.kind}`);
+};
+const transit = (from: number, to: number) => {
+  const { rail, cycles } = ops.transit(from, to);
+  if (rail) return t("industry.railTime", { cycles });
+  return cycles === 1 ? t("industry.cartOne") : t("industry.cartTime", { cycles });
 };
 const destination = (i: number) => t("industry.send", { name: label(i), number: lot(i) });
 
@@ -65,14 +70,20 @@ export function SupplyLine(props: {
             </Button>
             <Show
               when={targets().length}
-              fallback={<small>{t("industry.wait", { item: t(`resource.${output()}`) })}</small>}
+              fallback={
+                <small>
+                  {t(ops.railway() ? "industry.railWait" : "industry.wait", { item: t(`resource.${output()}`) })}
+                </small>
+              }
             >
-              <small aria-live="polite">{t(props.invalid ? "industry.invalid" : "industry.route")}</small>
+              <small aria-live="polite">
+                {t(props.invalid ? "industry.invalid" : ops.railway() ? "industry.railRoute" : "industry.route")}
+              </small>
               <div class="route-targets">
                 <For each={targets()}>
                   {(to) => (
                     <Button size="sm" onClick={() => props.place(to)}>
-                      {destination(to)}
+                      {destination(to)} · {t(`borough.${boroughOf(to)}`)} · {transit(origin(), to)}
                     </Button>
                   )}
                 </For>
@@ -98,6 +109,9 @@ export function SupplyLine(props: {
                 <ArrowRight size={15} />
                 {destination(l().to)}
               </b>
+              <small>
+                {t(`borough.${boroughOf(l().to)}`)} · {transit(origin(), l().to)}
+              </small>
               <Button variant="ghost" size="sm" onClick={() => ops.connect(origin(), null)}>
                 {t("industry.unlink")}
               </Button>
@@ -212,6 +226,7 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
     props.inspect(i);
   };
   const endpoints = createMemo(() => [...indices(), ...network().sites.map((s) => s.i)]);
+  const trains = createMemo(() => network().trips.filter((t) => t.kind === "rail"));
   const freight = () => network().trips.filter((t) => t.good !== null);
   return (
     <div class="dispatch-office">
@@ -227,6 +242,12 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
       <div class="dispatch-totals">
         <span>{t("industry.schedule", { count: indices().length, pay: formatMoney(network().wages) })}</span>
         <span>{t("industry.fleet", { orders: network().trips.length, units: network().hauled })}</span>
+        <Show when={trains().length}>
+          <span>
+            <TrainFront size={15} />{" "}
+            {t("industry.railNow", { units: trains().reduce((s, t) => s + t.units, 0), count: trains().length })}
+          </span>
+        </Show>
       </div>
       <div class="dispatch-stock">
         <For each={goods}>

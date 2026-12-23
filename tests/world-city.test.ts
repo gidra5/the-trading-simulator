@@ -63,7 +63,8 @@ test("remote industrial sites use the local railhead and sparse saves even near 
   expect(Object.keys(JSON.parse(raw))).toHaveLength(2);
   expect(raw.length).toBeLessThan(180);
   d.move(a, 274);
-  expect(d.state().plots[274]).toBeUndefined();
+  expect(d.state().plots[274]?.kind).toBe("mill");
+  expect(d.logistics.transit(274, b).rail).toBe(true);
   advance(8);
   expect(stock().Tools).toBeGreaterThan(0);
   for (const x of [worldMin, worldMax])
@@ -83,4 +84,48 @@ test("unclaimed land can be inspected before buying rights, but cannot be built 
   expect(d.state().metro.current).toBe("foundry");
   expect(d.state().plots[remote]).toBeUndefined();
   expect(d.state().roads).toEqual([]);
+});
+
+test("distant freight boards the train, survives a reload, then arrives by cart exactly once", () => {
+  const { d, advance, stock } = city();
+  const mill = worldId(15, 11),
+    forge = worldId(15 - 5208 * 96, 11 + 5208 * 96);
+  d.build(mill, "mill");
+  d.build(forge, "forge");
+  expect(d.logistics.connect(mill, forge)).toBe(true);
+  const { cycles, rail } = d.logistics.transit(mill, forge);
+  expect(rail).toBe(true);
+  const shipment = () => d.state().network.trips.find((t) => t.good === "Commodities")!;
+  advance(1);
+  d.manage(mill, "pause");
+  expect(shipment().kind).toBe("transfer");
+  const units = shipment().units;
+  advance(1);
+  expect(shipment().kind).toBe("rail");
+  expect(shipment().path).toHaveLength(2);
+  expect(validNetwork(d.state())).toBe(true);
+  d.restore(JSON.parse(JSON.stringify(d.state())));
+  advance(cycles - 2);
+  expect(shipment().kind).toBe("freight");
+  expect(d.logistics.shop(forge).input).toEqual({});
+  advance(1);
+  expect(d.logistics.shop(forge).input.Commodities).toBe(units);
+  expect(shipment()).toBeUndefined();
+  d.manage(forge, "remove");
+  expect(stock().Commodities).toBe(units);
+  expect(validNetwork(d.state())).toBe(true);
+});
+test("rail signals extend delivery beyond cart range in a working career", () => {
+  const { d } = city();
+  const farm = worldId(15, 11),
+    store = worldId(15 - 480, 11);
+  d.build(farm, "farm");
+  d.build(store, "depot");
+  d.restore({ ...d.state(), deliveries: 5, campaign: { ...d.state().campaign, mode: "classic" } });
+  expect(d.logistics.connect(farm, store)).toBe(false);
+  d.study(500);
+  d.learn("machining");
+  d.learn("switchyard");
+  expect(d.logistics.connect(farm, store)).toBe(true);
+  expect(validNetwork(d.state())).toBe(true);
 });

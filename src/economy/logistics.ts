@@ -8,7 +8,7 @@ import { Resource, type InventoryState } from "./inventory";
 
 type Site = { i: number; firm: Borough; kind: Building };
 type Line = { from: number; to: number; good: Good };
-const travel = ["commute", "return", "freight", "contract"] as const;
+const travel = ["commute", "return", "freight", "contract", "transfer", "rail"] as const;
 type Trip = {
   path: number[];
   kind: (typeof travel)[number];
@@ -62,6 +62,9 @@ const station = (i: number) => {
   return nearest;
 };
 const range = 192;
+const railEnabled = (d: DistrictSnapshot) => d.campaign.mode === "builder" || d.academy.tech.includes("switchyard");
+const longHaul = (from: number, to: number) => distance(from, to) > range && station(from) !== station(to);
+const trainTime = (a: number, b: number) => 2 + Math.ceil(Math.log2(1 + distance(a, b) / 96));
 const signed = (s: Shop) => s.shift !== "vacant" && s.shift !== "owner" && s.shift !== "machine";
 const binLimit = 24;
 const product = (d: DistrictSnapshot, from: number) => {
@@ -71,7 +74,7 @@ const product = (d: DistrictSnapshot, from: number) => {
   return p ? plans[p.kind].output : null;
 };
 function accepts(d: DistrictSnapshot, from: number, to: number) {
-  if (from === to || distance(from, to) > range) return false;
+  if (from === to || (distance(from, to) > range && !railEnabled(d))) return false;
   const good = product(d, from);
   const p = d.plots[to];
   if (!good) return false;
@@ -126,12 +129,17 @@ export function validNetwork(d: DistrictSnapshot) {
         count(t.units) &&
         t.path.length >= 2 &&
         t.path.length <= side * side &&
-        t.path.every((p, i) => index(p) && (!i || adjoining(t.path[i - 1]).includes(p))) &&
+        (t.kind === "rail"
+          ? t.path.length === 2 && t.path.every((i) => index(i) && station(i) === i) && railEnabled(d)
+          : t.path.every((p, i) => index(p) && (!i || adjoining(t.path[i - 1]).includes(p)))) &&
         (t.kind === "return" || t.kind === "commute"
           ? t.good === null && t.units === 1
           : goods.includes(t.good!) && t.units > 0) &&
         (t.destination === null ||
-          (index(t.destination) && (!!n.shops[t.destination] || n.sites.some((s) => s.i === t.destination)))),
+          (index(t.destination) &&
+            (d.plots[t.destination]?.kind === "depot" ||
+              !!n.shops[t.destination] ||
+              n.sites.some((s) => s.i === t.destination)))),
     )
   );
 }
@@ -208,7 +216,7 @@ export function createLogistics(o: Options) {
   };
   const canRelocate = (a: number, b: number) => {
     const address = (i: number) => (i === a ? b : i === b ? a : i);
-    return lines().every((l) => distance(address(l.from), address(l.to)) <= range);
+    return railEnabled(read()) || lines().every((l) => distance(address(l.from), address(l.to)) <= range);
   };
   // Cargo belongs to its manifest until unloaded. Redirect existing deliveries
   // on relocation and recover the bins before demolishing a workshop.
@@ -292,6 +300,17 @@ export function createLogistics(o: Options) {
     routes.set(key, result);
     return result;
   };
+  const duration = (from: number, to: number) => {
+    const { path, express } = journey(from, to);
+    return Math.ceil((path.length - 1) / ((express ? 14 : 5) + (o.rapid() ? 5 : 0)));
+  };
+  const transit = (from: number, to: number) => {
+    const rail = longHaul(from, to);
+    if (!rail) return { rail, cycles: duration(from, to) };
+    const a = station(from),
+      b = station(to);
+    return { rail, cycles: duration(from, a) + trainTime(a, b) + duration(b, to) };
+  };
   const rate = (i: number) => (signed(shop(i)) ? o.wage() : 0);
   const price = (id: Borough, buy: boolean) => {
     const plan = neighborsByBorough[id];
@@ -325,9 +344,13 @@ export function createLogistics(o: Options) {
       good: Good | null,
       units: number,
     ) => {
-      const { path, express } = journey(from, to);
-      const speed = (express ? 14 : 5) + (o.rapid() ? 5 : 0);
-      const due = now + Math.ceil((path.length - 1) / speed);
+      if (good && longHaul(from, to)) {
+        destination = to;
+        to = station(from);
+        kind = "transfer";
+      }
+      const { path } = journey(from, to);
+      const due = now + duration(from, to);
       n.trips.push({ kind, path, start: now, due, good, units, destination });
       return due;
     };
@@ -343,7 +366,16 @@ export function createLogistics(o: Options) {
       }
       const { destination: i, units, good } = t;
       if (!good) continue;
-      if (i === null) {
+      // Each manifest advances from a local collection cart to the train
+      // and then a delivery cart. A million-block trip needs just two stops.
+      if (i !== null && (t.kind === "transfer" || t.kind === "rail")) {
+        const a = t.path.at(-1)!,
+          b = station(i);
+        if (a === b) go(a, i, "freight", i, good, units);
+        else n.trips.push({ ...t, kind: "rail", path: [a, b], start: now, due: now + trainTime(a, b) });
+        continue;
+      }
+      if (i === null || d.plots[i]?.kind === "depot") {
         const space = Math.max(0, Math.floor(o.capacity() - inventory.resources()[good]));
         const landed = Math.min(space, units);
         if (landed) inventory.addResource(good, landed);
@@ -372,7 +404,15 @@ export function createLogistics(o: Options) {
       if (phase !== 1 || !n.trips.some((t) => t.destination === i && !t.good)) workforce[firm] += 2;
     }
     const inbound = (i: number | null, g: Good) =>
-      n.trips.reduce((a, t) => a + (t.destination === i && t.good === g ? t.units : 0), 0);
+      n.trips.reduce(
+        (a, t) =>
+          a +
+          (t.good === g &&
+          (t.destination === i || (i === null && t.destination !== null && d.plots[t.destination]?.kind === "depot"))
+            ? t.units
+            : 0),
+        0,
+      );
     const room = (i: number, g: Good) => {
       const target = n.shops[i];
       return target
@@ -454,7 +494,7 @@ export function createLogistics(o: Options) {
         go(i, to, "contract", to, output, qty);
         s.output -= qty;
       } else if (!d.plots[to]?.paused) {
-        const limit = journey(i, to).express || o.rapid() ? 16 : 8;
+        const limit = longHaul(i, to) || journey(i, to).express || o.rapid() ? 16 : 8;
         const qty = Math.min(s.output, room(to, output), limit);
         if (qty <= 0) continue;
         if (s.shift === "owner" && !route) {
@@ -486,6 +526,8 @@ export function createLogistics(o: Options) {
     reason,
     relocate,
     canRelocate,
+    transit,
+    railway: () => railEnabled(read()),
     targets: (from: number) =>
       [
         ...Object.keys(network().shops).map(Number),

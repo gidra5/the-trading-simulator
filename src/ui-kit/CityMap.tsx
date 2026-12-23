@@ -87,7 +87,9 @@ export function CityMap(props: CityMapProps) {
   const firms = createMemo(() => props.network.sites);
   const sites = createMemo(() => new Map(firms().map((s) => [s.i, s])));
   const tripList = createMemo(() => props.network.trips);
-  const trips = createMemo(() => tripList().filter((trip) => trip.path.some((i) => camera.inView().has(i))));
+  const trips = createMemo(() =>
+    tripList().filter((trip) => trip.kind !== "rail" && trip.path.some((i) => camera.inView().has(i))),
+  );
   const inspect = () => props.selected ?? target();
   const kind = (i: number) =>
     plots()[i]?.kind ?? sites().get(i)?.kind ?? blueprint().get(i) ?? (roads().has(i) ? "road" : null);
