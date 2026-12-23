@@ -41,7 +41,7 @@ afterEach(() => {
   resetProgress();
 });
 
-test("a local preview account migrates wallet, stock and open bids onto funded books once", async () => {
+test("a late Spire preview migrates its fortune, stock and open bids onto funded books once", async () => {
   const saves = await startGame();
   actor.inventory.addResource(Resource.Money, 300);
   actor.progression.addMetric(ProgressionMetric.Handwork, 10);
@@ -53,6 +53,8 @@ test("a local preview account migrates wallet, stock and open bids onto funded b
   await saves.save();
   const old = files.get("checkpoint")!;
   Reflect.deleteProperty(old.actor.inventory, "circulation");
+  // The actual RC4 founding family held more cash than the new bank alone.
+  old.actor.inventory.resources.Money = 1_594_167.62;
   old.simulation.capital.total = { Money: 110_000, Stock: 110_000 };
   old.actor.account.portfolio.Stock = 2;
   old.actor.account.positionBasis = 2;
@@ -62,6 +64,8 @@ test("a local preview account migrates wallet, stock and open bids onto funded b
   expect(simulation.snapshot().capital.total).toEqual({ Stock: 99_998, Money: 100_000 });
   expect(actor.account.activeOrders()[0].id).toBe(order.order.id);
   const wallet = actor.inventory.resources().Money;
+  expect(wallet).toBe(1_594_167.62);
+  expect(Object.values(actor.inventory.circulation.state().balances).every((balance) => balance >= 0)).toBe(true);
   const books = accounts(
     actor.inventory.circulation.state(),
     district.state(),
