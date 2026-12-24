@@ -5,22 +5,31 @@ import type { InventoryState } from "./inventory";
 import { createTradeDesk, newBook, validBook, type Exchange } from "./tradeDesk";
 import { neighborPrice } from "./neighbors";
 
-export const products = ["radio", "tonic", "express"] as const;
+export const products = ["radio", "tonic", "chronometer", "express", "pullman"] as const;
 export type Product = (typeof products)[number];
 export const catalog: Record<Product, { cargo: Cargo; opening: number }> = {
   radio: { cargo: { Commodities: 12, Tools: 5 }, opening: 185 },
   tonic: { cargo: { Food: 16, Medicine: 6 }, opening: 145 },
+  chronometer: { cargo: { Tools: 10, Engines: 1 }, opening: 310 },
   express: { cargo: { Commodities: 10, Tools: 6, Engines: 2 }, opening: 520 },
+  pullman: { cargo: { Commodities: 18, Medicine: 6, Tools: 8, Engines: 3 }, opening: 780 },
 };
 
 const bidders = ["grand", "emery", "west", "york"] as const;
 type Bid = { bidder: (typeof bidders)[number]; amount: number };
+const favorites: Record<Product, Bid["bidder"]> = {
+  radio: "grand",
+  tonic: "emery",
+  chronometer: "grand",
+  express: "west",
+  pullman: "west",
+};
 type Sale = Bid & { product: Product; promoted: boolean };
-type Listing = { product: Product; closes: number; promoted: boolean; bids: Bid[] };
+type Listing = { product: Product; closes: number; promoted: boolean; reserve: number; bids: Bid[] };
 export const auctionCycles = 8;
 export const newAuction = () => ({
   live: null as Listing | null,
-  sold: { radio: 0, tonic: 0, express: 0 },
+  sold: { radio: 0, tonic: 0, chronometer: 0, express: 0, pullman: 0 },
   recent: [] as Sale[],
   nextSwap: 0,
   swaps: 0,
@@ -28,17 +37,27 @@ export const newAuction = () => ({
 });
 type Auction = ReturnType<typeof newAuction>;
 
+const limited = (product: Product) => product === "express" || product === "pullman";
+const collected = (sold: Auction["sold"]) => products.filter((id) => sold[id] > 0).length;
+const openingBid = (product: Product, featured: boolean, sold: Auction["sold"]) =>
+  Math.round(catalog[product].opening * (featured ? 1.25 : 1) * (collected(sold) === products.length ? 1.15 : 1));
+const reservePrice = (opening: number) => Math.round(opening * 1.25);
+
 export function validAuction(state: Auction) {
   const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
-  const validBid = (b: Bid) => bidders.includes(b?.bidder) && count(b.amount) && b.amount > 0 && b.amount <= 2000;
+  const validBid = (b: Bid) => bidders.includes(b?.bidder) && count(b.amount) && b.amount > 0 && b.amount <= 3500;
   const { live, sold, recent } = state;
   return (
-    products.every((id) => count(sold[id])) &&
-    sold.express + Number(live?.product === "express") <= 4 &&
+    Object.keys(sold).length === products.length &&
+    products.every((id) => count(sold[id]) && (!limited(id) || sold[id] + Number(live?.product === id) <= 4)) &&
     count(state.nextSwap) &&
     count(state.swaps) &&
     validBook(state.book) &&
-    recent.length === Math.min(4, sold.radio + sold.tonic + sold.express) &&
+    recent.length ===
+      Math.min(
+        4,
+        products.reduce((sum, id) => sum + sold[id], 0),
+      ) &&
     recent.every(
       (s) => validBid(s) && products.includes(s.product) && sold[s.product] > 0 && typeof s.promoted === "boolean",
     ) &&
@@ -49,9 +68,8 @@ export function validAuction(state: Auction) {
         Array.isArray(live.bids) &&
         live.bids.length > 0 &&
         live.bids.length <= auctionCycles &&
-        [catalog[live.product].opening, Math.round(catalog[live.product].opening * 1.25)].includes(
-          live.bids[0]?.amount,
-        ) &&
+        [false, true].some((featured) => live.bids[0]?.amount === openingBid(live.product, featured, sold)) &&
+        (live.reserve === 0 || live.reserve === reservePrice(live.bids[0].amount)) &&
         live.bids.every(
           (bid, i) =>
             validBid(bid) &&
@@ -79,21 +97,22 @@ export function createAuction(
   const editions = () => (read().charter === "maker" ? 4 : 3);
   const nextShow = () => (Math.floor(read().cycle / 12) + 1) * 12;
   const featured = () => products[(seed() + Math.floor(read().cycle / 12)) % products.length];
-  const opening = (product: Product) => Math.round(catalog[product].opening * (featured() === product ? 1.25 : 1));
+  const opening = (product: Product) => openingBid(product, featured() === product, current().sold);
   const canList = (product: Product, promoted: boolean) =>
     unlocked() &&
     !current().live &&
     inventory.circulation.balance("auction") >= opening(product) &&
-    (product !== "express" || current().sold.express < editions()) &&
+    (!limited(product) || current().sold[product] < editions()) &&
     (!promoted || resources().Money >= paperRate()) &&
     goods.every((g) => resources()[g] >= (catalog[product].cargo[g] ?? 0));
-  const list = (product: Product, promoted: boolean) =>
+  const list = (product: Product, promoted: boolean, reserve: boolean) =>
     batch(() => {
       if (!canList(product, promoted) || (promoted && !log(-paperRate()))) return;
       for (const g of goods) {
         const units = catalog[product].cargo[g];
         if (units) removeResource(g, units);
       }
+      const amount = opening(product);
       const bidder = bidders[(seed() + read().cycle) % 3];
       write({
         ...current(),
@@ -101,24 +120,25 @@ export function createAuction(
           product,
           promoted,
           closes: read().cycle + auctionCycles,
-          bids: [{ bidder, amount: opening(product) }],
+          reserve: reserve ? reservePrice(amount) : 0,
+          bids: [{ bidder, amount }],
         },
       });
     });
 
   const canClose = () => {
     const { live } = current();
-    return !!live && live.closes - read().cycle <= auctionCycles / 2;
+    return !!live && live.closes - read().cycle <= auctionCycles / 2 && live.bids.at(-1)!.amount >= live.reserve;
   };
   const close = () =>
     batch(() => {
       const { live, sold, recent } = current();
-      if (!live || !canClose()) return;
+      if (!live || (read().cycle < live.closes && !canClose())) return;
       const { product, promoted, bids } = live;
       const leader = bids.at(-1)!;
       // Other founders can clear the auction house's cash between bid
       // and settlement. Return the consignment if the bid cannot be paid.
-      if (!log(leader.amount)) {
+      if (leader.amount < live.reserve || !log(leader.amount)) {
         const { cargo } = catalog[product];
         for (const g of goods) if (cargo[g]) addResource(g, cargo[g]!);
         write({ ...current(), live: null });
@@ -147,8 +167,8 @@ export function createAuction(
       promoted && cycle === closes - auctionCycles + 1
         ? "york"
         : candidates[Math.floor(rng.sample() * candidates.length)];
-    const favorite = products.indexOf(product) === bidders.indexOf(bidder);
-    if (!favorite && bidder !== "york" && rng.sample() < 0.3) return;
+    const favorite = favorites[product] === bidder;
+    if (!favorite && bidder !== "york" && rng.sample() < (live.reserve ? 0.2 : 0.3)) return;
     const premium = bidder === "york" ? 0.18 : favorite ? 0.12 : 0.07;
     const amount = leader.amount + Math.round(bids[0].amount * (premium + rng.sample() * 0.05));
     if (amount > inventory.circulation.balance("auction")) return;
@@ -203,6 +223,8 @@ export function createAuction(
       bidding();
       desk.tick();
     },
+    limited,
+    patronage: () => collected(current().sold),
     paperRate,
     editions,
     featured,

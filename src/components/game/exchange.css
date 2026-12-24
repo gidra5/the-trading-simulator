@@ -108,6 +108,24 @@
   text-wrap: pretty;
   line-height: 1.45;
 }
+.exchange-macro {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.exchange-macro strong {
+  color: #ffda92;
+  margin-right: 4px;
+}
+.exchange-macro .changes {
+  padding: 3px 9px;
+  border-radius: 20px;
+  border-color: #496572;
+  box-shadow: none;
+  cursor: help;
+}
 .exchange-course {
   display: flex;
   align-items: baseline;

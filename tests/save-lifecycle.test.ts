@@ -1,4 +1,5 @@
 import { createRoot } from "solid-js";
+import { simulationTickTime } from "../src/simulation/types";
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import { gameSaves, useGameSaves } from "../src/routes/game/saves";
@@ -131,7 +132,8 @@ test(
     const saves = await startGame();
     settings.setSeed(42);
     district.build(274, "farm");
-    for (let i = 0; i < 16; i++) simulation.tick(15_000);
+    // Cross the 8,192-change checkpoint boundary at normal exchange cadence.
+    for (let i = 0; i < 3000 && market.revision() < 8200; i++) simulation.tick(simulationTickTime);
     district.advance(time.time());
     actor.inventory.addResource(Resource.Money, 300);
     actor.progression.addMetric(ProgressionMetric.Handwork, 10);

@@ -8,22 +8,22 @@ import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
 import { createOrchestrator } from "../src/simulation/orchestrator";
 import { defaultMarketModelSettings, simulationTickTime } from "../src/simulation/types";
 
-test("the index keeps two-sided quotes through clustered, persistent sweeps", { timeout: 30000 }, () => {
+test("the index keeps two-sided quotes through clustered, persistent sweeps", { timeout: 90000 }, () => {
   const results = [17, 42, 314].map((seed) =>
     createRoot((dispose) => {
       try {
         const game = createGame();
         game.settings.setSeed(seed);
         for (let i = 0; i < 150; i++) game.simulation.tick(simulationTickTime);
-        const ticks = 600_000 / simulationTickTime;
+        const ticks = 1_800_000 / simulationTickTime;
         const start = performance.now();
         const { fields: result, low, high, minDepth, maxDepth } = sampleMarket(game, ticks, simulationTickTime);
         // Generous CI smoke budget. The uninstrumented comparison runs in calibrate:market.
         expect((performance.now() - start) / ticks).toBeLessThan(5);
         expect(minDepth).toBeGreaterThan(0);
         expect(maxDepth).toBeLessThan(1024);
-        expect(low).toBeGreaterThan(0.7);
-        expect(high).toBeLessThan(1.3);
+        expect(low).toBeGreaterThan(0.85);
+        expect(high).toBeLessThan(1.2);
         expect(result["Spread p50 (bp)"]).toBeLessThan(50);
         expect(result["Gap CV"]).toBeGreaterThan(1.2);
         expect(result["Sign AC1"]).toBeGreaterThan(0.15);
@@ -40,10 +40,19 @@ test("the index keeps two-sided quotes through clustered, persistent sweeps", { 
       results.map((row) => row[key]),
       0.5,
     );
-  expect(median("1s σ (bp)")).toBeGreaterThan(3);
-  expect(median("1s σ (bp)")).toBeLessThan(20);
-  expect(median("1s excess kurtosis")).toBeGreaterThan(1.5);
-  expect(median("5s excess kurtosis")).toBeGreaterThan(1.5);
+  expect(median("1s AC1")).toBeGreaterThan(-0.04);
+  expect(median("VR(5)")).toBeGreaterThan(0.9);
+  expect(median("VR(5)")).toBeLessThan(1.3);
+  expect(median("VR(15)")).toBeGreaterThan(0.9);
+  expect(median("VR(15)")).toBeLessThan(1.35);
+  expect(median("Sign AC5")).toBeGreaterThan(0.36);
+  expect(median("Sign AC15")).toBeGreaterThan(0.22);
+  expect(median("Spread p50 (bp)")).toBeGreaterThan(5);
+  expect(median("Spread p50 (bp)")).toBeLessThan(18);
+  expect(median("1s σ (bp)")).toBeGreaterThan(4);
+  expect(median("1s σ (bp)")).toBeLessThan(15);
+  expect(median("1s excess kurtosis")).toBeGreaterThan(3);
+  expect(median("5s excess kurtosis")).toBeGreaterThan(2);
   for (const lag of [1, 3, 5, 10]) expect(median("1s abs AC" + lag)).toBeGreaterThan(0);
 });
 
@@ -84,6 +93,12 @@ test("a strict save resumes the same order stream with live excitation", () =>
     };
     advance();
     const save: SaveFile = JSON.parse(JSON.stringify({ ...game.snapshot(), format: "capital-city/4" }));
+    expect(Math.abs(save.simulation.institution)).toBe(1);
+    const damaged = structuredClone(save);
+    Object.assign(damaged.simulation, { institution: 0.5 });
+    expect(validSave(damaged, shape)).toBe(false);
+    Reflect.deleteProperty(damaged.simulation, "institution");
+    expect(validSave(damaged, shape)).toBe(false);
     expect(save.simulation.excitedInterest.every((n) => n > 0)).toBe(true);
     expect(save.orchestrator.orderSizeDistribution).toBe("lognormal");
     expect(save.orchestrator.orderPriceDistribution).toBe("lognormal");
@@ -119,3 +134,37 @@ test("rejected Hawkes proposals still advance execution timestamps", () => {
   expect(gaps).toHaveLength(1);
   expect(gaps[0]).toBeCloseTo(750);
 });
+
+test("civic news shifts the same seeded order stream as equivalent freight sentiment", () =>
+  createRoot((dispose) => {
+    const game = createGame();
+    game.settings.setSeed(17);
+    const start = game.snapshot();
+    const run = (active: "creditCrunch" | "expoBid" | null, sentiment: number) => {
+      game.restore(start);
+      game.district.restore({ ...start.district, sentiment, civicEvent: { ...start.district.civicEvent, active } });
+      for (let i = 0; i < 100; i++) game.simulation.tick(simulationTickTime);
+      return game.simulation.snapshot();
+    };
+    const up = run("expoBid", 0);
+    expect(run(null, 0.06)).toEqual(up);
+    const down = run("creditCrunch", 0);
+    expect(run(null, -0.06)).toEqual(down);
+    expect(up).not.toEqual(down);
+    dispose();
+  }));
+
+test("zero trading activity preserves the institutional side while the city clock advances", () =>
+  createRoot((dispose) => {
+    const game = createGame();
+    game.settings.setSeed(17);
+    game.simulation.tick(simulationTickTime);
+    const { institution } = game.simulation.snapshot();
+    expect(Math.abs(institution)).toBe(1);
+    for (let i = 0; i < 20; i++) {
+      game.simulation.tick(2500, 0);
+      expect(game.simulation.snapshot().institution).toBe(institution);
+    }
+    expect(game.time.time()).toBe(simulationTickTime + 50_000);
+    dispose();
+  }));

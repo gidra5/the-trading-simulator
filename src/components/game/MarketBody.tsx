@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Show, untrack, type Component } from "solid-js";
 import { Landmark, Radio } from "lucide-solid";
 import { t } from "../../i18n/game";
+import { Changes } from "../../ui-kit/Changes";
 import { Button } from "../../ui-kit/Button";
 import { formatNumber } from "../../utils";
 import { digits, formatAmount, formatMoney, signedPercent } from "./format";
@@ -10,7 +11,7 @@ import type { OrderBookHeatmapEntry, PriceCandle } from "../../market";
 import { Panel } from "../../ui-kit/Panel";
 import { selectChartLevels, type ChartPriceLevel } from "../chartIndicators";
 import { Chart, type ChartViewport } from "../Chart";
-import { actor, district, market, settings, time } from "../../routes/game/state";
+import { actor, district, economy, market, settings, time } from "../../routes/game/state";
 import { tradingTarget } from "../../economy/account";
 import "./exchange.css";
 
@@ -238,13 +239,22 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
             </Show>
           </div>
         </Show>
-        <Show when={district.state().deliveries}>
-          <div class="mb-1" title={t("city.influence")}>
-            <strong class={district.state().sentiment < 0 ? "text-warning" : "text-success"}>
-              {t("city.sentiment", { value: signedPercent(district.state().sentiment) })}
-            </strong>
-          </div>
-        </Show>
+        <div class="exchange-macro">
+          <strong title={t("exchange.macro.help")}>
+            {t("exchange.macro", { value: signedPercent(economy.macroDrivers().bias) })}
+          </strong>
+          <For each={economy.macroDrivers().drivers} fallback={<span>{t("exchange.macro.neutral")}</span>}>
+            {({ id, value }) => (
+              <span title={t(`exchange.macro.help.${id}`)}>
+                <Changes
+                  entries={[
+                    { label: t(`exchange.macro.${id}`) + " " + signedPercent(value) + "%", positive: value > 0 },
+                  ]}
+                />
+              </span>
+            )}
+          </For>
+        </div>
         <Show when={actor.account.lastExit()}>
           {(exit) => (
             <p role="status" class="mb-1 text-warning">

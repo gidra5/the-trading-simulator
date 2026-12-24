@@ -252,6 +252,7 @@ const validActivity = ({ simulation, orchestrator }: SaveFile, shape: GameSnapsh
   // a damaged file cannot stall the clock when one of them activates later.
   return (
     positive(simulation.trendPrice) &&
+    [-1, 0, 1].includes(simulation.institution) &&
     simulation.excitedInterest.length === simulationEventTypes.length &&
     simulationEventTypes.every((kind, i) => {
       const base = orchestrator.marketModelSettings.publicInterest[kind];

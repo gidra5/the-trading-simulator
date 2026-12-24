@@ -463,7 +463,7 @@ function registry(game: Game) {
     "auction",
     d.auction,
     {
-      list: [one(products), flag],
+      list: [one(products), flag, flag],
       close: [],
       swap: [good, good, integer(1, 10)],
     },

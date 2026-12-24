@@ -1,3 +1,133 @@
+## 2026-12-24 · Milestone 13 shared trading clock and solo replay
+
+Institutional orders now use the same trading clock as fills. Rooms run both at 1/20 activity. An initialized order keeps its direction at zero activity while the city clock advances. The Exchange omits pressures that round to 0% and keeps their full contribution to the simulation.
+
+The 30-minute solo replay on seeds 17, 42 and 314 reproduced all 43 market statistics in the selected Phase 2 table to three decimal places. Midpoints ranged from 0.9396 to 1.0410 with 12–368 orders per side. All 16 room checks passed. The four-founder campaigns reconciled every cycle, with 762 cycles on seed 17 and 791 on seed 1729.
+
+## 2026-12-24 · Milestone 13 calibration decision
+
+The first table below is the selected model. The second records the initial trial with a maker skew coefficient of 2.0. Raising it to 2.25 brought VR(15) down from 1.400 to 1.142 and five-second return AC1 from 0.151 to 0.044. The archive still has slightly negative five-second AC1 (−0.010). One-second return AC1 moved from −0.085 in Milestone 11 to 0.000. Trade direction now persists across more fills, with sign AC5 rising from 0.323 to 0.411 and AC15 from 0.167 to 0.287.
+
+Both trials used a mean institutional order duration of 2.5 seconds, a 75% shift of the smaller baseline flow, a 30 bp sweep limit and a 60% cap on spread improvement. Per-side maker and cancellation attempts fell from 11 and 21 per second to 9 and 17. The final run shared the host with tests and measured 0.348 ms/tick against 0.326 for Milestone 11. Timing varied across runs. The four-founder checks reconciled all 762 cycles on seed 17 and all 813 cycles on seed 1729.
+
+## 2026-12-24 · Phase 2 exchange calibration against the live archive
+
+Run `source ~/.nvm/nvm.sh && pnpm calibrate:market` on the collector host with Node v26.3.1. Add `--write` to prepend a new measurement. The script reads the 2026-12-24 15:01–15:31 UTC window for BTC, ETH and SOL spot and XAU, NVDA and GOOGL perpetuals against USDT. It uses the collector's read-only decoder for packed MKT-LZST2 files.
+
+Each column reports the median of individual instrument or seed statistics. The benchmark builds `c6ee82f` and the working tree separately and runs createGame with seeds 17, 42 and 314 at 200 ms per tick for 30 minutes after 30 seconds of warmup. Timing uses a separate run without trade recording. Heap change and ending process RSS follow forced GC. Median tick time rose by 6.9%. Milestone 11 had mid 0.9635–1.0415, 52–363 orders per side. Phase 2 had mid 0.9396–1.0410, 12–368 orders per side.
+
+Each second uses the last available bid and ask. Returns are non-overlapping log changes in the midpoint, in basis points. AC is Pearson autocorrelation and abs AC uses absolute returns. VR divides the interval variance by interval seconds times one-second variance. The 60-second estimates use only 30 observations per series. Spreads are relative to the midpoint. Depth measures absolute distance to the same-side touch. Public depth updates only approximate placements and cancellations. Zero-size updates include fills and positive updates include revisions. The simulator counts actual cancellations and adds. Gap and size statistics use spot trade prints, futures aggregate trades and individual simulator fills, including simultaneous fills in a sweep.
+
+| Statistic | Archive | Milestone 11 | Phase 2 |
+| --- | ---: | ---: | ---: |
+| 1s σ (bp) | 1.793 | 6.055 | 6.492 |
+| 1s excess kurtosis | 7.156 | 11.079 | 6.432 |
+| 1s AC1 | 0.076 | -0.085 | 0.000 |
+| 1s abs AC1 | 0.136 | 0.300 | 0.325 |
+| 1s abs AC3 | 0.102 | 0.198 | 0.160 |
+| 1s abs AC5 | 0.078 | 0.167 | 0.164 |
+| 1s abs AC10 | 0.071 | 0.099 | 0.105 |
+| 5s σ (bp) | 4.338 | 12.286 | 14.652 |
+| 5s excess kurtosis | 2.772 | 4.203 | 4.973 |
+| 5s AC1 | -0.010 | -0.081 | 0.044 |
+| 5s abs AC1 | 0.112 | 0.249 | 0.172 |
+| 5s abs AC3 | 0.008 | 0.189 | 0.140 |
+| 5s abs AC5 | 0.047 | 0.120 | 0.064 |
+| 5s abs AC10 | 0.065 | 0.088 | -0.032 |
+| VR(5) | 1.177 | 0.797 | 1.019 |
+| 15s σ (bp) | 7.453 | 19.296 | 24.299 |
+| 15s excess kurtosis | 0.621 | 2.811 | 2.551 |
+| 15s AC1 | -0.036 | -0.082 | 0.087 |
+| 15s abs AC1 | 0.100 | 0.237 | 0.121 |
+| 15s abs AC3 | 0.101 | 0.162 | -0.018 |
+| 15s abs AC5 | 0.094 | 0.117 | -0.014 |
+| 15s abs AC10 | -0.016 | 0.028 | -0.082 |
+| VR(15) | 1.161 | 0.685 | 1.142 |
+| 60s σ (bp) | 14.567 | 33.190 | 49.888 |
+| 60s excess kurtosis | 1.081 | 0.233 | 1.503 |
+| 60s AC1 | 0.094 | 0.061 | 0.002 |
+| 60s abs AC1 | 0.167 | 0.226 | -0.018 |
+| 60s abs AC3 | -0.194 | -0.097 | 0.029 |
+| 60s abs AC5 | 0.105 | 0.004 | -0.200 |
+| 60s abs AC10 | 0.058 | 0.004 | -0.140 |
+| Spread p50 (bp) | 0.203 | 8.066 | 15.825 |
+| Depth p50 (bp) | 3.553 | 16.027 | 16.113 |
+| Spread p90 (bp) | 0.203 | 22.861 | 35.578 |
+| Depth p90 (bp) | 30.158 | 108.725 | 111.103 |
+| Spread p99 (bp) | 0.568 | 46.337 | 59.842 |
+| Depth p99 (bp) | 899.965 | 506.757 | 511.576 |
+| Cancel/add | 0.105 | 0.630 | 0.553 |
+| Gap CV | 2.931 | 1.963 | 1.884 |
+| Sign AC1 | 0.656 | 0.578 | 0.641 |
+| Sign AC5 | 0.467 | 0.323 | 0.411 |
+| Sign AC15 | 0.250 | 0.167 | 0.287 |
+| Size CV | 5.735 | 3.225 | 3.310 |
+| Size p99/p50 | 1068.923 | 101.328 | 93.817 |
+| ms/tick | — | 0.326 | 0.348 |
+| Retained heap Δ (MiB) | — | 3.258 | 2.420 |
+| RSS (MiB) | — | 165.367 | 170.398 |
+
+With the maker skew coefficient at 2.25, a persistent institutional order shifts flow between buyers and sellers without changing total baseline activity. Faster same-side Hawkes sweeps still have an integrated excitation row bound of 0.76. Makers improve quotes in smaller steps so a single quote is less likely to erase a sweep. Spreads and one-second moves remain wider than the archive for playable candles.
+
+## 2026-12-24 · Phase 2 exchange calibration against the live archive
+
+Run `source ~/.nvm/nvm.sh && pnpm calibrate:market` on the collector host with Node v26.3.1. Add `--write` to prepend a new measurement. The script reads the 2026-12-24 15:01–15:31 UTC window for BTC, ETH and SOL spot and XAU, NVDA and GOOGL perpetuals against USDT. It uses the collector's read-only decoder for packed MKT-LZST2 files.
+
+Each column reports the median of individual instrument or seed statistics. The benchmark builds `c6ee82f` and the working tree separately and runs createGame with seeds 17, 42 and 314 at 200 ms per tick for 30 minutes after 30 seconds of warmup. Timing uses a separate run without trade recording. Heap change and ending process RSS follow forced GC. Median tick time fell by 31.9%. Milestone 11 had mid 0.9635–1.0415, 52–363 orders per side. Phase 2 had mid 0.9368–1.0033, 14–369 orders per side.
+
+Each second uses the last available bid and ask. Returns are non-overlapping log changes in the midpoint, in basis points. AC is Pearson autocorrelation and abs AC uses absolute returns. VR divides the interval variance by interval seconds times one-second variance. The 60-second estimates use only 30 observations per series. Spreads are relative to the midpoint. Depth measures absolute distance to the same-side touch. Public depth updates only approximate placements and cancellations. Zero-size updates include fills and positive updates include revisions. The simulator counts actual cancellations and adds. Gap and size statistics use spot trade prints, futures aggregate trades and individual simulator fills, including simultaneous fills in a sweep.
+
+| Statistic | Archive | Milestone 11 | Phase 2 |
+| --- | ---: | ---: | ---: |
+| 1s σ (bp) | 1.793 | 6.055 | 6.306 |
+| 1s excess kurtosis | 7.156 | 11.079 | 14.527 |
+| 1s AC1 | 0.076 | -0.085 | 0.033 |
+| 1s abs AC1 | 0.136 | 0.300 | 0.307 |
+| 1s abs AC3 | 0.102 | 0.198 | 0.222 |
+| 1s abs AC5 | 0.078 | 0.167 | 0.199 |
+| 1s abs AC10 | 0.071 | 0.099 | 0.146 |
+| 5s σ (bp) | 4.338 | 12.286 | 17.186 |
+| 5s excess kurtosis | 2.772 | 4.203 | 8.178 |
+| 5s AC1 | -0.010 | -0.081 | 0.151 |
+| 5s abs AC1 | 0.112 | 0.249 | 0.210 |
+| 5s abs AC3 | 0.008 | 0.189 | 0.266 |
+| 5s abs AC5 | 0.047 | 0.120 | 0.049 |
+| 5s abs AC10 | 0.065 | 0.088 | 0.079 |
+| VR(5) | 1.177 | 0.797 | 1.029 |
+| 15s σ (bp) | 7.453 | 19.296 | 33.081 |
+| 15s excess kurtosis | 0.621 | 2.811 | 4.160 |
+| 15s AC1 | -0.036 | -0.082 | 0.163 |
+| 15s abs AC1 | 0.100 | 0.237 | 0.195 |
+| 15s abs AC3 | 0.101 | 0.162 | 0.097 |
+| 15s abs AC5 | 0.094 | 0.117 | 0.019 |
+| 15s abs AC10 | -0.016 | 0.028 | 0.004 |
+| VR(15) | 1.161 | 0.685 | 1.400 |
+| 60s σ (bp) | 14.567 | 33.190 | 74.545 |
+| 60s excess kurtosis | 1.081 | 0.233 | 3.250 |
+| 60s AC1 | 0.094 | 0.061 | 0.167 |
+| 60s abs AC1 | 0.167 | 0.226 | 0.069 |
+| 60s abs AC3 | -0.194 | -0.097 | 0.320 |
+| 60s abs AC5 | 0.105 | 0.004 | -0.076 |
+| 60s abs AC10 | 0.058 | 0.004 | -0.220 |
+| Spread p50 (bp) | 0.203 | 8.066 | 12.897 |
+| Depth p50 (bp) | 3.553 | 16.027 | 15.167 |
+| Spread p90 (bp) | 0.203 | 22.861 | 29.510 |
+| Depth p90 (bp) | 30.158 | 108.725 | 107.135 |
+| Spread p99 (bp) | 0.568 | 46.337 | 56.066 |
+| Depth p99 (bp) | 899.965 | 506.757 | 507.628 |
+| Cancel/add | 0.105 | 0.630 | 0.589 |
+| Gap CV | 2.931 | 1.963 | 1.915 |
+| Sign AC1 | 0.656 | 0.578 | 0.652 |
+| Sign AC5 | 0.467 | 0.323 | 0.423 |
+| Sign AC15 | 0.250 | 0.167 | 0.283 |
+| Size CV | 5.735 | 3.225 | 3.380 |
+| Size p99/p50 | 1068.923 | 101.328 | 97.963 |
+| ms/tick | — | 0.304 | 0.207 |
+| Retained heap Δ (MiB) | — | 3.334 | 2.156 |
+| RSS (MiB) | — | 171.277 | 172.141 |
+
+A persistent institutional order shifts flow between buyers and sellers without changing total baseline activity. Faster same-side Hawkes sweeps still have an integrated excitation row bound of 0.76. Makers improve quotes in smaller steps so a single quote is less likely to erase a sweep. Spreads and one-second moves remain wider than the archive for playable candles.
+
 ## 2026-12-24 · Exchange replay and room checks
 
 A second run with the shared test sampler reproduced all 43 market statistics below to three decimal places. It reused the same six archive summaries and reran both simulators. Under concurrent build load the median tick took 0.686 ms before and 0.346 ms after calibration (49.6% faster). Retained heap growth dropped from 6.107 to 3.310 MiB and ending RSS from 211.234 to 173.492 MiB.

@@ -37,9 +37,11 @@ export const createOrderPlacementState = (options: SimulationOrderPlacementOptio
     // exposed side waits for flow to subside before stepping inside.
     const skew = side === "buy" ? pressure : -pressure;
     const max = options.inSpread.max();
-    if (options.distributions.sampleBernoulli(max * (1 - Math.exp(-ramp * spreadSize * Math.exp(skew * 3))))) {
+    if (options.distributions.sampleBernoulli(max * (1 - Math.exp(-ramp * spreadSize * Math.exp(skew * 2.25))))) {
       const mean = mid * options.inSpread.mean() * (1 + tilt);
-      const distance = options.distributions.sampleTruncatedExponential(mean, spreadSize);
+      // Improve at most 60% of the gap. A sweep can attract several
+      // following quotes before opposing liquidity fully replenishes.
+      const distance = options.distributions.sampleTruncatedExponential(mean, spreadSize) * 0.6;
 
       if (side === "buy") return spread.sell + distance;
       return spread.buy - distance;

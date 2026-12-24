@@ -157,6 +157,33 @@
 .edition-release .bench-recipe {
   padding-bottom: 6px;
 }
+.edition-showcase {
+  display: grid;
+  gap: 8px;
+  background: var(--ink);
+  padding: 12px;
+  border-radius: 5px;
+  font-size: 14px;
+}
+.edition-showcase strong {
+  color: var(--key);
+}
+.edition-showcase ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+}
+.edition-showcase li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.edition-showcase svg {
+  flex-shrink: 0;
+}
 .edition-options {
   display: flex;
   align-items: center;

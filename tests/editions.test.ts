@@ -107,7 +107,7 @@ test("a sellout lifts shop prices, with a one-way markdown available to trade ma
 test("a weak broadcast clears surplus below cost, loses followers and pays nothing after closing", () => {
   const current = opening("radio", "air", 60, 300, 0);
   let brand = { ...newBrand(), current, serial: 1, loyalty: 1 };
-  const offer = terms(current, brand.loyalty, false);
+  const offer = terms(current, brand, false);
   let revenue = 0,
     units = 0;
   for (let n = 0; n < offer.visits; n++) {
@@ -125,7 +125,7 @@ test("a weak broadcast clears surplus below cost, loses followers and pays nothi
   expect(validBrand({ ...brand, current: { ...brand.current, sold: 9 } })).toBe(false);
 });
 
-test("all six signature products can run through every channel and respond to market demand", () => {
+test("all ten signature products can run through every channel and respond to market demand", () => {
   for (const item of signatures)
     for (const channel of channels) {
       const { master, bench, preview, launch, quote, brand, advance } = setup();
@@ -135,7 +135,7 @@ test("all six signature products can run through every channel and respond to ma
       launch(item, channel);
       const issue = brand().current!;
       expect(issue.item).toBe(item);
-      expect(terms(issue, 0, true).chance).toBeGreaterThan(terms(issue, 0, false).chance);
+      expect(terms(issue, brand(), true).chance).toBeGreaterThan(terms(issue, brand(), false).chance);
       advance(24);
       expect(quote(brand().current!).closed).toBe(true);
       expect(bench.bench().sold).toBe(stock);

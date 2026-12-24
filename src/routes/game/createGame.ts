@@ -86,14 +86,25 @@ export function createGame() {
     train,
     brokerage: actor.account.netWorth,
   });
-  const macroBias = createMemo(() => {
-    const { sentiment, league, neighbors } = district.state();
+  const macroDrivers = createMemo(() => {
+    const { sentiment, league, neighbors, civicEvent } = district.state();
     const { circulation } = actor.inventory;
-    const strike = circulation.strike() !== null ? 0.1 : 0;
-    const inflation = Math.min(0.08, circulation.printed() / 20_000);
-    const medals = Math.min(0.06, league.round * 0.01);
-    const creditShock = neighbors.invoice?.phase === "default" ? 0.08 : 0;
-    return clamp(sentiment + medals - strike - inflation - creditShock, -0.25, 0.25);
+    const pressures = [
+      { id: "freight", value: sentiment },
+      { id: "medals", value: Math.min(0.06, league.round * 0.01) },
+      { id: "strike", value: circulation.strike() !== null ? -0.1 : 0 },
+      { id: "inflation", value: -Math.min(0.08, circulation.printed() / 20_000) },
+      { id: "creditShock", value: neighbors.invoice?.phase === "default" ? -0.08 : 0 },
+      { id: "creditCrunch", value: civicEvent.active === "creditCrunch" ? -0.06 : 0 },
+      { id: "expoBid", value: civicEvent.active === "expoBid" ? 0.06 : 0 },
+    ] as const;
+    const bias = clamp(
+      pressures.reduce((total, driver) => total + driver.value, 0),
+      -0.25,
+      0.25,
+    );
+    const drivers = pressures.filter(({ value }) => Math.round(value * 100) !== 0);
+    return { bias, drivers };
   });
   const simulation = createTradingSimulationState({
     market,
@@ -101,7 +112,9 @@ export function createGame() {
     initialCapital: actor.account.exchangeBalances,
     eventStream: {
       ...orchestrator.eventStream,
-      baselineActivity: createMemo(() => freightActivity(orchestrator.eventStream.baselineActivity(), macroBias())),
+      baselineActivity: createMemo(() =>
+        freightActivity(orchestrator.eventStream.baselineActivity(), macroDrivers().bias),
+      ),
     },
     orderPlacement: orchestrator.orderPlacement,
     cancellation: { ...orchestrator.cancellation, candidatesCount: settings.cancellationCandidatesCount },
@@ -248,6 +261,7 @@ export function createGame() {
     if (comfort) actor.needs.fulfillNeed(Need.Health, ratio * 5);
   };
   const economy = {
+    macroDrivers,
     train,
     breakMs,
     rest,

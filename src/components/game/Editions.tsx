@@ -1,6 +1,6 @@
-import { BadgePercent, Megaphone } from "lucide-solid";
-import { createSignal, Show } from "solid-js";
-import { channels, signatures, type Channel, type Signature } from "../../economy/editions";
+import { BadgePercent, CheckCircle2, Circle, Megaphone } from "lucide-solid";
+import { createSignal, For, Show } from "solid-js";
+import { channels, houseTarget, signatures, type Channel, type Signature } from "../../economy/editions";
 import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
@@ -33,6 +33,7 @@ function ReleaseDesk(props: EditionProps) {
   return (
     <Collapse class="edition-release" title={t("editions.title", { serial: editions.brand().serial + 1 })}>
       <div class="bench-recipe">
+        <Showcase />
         <small>{t("editions.hint")}</small>
         <div class="edition-options">
           <Select
@@ -91,6 +92,33 @@ function ReleaseDesk(props: EditionProps) {
   );
 }
 
+function Showcase() {
+  const sold = () => editions.brand().soldOut;
+  return (
+    <div class="edition-showcase">
+      <div class="bench-row">
+        <strong>{t("editions.showcase")}</strong>
+        <b>{t("editions.progress", { count: sold().length, total: signatures.length })}</b>
+      </div>
+      <ul>
+        <For each={signatures}>
+          {(id) => (
+            <li classList={{ met: sold().includes(id) }} title={t(`editions.name.${id}`)}>
+              <Show when={sold().includes(id)} fallback={<Circle size={14} />}>
+                <CheckCircle2 size={14} aria-label={t("editions.outcome.soldOut")} />
+              </Show>
+              {t(`bench.${id}`)}
+            </li>
+          )}
+        </For>
+      </ul>
+      <small classList={{ met: sold().length >= houseTarget }}>
+        {sold().length >= houseTarget ? t("editions.house") : t("editions.goal", { count: houseTarget })}
+      </small>
+    </div>
+  );
+}
+
 export function Editions(props: EditionProps) {
   return (
     <Show when={editions.brand().current} fallback={<ReleaseDesk {...props} />}>
@@ -107,6 +135,7 @@ export function Editions(props: EditionProps) {
             title={t("editions.number", { name: t(`editions.name.${issue().item}`), number: editions.brand().serial })}
             actions={<strong class="reward">{t(`editions.channel.${issue().channel}`)}</strong>}
           >
+            <Showcase />
             <div class="edition-metrics">
               <Metric
                 label={t("editions.sold")}

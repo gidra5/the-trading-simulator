@@ -4,7 +4,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
-.paper-ad,
+.listing-option,
 .auction-price,
 .offer-calls > div,
 .barter-result,
@@ -22,7 +22,7 @@
 .barter-result {
   justify-content: space-between;
 }
-.paper-ad {
+.listing-option {
   padding: 10px 12px;
   background: #1b3345;
   border: 1px solid #496572;
@@ -30,20 +30,19 @@
   cursor: pointer;
   font-size: 14px;
 }
-.paper-ad:focus-within {
+.listing-option:focus-within {
   outline: 2px solid #ffc55d;
   outline-offset: 2px;
 }
-.paper-ad.advertised {
+.listing-option.advertised {
   background: #3e3a2c;
   border-color: #c69150;
 }
-.paper-ad.advertised span {
+.listing-option.advertised > span:last-of-type {
   color: var(--key);
 }
 .auction-lots {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 .auction-lot,
@@ -71,6 +70,15 @@
 }
 .lot-poster[data-product="tonic"] {
   background-color: #923f35;
+}
+.lot-poster[data-product="chronometer"] {
+  background-color: #594162;
+}
+.lot-poster[data-product="pullman"] {
+  background-color: #28564d;
+}
+.patronage {
+  color: #ffda92;
 }
 .lot-poster[data-product="express"] {
   background-color: #274d6b;
@@ -117,7 +125,7 @@
 }
 .current-offer {
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto auto;
   gap: 10px;
   background: #0f2737;
   padding: 18px;
@@ -202,6 +210,17 @@
       background: transparent;
       opacity: 1;
     }
+  }
+}
+@container (width > 760px) {
+  .auction-lots {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .auction-lot {
+    grid-column: span 2;
+  }
+  .auction-lot:nth-last-child(-n + 2) {
+    grid-column: span 3;
   }
 }
 @container (max-width: 760px) {

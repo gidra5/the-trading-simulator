@@ -12,7 +12,7 @@ function setup(charter: Charter | null = null) {
   const city = createRoot(() =>
     createDistrict(
       inventory,
-      () => 6,
+      () => 5,
       () => 1,
       (node) => licenses.has(node),
       { train: () => {}, brokerage: () => 0 },
@@ -34,16 +34,16 @@ test("eight deliveries unlock binding listings and barter. Short stock or ad fun
   const { room, state, city, inventory } = setup();
   city.restore({ ...city.state(), deliveries: 7 });
   const initial = inventory.snapshot();
-  room.list("radio", true);
+  room.list("radio", true, false);
   room.swap(Food, Tools, 1);
   expect(inventory.snapshot()).toEqual(initial);
   expect(state()).toEqual(newAuction());
   city.restore({ ...city.state(), deliveries: 8 });
   inventory.removeResource(Money, 30);
-  room.list("radio", true);
+  room.list("radio", true, false);
   expect(inventory.resources().Commodities).toEqual(80);
   inventory.removeResource(Tools, 76);
-  room.list("radio", false);
+  room.list("radio", false, false);
   expect(state().live).toBeNull();
   expect(city.state().ledger).toEqual([]);
 });
@@ -53,8 +53,8 @@ test("advertising attracts a fourth bidder, consumes a single recipe and pays th
   expect(room.featured()).toBe("radio");
   expect(room.opening("radio")).toBe(Math.round(catalog.radio.opening * 1.25));
   expect(room.paperRate()).toBe(40);
-  room.list("radio", true);
-  room.list("tonic", true);
+  room.list("radio", true, false);
+  room.list("tonic", true, false);
   expect(inventory.resources()).toMatchObject({ Commodities: 68, Tools: 75, Medicine: 80 });
   expect(city.state().ledger).toMatchObject([{ kind: "auction", amount: -40 }]);
   run(auctionCycles - 1);
@@ -77,11 +77,11 @@ test("limited edition runs sell out, with one extra edition for manufacturers", 
     const { room, state, run, inventory } = setup(charter);
     expect(room.editions()).toBe(charter ? 4 : 3);
     for (let i = 0; i < room.editions(); i++) {
-      room.list("express", false);
+      room.list("express", false, false);
       run(auctionCycles);
     }
     const before = inventory.snapshot();
-    room.list("express", false);
+    room.list("express", false, false);
     expect(inventory.snapshot()).toEqual(before);
     expect(state().live).toBeNull();
     expect(state().sold.express).toBe(room.editions());
@@ -120,7 +120,7 @@ test("commodity swaps honor the live offer, warehouse and one shared cooldown fo
 
 test("restoring a running auction repeats bids and settlement. Invalid and unbounded bid histories are rejected", () => {
   const { city, room, state, run } = setup();
-  room.list("radio", false);
+  room.list("radio", false, false);
   run(4);
   const mid = structuredClone(city.state());
   const live = mid.auction.live!;
@@ -134,7 +134,7 @@ test("restoring a running auction repeats bids and settlement. Invalid and unbou
   replay.run(4);
   expect(replay.state()).toEqual(state());
   for (let i = 0; i < 5; i++) {
-    room.list("radio", false);
+    room.list("radio", false, false);
     run(auctionCycles);
   }
   expect(state().sold.radio).toBe(6);
@@ -144,7 +144,7 @@ test("restoring a running auction repeats bids and settlement. Invalid and unbou
 test("the builder campaign can post a lot and barter without freight progress", () => {
   const { city, room, state } = setup();
   city.restore({ ...city.state(), deliveries: 0, campaign: { ...city.state().campaign, mode: "builder" } });
-  room.list("tonic", false);
+  room.list("tonic", false, false);
   room.swap(Food, Tools, 1);
   expect(state().swaps).toBe(1);
   expect(state().live?.product).toBe("tonic");
@@ -152,7 +152,7 @@ test("the builder campaign can post a lot and barter without freight progress", 
 
 test("the seller can take a standing bid halfway through a sale and free the floor for another lot", () => {
   const { room, state, run, city } = setup();
-  room.list("tonic", false);
+  room.list("tonic", false, false);
   run(3);
   room.close();
   expect(state().live).toBeTruthy();
@@ -171,7 +171,7 @@ test("the engineering license opens every commodity and the Market Hall without 
   expect(room.canList("radio", false)).toBe(false);
   licenses.add(ProgressionNode.Engineering);
   expect(goods.every(city.unlocked)).toBe(true);
-  room.list("radio", false);
+  room.list("radio", false, false);
   expect(state().live?.product).toBe("radio");
   expect(room.quote(Commodities, Food, 1).status).toBe("full");
 });
@@ -180,7 +180,7 @@ test("a competing settlement can exhaust the auction house, returning unsold goo
   const { room, state, inventory, city, run } = setup("maker");
   const { circulation } = inventory;
   const before = inventory.resources();
-  room.list("express", false);
+  room.list("express", false, false);
   run(auctionCycles - 1);
   expect(state().live?.bids.length).toBeGreaterThan(0);
   expect(circulation.transfer("auction", "industry", circulation.balance("auction"))).toBe(true);

@@ -11,7 +11,13 @@ import {
 import { createCancellationState } from "./cancellation";
 import { createOrderPlacementState, type SimulationOrderPlacementOptions } from "./orderPlacement";
 import { type SimulationTimeState } from "./time";
-import { eventVector, simulationEventTypes as events, type RestingOrder, type SimulationEventType } from "./types";
+import {
+  freightActivity,
+  eventVector,
+  simulationEventTypes as events,
+  type RestingOrder,
+  type SimulationEventType,
+} from "./types";
 import type { OrderBookChange } from "../market/orderBook";
 
 export {
@@ -50,6 +56,7 @@ export type TradingSimulationSnapshot = {
   capital: SimulationCapitalSnapshot;
   ownedOrders: OwnedOrdersSnapshot;
   trendPrice: number;
+  institution: -1 | 0 | 1;
   excitedInterest: number[];
 };
 
@@ -194,10 +201,10 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
     const size = affordableMarketOrderSize(side, options.orderPlacement.sampleOrderSize());
     if (size <= 0) return;
 
-    // Cap simulated sweeps at 40 bp beyond the best funded maker. A
+    // Cap simulated sweeps at 30 bp beyond the best funded maker. A
     // remote player order must not become the reference when depth runs out.
     const { buy, sell } = ownedOrders.orders();
-    const limit = side === "buy" ? (sell[0]?.price ?? trendPrice) * 1.004 : (buy.at(-1)?.price ?? trendPrice) / 1.004;
+    const limit = side === "buy" ? (sell[0]?.price ?? trendPrice) * 1.003 : (buy.at(-1)?.price ?? trendPrice) / 1.003;
     const result = options.market.takeOrder(side, size, limit);
     capital.applySimulatedMarketFill(side, result.fulfilled, result.cost);
   };
@@ -243,13 +250,8 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
     }
   };
 
-  // TODO: separate economy simulation model to allow for news impacts
-  // TODO: separate market agent model to simulate individual behavior
-  // TODO: Trading at certain times of the day
-  // TODO: Trading character defined by what parameters and features a particular actor uses
-  // TODO: external factors like news, events, reports, etc. All infer a "sentiment" of the market
-  // TODO: macro laws?
-  // https://chatgpt.com/c/69e01063-a9c8-8390-a2db-4f314b4d59f1
+  let institution: TradingSimulationSnapshot["institution"] = 0;
+
   const tick = (dt: number, activity = 1): void => {
     options.eventStream.applyMarketParameterEvents(dt, capital);
 
@@ -262,11 +264,16 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
       if (decay[i] === 0) excitedInterest[i] = 0;
     }
 
+    // Parent orders arrive every 2.5 seconds on average in trading time.
+    // Shared rooms slow that clock for both the parent and its fills.
+    const tradingMs = dt * activity;
+    const { sampleBernoulli } = options.orderPlacement.distributions;
+    if (!institution || sampleBernoulli(1 - Math.exp(-tradingMs / 2500))) institution = sampleBernoulli(0.5) ? 1 : -1;
     options.eventStream.distributions.sampleMultivariateHawkesProcessEventTypes(
-      options.eventStream.baselineActivity(),
+      freightActivity(options.eventStream.baselineActivity(), institution * 0.75),
       options.eventStream.excitationMatrix(),
       decay,
-      dt * activity,
+      tradingMs,
       excitedInterest,
       (index, dt) => {
         const event = events[index];
@@ -286,10 +293,12 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
     capital: capital.snapshot(),
     ownedOrders: ownedOrders.snapshot(),
     trendPrice,
+    institution,
     excitedInterest: [...excitedInterest],
   });
 
   const restore = (snapshot: TradingSimulationSnapshot): void => {
+    institution = snapshot.institution;
     trendPrice = snapshot.trendPrice;
     excitedInterest = [...snapshot.excitedInterest];
     capital.restore(snapshot.capital);

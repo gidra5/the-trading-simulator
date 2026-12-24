@@ -66,10 +66,10 @@ export const defaultMarketModelSettings: MarketModelSettings = {
   publicInterest: {
     "market-buy": 1.1,
     "market-sell": 1.1,
-    "order-buy": 11,
-    "order-sell": 11,
-    "cancel-buy": 21,
-    "cancel-sell": 21,
+    "order-buy": 9,
+    "order-sell": 9,
+    "cancel-buy": 17,
+    "cancel-sell": 17,
   }, // attempts per second, thinned by free or reserved capital
   excitementHalfLife: {
     "market-buy": 1.5,

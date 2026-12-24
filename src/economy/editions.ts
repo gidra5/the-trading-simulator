@@ -3,7 +3,18 @@ import { clamp } from "../utils";
 
 // Numbered runs use a workshop lot once. The channel fixes the print run,
 // price and number of possible customers before any goods leave the shelf.
-export const signatures = ["bread", "remedy", "blanket", "lens", "weekly", "radio"] as const;
+export const signatures = [
+  "bread",
+  "cake",
+  "remedy",
+  "blanket",
+  "lens",
+  "weekly",
+  "atlas",
+  "camera",
+  "radio",
+  "tram",
+] as const;
 export type Signature = (typeof signatures)[number];
 export const channels = ["window", "press", "air"] as const;
 export type Channel = (typeof channels)[number];
@@ -24,17 +35,24 @@ export const opening = (item: Signature, channel: Channel, grade: number, regula
   markedDown: false,
 });
 type Edition = ReturnType<typeof opening>;
-export const newBrand = () => ({ loyalty: 0, serial: 0, current: null as Edition | null });
+export const newBrand = () => ({ loyalty: 0, serial: 0, soldOut: [] as Signature[], current: null as Edition | null });
 type Brand = ReturnType<typeof newBrand>;
-export const terms = (issue: Edition, loyalty: number, hot: boolean) => {
+export const houseTarget = 4;
+export const terms = (issue: Edition, brand: Brand, hot: boolean) => {
   const ad = offers[issue.channel];
   const chance =
-    ad.interest + Math.floor((issue.grade - 100) / 2) + loyalty * 4 + (hot ? 10 : 0) + (issue.markedDown ? 20 : 0);
+    ad.interest +
+    Math.floor((issue.grade - 100) / 2) +
+    brand.loyalty * 4 +
+    (hot ? 10 : 0) +
+    (issue.markedDown ? 20 : 0);
   return {
     size: ad.size,
     visits: ad.visits,
     cost: ad.cost * issue.regular,
-    price: Math.round(issue.regular * ad.rate * (issue.markedDown ? 0.75 : 1)),
+    price: Math.round(
+      issue.regular * ad.rate * (brand.soldOut.length >= houseTarget ? 1.1 : 1) * (issue.markedDown ? 0.75 : 1),
+    ),
     clearance: Math.round(issue.regular * 0.25),
     chance: clamp(chance, 5, 95),
     closed: issue.sold === ad.size || issue.visits === ad.visits,
@@ -43,6 +61,14 @@ export const terms = (issue: Edition, loyalty: number, hot: boolean) => {
 export const validBrand = (brand: Brand) => {
   const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
   if (!count(brand.serial) || !count(brand.loyalty) || brand.loyalty > Math.min(5, brand.serial)) return false;
+  const { soldOut } = brand;
+  if (
+    !Array.isArray(soldOut) ||
+    soldOut.length > Math.min(signatures.length, brand.serial) ||
+    new Set(soldOut).size !== soldOut.length ||
+    !soldOut.every((item) => signatures.includes(item))
+  )
+    return false;
   const e = brand.current;
   if (e === null) return true;
   if (!signatures.includes(e.item) || !channels.includes(e.channel) || !brand.serial) return false;
@@ -67,7 +93,7 @@ export const validBrand = (brand: Brand) => {
 export function visit(brand: Brand, cycle: number, hot: boolean) {
   const issue = brand.current;
   if (!issue || cycle < issue.cycle + 2 * (issue.visits + 1)) return;
-  const offer = terms(issue, brand.loyalty, hot);
+  const offer = terms(issue, brand, hot);
   if (offer.closed) return;
   const rng = createRng(brand.serial * 1531 + issue.cycle * 31 + issue.visits * 101);
   const bought = Number(rng.sample() * 100 < offer.chance);
@@ -79,6 +105,8 @@ export function visit(brand: Brand, cycle: number, hot: boolean) {
   return {
     brand: {
       ...brand,
+      soldOut:
+        sold === offer.size && !brand.soldOut.includes(issue.item) ? [...brand.soldOut, issue.item] : brand.soldOut,
       loyalty: clamp(brand.loyalty + change, 0, 5),
       current: { ...issue, visits, sold, income: issue.income + amount },
     },

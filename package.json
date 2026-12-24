@@ -43,6 +43,7 @@
     "test:partners": "node server/partners/build.mjs && node scripts/play-partners.mjs",
     "test:actions": "node scripts/play-actions.mjs",
     "test:industries": "node scripts/play-industries.mjs",
+    "test:hall-editions": "node scripts/play-hall-editions-macro.mjs",
     "test:editions": "node scripts/play-editions.mjs",
     "test:home-tenders": "node scripts/play-home-tenders.mjs dist",
     "test:neighbors": "vitest run tests/neighbors.test.ts tests/home-tenders-build.test.ts",

@@ -62,6 +62,39 @@ function LotPoster(props: { product: Product }) {
           <circle cx="156" cy="80" r="11" fill="#ffefb5" />
           <path d="M158 72q8 1 6 9l-7-1Zm-9 6q0-5 7-6v8Zm0 3 6 1-4 5Zm8 1 7 1-6 5-4-1Z" fill="#e99f44" />
         </Match>
+        <Match when={props.product === "chronometer"}>
+          <path
+            fill="#392f42"
+            stroke="#f4ba65"
+            stroke-width="2"
+            d="M66 89h108v6H66zM77 81h86v8H77zM83 80V43l9-10h56l9 10v37Z"
+          />
+          <path fill="none" stroke="#ffe2a2" stroke-width="2" d="M70 52h100M66 58h108M73 64h94M79 70h82" />
+          <circle cx="120" cy="50" r="37" fill="#222c40" stroke="#ac613d" stroke-width="4" />
+          <circle cx="120" cy="50" r="31" fill="#fff0bd" stroke="#eeaa54" stroke-width="3" />
+          <circle cx="120" cy="50" r="27" fill="none" stroke="#936437" stroke-dasharray="1 1.827" stroke-width="2" />
+          <path
+            d="M120 24v6m0 40v6M94 50h6m40 0h6M107 27l2 4M97 37l4 2m38 22 4 2m-10 10-2-4m-24 4 2-4m-12-6 4-2m38-22 4-2m-10-10-2 4"
+            stroke="#25354a"
+            stroke-width="2.5"
+          />
+          <path d="m107 39 13 11 17-13" fill="none" stroke="#25354a" stroke-width="3" />
+          <path d="m120 50 7 19" stroke="#b53f29" stroke-width="1.5" />
+          <circle cx="120" cy="50" r="3" fill="#c16a2d" />
+        </Match>
+        <Match when={props.product === "pullman"}>
+          <path d="M17 89h206M25 92h190" stroke="#f4ca83" stroke-width="2" />
+          <path d="M27 81V45Q27 34 40 34h161q12 0 12 11v36Z" fill="#142d34" />
+          <path d="M47 34l9-7h128l9 7M32 40h176" fill="#254749" stroke="#e9b568" stroke-width="2" />
+          <path fill="#326350" d="M30 43h180v34H30z" />
+          <path d="M34 46h13v30H34zm159 0h13v30h-13zM52 45h136v19H52z" fill="#132d35" stroke="#d7a455" />
+          <path d="M56 54h128" stroke="#ffdc8d" stroke-width="13" stroke-dasharray="12 7" />
+          <path d="M56 50h128" stroke="#fff1bc" stroke-width="4" stroke-dasharray="12 7" />
+          <path d="M37 50h7v10h-7zm159 0h7v10h-7zM120 65l9 5-9 5-9-5Z" fill="#ffdb8c" />
+          <path d="M51 69h55m28 0h55M56 72h47m34 0h47" stroke="#efbc66" stroke-width="1.5" />
+          <path d="M48 82h1m17 0h1m106 0h1m17 0h1" stroke="#142631" stroke-width="13" stroke-linecap="round" />
+          <path d="M48 82h19m106 0h19" stroke="#99b8ae" stroke-width="3" />
+        </Match>
         <Match when={props.product === "express"}>
           <path
             d="M98 39Q89 33 82 35 71 37 66 30 55 31 53 24 38 25 29 19 42 21 55 16 77 17 81 25 91 23 95 30 101 32Z"
@@ -93,6 +126,7 @@ function LotPoster(props: { product: Product }) {
 
 function Catalog() {
   const [promoted, advertise] = createSignal(false);
+  const [reserve, setReserve] = createSignal(false);
   const adCost = () => formatMoney(auction.paperRate());
   return (
     <>
@@ -101,7 +135,7 @@ function Catalog() {
         <small>{t("hall.featuredTime", { seconds: remaining(auction.nextShow()) })}</small>
       </div>
       <p>{t("hall.terms", { seconds: saleDuration })}</p>
-      <label class="paper-ad" classList={{ advertised: promoted() }}>
+      <label class="listing-option paper-ad" classList={{ advertised: promoted() }}>
         <Checkbox checked={promoted()} onChange={(e) => advertise(e.currentTarget.checked)} />
         <span>{t("hall.ad", { price: adCost() })}</span>
         <small classList={{ "text-warning": promoted() && actor.inventory.resources().Money < auction.paperRate() }}>
@@ -110,11 +144,16 @@ function Catalog() {
             : t("hall.adHint")}
         </small>
       </label>
+      <label class="listing-option" classList={{ advertised: reserve() }}>
+        <Checkbox checked={reserve()} onChange={(e) => setReserve(e.currentTarget.checked)} />
+        <span>{t("hall.reserve")}</span>
+        <small>{t("hall.reserveHint")}</small>
+      </label>
       <div class="auction-lots">
         <For each={products}>
           {(id) => {
-            const limited = id === "express";
-            const left = () => auction.editions() - record().sold.express;
+            const limited = auction.limited(id);
+            const left = () => auction.editions() - record().sold[id];
             const featured = () => auction.featured() === id;
             return (
               <article class="auction-lot" classList={{ featured: featured() }}>
@@ -146,7 +185,7 @@ function Catalog() {
                         ? t("hall.exhausted")
                         : t("hall.consignmentA11y", { name: t(`hall.product.${id}`) })
                     }
-                    onClick={() => auction.list(id, promoted())}
+                    onClick={() => auction.list(id, promoted(), reserve())}
                   >
                     <Gavel size={15} aria-hidden="true" />
                     {limited && !left() ? t("hall.exhausted") : t("hall.consignment")}
@@ -187,6 +226,11 @@ function Bidding() {
         <div class="bidding-clock">
           <i style={{ width: Math.min(100, (remaining(live().closes) * 100) / saleDuration) + "%" }} />
         </div>
+        <Show when={live().reserve > 0}>
+          <strong class={leader().amount >= live().reserve ? "met" : "text-warning"}>
+            {t("hall.minimum", { amount: formatMoney(live().reserve) })}
+          </strong>
+        </Show>
         <div class="offer-calls" aria-live="polite">
           <For each={live().bids.slice(-4).reverse()}>
             {(bid) => (
@@ -199,7 +243,13 @@ function Bidding() {
         </div>
         <Show
           when={auction.canClose()}
-          fallback={<small>{t("hall.wait", { seconds: remaining(live().closes - auctionCycles / 2) })}</small>}
+          fallback={
+            <small>
+              {leader().amount < live().reserve
+                ? t("hall.below")
+                : t("hall.wait", { seconds: remaining(live().closes - auctionCycles / 2) })}
+            </small>
+          }
         >
           <Button size="sm" variant="primary" onClick={auction.close}>
             <Gavel size={17} aria-hidden="true" />
@@ -285,6 +335,14 @@ export function MarketHall() {
   return (
     <div class="market-hall">
       <Show when={state().charter}>{(charter) => <small class="met">{t(`hall.${charter()}`)}</small>}</Show>
+      <div class="auction-price patronage">
+        <strong>
+          {t("hall.patronage")} · {t("hall.progress", { count: auction.patronage(), total: products.length })}
+        </strong>
+        <small classList={{ met: auction.patronage() === products.length }}>
+          {auction.patronage() === products.length ? t("hall.bonus") : t("hall.goal")}
+        </small>
+      </div>
       <Show when={record().live} fallback={<Catalog />}>
         <Bidding />
       </Show>

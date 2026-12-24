@@ -8,7 +8,7 @@ import { createGunzip } from "node:zlib";
 import { build } from "vite";
 import { percentile, tape } from "./market-statistics.ts";
 
-const base = "ab824e71aa7b384f076fb168ef5d236fd55d5054";
+const base = "c6ee82f120e82def60890b1bb96959cf64b5146f";
 const hour = "2026-12-24T15";
 const start = Date.parse(hour + ":01:00Z");
 const seconds = 1800;
@@ -36,7 +36,8 @@ async function stream(feed, consume) {
         for (const line of block.toString().trimEnd().split("\n")) if (!consume(line)) throw done;
       });
     } catch (error) {
-      if (error !== done) throw error;
+      if (error === done) return;
+      throw error;
     }
   }
   throw Error("Incomplete window in " + name);
@@ -140,19 +141,19 @@ function range(samples) {
   return `mid ${min("low").toFixed(4)}–${max("high").toFixed(4)}, ${min("minDepth")}–${max("maxDepth")} orders per side`;
 }
 const speed = 100 * (1 - median(after, "ms/tick") / median(before, "ms/tick"));
-const report = `## ${new Date().toISOString().slice(0, 10)} · Exchange calibration against the live archive
+const report = `## ${new Date().toISOString().slice(0, 10)} · Phase 2 exchange calibration against the live archive
 
 Run \`source ~/.nvm/nvm.sh && pnpm calibrate:market\` on the collector host with Node ${process.version}. Add \`--write\` to prepend a new measurement. The script reads the 2026-12-24 15:01–15:31 UTC window for BTC, ETH and SOL spot and XAU, NVDA and GOOGL perpetuals against USDT. It uses the collector's read-only decoder for packed MKT-LZST2 files.
 
-Each column reports the median of individual instrument or seed statistics. The benchmark builds \`${base.slice(0, 7)}\` and the working tree separately and runs createGame with seeds 17, 42 and 314 at 200 ms per tick for 30 minutes after 30 seconds of warmup. Timing uses a separate run without trade recording. Heap change and ending process RSS follow forced GC. Tick time fell by ${speed.toFixed(1)}%. Before, ${range(before)}. After, ${range(after)}.
+Each column reports the median of individual instrument or seed statistics. The benchmark builds \`${base.slice(0, 7)}\` and the working tree separately and runs createGame with seeds 17, 42 and 314 at 200 ms per tick for 30 minutes after 30 seconds of warmup. Timing uses a separate run without trade recording. Heap change and ending process RSS follow forced GC. Median tick time ${speed >= 0 ? "fell" : "rose"} by ${Math.abs(speed).toFixed(1)}%. Milestone 11 had ${range(before)}. Phase 2 had ${range(after)}.
 
 Each second uses the last available bid and ask. Returns are non-overlapping log changes in the midpoint, in basis points. AC is Pearson autocorrelation and abs AC uses absolute returns. VR divides the interval variance by interval seconds times one-second variance. The 60-second estimates use only 30 observations per series. Spreads are relative to the midpoint. Depth measures absolute distance to the same-side touch. Public depth updates only approximate placements and cancellations. Zero-size updates include fills and positive updates include revisions. The simulator counts actual cancellations and adds. Gap and size statistics use spot trade prints, futures aggregate trades and individual simulator fills, including simultaneous fills in a sweep.
 
-| Statistic | Archive | Before | Calibrated |
+| Statistic | Archive | Milestone 11 | Phase 2 |
 | --- | ---: | ---: | ---: |
 ${table.join("\n")}
 
-The index deliberately trades with wider spreads and larger one-second moves than the archive median for playable candles. Same-side excitation sustains sweeps and the integrated excitation row bound is 0.76. The simulator still reverses more often and has less persistent trade direction than the archive. The size cap limits the largest fills.
+With the maker skew coefficient at 2.25, a persistent institutional order shifts flow between buyers and sellers without changing total baseline activity. Faster same-side Hawkes sweeps still have an integrated excitation row bound of 0.76. Makers improve quotes in smaller steps so a single quote is less likely to erase a sweep. Spreads and one-second moves remain wider than the archive for playable candles.
 
 `;
 console.log(report);

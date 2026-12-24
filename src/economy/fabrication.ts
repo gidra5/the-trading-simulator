@@ -464,7 +464,7 @@ export function createFabrication(
   const hasBrand = () => unlocked() && (bench().revenue >= 2000 || trades.some((t) => mastery(t) === "master"));
   const preview = (item: Signature, channel: Channel) =>
     opening(item, channel, lot(item).grade, price(item), read().cycle);
-  const quote = (issue: ReturnType<typeof opening>) => terms(issue, brand().loyalty, demand() === issue.item);
+  const quote = (issue: ReturnType<typeof opening>) => terms(issue, brand(), demand() === issue.item);
   const launch = (item: Signature, channel: Channel) =>
     batch(() => {
       const current = preview(item, channel);

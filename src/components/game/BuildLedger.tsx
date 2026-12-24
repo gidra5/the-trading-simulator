@@ -1,5 +1,7 @@
 import { BookOpen, Factory, House, Landmark, TrendingUp } from "lucide-solid";
 import type { JSX } from "solid-js";
+import { products } from "../../economy/auction";
+import { houseTarget, signatures } from "../../economy/editions";
 import { shopGear } from "../../economy/district";
 import { boardDirective } from "../../economy/finance";
 import { techs } from "../../economy/knowledge";
@@ -23,6 +25,7 @@ function Row(props: { label: string; children: JSX.Element }) {
 
 export function BuildLedger(props: { courses: ProgressionNode[] }) {
   const { state, academy, company } = district;
+  const showcased = () => district.fabrication.editions.brand().soldOut.length;
   const home = economy.office.household;
   const none = () => t("common.none");
   const list = (items: string[]) => items.join(" · ") || none();
@@ -142,6 +145,15 @@ export function BuildLedger(props: { courses: ProgressionNode[] }) {
             {t("build.markets")}
           </h2>
           <dl>
+            <Row label={t("hall.patronage")}>
+              {district.auction.patronage() === products.length
+                ? t("hall.bonus")
+                : t("hall.progress", { count: district.auction.patronage(), total: products.length })}
+            </Row>
+            <Row label={t("editions.showcase")}>
+              {t("editions.progress", { count: showcased(), total: signatures.length })}
+              {showcased() >= houseTarget && " · " + t("editions.house")}
+            </Row>
             <Row label={t("build.seats")}>{seats()}</Row>
             <Row label={t("build.licenses")}>{Object.keys(academy().licenses).length}</Row>
             <Row label={t("build.orders")}>
