@@ -149,3 +149,135 @@ export function Office() {
     </g>
   );
 }
+
+export function ColdVault() {
+  return (
+    <g>
+      <path d="M-78 0L0-39 78 0 0 39Z" fill="#728c92" />
+      <path d="M-60-4V-47L4-15V28Z" fill="#c6f0ed" />
+      <path d="M4 28V-15L60-43V0Z" fill="#447b99" />
+      <path d="M-60-47L-4-75 60-43 4-15Z" fill="#86c8d6" stroke="#f1ffed" stroke-width="4" />
+      <path d="M-60-37L4-5 60-33M-60-10L4 22 60-6" fill="none" stroke="#1b7189" stroke-width="5" />
+      <path d="M-48 2V-24L-16-8V18Z" fill="#35657c" stroke="#f4fff1" stroke-width="3" />
+      <path d="M-45-17l26 13m-26-6 26 13m-26-6 26 13" stroke="#80c4d2" stroke-width="3" />
+      <path d="M-54 1l41 21-10 5-41-21" fill="#f3deaa" />
+      <g transform="translate(32 -8) skewY(-26.565)" stroke="#efffff" stroke-width="3" fill="none">
+        <For each={[0, 60, 120, 180, 240, 300]}>
+          {(angle) => <path transform={`rotate(${angle})`} d="M0 0V-16M-5-13L0-8 5-13" />}
+        </For>
+      </g>
+      <For each={[-17, 13]}>
+        {(x) => (
+          <g transform={`translate(${x} ${-46 + x / 2})`}>
+            <path d="M-15 0V-9H15V0Q0 9-15 0" fill="#35657c" />
+            <ellipse cy="-9" rx="15" ry="7" fill="#235065" stroke="#def9ee" stroke-width="3" />
+            <path d="M-11-9H11M-7-13L7-5M-7-5L7-13" stroke="#96dadd" stroke-width="2" />
+          </g>
+        )}
+      </For>
+    </g>
+  );
+}
+
+export function Switchyard() {
+  return (
+    <g>
+      <path d="M-82 0L0-41 82 0 0 41Z" fill="#776a57" />
+      <For each={[-15, 15]}>
+        {(y) => (
+          <g transform={`translate(${y} ${y / 2}) skewY(-26.565)`}>
+            <path d="M-47 0H47" stroke="#423839" stroke-width="21" stroke-dasharray="6 4" />
+            <path d="M-48-6H48M-48 6H48" stroke="#e1cf9f" stroke-width="3" />
+          </g>
+        )}
+      </For>
+      <path d="M-30 20Q-11 11-10-4T14-28M-18 25Q-1 16 1 1T27-22" fill="none" stroke="#ffe8b1" stroke-width="3" />
+      <g transform="translate(-32 -7)">
+        <path d="M-22 0V-40L2-28V12Z" fill="#d97839" />
+        <path d="M2 12V-28L25-40V0Z" fill="#85432f" />
+        <path d="M-26-27L2-13 29-27V-45L2-31-26-45Z" fill="var(--glass,#253f55)" stroke="#ffd574" stroke-width="3" />
+        <path d="M-17-40V-23M-7-35V-18M11-36V-18M20-41V-23" stroke="#ffe8b2" stroke-width="2" />
+        <path d="M-33-46L0-64 34-46 2-29Z" fill="#be392d" stroke="#ffe1a0" stroke-width="3" />
+        <path d="M-31-46L0-64 2-31" fill="#fc8042" />
+        <path d="M-14 3V-11L-6-7V7" fill="#4a3834" />
+      </g>
+      <g transform="translate(27 4)">
+        <path d="M-26 5L7-12 26-3-7 14Z" fill="#233441" />
+        <path d="M-26 3V-16L7-33 26-24V-3L-7 13Z" fill="#c23e25" />
+        <path d="M-26-16L-7-7V13L-26 3Z" fill="#f68d42" />
+        <path d="M-26-16L7-33 26-24-7-7Z" fill="#ffb043" />
+        <path d="M-3-5L23-18M-3 5L23-8" stroke="#792e29" stroke-width="3" />
+        <path d="M-18-8V3M-12-5V6" stroke="#ffe9a8" stroke-width="3" />
+      </g>
+      <path d="M48 13V-40" stroke="#213e4b" stroke-width="5" />
+      <rect x="41" y="-49" width="14" height="28" rx="6" fill="#203044" stroke="#ffd984" stroke-width="2" />
+      <circle cx="48" cy="-41" r="4" fill="#ff5831" />
+      <circle cx="48" cy="-29" r="4" fill="#6ef3ac" />
+    </g>
+  );
+}
+
+export function Substation() {
+  return (
+    <g>
+      <path d="M-76 0L0-38 76 0 0 38Z" fill="#4e626a" stroke="#fcc454" stroke-width="4" />
+      <For each={[-41, 41]}>
+        {(x) => (
+          <g transform={`translate(${x} -6)`} fill="none">
+            <path d="M-14 6L-5-77H5L14 6M-11-9L9-35-6-60M11-9L-9-35 6-60" stroke="#263c4b" stroke-width="4" />
+            <path d="M-14 6L-5-77M-20-62H20M-16-80H16" stroke="#eab149" stroke-width="5" />
+            <path d="M-15-62v-9M15-62v-9M-11-80v-8M11-80v-8" stroke="#98d9d4" stroke-width="5" />
+          </g>
+        )}
+      </For>
+      <path
+        d="M-52-94Q-11-67 30-94M-30-94Q11-67 52-94M-56-77Q-17-49 26-77M-26-77Q15-49 56-77"
+        stroke="#253749"
+        stroke-width="2.5"
+        fill="none"
+      />
+      <path d="M-36 8V-26L0-44 36-26V8L0 26Z" fill="#e88e31" />
+      <path d="M0 26V-8L36-26V8Z" fill="#854437" />
+      <path d="M-36-26L0-44 36-26 0-8Z" fill="#ffda77" />
+      <path d="M5 6L34-9" stroke="#ffc669" stroke-width="24" stroke-dasharray="3 4" />
+      <path d="M-19-15L-28 1-19 4-21 13-8-2-17-5-11-11Z" fill="#fff9bf" stroke="#543529" stroke-width="2" />
+      <For each={[-15, 0, 15]}>
+        {(x) => (
+          <g transform={`translate(${x} ${-25 - x / 2})`}>
+            <path d="M0 0V-21" stroke="#233d52" stroke-width="6" />
+            <path d="M-6-5H6M-6-11H6M-5-17H5" stroke="#78b8b8" stroke-width="4" />
+            <circle cy="-22" r="3" fill="#ffe490" />
+          </g>
+        )}
+      </For>
+    </g>
+  );
+}
+
+export function UnionHall() {
+  return (
+    <g>
+      <path d="M-59-4V-51L1-21V26Z" fill="#c85939" />
+      <path d="M1 26V-21L59-50V-3Z" fill="#783735" />
+      <path d="M-64-51L-5-81 64-50 1-18Z" fill="#315266" stroke="#ffd591" stroke-width="4" />
+      <path d="M-64-51L-31-65 28-95 64-50 1-18Z" fill="#376478" />
+      <path d="M-64-51L-31-65 1-18Z" fill="#ed9551" stroke="#ffe3a2" stroke-width="4" />
+      <path d="M-31-65L28-95 64-50M1-18L64-50" fill="none" stroke="#ffdb88" stroke-width="3" />
+      <path d="M9 0L55-23M-54-25L-5 0" stroke="var(--glass,#253548)" stroke-width="25" stroke-dasharray="8 5" />
+      <path d="M5 14L58-12M-59-12L0 18M5-14L58-40M-59-40L0-10" stroke="#ffcc80" stroke-width="4" />
+      <path d="M-42 5V-20L-20-9V16Z" fill="#314755" stroke="#fff1bc" stroke-width="3" />
+      <path d="M-43 4L-18 16-30 22-55 10Z" fill="#e9b276" />
+      <path d="M-48 6L-22 19M-54 9L-28 22" stroke="#fff4c4" stroke-width="2" />
+      <g transform="translate(-31 -42) skewY(26.565)">
+        <circle r="10" fill="#fff2b3" stroke="#813e32" stroke-width="3" />
+        <path d="M0-7V0L6 3" stroke="#293b4e" stroke-width="3" fill="none" />
+      </g>
+      <path d="M-5-78V-112" stroke="#56392d" stroke-width="3" />
+      <path d="M-4-111Q10-117 21-109L16-102 21-95Q9-102-4-96Z" fill="#d6352c" />
+      <path d="M0-105H13" stroke="#ffdc80" stroke-width="3" />
+      <g transform="translate(45 12) scale(.66)">
+        <CityTree />
+      </g>
+    </g>
+  );
+}

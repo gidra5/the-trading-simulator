@@ -6,7 +6,8 @@ import { newWork } from "./jobs";
 import { nightLineDemand } from "./story";
 import { newCouncil, createCouncil } from "./council";
 import { careerPaths, ProgressionNode, type CareerPath } from "../progression/data";
-import { weatherOutput } from "./weather";
+import { energizedCells, zoning } from "./zoning";
+import { forecast, seasonAt, weatherOutput } from "./weather";
 import { validCell } from "./world";
 import { adjoining, landAt, developable } from "./terrain";
 import { foundingRecord, newCampaign, railRush, type Mode } from "./campaign";
@@ -59,16 +60,24 @@ export const buildings = [
   "park",
   "college",
   "office",
+  "vault",
+  "yard",
+  "substation",
+  "hall",
 ] as const;
 export type Building = (typeof buildings)[number];
 export type Plan = Building | "road";
-type Facility = { kind: Building; level: number; paused: boolean; paid: number };
+type Facility = { wear: number; kind: Building; level: number; paused: boolean; paid: number };
 type Recipe = { unlock: number; cost: number; inputs: Cargo; output: Good | null; units: number };
 export const plans: Record<Building, Recipe> = {
   farm: { unlock: 0, cost: 32, inputs: {}, output: Food, units: 3 },
   mill: { unlock: 0, cost: 36, inputs: {}, output: Commodities, units: 2 },
   clinic: { unlock: 1, cost: 80, inputs: { Food: 2 }, output: Medicine, units: 1 },
   forge: { unlock: 2, cost: 125, inputs: { Commodities: 2 }, output: Tools, units: 1 },
+  vault: { unlock: 3, cost: 145, inputs: {}, output: null, units: 0 },
+  yard: { unlock: 5, cost: 320, inputs: {}, output: null, units: 0 },
+  substation: { unlock: 6, cost: 290, inputs: {}, output: null, units: 0 },
+  hall: { unlock: 4, cost: 195, inputs: {}, output: null, units: 0 },
   depot: { unlock: 3, cost: 165, inputs: {}, output: null, units: 0 },
   turbine: { unlock: 5, cost: 270, inputs: {}, output: null, units: 0 },
   homes: { unlock: 4, cost: 210, inputs: {}, output: null, units: 0 },
@@ -222,15 +231,17 @@ export const createDistrict = (
   const academy = () => state().academy;
   const learned = (tech: Technology) => academy().tech.includes(tech);
   const perk = (p: Perk) => academy().perks.includes(p);
-  const capacity = createMemo(() => warehouseLimit(state(), count("depot")));
+  const capacity = createMemo(() => warehouseLimit(state(), count("depot"), count("vault")));
   const land = (i: number) => landAt(seed(), i);
+  const powered = createMemo(() => energizedCells(plots()));
+  const zone = (i: number) => zoning(plots(), powered(), land, i);
   const streets = createMemo(() => state().roads);
   const roads = createMemo(() => new Set([...streets(), ...(shared()?.roads ?? [])]));
   const links = createMemo(() => {
     const reached = new Set<number>();
     const connects = (i: number) => {
       const p = plots()[i];
-      return land(i) === "station" || (p?.kind === "depot" && !p.paused);
+      return land(i) === "station" || ((p?.kind === "depot" || p?.kind === "yard") && !p.paused);
     };
     for (const i of roads()) if (adjoining(i).some(connects)) reached.add(i);
     for (const i of reached) for (const j of adjoining(i)) if (roads().has(j)) reached.add(j);
@@ -500,6 +511,7 @@ export const createDistrict = (
       circulation.factor(g) *
       council.tradeFactor(buying) *
       basePrice[g] *
+      (g === Commodities && seasonAt(state().cycle) === "winter" ? 1.12 : 1) *
       nightLineDemand(state().work.story, g) *
       neighborPrice(state().neighbors, g) *
       (event().good === g ? 1.65 : 1) *
@@ -554,7 +566,10 @@ export const createDistrict = (
     (learned("switchyard") ? 3 : 0) +
     (academy().mastery.Entrepreneur === "mentor" ? 8 : 0) +
     (perk("freight") ? 2 : 0);
-  const freightRate = () => (perk("press") ? 1.25 : 1);
+  const freightRate = () =>
+    (perk("press") ? 1.25 : 1) *
+    (1 + Math.min(count("yard"), 3) * 0.12) *
+    (seasonAt(state().cycle) === "fall" ? 1.1 : 1);
   const makeContract = (town: Town): Contract => {
     const { deliveries, cycle, relationships, expired } = state();
     // Give founders a familiar order while they decide whether to staff
@@ -695,7 +710,7 @@ export const createDistrict = (
       const paid = cost(kind);
       if (!isOpen(i) || state().plots[i] || permits() < plans[kind].unlock || resources().Money < paid) return;
       log("build", -paid);
-      changePlot(i, { kind, paid, level: 1, paused: false });
+      changePlot(i, { kind, paid, level: 1, paused: false, wear: 0 });
       if (plans[kind].output) logistics.open(i);
       if (!builder() && !state().deliveries && Object.keys(state().plots).length === 1) {
         const g = plans[kind].output!;
@@ -762,6 +777,39 @@ export const createDistrict = (
         changePlot(i, { ...p, level: p.level + 1, paid: p.paid + amount });
       }
     });
+  const useTool = () => {
+    removeResource(Tools, 1);
+    circulation.note("wallet", "factory", Tools, 1);
+  };
+  const maintain = (i: number) =>
+    batch(() => {
+      const p = plots()[i];
+      if (!p?.wear) return;
+      if (resources().Tools >= 1) useTool();
+      else if (!log("build", -8)) return;
+      changePlot(i, { ...p, wear: 0 });
+    });
+  const updateWear = (completed: Set<number>) => {
+    const robotics = learned("robotics");
+    const paymentDue = !robotics && state().cycle % 10 === 0;
+    const service = robotics || (hired("engineer") && (!paymentDue || resources().Tools >= 1));
+    if (!completed.size && !service) return;
+    const changes: DistrictSnapshot["plots"] = {};
+    let serviced = false;
+    for (const key of Object.keys(state().network.shops)) {
+      const i = +key,
+        p = plots()[i];
+      if (p.level === 1) continue;
+      let wear = Math.min(100, p.wear + (completed.has(i) ? (p.level - 1) * 2 : 0));
+      if (service && wear) {
+        wear = Math.max(0, wear - 5);
+        serviced = true;
+      }
+      if (wear !== p.wear) changes[i] = { ...p, wear };
+    }
+    if (serviced && paymentDue) useTool();
+    if (Object.keys(changes).length) set((s) => ({ ...s, plots: { ...s.plots, ...changes } }));
+  };
   const move = (from: number, to: number) =>
     batch(() => {
       if (!isOpen(to) || !state().plots[from] || draft().some((x) => x.i === to)) return { reason: "site" } as const;
@@ -785,7 +833,13 @@ export const createDistrict = (
       (p.kind === "mill" && land(i) === "grove") ||
       (p.kind === "farm" && land(i) === "loam") ||
       (p.kind === "forge" && land(i) === "ore");
-    const power = nearby.some((q) => q?.kind === "turbine");
+    const power = powered().has(i);
+    const coldChain = (p.kind === "farm" || p.kind === "clinic") && nearby.some((q) => q.kind === "vault");
+    const gridBonus =
+      (p.kind === "forge" || p.kind === "works") &&
+      neighbors.some((j) => plots()[j]?.kind === "substation" && !plots()[j].paused && powered().has(j))
+        ? 1 + Number(p.kind === "works" && learned("powerGrid"))
+        : 0;
     const connected = nearby.some((q) => q && plans[q.kind].output && inputs[plans[q.kind].output!]);
     const cargo: Cargo = {};
     for (const g of goods) if (inputs[g]) cargo[g] = inputs[g]! * p.level;
@@ -811,10 +865,24 @@ export const createDistrict = (
       Number(perk("harvest") && output === Food) +
       Number(perk("patent") && p.level === 3) +
       Number(power) +
+      Number(coldChain) +
+      gridBonus +
       Number(hired("engineer") && Object.keys(inputs).length > 0) +
       Number(connected) +
       Number(state().charter === "maker" && !Object.keys(inputs).length);
-    return { amount, output, cargo, connected, power, regional, freight, natural, weather };
+    return {
+      amount: Math.max(1, amount - Number(p.wear >= 70)),
+      output,
+      cargo,
+      connected,
+      power,
+      gridBonus,
+      coldChain,
+      regional,
+      freight,
+      natural,
+      weather,
+    };
   };
   const production = (i: number) => {
     const run = recipe(i);
@@ -902,15 +970,17 @@ export const createDistrict = (
   const housing = (area: Borough) => {
     return developed().active.reduce((sum, i) => {
       if (boroughOf(i) !== area || state().plots[i].kind !== "homes") return sum;
-      const green = adjoining(i).some((j) => state().plots[j]?.kind === "park" && !state().plots[j].paused);
-      return sum + 16 + (green ? 12 : 0) + (learned("sanitation") ? 6 : 0);
+      return sum + Math.max(0, 16 + 6 * zone(i).livability + (learned("sanitation") ? 6 : 0));
     }, 0);
   };
   const spoilage = (g: Good) => {
-    if (learned("coldStorage") || (g !== Food && g !== Medicine)) return null;
+    const vaults = count("vault");
+    if (learned("coldStorage") || vaults >= 2 || (g !== Food && g !== Medicine)) return null;
     const interval = g === Food ? 10 : 20;
+    const heat = g === Food && !vaults && forecast(seed(), state().cycle).sky === "heat";
+    const rate = (g === Food ? 0.04 : 0.02) * (heat ? 1.5 : 1) * (vaults ? 0.5 : 1);
     return {
-      units: Math.max(0, Math.ceil((Math.floor(resources()[g]) - 12) * (g === Food ? 0.04 : 0.02))),
+      units: Math.max(0, Math.ceil((Math.floor(resources()[g]) - 12) * rate)),
       cycle: (Math.floor(state().cycle / interval) + 1) * interval,
     };
   };
@@ -996,7 +1066,8 @@ export const createDistrict = (
       set((s) => ({ ...s, expired: s.expired + 1 }));
       return makeContract(c.town);
     });
-    const { produced, production: productionByArea, workforce } = logistics.tick(developed().active, recipe);
+    const { produced, production: productionByArea, workforce, completed } = logistics.tick(developed().active, recipe);
+    updateWear(completed);
     set((s) => ({ ...s, produced: s.produced + produced, contracts }));
     updateMetro({ production: productionByArea });
     settleCity(workforce);
@@ -1133,6 +1204,8 @@ export const createDistrict = (
     has,
     build,
     manage,
+    maintain,
+    zone,
     upgradeCost,
     move,
     production,

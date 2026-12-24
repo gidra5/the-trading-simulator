@@ -1,6 +1,6 @@
 import { For, Match, Show, Switch } from "solid-js";
 import type { Building } from "../economy/district";
-import { Institute, Office, PocketPark, WalkUp } from "./CivicBuildings";
+import { ColdVault, Switchyard, Substation, UnionHall, Institute, Office, PocketPark, WalkUp } from "./CivicBuildings";
 
 // The models share a 184 × 92 street footprint, including upgraded outbuildings.
 function Crate(props: { x: number; y: number }) {
@@ -333,6 +333,18 @@ export function Workshop(props: { kind: Building; active: boolean; level: number
         </Match>
         <Match when={props.kind === "college"}>
           <Institute />
+        </Match>
+        <Match when={props.kind === "vault"}>
+          <ColdVault />
+        </Match>
+        <Match when={props.kind === "yard"}>
+          <Switchyard />
+        </Match>
+        <Match when={props.kind === "substation"}>
+          <Substation />
+        </Match>
+        <Match when={props.kind === "hall"}>
+          <UnionHall />
         </Match>
         <Match when={props.kind === "office"}>
           <Office />

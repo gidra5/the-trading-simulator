@@ -161,6 +161,8 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
     (p) =>
       buildings.includes(p?.kind) &&
       [1, 2, 3].includes(p.level) &&
+      count(p.wear) &&
+      p.wear <= 100 &&
       typeof p.paused === "boolean" &&
       Number.isFinite(p.paid),
   ) &&

@@ -6,6 +6,7 @@ import { boroughOf, type Borough } from "../economy/metropolis";
 import { adjoining, developable, landAt, type Terrain } from "../economy/terrain";
 import { landStock } from "../economy/sources";
 import { validCell, worldId, worldPosition } from "../economy/world";
+import { energizedCells, zoning } from "../economy/zoning";
 import { forecast } from "../economy/weather";
 import { t } from "../i18n/game";
 import { Button } from "./Button";
@@ -17,13 +18,18 @@ import { StreetLife, TripTraffic } from "./StreetLife";
 import { Workshop } from "./Workshop";
 import "./city-map.css";
 
-const layers = ["resources", "staff", "freight"] as const;
+const layers = ["resources", "staff", "freight", "zoning"] as const;
 const fields = {
+  zoning: { ideal: "#78efc0", grid: "#72caff", conflict: "#ff8067", neutral: "#aec0ca" },
   resources: { loam: "#ffd85c", grove: "#72eac4", ore: "#ff9069", depleted: "#ff6789" },
   staff: { vacant: "#ff9069", commuting: "#ffdc70", staffed: "#72eac4" },
   freight: { full: "#ff9069", waiting: "#ffdc70", running: "#72eac4" },
 };
-type Legend = keyof typeof fields.resources | keyof typeof fields.staff | keyof typeof fields.freight;
+type Legend =
+  | keyof typeof fields.resources
+  | keyof typeof fields.staff
+  | keyof typeof fields.freight
+  | keyof typeof fields.zoning;
 const diamond = "M-100 0L0-50 100 0 0 50Z";
 const timeOfDay = (cycle: number) => {
   const hour = cycle % 96;
@@ -36,8 +42,10 @@ const supplies = (source: Plan, target: Plan) => {
   if (source === "road" || target === "road") return true;
   const { output } = plans[source];
   return (
-    (source === "park" && target === "homes") ||
-    (source === "turbine" && !!plans[target].output) ||
+    (["park", "hall", "college"].includes(source) && target === "homes") ||
+    (source === "vault" && (target === "farm" || target === "clinic")) ||
+    (["turbine", "substation", "yard"].includes(source) && !!plans[target].output) ||
+    ((source === "turbine" || source === "substation") && target === "substation") ||
     (!!output && !!plans[target].inputs[output])
   );
 };
@@ -302,7 +310,24 @@ export function CityMap(props: CityMapProps) {
   const [layer, setLayer] = createSignal<(typeof layers)[number]>("resources");
   const [showLayers, toggleLayers] = createSignal(false);
   const lens = () => showLayers() && layer();
+  const zones = createMemo(() => {
+    const result = new Map<number, ReturnType<typeof zoning>>();
+    if (lens() !== "zoning") return result;
+    const local = Object.fromEntries(Object.entries(plots()).filter(([i]) => !owner(+i)));
+    const grid = energizedCells(local);
+    for (const key of Object.keys(local)) result.set(+key, zoning(local, grid, land, +key));
+    for (const i of camera.visible()) {
+      if (local[i] || !props.isOpen(i)) continue;
+      const zone = zoning(local, grid, land, i);
+      if (zone.status !== "neutral") result.set(i, zone);
+    }
+    return result;
+  });
   function color(i: number) {
+    if (lens() === "zoning") {
+      const zone = zones().get(i);
+      return zone && fields.zoning[zone.status];
+    }
     if (lens() === "resources") {
       const raw = reserve(i);
       if (raw)
@@ -343,6 +368,10 @@ export function CityMap(props: CityMapProps) {
   }
   const trouble = createMemo(() => {
     if (!showLayers()) return [];
+    if (layer() === "zoning")
+      return Object.keys(plots())
+        .map(Number)
+        .filter((i) => plots()[i].kind === "homes" && zones().get(i)?.status === "conflict");
     return Object.keys(props.network.shops)
       .map(Number)
       .filter((i) => {
@@ -361,6 +390,8 @@ export function CityMap(props: CityMapProps) {
   const readout = createMemo(() => {
     const i = target();
     if (i === null) return "";
+    const zone = zones().get(i);
+    if (zone) return t(`map.key.${zone.status}`) + " · " + t("zone.value", { value: zone.value });
     const plot = plots()[i];
     if (plot) return name(plot.kind) + " · " + description(i);
     const site = sites().get(i);
@@ -601,7 +632,7 @@ export function CityMap(props: CityMapProps) {
             <path d="M-7500-5000H7500V5000H-7500Z" fill="#051d32" opacity=".35" />
             <For each={highlights()}>
               {(i) => (
-                <g transform={camera.position(i).at}>
+                <g transform={camera.position(i).at} data-zone={zones().get(i)?.status} data-lot={i}>
                   <path d={diamond} stroke={color(i)!} fill={color(i)!} stroke-width="5" fill-opacity=".29" />
                   <Show when={layer() === "resources" && reserve(i)}>
                     {(field) => (
@@ -627,11 +658,11 @@ export function CityMap(props: CityMapProps) {
                       </g>
                     )}
                   </Show>
-                  <Show when={layer() !== "resources"}>
+                  <Show when={layer() === "staff" || layer() === "freight" || (layer() === "zoning" && plots()[i])}>
                     <circle r="16" stroke="#092639" stroke-width="4" fill={color(i)!} />
-                    <Show when={layer() === "freight"}>
+                    <Show when={layer() === "freight" || layer() === "zoning"}>
                       <text text-anchor="middle" y="6" fill="#092639" font-size="17" font-weight="850">
-                        {props.network.shops[i]?.output}
+                        {zones().get(i)?.value ?? props.network.shops[i]?.output}
                       </text>
                     </Show>
                   </Show>

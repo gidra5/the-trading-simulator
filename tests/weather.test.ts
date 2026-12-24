@@ -8,7 +8,8 @@ import type { Building, DistrictSnapshot } from "../src/economy/district";
 function field() {
   const plots: DistrictSnapshot["plots"] = {};
   const city = { cycle: 0, plots, academy: newAcademy() };
-  const build = (i: number, kind: Building, paused = false) => (plots[i] = { kind, paused, level: 1, paid: 0 });
+  const build = (i: number, kind: Building, paused = false) =>
+    (plots[i] = { kind, paused, level: 1, paid: 0, wear: 0 });
   const bonus = (i: number, sky: ReturnType<typeof forecast>["sky"]) => {
     const seed = 821;
     for (let n = 0; n < 192; n += 12)

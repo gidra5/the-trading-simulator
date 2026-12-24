@@ -15,7 +15,7 @@ export const city = {
   "plan.discard": "Clear plan",
   "plan.landBonus": "Terrain",
   "plan.road":
-    "Run a continuous road to a freight station or working depot. Workshops and farms beside it make one extra unit.",
+    "Run a continuous road to a freight station, switchyard or working depot. Workshops and farms beside it make one extra unit.",
   "plan.connected": "Connected to freight. Businesses beside this street produce one extra unit.",
   "plan.tap": "Tap to sketch. Tap the same plan again to erase.",
   "plan.pick": "Pick any open site.",
@@ -62,7 +62,8 @@ export const city = {
   "firm.role.engineer": "Evelyn • Engineer",
   "firm.role.agent": "Luis • Buyer",
   "firm.role.dispatcher": "Maya • Dispatcher",
-  "firm.task.engineer": "Each active pharmacy, tool shop and motor works makes one extra unit per cycle.",
+  "firm.task.engineer":
+    "Pharmacies, tool shops and motor works make +1. Repairs 5 wear per cycle for one tool every 10 cycles.",
   "firm.task.agent": "Negotiate a lower wholesale markup on purchases, down from 45% to 26%.",
   "firm.task.dispatcher":
     "Automatically fill the most urgent available freight order every third cycle, before exports.",
@@ -101,6 +102,15 @@ export const city = {
   "building.clinic": "Pharmacy",
   "building.works": "Motor works",
   "building.turbine": "Windmill",
+  "building.vault": "Cold Vault",
+  "building.yard": "Rail Switchyard",
+  "building.substation": "Power Substation",
+  "building.hall": "Union Hall",
+  "plan.vault":
+    "+90 storage per item, or +140 with refrigeration. One halves spoilage. Two stop it. Adjacent gardens and pharmacies make +1.",
+  "plan.yard": "Rail terminal. Adjacent workshops save one cart cycle. Freight rewards rise 12% per yard, up to 36%.",
+  "plan.substation": "Relays wind power up to two lots per hop. Adjacent tool shops and motor works make +1.",
+  "plan.hall": "+1 union influence every 12 cycles. Settle strikes for $5. Adjacent apartments gain 2 livability.",
   "building.depot": "Freight depot",
   "plan.farm": "Grows 3 food every 6s.",
   "plan.mill": "Cuts 2 timber every 6s.",

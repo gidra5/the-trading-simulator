@@ -1,7 +1,16 @@
 import { goods, plans, type DistrictSnapshot, type Good } from "../economy/district";
 import { program, research, techs, type Technology } from "../economy/knowledge";
 import { ProgressionNode } from "../progression/data";
-import { binLimit, freightJourney, railEnabled, railLink, warehouseLimit } from "../economy/logistics";
+import { forecast } from "../economy/weather";
+import {
+  cartDuration,
+  railTerminals,
+  binLimit,
+  freightJourney,
+  railEnabled,
+  railLink,
+  warehouseLimit,
+} from "../economy/logistics";
 import { landAt } from "../economy/terrain";
 import { validCell, worldDistance } from "../economy/world";
 import type { GameSnapshot } from "../routes/game/createGame";
@@ -98,7 +107,7 @@ const depot = (plots: Plots, site: number | null, peer: number | null) => {
 export function connection(source: Plots, from: number | null, target: Plots, to: number | null) {
   const start = depot(source, from, to),
     end = depot(target, to, from);
-  return { start, end, rail: railLink(start, end) };
+  return { start, end, rail: railLink(start, end, railTerminals({ ...source, ...target })) };
 }
 function itinerary(
   players: Players,
@@ -109,11 +118,12 @@ function itinerary(
 ) {
   const { start, end, rail } = connection(seller.district.plots, from, buyer.district.plots, to);
   const streets = new Set(Object.values(players).flatMap((p) => p.district.roads));
-  const bonus = seller.district.academy.tech.includes("trucking") ? 5 : 0;
+  const rapid = seller.district.academy.tech.includes("trucking");
+  const snow = forecast(seller.settings.seed, seller.district.cycle).sky === "snow";
+  const plots = { ...seller.district.plots, ...buyer.district.plots };
   const truck = (a: number, b: number, kind: "transfer" | "contract"): Leg => {
     const route = freightJourney(a, b, streets, (i) => landAt(seller.settings.seed, i));
-    const speed = (route.express ? 14 : 5) + bonus;
-    return { kind, path: route.path, duration: Math.max(1, Math.ceil((route.path.length - 1) / speed)) };
+    return { kind, path: route.path, duration: cartDuration(route, plots, rapid, snow) };
   };
   if (!rail) return [truck(start, end, "contract")];
   if (!railEnabled(seller.district) && !railEnabled(buyer.district)) return null;
@@ -124,8 +134,12 @@ function itinerary(
   return legs;
 }
 function capacity(p: GameSnapshot) {
-  const depots = Object.values(p.district.plots).filter((site) => site.kind === "depot" && !site.paused).length;
-  return warehouseLimit(p.district, depots);
+  const active = Object.values(p.district.plots).filter((site) => !site.paused);
+  return warehouseLimit(
+    p.district,
+    active.filter((p) => p.kind === "depot").length,
+    active.filter((p) => p.kind === "vault").length,
+  );
 }
 function room(book: ContractsState, seat: Seat, p: GameSnapshot, at: number | null, good: Good) {
   const d = p.district;

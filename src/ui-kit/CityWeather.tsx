@@ -36,6 +36,7 @@ export function Forecast(props: { conditions: Conditions }) {
       <strong>
         {t(`weather.${c().season}`)} · {t(`weather.${c().sky}`)}
       </strong>
+      <p>{t(`weather.season.${c().season}`)}</p>
       <p>{t(`weather.rule.${c().sky}`)}</p>
       <b>
         <Dynamic component={icons[c().next]} size={16} />

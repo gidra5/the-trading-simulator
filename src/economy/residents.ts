@@ -1,3 +1,4 @@
+import { seasonAt } from "./weather";
 import { batch } from "solid-js";
 import { classes, comfortGoods, families, type Circulation, type Sector } from "./circulation";
 import type { createCouncil } from "./council";
@@ -134,12 +135,15 @@ export function createResidents(
     council.relate("labor", 2);
     council.relate("industry", -1);
   };
+  const hall = () => Object.values(read().plots).some((p) => p.kind === "hall" && !p.paused);
+  const settlement = () => (hall() ? 5 : 8);
   const settleStrike = () =>
     batch(() => {
-      if (c.strike() === null || !inventory.transferCash("households", -8)) return;
+      const cost = settlement();
+      if (c.strike() === null || !inventory.transferCash("households", -cost)) return;
       const residents = c.state().residents.map((h, i) => {
         if (classes[i] !== "labor") return h;
-        const share = i === 2 ? 2 : 3;
+        const share = Math.ceil((cost - i) / 3);
         c.external("households", families[i], -share);
         return { ...h, cash: h.cash + share, income: h.income + share };
       });
@@ -156,7 +160,7 @@ export function createResidents(
     const qualified = hired.length >= 4 || work.shifts.papers + work.shifts.freight + work.shifts.library >= 30;
     const weak = residents.slice(0, 3).some((h) => h.short || h.prosperity < 35);
     const periodic = cycle % 12 === 0;
-    const power = clamp(influence + Number(periodic && qualified), 0, 12);
+    const power = clamp(influence + (periodic ? Number(qualified) + Number(hall()) : 0), 0, 12);
     const pickets = hired.filter(([, s]) => s.shift === "working" && s.until > cycle + 1 && s.wageBand <= floor);
     if (
       c.strike() !== null ||
@@ -307,7 +311,8 @@ export function createResidents(
       h.prosperity = clamp(h.prosperity + (missed ? -9 : needsCare ? 3 : 1), 0, 100);
       if (missed && cycle >= 24) council.relate(bloc, -1);
       if (!h.skilled && purchase("college", 6, Infinity)) h.skilled = true;
-      const start = (cycle / 4 + i) % comfortGoods.length;
+      const start =
+        seasonAt(cycle) === "winter" ? comfortGoods.indexOf("blanket") : (cycle / 4 + i) % comfortGoods.length;
       if (
         !missed &&
         comfortGoods.some((_, j) => purchase(comfortGoods[(start + j) % comfortGoods.length], 6, Infinity))
@@ -325,6 +330,7 @@ export function createResidents(
     price,
     relief,
     bargain,
+    settlement,
     settleStrike,
     lobby: council.lobby,
     negotiated,

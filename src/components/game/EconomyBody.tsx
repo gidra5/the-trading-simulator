@@ -1,5 +1,5 @@
 import { landStock } from "../../economy/sources";
-import { FirmSite, HiringHall, LandReserve, SupplyLine, WorkshopStaff } from "./Workplace";
+import { FirmSite, HiringHall, LandReserve, SupplyLine, WorkshopStaff, zoneLabel } from "./Workplace";
 import { Directory } from "./Directory";
 import { sharedMapView, sharedStatus, type MapFounder } from "./sharedMap";
 import { online } from "../../partners/online";
@@ -361,7 +361,7 @@ export function EconomyBody(props: { initial: number | null }) {
       });
       return (
         <>
-          {hint} <span style={{ display: "inline-block" }}>{reserves.join(" · ")}</span>
+          {hint} {zoneLabel(i)} · <span style={{ display: "inline-block" }}>{reserves.join(" · ")}</span>
         </>
       );
     }
@@ -611,11 +611,22 @@ export function EconomyBody(props: { initial: number | null }) {
                           <b class="met">+1 {t("weather.forecast")}</b>
                         </Show>
                         <Show when={r().power}>
-                          <b class="met">+1 {t("building.turbine")}</b>
+                          <b class="met">+1 {t("zone.power")}</b>
+                        </Show>
+                        <Show when={r().gridBonus}>
+                          <b class="met">
+                            +{r().gridBonus} {t("building.substation")}
+                          </b>
+                        </Show>
+                        <Show when={r().coldChain}>
+                          <b class="met">+1 {t("building.vault")}</b>
                         </Show>
                       </>
                     )}
                   </Show>
+                  <small classList={{ "text-warning": district.zone(selected()!).status === "conflict" }}>
+                    {zoneLabel(selected()!)}
+                  </small>
                 </div>
                 <Show when={run()}>
                   <LandReserve i={selected()!} />

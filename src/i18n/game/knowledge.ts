@@ -67,7 +67,7 @@ export const knowledge = {
   "school.tech.assembly": "Assembly lines",
   "school.tech.sanitation": "Sanitation",
   "school.tech.dividends": "Investment trusts",
-  "school.benefit.coldStorage": "Preserve all food and medicine.",
+  "school.benefit.coldStorage": "Preserve all food and medicine. Each Cold Vault holds 140 per item.",
   "school.benefit.apprentices": "Double the study points from work and crafting.",
   "school.benefit.machining": "Produce one more tool per shop.",
   "school.benefit.library": "Write books and earn royalties.",
@@ -95,7 +95,8 @@ export const knowledge = {
   "school.benefit.glassworks": "Fire a kiln and make optical glass.",
   "school.benefit.precision": "Build industrial machinery and optical instruments.",
   "school.benefit.printing": "Print maps and periodicals for sale.",
-  "school.benefit.powerGrid": "Build electrical assemblies and generators.",
+  "school.benefit.powerGrid":
+    "Build electrical assemblies and generators. Motor works beside powered substations make +1.",
   "school.benefit.agronomy": "Grow one extra unit of food per garden.",
   "school.benefit.dietary": "Feed ten residents per food unit, up from eight.",
   "school.benefit.antibiotics": "Make one extra dose of medicine per pharmacy.",
@@ -104,7 +105,7 @@ export const knowledge = {
   "school.benefit.zoning": "Attract two more residents to each district every four cycles.",
   "school.benefit.correspondence": "Gain two more points per library shift and one per institute each cycle.",
   "school.benefit.syndication": "Increase base royalties by $10 per book every four cycles.",
-  "school.benefit.robotics": "Every automated shop makes two extra units.",
+  "school.benefit.robotics": "Automated shops make +2. All workshops repair 5 wear per cycle for free.",
   "school.notice": "A new opportunity is available in Career.",
   "school.choose": "Choose your next advantage",
 };

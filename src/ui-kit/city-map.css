@@ -564,7 +564,7 @@
   }
 }
 .city-view .map-key {
-  width: min(268px, calc(100cqw - 24px));
+  width: min(304px, calc(100cqw - 24px));
   border: 1px solid #ffe4a95c;
   box-shadow: 0 2px 6px #19303840;
   background: #10212ef7;

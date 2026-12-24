@@ -216,6 +216,7 @@ function registry(game: Game) {
     d,
     {
       build: [cell, one(buildings)],
+      maintain: [cell],
       manage: [cell, one(["pause", "upgrade", "remove"])],
       move: [cell, cell],
       pave: [cell],

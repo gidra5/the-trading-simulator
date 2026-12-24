@@ -27,6 +27,15 @@ const transit = (from: number, to: number) => {
 };
 const destination = (i: number) => t("industry.send", { name: label(i), number: lot(i) });
 
+export function zoneLabel(i: number) {
+  const zone = district.zone(i);
+  const label = [t(`map.key.${zone.status}`), t("zone.value", { value: zone.value })];
+  if (!state().plots[i] || state().plots[i].kind === "homes")
+    label.push(t("zone.livability", { points: zone.livability }));
+  if (zone.buffered) label.push(t("zone.buffer"));
+  return label.join(" · ");
+}
+
 export function HiringHall(props: { area: Borough; inspect: (i: number) => void }) {
   const vacancies = createMemo(() =>
     Object.entries(network().shops)
@@ -210,6 +219,9 @@ export function LandReserve(props: { i: number }) {
 export function WorkshopStaff(props: { i: number }) {
   const shop = () => ops.shop(props.i);
   const reason = () => district.production(props.i)!.reason;
+  const plot = () => state().plots[props.i];
+  const wear = () => plot().wear;
+  const tool = () => actor.inventory.resources().Tools >= 1;
   const available = () => ops.available(boroughOf(props.i));
   const idle = () => shop().shift === "vacant";
   const floor = () => state().council.code.wages;
@@ -233,6 +245,19 @@ export function WorkshopStaff(props: { i: number }) {
       <strong>
         <UsersRound size={16} /> {t(`industry.${shop().shift}`)}
       </strong>
+      <Show when={plot().level > 1}>
+        <small classList={{ "text-warning": wear() >= 70 }}>
+          {t("industry.wear", { wear: wear() })}
+          <Show when={wear() >= 70}> · {t(wear() >= 100 ? "industry.maintenance" : "industry.worn")}</Show>
+        </small>
+        <Button
+          size="sm"
+          disabled={!wear() || (!tool() && actor.inventory.resources().Money < 8)}
+          onClick={() => district.maintain(props.i)}
+        >
+          {t(tool() ? "industry.maintainTool" : "industry.maintainCash")}
+        </Button>
+      </Show>
       <Show when={shop().until > state().cycle}>
         <small>
           {shop().until - state().cycle === 1
@@ -274,8 +299,12 @@ export function WorkshopStaff(props: { i: number }) {
         </Show>
       </Show>
       <Show when={actor.inventory.circulation.strike() === props.i}>
-        <Button size="sm" disabled={actor.inventory.resources().Money < 8} onClick={district.residents.settleStrike}>
-          {t("people.settle")}
+        <Button
+          size="sm"
+          disabled={actor.inventory.resources().Money < district.residents.settlement()}
+          onClick={district.residents.settleStrike}
+        >
+          {t("people.settle", { cost: district.residents.settlement() })}
         </Button>
       </Show>
       <Show when={shop().shift !== "machine" && ops.canAutomate()}>
@@ -332,7 +361,10 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
             freight().reduce((n, t) => (t.destination === i && t.good === g ? n + t.units : n), 0) < needed
           );
         });
-      return run.status === "full" || ["wages", "vacant", "strike", "regrowing", "depleted"].includes(run.reason);
+      return (
+        run.status === "full" ||
+        ["wages", "vacant", "strike", "regrowing", "depleted", "maintenance"].includes(run.reason)
+      );
     });
     return { all: endpoints(), attention, routes: endpoints().filter((i) => linked.has(i)) };
   });

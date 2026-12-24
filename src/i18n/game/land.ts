@@ -1,4 +1,9 @@
 export const land = {
+  "industry.wear": "Wear {{ wear }}%",
+  "industry.worn": "Worn · −1 output",
+  "industry.maintenance": "Needs overhaul",
+  "industry.maintainTool": "Maintain · 1 tool",
+  "industry.maintainCash": "Maintain · $8",
   "industry.regrowing": "Resting until the next harvest",
   "industry.depleted": "Iron vein depleted · Prospect or wait for a new seam",
   "industry.strike": "Strike · Raise pay above minimum, settle or negotiate at Union Hall",

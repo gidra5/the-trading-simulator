@@ -161,8 +161,8 @@ function Union(props: { inspect: (i: number) => void }) {
       <Show when={c.strike() !== null}>
         <p class="text-warning">{t("people.strike")}</p>
         <div class="line flex-wrap">
-          <Button disabled={resources().Money < 8} onClick={street.settleStrike}>
-            {t("people.settle")}
+          <Button disabled={resources().Money < street.settlement()} onClick={street.settleStrike}>
+            {t("people.settle", { cost: street.settlement() })}
           </Button>
           <Button variant="primary" onClick={() => props.inspect(c.strike()!)}>
             {t("people.inspect")}

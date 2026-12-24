@@ -1,4 +1,5 @@
-import { batch } from "solid-js";
+import { forecast } from "./weather";
+import { batch, createMemo } from "solid-js";
 import { landStock, validSources, workLand, type Crop, type Sources } from "./sources";
 import { validCell, worldDistance as distance, worldId, worldMax, worldMin, worldPosition } from "./world";
 import { basePrice, goods, plans, type Building, type Cargo, type DistrictSnapshot, type Good } from "./district";
@@ -70,32 +71,38 @@ const railAxis = (value: number, anchor: number) =>
       Math.min(Math.floor((worldMax - anchor) / 96), Math.round((value - anchor) / 96)),
     );
 const terminals = boroughs.map((area) => offsetOf(area) + 11 * side + 16);
-const station = (i: number) => {
+type Plots = DistrictSnapshot["plots"];
+export const railTerminals = (plots: Plots) => [
+  ...terminals,
+  ...Object.entries(plots).flatMap(([i, p]) => (p.kind === "yard" && !p.paused ? [+i] : [])),
+];
+const nearestStation = (i: number, hubs: number[]) => {
   const { x, y } = worldPosition(i);
   let nearest = worldId(railAxis(x, 16), railAxis(y, 11));
-  for (const at of terminals) if (distance(i, at) < distance(i, nearest)) nearest = at;
+  for (const at of hubs) if (distance(i, at) < distance(i, nearest)) nearest = at;
   return nearest;
 };
 const range = 192;
 export const railEnabled = (d: DistrictSnapshot) =>
   d.campaign.mode === "builder" || d.academy.tech.includes("switchyard");
-const longHaul = (from: number, to: number) => distance(from, to) > range && station(from) !== station(to);
+const longHaul = (from: number, to: number) => distance(from, to) > range;
 const trainTime = (a: number, b: number) => 2 + Math.ceil(Math.log2(1 + distance(a, b) / 96));
-export function railLink(from: number, to: number) {
+export function railLink(from: number, to: number, hubs: number[]) {
   if (!longHaul(from, to)) return null;
-  const start = station(from),
-    end = station(to);
+  const start = nearestStation(from, hubs),
+    end = nearestStation(to, hubs);
   return { start, end, cycles: trainTime(start, end) };
 }
 const signed = (s: Shop) => s.shift !== "vacant" && s.shift !== "owner" && s.shift !== "machine";
 export const binLimit = 24;
-export function warehouseLimit(d: DistrictSnapshot, depots: number) {
+export function warehouseLimit(d: DistrictSnapshot, depots: number, vaults: number) {
   return (
     48 +
     (d.academy.perks.includes("survey") ? 50 : 0) +
     (d.work.deals.Entrepreneur === "partner" ? 36 : 0) +
     60 * (d.metro.open.length - 1) +
     (d.academy.tech.includes("containers") ? 120 : 72) * depots +
+    (d.academy.tech.includes("coldStorage") ? 140 : 90) * vaults +
     d.stage * 24 +
     Math.min(d.company.wins.hospital, 10) * 10
   );
@@ -166,7 +173,11 @@ export function validNetwork(d: DistrictSnapshot) {
         t.path.length >= 2 &&
         t.path.length <= side * side &&
         (t.kind === "rail"
-          ? t.path.length === 2 && t.path.every((i) => index(i) && station(i) === i) && railEnabled(d)
+          ? // A private terminal may have been moved or removed since departure.
+            t.path.length === 2 &&
+            t.path.every(index) &&
+            t.due - t.start >= trainTime(t.path[0], t.path[1]) &&
+            railEnabled(d)
           : t.path.every((p, i) => index(p) && (!i || adjoining(t.path[i - 1]).includes(p)))) &&
         (t.kind === "return" || t.kind === "commute"
           ? t.good === null && t.units === 1
@@ -206,8 +217,25 @@ export function freightJourney(from: number, to: number, streets: Set<number>, l
   return { path, express: false };
 }
 
+type Journey = ReturnType<typeof freightJourney>;
+const travelTime = ({ path, express }: Journey, rapid: boolean) =>
+  Math.ceil((path.length - 1) / ((express ? 14 : 5) + (rapid ? 5 : 0)));
+
+export function cartDuration(route: Journey, plots: Plots, rapid: boolean, snow: boolean) {
+  const { path, express } = route;
+  const nearYard = (i: number) =>
+    !!plots[i] &&
+    !!plans[plots[i].kind].output &&
+    adjoining(i).some((j) => plots[j]?.kind === "yard" && !plots[j].paused);
+  const fast = nearYard(path[0]) || nearYard(path.at(-1)!);
+  return Math.max(1, travelTime(route, rapid) + Number(snow && !express) - Number(fast));
+}
+
 export function createLogistics(o: Options) {
   const { read, write, inventory, post } = o;
+  const plots = createMemo(() => read().plots);
+  const hubs = createMemo(() => railTerminals(plots()));
+  const station = (i: number) => nearestStation(i, hubs());
   const network = () => read().network;
   const shop = (i: number) => network().shops[i];
   const site = (i: number) => network().sites.find((s) => s.i === i);
@@ -368,14 +396,12 @@ export function createLogistics(o: Options) {
     routes.set(key, result);
     return result;
   };
-  const duration = (from: number, to: number) => {
-    const { path, express } = journey(from, to);
-    return Math.ceil((path.length - 1) / ((express ? 14 : 5) + (o.rapid() ? 5 : 0)));
-  };
+  const snow = createMemo(() => forecast(o.seed(), read().cycle).sky === "snow");
+  const duration = (route: Journey) => cartDuration(route, plots(), o.rapid(), snow());
   const transit = (from: number, to: number) => {
-    const link = railLink(from, to);
-    if (!link) return { rail: false, cycles: duration(from, to) };
-    return { rail: true, cycles: duration(from, link.start) + link.cycles + duration(link.end, to) };
+    const link = railLink(from, to, hubs());
+    if (!link) return { rail: false, cycles: duration(journey(from, to)) };
+    return { rail: true, cycles: duration(journey(from, link.start)) + link.cycles + duration(journey(link.end, to)) };
   };
   const wageFloor = () => read().council.code.wages;
   const wage = (band: Band) => Math.round(o.wage() * 100 + Math.max(0, band - wageFloor()) * 20) / 100;
@@ -425,6 +451,7 @@ export function createLogistics(o: Options) {
   };
   const reason = (i: number, run: Production, s = shop(i), field = source(i)) => {
     if (!s) return "vacant";
+    if (plots()[i].wear >= 100) return "maintenance";
     if (s.shift !== "working" && s.shift !== "owner" && s.shift !== "machine") return s.shift;
     if (
       s.shift === "working" &&
@@ -452,6 +479,7 @@ export function createLogistics(o: Options) {
     for (const id of d.metro.open) firms[id] = { ...firms[id] };
     const production = { ...d.metro.production };
     let produced = 0;
+    const completed = new Set<number>();
     const go = (
       from: number,
       to: number,
@@ -465,9 +493,9 @@ export function createLogistics(o: Options) {
         to = station(from);
         kind = "transfer";
       }
-      const { path } = journey(from, to);
-      const due = now + duration(from, to);
-      n.trips.push({ kind, path, start: now, due, good, units, destination });
+      const route = journey(from, to);
+      const due = now + (good ? duration(route) : travelTime(route, o.rapid()));
+      n.trips.push({ kind, path: route.path, start: now, due, good, units, destination });
       return due;
     };
     const nearest = (i: number, kind: "homes" | "depot") => {
@@ -604,6 +632,7 @@ export function createLogistics(o: Options) {
         for (const g of goods) if (cargo[g]) s.input[g]! -= cargo[g]!;
         s.output += amount;
         s.batches++;
+        if (d.plots[i].level > 1) completed.add(i);
         produced += amount;
         production[boroughOf(i)] += amount;
       }
@@ -634,13 +663,13 @@ export function createLogistics(o: Options) {
         if (s.shift === "owner" && !route) {
           inventory.addResource(output, qty);
           n.hauled += qty;
-        } else go(i, to, "freight", d.plots[to] ? to : null, output, qty);
+        } else go(i, to, "freight", route || d.plots[to]?.kind === "depot" ? to : null, output, qty);
         s.output -= qty;
       }
     }
     o.firms(firms);
     write(n);
-    return { production, produced, workforce };
+    return { production, produced, workforce, completed };
   };
   return {
     tick,

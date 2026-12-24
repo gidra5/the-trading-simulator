@@ -47,11 +47,13 @@ test.each(["farm", "mill"] as const)(
     const good = kind === "farm" ? Resource.Food : Resource.Commodities;
     const i = 274;
     d.build(i, kind);
+    d.build(i + 1, "depot"); // Clear the larger spring batches before the next harvest.
     d.manage(i, "upgrade");
     d.manage(i, "upgrade");
     const full = harvest(i).capacity;
     let waits = 0;
     for (let turn = 0; turn < 65; turn++) {
+      if (d.state().plots[i].wear >= 68) d.maintain(i);
       if (stock()[good]) inventory.removeResource(good, stock()[good]);
       const before = harvest(i);
       const available = Math.min(full, before.stock + (before.next === 1 ? before.renewal : 0));
@@ -230,6 +232,7 @@ test("tool batches exhaust the local vein and prospecting doubles three seam ren
   expect(landStock({}, 17, i, "ore", "forge", 0).capacity).toBeGreaterThan(field.capacity);
   inventory.addResource(Resource.Commodities, 2000);
   for (let turn = 0; turn < 160 && d.production(i)?.reason !== "depleted"; turn++) {
+    if (d.state().plots[i].wear >= 68) d.maintain(i);
     inventory.removeResource(Resource.Tools, stock().Tools);
     const before = harvest(i);
     const output = d.state().produced;

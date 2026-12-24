@@ -13,7 +13,7 @@ export const residents = {
   "people.private.clinic": "{{ count }} private visits · $6 each",
   "people.private.college": "{{ count }} private students · $10 each",
   "people.strike": "Production has stopped. Workers lose 1 trust every market until you resolve the strike.",
-  "people.settle": "Settle strike · $8",
+  "people.settle": "Settle strike · ${{ cost }}",
   "people.lobby": "Lobby {{ bloc }} · 2 influence",
   "people.lobbyHint": "Lobby a bloc for 6 points of support and 2 trust.",
   "people.keep": "Keep in stock",

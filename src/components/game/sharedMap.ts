@@ -42,6 +42,7 @@ export function sharedStatus(owner: MapFounder, i: number) {
   if (plot.paused) return "paused";
   const plan = plans[plot.kind];
   if (!plan.output) return "running";
+  if (plot.wear >= 100) return "waiting";
   const shop = owner.shops[i];
   if (!shop || (shop.shift !== "owner" && shop.shift !== "working" && shop.shift !== "machine")) return "waiting";
   for (const g of goods) if ((shop.input[g] ?? 0) < (plan.inputs[g] ?? 0) * plot.level) return "waiting";

@@ -12,6 +12,7 @@
     "desktop:verify": "python3 scripts/check-release.py",
     "desktop:deb": "python3 scripts/package-linux.py release/capital-city-linux-x64.zip desktop release/capital-city-amd64.deb",
     "test:city": "node scripts/play-city.mjs",
+    "test:infrastructure": "node scripts/play-infrastructure.mjs",
     "test:careers": "node scripts/play-careers.mjs",
     "test:exchange": "node scripts/play-exchange-pro.mjs",
     "test:planning": "node scripts/play-planning.mjs",
