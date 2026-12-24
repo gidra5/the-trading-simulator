@@ -1,6 +1,7 @@
 import { assert, clamp } from "../../utils";
 import { type CareerPath, ProgressionMetric, ProgressionNode } from "../../progression/data";
 import { createRoutines } from "../../economy/routine";
+import { equipped } from "../../economy/household";
 import { createJobs } from "../../economy/jobs";
 import { Resource } from "../../economy/inventory";
 import { Need } from "../../economy/needs";
@@ -189,7 +190,9 @@ export function createGame() {
         (district.state().work.deals.Engineering === "partner" ? 1.5 : 1) *
         actor.crafting.craftResource(resource) *
         (skill(ProgressionNode.HandworkProficiency) ? 1.5 : 1);
-      const units = Math.min(room, Math.max(0, quality), raw ? circulation.state().plots[resource] : Infinity);
+      const { household } = district.state().work;
+      const bonus = household.improvement === "workbench" && equipped(household) ? 1 : 0;
+      const units = Math.min(room, Math.max(0, quality) + bonus, raw ? circulation.state().plots[resource] : Infinity);
       if (raw) circulation.harvest(resource, units, "wallet");
       else {
         for (const g of goods)

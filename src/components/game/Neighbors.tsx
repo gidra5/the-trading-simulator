@@ -11,6 +11,7 @@ import {
   MapPin,
   Sparkles,
   ReceiptText,
+  PackageCheck,
   Scale,
   Star,
 } from "lucide-solid";
@@ -72,14 +73,22 @@ export function NeighborNote(props: { onOpen: () => void }) {
     <Show
       when={attention()}
       fallback={
-        <Show when={neighborhood().offer} keyed>
+        <Show when={neighborhood().offer ?? neighborhood().tender} keyed>
           {(offer) => (
-            <Button class="neighbor-note" variant="ghost" onClick={props.onOpen} title={t("neighbor.invite")}>
+            <Button
+              class="neighbor-note"
+              variant="ghost"
+              onClick={props.onOpen}
+              title={t("target" in offer ? "neighbor.tender" : "neighbor.invite")}
+            >
               <NeighborPortrait borough={offer.borough} />
               <span>
-                <b>{t("neighbor.mail", { name: name(offer.borough) })}</b>
+                <b>{"target" in offer ? t("neighbor.tender") : t("neighbor.mail", { name: name(offer.borough) })}</b>
                 <small>
-                  {t(`neighbor.${offer.borough}.story.${chapter(offer.borough)}`)} · {deadline(offer.closes)}
+                  {"target" in offer
+                    ? rival(offer.borough)
+                    : t(`neighbor.${offer.borough}.story.${chapter(offer.borough)}`)}{" "}
+                  · {deadline(offer.closes)}
                 </small>
               </span>
               <ChevronRight size={17} aria-hidden="true" />
@@ -166,6 +175,47 @@ function Invoice() {
                 {t("neighbor.invoice.cash", { amount: formatMoney(bill().held) })}
               </Button>
             </Show>
+          </section>
+        );
+      }}
+    </Show>
+  );
+}
+
+function SupplyTender() {
+  return (
+    <Show when={neighborhood().tender}>
+      {(tender) => {
+        const good = () => tender().good;
+        const progress = () =>
+          t("neighbor.progress", {
+            item: item(good()),
+            delivered: tender().delivered,
+            target: tender().target,
+          });
+        return (
+          <section class="neighbor-invoice supply-tender">
+            <div class="line flex-wrap">
+              <h2>
+                <PackageCheck size={21} />
+                {t("neighbor.tender")}
+              </h2>
+              <strong>
+                <Clock3 size={16} /> {deadline(tender().closes)}
+              </strong>
+            </div>
+            <div class="line flex-wrap tender-progress">
+              <b>{rival(tender().borough)}</b>
+              <b>{progress()}</b>
+            </div>
+            <progress aria-label={progress()} value={tender().delivered} max={tender().target} />
+            <p>{t("neighbor.prize", { reward: formatMoney(tender().reward), bonus: formatMoney(tender().bonus) })}</p>
+            <div class="neighbor-reply-row">
+              <Button size="sm" variant="primary" disabled={!stock(good())} onClick={district.deliverTender}>
+                {t("neighbor.send")}
+              </Button>
+              <small>{t("neighbor.stock", { count: stock(good()) })}</small>
+            </div>
           </section>
         );
       }}
@@ -470,6 +520,7 @@ export function Neighbors(props: Visit & { filter: ContractFilter | null; clear:
         }
       >
         <Invoice />
+        <SupplyTender />
         <Letter />
       </Show>
       <Directory inspect={props.inspect} />

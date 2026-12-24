@@ -34,7 +34,7 @@
 .household .home-list,
 .home-stock {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
   gap: 10px;
 }
 .home-stock {
@@ -52,7 +52,12 @@
 .home-list > div {
   grid-template-rows: auto 1fr auto;
 }
+.home-projects > div {
+  grid-template-rows: 1fr auto;
+}
 .home-list > div > button {
+  white-space: normal;
+  height: auto;
   align-self: end;
 }
 .home-list strong,

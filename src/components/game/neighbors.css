@@ -429,3 +429,19 @@ button.neighbor-pass {
     bold 21px/1.2 Georgia,
     serif;
 }
+.supply-tender {
+  gap: 12px;
+}
+.supply-tender strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.supply-tender > .tender-progress {
+  color: #f3f5ea;
+}
+.supply-tender progress {
+  width: 100%;
+  height: 9px;
+  accent-color: #87d7c5;
+}

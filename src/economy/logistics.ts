@@ -5,7 +5,7 @@ import { landStock, validSources, workLand, type Crop, type Sources } from "./so
 import { validCell, worldDistance as distance, worldId, worldMax, worldMin, worldPosition } from "./world";
 import { basePrice, goods, plans, type Building, type Cargo, type DistrictSnapshot, type Good } from "./district";
 import { boroughOf, boroughs, offsetOf, type Borough } from "./metropolis";
-import { neighborsByBorough } from "./neighbors";
+import { neighborsByBorough, reservedCash } from "./neighbors";
 import { adjoining, side, type Terrain } from "./terrain";
 import { Resource, type InventoryState } from "./inventory";
 
@@ -703,7 +703,7 @@ export function createLogistics(o: Options) {
       if (buyer) {
         const id = buyer.firm;
         const block = firms[id];
-        const reserve = d.neighbors.offer?.borough === id ? d.neighbors.offer.bid : 0;
+        const reserve = reservedCash(d.neighbors, id);
         const cost = price(id, false);
         const qty = Math.min(
           express ? 12 : 6,

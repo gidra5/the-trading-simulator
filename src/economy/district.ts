@@ -41,7 +41,7 @@ import {
   type Perk,
   type Technology,
 } from "./knowledge";
-import { newNeighbors, stepNeighbors, neighborPrice, createResponse } from "./neighbors";
+import { newNeighbors, stepNeighbors, neighborPrice, createResponse, tenderPool } from "./neighbors";
 import { batch, createComputed, createMemo, createSignal } from "solid-js";
 import { createCrew, newCompany, wages, progressBid, type Role, type Project } from "./company";
 import { clamp } from "../utils";
@@ -421,11 +421,12 @@ export const createDistrict = (
       execute: (g, n, kind) => trade(g, n, kind),
     },
   );
-  const { respond, resolveInvoice, creditTerms } = createResponse(
+  const { deliverTender, respond, resolveInvoice, creditTerms } = createResponse(
     () => state().neighbors,
     (neighbors) => set((s) => ({ ...s, neighbors })),
     inventory,
     (amount) => log("neighbor", amount),
+    ({ borough, closes }) => state().cycle <= closes - 6 || boardDirective(state().finance, borough) !== null,
   );
   const updateSchool = (change: Partial<ReturnType<typeof newAcademy>>) =>
     set((s) => ({ ...s, academy: { ...s.academy, ...change } }));
@@ -1195,12 +1196,13 @@ export const createDistrict = (
         if (!academy().licenses[area]) continue;
         const { neighbors } = state();
         const firm = neighbors.firms[area];
-        if (!firm.active || firm.cash < 6) continue;
+        const available = firm.cash - tenderPool(neighbors, area);
+        if (!firm.active || available < 6) continue;
         const partner = { ...firm, cash: firm.cash - 6, stock: firm.stock + 1, made: firm.made + 1 };
         const { offer } = neighbors;
         // An outstanding invitation cannot promise cash the firm no longer holds.
         const invitation =
-          offer?.borough === area && offer.bid > partner.cash ? { ...offer, bid: partner.cash } : offer;
+          offer?.borough === area && offer.bid > available - 6 ? { ...offer, bid: available - 6 } : offer;
         set((s) => ({
           ...s,
           neighbors: { ...neighbors, offer: invitation, firms: { ...neighbors.firms, [area]: partner } },
@@ -1375,6 +1377,7 @@ export const createDistrict = (
     site,
     fund,
     housing,
+    deliverTender,
     respond,
     resolveInvoice,
     creditTerms,

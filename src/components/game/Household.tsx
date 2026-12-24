@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { BedSingle, Building2, House, Droplets, Shirt, Wrench, Sprout, Check } from "lucide-solid";
+import { BedSingle, Building2, House, Castle, Droplets, Shirt, Wrench, Sprout, Check } from "lucide-solid";
 import { createHousehold, houses, clothes, improvements, projectGoal } from "../../economy/household";
 import { actor, district } from "../../routes/game/state";
 import { t } from "../../i18n/game";
@@ -10,7 +10,7 @@ import "./household.css";
 const home = createHousehold(actor, district);
 const h = home.read;
 const stock = actor.inventory.resources;
-const seals = { room: BedSingle, flat: Building2, cottage: House };
+const seals = { room: BedSingle, flat: Building2, cottage: House, townhouse: Castle };
 export const housingStatus = () => {
   const house = h().house;
   if (!house) return t("house.open");
@@ -131,7 +131,7 @@ function Improvements() {
             <Wrench size={17} />
             {t("house.pick")}
           </strong>
-          <div class="home-list">
+          <div class="home-list home-projects">
             <For each={improvements}>
               {(id) => (
                 <div>
@@ -190,7 +190,7 @@ export function Household() {
                 </div>
                 <Pantry />
                 <Improvements />
-                <Show when={house() !== "cottage"}>
+                <Show when={house() !== houses.at(-1)}>
                   <Collapse class="move-home" title={t("house.next")}>
                     <p>{t("house.moveHint")}</p>
                     <Housing />

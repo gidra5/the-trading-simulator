@@ -244,6 +244,7 @@ function registry(game: Game) {
       fund: [expansion],
       setRoute: [good, nullable(shape({ reserve: integer(0, 1_000_000), floor: price }))],
       startFair: [],
+      deliverTender: [],
       invest: [],
       choose: {
         checks: [one(charters)],

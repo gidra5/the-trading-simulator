@@ -1,5 +1,11 @@
 export const neighbors = {
   "city.ledger.patent": "Patent royalties",
+  "neighbor.tender": "Supply tender",
+  "neighbor.progress": "{{ item }} · {{ delivered }} / {{ target }}",
+  "neighbor.prize":
+    "Earn {{ reward }} on completion. Add {{ bonus }} if you finish at least 6 cycles early or hold this firm’s board seat. Partial deliveries are final.",
+  "neighbor.send": "Deliver stock",
+  "neighbor.result.tender": "{{ firm }} paid {{ price }} for the completed tender. You gained trust.",
   "neighbor.patent": "Patent license",
   "neighbor.terms": "Every 4 cycles the firm pays you $6 and makes 1 extra unit. First license adds 1 trust.",
   "neighbor.chooseBook": "Choose a handbook",

@@ -1,0 +1,55 @@
+.build-ledger {
+  border: 1px solid #536e79;
+  background: #193443;
+}
+.build-ledger strong,
+.build-ledger h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffda8b;
+}
+.build-ledger > button {
+  min-height: 46px;
+}
+.build-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding-bottom: 5px;
+}
+.build-groups section {
+  background: #112839;
+  border-radius: 5px;
+  padding: 14px;
+}
+.build-groups h2 {
+  font:
+    bold 18px/1.2 Georgia,
+    serif;
+  margin-bottom: 8px;
+}
+.build-groups dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 6px 0;
+  border-top: 1px solid #314858;
+}
+.build-groups dt {
+  color: #b7cfda;
+}
+.build-groups dd {
+  max-width: 60%;
+  text-align: right;
+  font-weight: 600;
+  color: #f4f4e7;
+}
+@container (max-width: 720px) {
+  .build-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

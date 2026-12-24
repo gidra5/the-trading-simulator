@@ -45,6 +45,7 @@ import { ProgressionGraph, type GraphNode } from "../../ui-kit/ProgressionGraph"
 import { Radio } from "../../ui-kit/Radio";
 import { ProgressionScheduleQueue } from "../ProgressionScheduleQueue";
 import { Academy } from "./Academy";
+import { BuildLedger } from "./BuildLedger";
 import { Household } from "./Household";
 import { Fabrication } from "./Fabrication";
 import { formatAmount, formatMoney } from "./format";
@@ -544,6 +545,7 @@ export function Career(props: { onLearn: Learn }) {
         title={t("city.skills")}
         description={school() ? t("ops.study") : view() === "skills" ? t("city.skillsHint") : t("ops.chooseLicense")}
       />
+      <BuildLedger courses={tracks.finance} />
       <div class="course-picker">
         <Radio options={choices()} value={view()} onChange={setView} />
         <Show when={view() === "licenses" && pendingMastery().length}>

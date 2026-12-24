@@ -34,6 +34,7 @@ const setup = (open: readonly Borough[], charter: Charter | null) => {
     (next) => (s = next),
     inventory,
     (cash) => inventory.transferCash("neighbors", cash),
+    ({ closes }) => context.cycle <= closes - 6,
   );
   const run = (n: number) => {
     for (let i = 0; i < n; i++) {

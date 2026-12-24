@@ -15,7 +15,7 @@ export const neighborsByBorough = {
   { request: Good; input: Good; output: Good; recipe: number; yield: number; crew: number }
 >;
 const actions = ["waiting", "buying", "working", "selling", "holding", "growing"] as const;
-const decisions = ["supply", "give", "pass", "late", "credit", "collected", "settled"] as const;
+const decisions = ["supply", "give", "pass", "late", "credit", "collected", "settled", "tender"] as const;
 const phases = ["pending", "default", "hearing", "cleared", "closed"] as const;
 type Invoice = {
   borough: Borough;
@@ -28,6 +28,15 @@ type Invoice = {
   standing: Record<Borough, number>;
 };
 type Decision = (typeof decisions)[number];
+type Tender = {
+  borough: Borough;
+  good: Good;
+  target: number;
+  delivered: number;
+  closes: number;
+  reward: number;
+  bonus: number;
+};
 type Invitation = { borough: Borough; closes: number; units: number; bid: number; requested: number };
 const firm = () => ({
   active: false,
@@ -43,11 +52,13 @@ const firm = () => ({
   licensed: false,
   deals: 0,
   gifts: 0,
+  tenders: 0,
   backstops: 0,
   festival: 0,
 });
 export const newNeighbors = () => ({
   firms: { riverside: firm(), foundry: firm(), uptown: firm(), heights: firm() },
+  tender: null as Tender | null,
   offer: null as Invitation | null,
   invoice: null as Invoice | null,
   last: null as { borough: Borough; decision: Decision; amount: number } | null,
@@ -68,6 +79,11 @@ type Context = {
   wage: number;
   seed: number;
 };
+
+export const tenderPool = ({ tender }: Neighbors, id: Borough) =>
+  tender?.borough === id ? tender.reward + tender.bonus : 0;
+export const reservedCash = (state: Neighbors, id: Borough) =>
+  tenderPool(state, id) + (state.offer?.borough === id ? state.offer.bid : 0);
 
 export function residents(state: Neighbors, borough: Borough) {
   const block = state.firms[borough];
@@ -114,9 +130,8 @@ function stepInvoice(state: Neighbors, context: Context) {
   }
   const id = bill.borough;
   const firm = state.firms[id];
-  const reserved = state.offer?.borough === id ? state.offer.bid : 0;
   const balance = bill.face - bill.held;
-  const available = firm.cash - reserved;
+  const available = firm.cash - reservedCash(state, id);
   if (bill.phase === "pending") {
     const roll = createRng(context.seed + context.cycle * 997 + boroughs.indexOf(id)).sample();
     const refused = roll * 100 < bill.risk || available < balance;
@@ -138,14 +153,25 @@ function stepInvoice(state: Neighbors, context: Context) {
 }
 
 export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
-  if (context.deliveries < 3) return state;
   const { cycle, seed, circulation } = context;
+  if (state.tender && state.tender.closes <= cycle) state = { ...state, tender: null };
+  if (context.deliveries < 3) return state;
   const next = { ...state, firms: { ...state.firms }, flow: { ...state.flow } };
   for (const key of Object.keys(next.flow) as Good[]) next.flow[key] *= 0.78;
   if (state.offer && state.offer.closes <= cycle) {
     next.last = { borough: state.offer.borough, decision: "late", amount: 0 };
     next.offer = null;
     next.cooldown = 4;
+  }
+  if (context.deliveries >= 5 && !next.tender && cycle > 0 && cycle % 18 === 0) {
+    const borough = context.boroughs[(seed + Math.floor(cycle / 18)) % context.boroughs.length];
+    const firm = next.firms[borough];
+    const good = neighborsByBorough[borough].input;
+    const target = Math.max(6, Math.min(24, 6 + firm.level * 3));
+    const reward = Math.ceil(target * basePrice[good] * 1.35);
+    const bonus = Math.max(4, Math.round(reward * 0.25));
+    if (firm.active && firm.cash - reservedCash(next, borough) >= reward + bonus)
+      next.tender = { borough, good, target, delivered: 0, closes: cycle + 16, reward, bonus };
   }
   for (const id of context.boroughs) {
     const current = state.firms[id];
@@ -161,9 +187,7 @@ export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
       block.made++;
       circulation.note("factory", "neighbors", output, 1);
     }
-    // A firm posts a binding quote. It can trade or reinvest only the rest of its cash.
-    const reserve = next.offer?.borough === id ? next.offer.bid : 0;
-    const spendable = block.cash - reserve;
+    const spendable = block.cash - reservedCash(next, id);
     const batches = Math.min(context.workforce[id], block.level + Number(context.charter === "maker"));
     if (!batches) {
       next.firms[id] = { ...block, action: "waiting", quantity: 0 };
@@ -249,7 +273,7 @@ export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
     Math.ceil((20 + contact.level * 10 + random.sample() * 12) / basePrice[plan.input]),
   );
   const bid = Math.min(
-    contact.cash,
+    contact.cash - reservedCash(next, borough),
     Math.ceil(units * basePrice[plan.input] * (1.4 + Math.min(5, contact.deals) * 0.08)),
   );
   const budget = contact.trust === 4 ? 35 : 32 + 28 * contact.trust;
@@ -259,13 +283,44 @@ export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
   return next;
 }
 
+function gainTrust(block: ReturnType<typeof firm>) {
+  block.trust = Math.min(4, block.trust + 1);
+  if (block.trust === 4) block.festival = 24;
+}
+
 export function createResponse(
   read: () => Neighbors,
   write: (state: Neighbors) => void,
   inventory: InventoryState,
   pay: (amount: number) => void,
+  qualifiesBonus: (tender: Tender) => boolean,
 ) {
-  const respond = (offer: Invitation, decision: Exclude<Decision, "late" | "collected" | "settled">) =>
+  const deliverTender = () =>
+    batch(() => {
+      const state = read();
+      const { tender } = state;
+      if (!tender) return;
+      const { borough, good, target, reward, bonus } = tender;
+      const sent = Math.min(target - tender.delivered, Math.floor(inventory.resources()[good]));
+      if (sent <= 0) return;
+      inventory.circulation.note("wallet", "neighbors", good, sent);
+      inventory.removeResource(good, sent);
+      const block = { ...state.firms[borough] };
+      block.raw += sent;
+      const firms = { ...state.firms, [borough]: block };
+      const delivered = tender.delivered + sent;
+      if (delivered < target) {
+        write({ ...state, firms, tender: { ...tender, delivered } });
+        return;
+      }
+      const payout = reward + (qualifiesBonus(tender) ? bonus : 0);
+      pay(payout);
+      block.cash -= payout;
+      block.tenders++;
+      gainTrust(block);
+      write({ ...state, firms, tender: null, last: { borough, decision: "tender", amount: payout } });
+    });
+  const respond = (offer: Invitation, decision: "supply" | "credit" | "give" | "pass") =>
     batch(() => {
       const state = read();
       if (state.offer !== offer) return;
@@ -294,9 +349,8 @@ export function createResponse(
         if (inventory.resources()[plan.request] < offer.requested) return;
         inventory.circulation.note("wallet", "table", plan.request, offer.requested);
         inventory.removeResource(plan.request, offer.requested);
-        block.trust = Math.min(block.trust + 1, 4);
         block.gifts++;
-        if (block.trust === 4) block.festival = 24;
+        gainTrust(block);
       }
       write({
         ...state,
@@ -331,13 +385,29 @@ export function createResponse(
         },
       });
     });
-  return { respond, resolveInvoice, creditTerms: (offer: Invitation) => terms(read(), offer) };
+  return { deliverTender, respond, resolveInvoice, creditTerms: (offer: Invitation) => terms(read(), offer) };
 }
 
 export function validNeighbors(state: Neighbors) {
   const count = (value: number) => Number.isSafeInteger(value) && value >= 0;
-  const { offer, last, invoice } = state;
+  const { offer, last, invoice, tender } = state;
   return (
+    (tender === null ||
+      (!!tender &&
+        Object.keys(tender).length === 7 &&
+        boroughs.includes(tender.borough) &&
+        state.firms[tender.borough].active &&
+        tender.good === neighborsByBorough[tender.borough].input &&
+        count(tender.target) &&
+        tender.target > 0 &&
+        count(tender.delivered) &&
+        tender.delivered < tender.target &&
+        count(tender.reward) &&
+        tender.reward > 0 &&
+        count(tender.bonus) &&
+        tender.bonus > 0 &&
+        count(tender.closes) &&
+        reservedCash(state, tender.borough) <= state.firms[tender.borough].cash)) &&
     (invoice === null ||
       (boroughs.includes(invoice.borough) &&
         state.firms[invoice.borough].active &&
@@ -374,7 +444,8 @@ export function validNeighbors(state: Neighbors) {
         typeof f.licensed === "boolean" &&
         count(f.backstops) &&
         f.backstops <= 4 &&
-        f.trust === Math.min(f.gifts + f.backstops + Number(f.licensed), 4) &&
+        count(f.tenders) &&
+        f.trust === Math.min(f.gifts + f.backstops + f.tenders + Number(f.licensed), 4) &&
         count(f.festival) &&
         f.festival <= 24 &&
         [f.cash, f.raw, f.stock, f.made, f.sold, f.quantity, f.level, f.trust, f.deals, f.gifts].every(count) &&

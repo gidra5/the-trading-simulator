@@ -5,13 +5,27 @@ import { Resource } from "./inventory";
 import { Need } from "./needs";
 import { careerPaths } from "../progression/data";
 
-export const houses = ["room", "flat", "cottage"] as const;
+export const houses = ["room", "flat", "cottage", "townhouse"] as const;
 export const clothes = ["coat", "vest", "boots"] as const;
-export const improvements = ["well", "garden"] as const;
+export const improvements = ["well", "garden", "study", "solar", "workbench"] as const;
 type House = (typeof houses)[number];
 type Outfit = (typeof clothes)[number];
 type Improvement = (typeof improvements)[number];
-const tanks = { room: 8, flat: 16, cottage: 24 };
+const costs: Record<House, [Resource, number][]> = {
+  room: [[Resource.Money, 7]],
+  flat: [[Resource.Money, 36]],
+  cottage: [
+    [Resource.Commodities, 10],
+    [Resource.Tools, 2],
+  ],
+  townhouse: [
+    [Resource.Commodities, 16],
+    [Resource.Tools, 4],
+    [Resource.Engines, 1],
+    [Resource.Money, 60],
+  ],
+};
+const tanks = { room: 8, flat: 16, cottage: 24, townhouse: 32 };
 export const projectGoal = 24;
 export const newHousehold = () => ({
   house: null as House | null,
@@ -60,16 +74,12 @@ export function createHousehold(actor: ReturnType<typeof createActor>, district:
   const canMove = (house: House) => {
     const current = read().house;
     if (!visible() || (current && houses.indexOf(house) <= houses.indexOf(current))) return false;
-    if (house === "cottage") return resources().Commodities >= 10 && resources().Tools >= 2;
-    return resources().Money >= (house === "room" ? 7 : 36);
+    return costs[house].every(([good, amount]) => resources()[good] >= amount);
   };
   const move = (house: House) =>
     batch(() => {
       if (!canMove(house)) return;
-      if (house === "cottage") {
-        removeResource(Resource.Commodities, 10);
-        removeResource(Resource.Tools, 2);
-      } else removeResource(Resource.Money, house === "room" ? 7 : 36);
+      for (const [good, amount] of costs[house]) removeResource(good, amount);
       write({ house, water: tanks[house], wear: fullWear(), enabled: true });
     });
   const enable = (enabled: boolean) => {
@@ -108,7 +118,17 @@ export function createHousehold(actor: ReturnType<typeof createActor>, district:
     const shifts = h.shifts + 1;
     const water = h.water - Number(h.improvement !== "well" || shifts % 2 === 0);
     if (h.house !== "room") actor.needs.fulfillNeed(Need.Stress, 1);
-    if (h.house === "cottage") actor.needs.fulfillNeed(Need.Sleep, 1);
+    if (h.house === "cottage" || h.house === "townhouse") actor.needs.fulfillNeed(Need.Sleep, 1);
+    if (h.house === "townhouse") {
+      actor.needs.fulfillNeed(Need.Health, 1);
+      district.study(1);
+    }
+    if (h.improvement === "study" && shifts % 4 === 0) district.study(3);
+    if (h.improvement === "solar") {
+      actor.needs.fulfillNeed(Need.Food, 1);
+      actor.needs.fulfillNeed(Need.Sleep, 1);
+      actor.needs.fulfillNeed(Need.Stress, 1);
+    }
     if (outfit === "boots") actor.needs.fulfillNeed(Need.Health, 2);
     if (h.improvement === "garden" && shifts % 4 === 0) {
       const amount = Math.max(0, Math.min(1, district.capacity() - resources().Food));

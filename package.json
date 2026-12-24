@@ -42,6 +42,8 @@
     "test:actions": "node scripts/play-actions.mjs",
     "test:industries": "node scripts/play-industries.mjs",
     "test:editions": "node scripts/play-editions.mjs",
+    "test:home-tenders": "node scripts/play-home-tenders.mjs dist",
+    "test:neighbors": "vitest run tests/neighbors.test.ts tests/home-tenders-build.test.ts",
     "test:household": "node scripts/play-household.mjs",
     "test:academy": "node scripts/play-academy.mjs",
     "test:trade-desk": "node scripts/play-trade-desk.mjs",
