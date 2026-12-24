@@ -1,5 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, For, Show, type Component } from "solid-js";
-import { CalendarClock, Landmark, Ticket, Wallet } from "lucide-solid";
+import { Bell, CalendarClock, Landmark, Ticket, Wallet, X } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { limitModes } from "../../economy/account";
 import type { OrderSide } from "../../market";
@@ -16,7 +16,8 @@ import { exchangeMoney, quotedPrice } from "./exchange";
 import { orderKindValues, orderSideValues, type OrderKind } from "./types";
 import { openOffers } from "../../partners/exchange";
 import { online } from "../../partners/online";
-import { actor, district, market, simulation, time } from "../../routes/game/state";
+import { alertDirections, maxPriceAlerts, validAlertPrice, type AlertDirection } from "../../settings/settings";
+import { actor, district, market, settings, simulation, time } from "../../routes/game/state";
 import { ProgressionNode } from "../../progression/data";
 import { ChallengeProgress } from "./ChallengeProgress";
 import "./exchange.css";
@@ -33,6 +34,86 @@ const lots = [
 const shareSizes = (capacity: number) => lots[capacity < 0.1 ? 0 : capacity < 1 ? 1 : 2];
 const buySizes = (funds: number) => shareSizes(funds / (market.marketPriceSpread().buy * 1.01));
 const suggestedCash = (cash: number) => Math.min(10, Math.floor(cash * 10_000) / 10_000 || cash || 10);
+
+function PriceAlerts() {
+  const [direction, setDirection] = createSignal<AlertDirection>("above");
+  const [price, setPrice] = createSignal("");
+  const quote = () => setPrice(formatNumber(market.midPrice() * (direction() === "above" ? 1.02 : 0.98), digits));
+  return (
+    <Collapse
+      class="broker-permit"
+      title={
+        <>
+          <Bell size={15} aria-hidden="true" />
+          {t("exchange.alert.title")}
+          <span class="text-text-secondary">
+            {settings.priceAlerts().length}/{maxPriceAlerts}
+          </span>
+        </>
+      }
+    >
+      <div class="grid gap-2">
+        <Radio
+          class="broker-ticket"
+          value={direction()}
+          options={alertDirections.map((value) => ({ value, label: t(`exchange.alert.direction.${value}`) }))}
+          onChange={setDirection}
+        />
+        <div class="flex items-end gap-2">
+          <Field label={t("exchange.alert.price")} class="min-w-0 flex-1">
+            <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
+          </Field>
+          <Button size="sm" class="h-9" title={t(`exchange.alert.quoteHint.${direction()}`)} onClick={quote}>
+            {t("exchange.alert.quote")}
+          </Button>
+        </div>
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={settings.priceAlerts().length >= maxPriceAlerts || !validAlertPrice(Number(price()))}
+          onClick={() => {
+            settings.addPriceAlert(direction(), Number(price()));
+            setPrice("");
+          }}
+        >
+          {t("exchange.alert.add")}
+        </Button>
+        <For each={settings.priceAlerts()}>
+          {(alert) => {
+            const name = t(`exchange.alert.direction.${alert.direction}`);
+            const value = formatNumber(alert.price, digits);
+            const status = alert.triggered ? "triggered" : "armed";
+            const remove = t("exchange.alert.remove", { direction: name, price: value });
+            return (
+              <div class="flex items-center gap-2">
+                <span class="min-w-0 flex-1 break-words">
+                  {name} <b class="font-mono-primary-xs-rg">{value}</b>
+                </span>
+                <span class={alert.triggered ? "text-warning" : "text-success"}>
+                  {t(`exchange.alert.status.${status}`)}
+                </span>
+                <Button
+                  size="sm"
+                  variant="icon"
+                  aria-label={remove}
+                  title={remove}
+                  onClick={() => settings.removePriceAlert(alert.id)}
+                >
+                  <X size={15} aria-hidden="true" />
+                </Button>
+              </div>
+            );
+          }}
+        </For>
+        <Show when={settings.priceAlerts().some((alert) => alert.triggered)}>
+          <Button size="sm" onClick={settings.clearTriggeredAlerts}>
+            {t("exchange.alert.clear")}
+          </Button>
+        </Show>
+      </div>
+    </Collapse>
+  );
+}
 
 function Schedule() {
   const { account } = actor;
@@ -467,6 +548,7 @@ export const MarketSidebar: Component = () => {
           </p>
         </div>
       </Panel>
+      <PriceAlerts />
       <Show when={(kind() === "limit" || kind() === "ladder") && account.offer(false)}>
         <Collapse
           class="broker-permit"

@@ -6,6 +6,10 @@ import {
   CircleGauge,
   Flame,
   Grid3X3,
+  ListFilter,
+  ChartNoAxesCombined,
+  Waves,
+  Activity,
   TrendingDown,
   TrendingUp,
   ZoomIn,
@@ -16,9 +20,11 @@ import { quotePriceKinds, type PriceScaleKind, type QuotePriceKind } from "../ma
 import { Button } from "../ui-kit/Button";
 import { TextInput } from "../ui-kit/TextInput";
 import { t } from "../i18n/game";
+import type { createChartToggles } from "../settings/settings";
 import type { ChartViewport } from "./Chart";
 
 export type ChartOverlayControls = {
+  toggles: ReturnType<typeof createChartToggles>;
   candleInterval: number;
   heatmapNormalization: PriceScaleKind;
   isFrameRateVisible: boolean;
@@ -60,6 +66,13 @@ const scaleLabel = (scale: PriceScaleKind): string => t(`settings.scale.${scale}
 const quotePriceKindLabel = (kind: QuotePriceKind): string => t(`settings.quotePriceKind.${kind}` as const);
 
 export const ChartControlsOverlay: Component<ChartControlsOverlayProps> = (props) => {
+  const toggles = props.controls.toggles;
+  const overlays = [
+    { key: "ema", Icon: Activity, enabled: toggles.isEmaEnabled, change: toggles.setIsEmaEnabled },
+    { key: "sma", Icon: ChartNoAxesCombined, enabled: toggles.isSmaEnabled, change: toggles.setIsSmaEnabled },
+    { key: "bollinger", Icon: Waves, enabled: toggles.isBollingerEnabled, change: toggles.setIsBollingerEnabled },
+    { key: "levels", Icon: ListFilter, enabled: toggles.showChartLevels, change: toggles.setShowChartLevels },
+  ] as const;
   const [candleIntervalInput, setCandleIntervalInput] = createSignal(
     formatCandleInterval(props.controls.candleInterval),
   );
@@ -137,6 +150,22 @@ export const ChartControlsOverlay: Component<ChartControlsOverlayProps> = (props
         />
       </label>
 
+      <For each={overlays}>
+        {({ key, Icon, enabled, change }) => (
+          <Button
+            active={enabled()}
+            aria-label={t(`chart.controls.${key}`)}
+            aria-pressed={enabled()}
+            size="sm"
+            title={t(`chart.controls.${key}`)}
+            type="button"
+            variant="icon"
+            onClick={() => change(!enabled())}
+          >
+            <Icon aria-hidden="true" class="h-3.5 w-3.5" strokeWidth={1.8} />
+          </Button>
+        )}
+      </For>
       <Button
         active={props.controls.isHeatmapEnabled}
         aria-label={t("chart.controls.heatmap")}

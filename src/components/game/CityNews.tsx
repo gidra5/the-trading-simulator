@@ -6,10 +6,11 @@ import { boroughs, levelOf } from "../../economy/metropolis";
 import { createEffect, createSignal, on, onCleanup } from "solid-js";
 import { buildings, plans, stages } from "../../economy/district";
 import { t } from "../../i18n/game";
-import { actor, district } from "../../routes/game/state";
+import { actor, district, market, settings } from "../../routes/game/state";
 import { gameSaves } from "../../routes/game/saves";
 import { Notice } from "../../ui-kit/Notice";
-import { formatMoney } from "./format";
+import { formatNumber } from "../../utils";
+import { digits, formatMoney } from "./format";
 
 export function CityNews(props: { pay: number; office: ReturnType<typeof createJobs> }) {
   const [message, setMessage] = createSignal("");
@@ -164,6 +165,24 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
           );
       }
     }),
+  );
+  createEffect(
+    on(
+      [market.midPrice, settings.priceAlerts],
+      ([mid]) => {
+        if (gameSaves.busy()) return;
+        const crossed = settings.checkPriceAlerts(mid);
+        if (crossed.length)
+          announce(
+            crossed
+              .map(({ direction, price }) =>
+                t(`exchange.alert.triggered.${direction}`, { price: formatNumber(price, digits) }),
+              )
+              .join(" · "),
+          );
+      },
+      { defer: true },
+    ),
   );
   return (
     <div class="city-news">

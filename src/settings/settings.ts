@@ -8,7 +8,35 @@ export const enum HistogramNormalization {
   Linear = "linear",
   Logarithmic = "logarithmic",
 }
+export const alertDirections = ["above", "below"] as const;
+export type AlertDirection = (typeof alertDirections)[number];
+type PriceAlert = { id: number; direction: AlertDirection; price: number; triggered: boolean };
+export const maxPriceAlerts = 4;
+export const validAlertPrice = (price: number) => Number.isFinite(price) && price > 0 && price <= 1_000_000;
+
+export const createChartToggles = () => {
+  const [isEmaEnabled, setIsEmaEnabled] = createSignal(false);
+  const [isSmaEnabled, setIsSmaEnabled] = createSignal(false);
+  const [isBollingerEnabled, setIsBollingerEnabled] = createSignal(false);
+  const [showChartLevels, setShowChartLevels] = createSignal(true);
+  return {
+    isEmaEnabled,
+    setIsEmaEnabled,
+    isSmaEnabled,
+    setIsSmaEnabled,
+    isBollingerEnabled,
+    setIsBollingerEnabled,
+    showChartLevels,
+    setShowChartLevels,
+  };
+};
+
 export type SettingsSnapshot = {
+  isEmaEnabled: boolean;
+  isSmaEnabled: boolean;
+  isBollingerEnabled: boolean;
+  showChartLevels: boolean;
+  priceAlerts: PriceAlert[];
   autosaveEncoding: StoreEncoding;
   autosaveEnabled: boolean;
   autosaveFileName: string;
@@ -39,6 +67,30 @@ export type SettingsSnapshot = {
   simulationSpeed: number;
 };
 export const createSettings = () => {
+  const toggles = createChartToggles();
+  const [priceAlerts, setPriceAlerts] = createSignal<PriceAlert[]>([]);
+  const addPriceAlert = (direction: AlertDirection, price: number) => {
+    const alerts = priceAlerts();
+    if (alerts.length >= maxPriceAlerts || !validAlertPrice(price)) return;
+    let id = 1;
+    while (alerts.some((alert) => alert.id === id)) id++;
+    setPriceAlerts([...alerts, { id, direction, price, triggered: false }]);
+  };
+  const removePriceAlert = (id: number) => setPriceAlerts((alerts) => alerts.filter((alert) => alert.id !== id));
+  const clearTriggeredAlerts = () => setPriceAlerts((alerts) => alerts.filter((alert) => !alert.triggered));
+  const triggerPriceAlert = (id: number) =>
+    setPriceAlerts((alerts) => alerts.map((alert) => (alert.id === id ? { ...alert, triggered: true } : alert)));
+  const checkPriceAlerts = (mid: number) => {
+    if (!Number.isFinite(mid) || mid <= 0) return [];
+    const crossed = priceAlerts().filter(
+      (alert) => !alert.triggered && (alert.direction === "above" ? mid >= alert.price : mid <= alert.price),
+    );
+    batch(() => {
+      for (const alert of crossed) triggerPriceAlert(alert.id);
+    });
+    return crossed;
+  };
+
   const [cancellationCandidatesCount, setCancellationCandidatesCount] = createSignal(64);
   const [deltaSnapshotInterval, setDeltaSnapshotInterval] = createSignal(100);
   const [orderBookFanout, setOrderBookFanout] = createSignal(5);
@@ -76,6 +128,11 @@ export const createSettings = () => {
   });
 
   const snapshot = (): SettingsSnapshot => ({
+    isEmaEnabled: toggles.isEmaEnabled(),
+    isSmaEnabled: toggles.isSmaEnabled(),
+    isBollingerEnabled: toggles.isBollingerEnabled(),
+    showChartLevels: toggles.showChartLevels(),
+    priceAlerts: priceAlerts(),
     autosaveEncoding: autosaveEncoding(),
     autosaveEnabled: autosaveEnabled(),
     autosaveFileName: autosaveFileName(),
@@ -108,6 +165,11 @@ export const createSettings = () => {
 
   const restore = (snapshot: SettingsSnapshot): void => {
     batch(() => {
+      toggles.setIsEmaEnabled(snapshot.isEmaEnabled);
+      toggles.setIsSmaEnabled(snapshot.isSmaEnabled);
+      toggles.setIsBollingerEnabled(snapshot.isBollingerEnabled);
+      toggles.setShowChartLevels(snapshot.showChartLevels);
+      setPriceAlerts(snapshot.priceAlerts);
       setAutosaveEncoding(snapshot.autosaveEncoding);
       setAutosaveEnabled(snapshot.autosaveEnabled);
       setAutosaveFileName(snapshot.autosaveFileName);
@@ -140,6 +202,12 @@ export const createSettings = () => {
   };
 
   return {
+    ...toggles,
+    priceAlerts,
+    addPriceAlert,
+    removePriceAlert,
+    clearTriggeredAlerts,
+    checkPriceAlerts,
     deltaSnapshotInterval,
     orderBookFanout,
     orderBookLevels,

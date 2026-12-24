@@ -1,3 +1,4 @@
+import { alertDirections, maxPriceAlerts, validAlertPrice } from "../../settings/settings";
 import { validCivicEvent } from "../../economy/events";
 import { validChronicle } from "../../economy/chronicle";
 import { validCirculation } from "../../economy/circulation";
@@ -336,6 +337,17 @@ export const validSave = (data: SaveFile, shape: GameSnapshot): boolean => {
   if (data?.format !== format || !matchesShape(data, shape)) return false;
   const { actor, settings, time } = data;
   return (
+    settings.priceAlerts.length <= maxPriceAlerts &&
+    settings.priceAlerts.every(
+      (alert) =>
+        Number.isSafeInteger(alert?.id) &&
+        alert.id > 0 &&
+        alertDirections.includes(alert.direction) &&
+        validAlertPrice(alert.price) &&
+        typeof alert.triggered === "boolean" &&
+        Object.keys(alert).length === 4,
+    ) &&
+    new Set(settings.priceAlerts.map((alert) => alert.id)).size === settings.priceAlerts.length &&
     encodings.includes(settings.autosaveEncoding) &&
     priceScaleKinds.includes(settings.priceScale) &&
     priceScaleKinds.includes(settings.heatmapNormalization) &&

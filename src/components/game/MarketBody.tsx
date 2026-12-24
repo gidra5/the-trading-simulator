@@ -8,6 +8,7 @@ import { exchangeMoney, quotedPrice } from "./exchange";
 import { ProgressionNode } from "../../progression/data";
 import type { OrderBookHeatmapEntry, PriceCandle } from "../../market";
 import { Panel } from "../../ui-kit/Panel";
+import { selectChartLevels, type ChartPriceLevel } from "../chartIndicators";
 import { Chart, type ChartViewport } from "../Chart";
 import { actor, district, market, settings, time } from "../../routes/game/state";
 import { tradingTarget } from "../../economy/account";
@@ -52,6 +53,56 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
     });
   });
   const { progression, account } = actor;
+  const priceLevels = createMemo<ChartPriceLevel[]>(() => {
+    if (!settings.showChartLevels()) return [];
+    const levels: ChartPriceLevel[] = [];
+    const entry = account.exitEstimate();
+    const plan = account.exitPlan();
+    const { stop, target, orders } = selectChartLevels(
+      account.portfolio().Stock,
+      plan,
+      account.activeOrders(),
+      market.midPrice(),
+    );
+    if (entry)
+      levels.push({
+        id: "entry",
+        tone: "entry",
+        price: entry.breakEven,
+        label: t("exchange.level.entry", { price: formatNumber(entry.breakEven, 4) }),
+        dashed: false,
+      });
+    if (stop !== null)
+      levels.push({
+        id: "stop",
+        tone: "stop",
+        price: stop,
+        label: t(plan?.trail === null ? "exchange.level.stop" : "exchange.level.trailing"),
+        dashed: true,
+      });
+    if (target !== null)
+      levels.push({ id: "target", tone: "target", price: target, label: t("exchange.level.target"), dashed: true });
+    for (const { id, side, price, size } of orders) {
+      levels.push({
+        id: `order-${id}`,
+        tone: side,
+        price,
+        label: t(`exchange.level.${side}`, { size: formatAmount(size) }),
+        dashed: true,
+      });
+    }
+    for (const { id, direction, price, triggered } of settings.priceAlerts()) {
+      if (!triggered)
+        levels.push({
+          id: `alert-${id}`,
+          tone: "alert",
+          price,
+          label: t(`exchange.level.${direction}`, { price: formatNumber(price, 4) }),
+          dashed: true,
+        });
+    }
+    return levels;
+  });
   const nextCourse = () =>
     [ProgressionNode.Journaling, ProgressionNode.TradingAdvanced].find((course) => !progression.isComplete(course));
   const guide = () => {
@@ -129,7 +180,9 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
           <Chart
             candleInterval={settings.candleInterval()}
             class="h-full w-full bg-surface-primary"
+            priceLevels={priceLevels()}
             controls={{
+              toggles: settings,
               candleInterval: settings.candleInterval(),
               heatmapNormalization: settings.heatmapNormalization(),
               isFrameRateVisible: settings.showFrameRate(),

@@ -30,6 +30,7 @@ import {
   writeChartUniforms,
   writeHeatmapTexture,
 } from "./chartUtils";
+import { computeEma, computeSma, computeBollinger, type ChartPriceLevel } from "./chartIndicators";
 import { createChartControls } from "./chartControls";
 import { createThrottledMemo, formatNumber } from "../utils";
 import { t } from "../i18n/game";
@@ -55,6 +56,7 @@ type ChartHistogram = {
 
 type ChartProps = {
   priceCandles: PriceCandle[];
+  priceLevels: ChartPriceLevel[];
   orderBookHeatmap: OrderBookHeatmapEntry[] | null;
   orderBookHistogram: ChartHistogram | null;
   controls: ChartOverlayControls;
@@ -67,6 +69,16 @@ type ChartProps = {
   onViewportChange: (viewport: ChartViewport) => void;
   class?: string;
   style?: JSX.CSSProperties;
+};
+
+const indicatorColors = { ema: "#ffce72", sma: "#e0aaff", bollinger: "#93baff" };
+const levelColors = {
+  entry: "#e2e8f0",
+  buy: "#6ee7b7",
+  sell: "#fda4af",
+  stop: "#ff806b",
+  target: "#4ade80",
+  alert: "#fbbf24",
 };
 
 const viewportMatches = (left: ChartViewport, right: ChartViewport): boolean =>
@@ -466,6 +478,46 @@ export const Chart: Component<ChartProps> = (props) => {
 
   const markX = (position: number): number => position * plotSize().width;
   const markY = (position: number): number => (1 - position) * plotSize().height;
+  const toggles = props.controls.toggles;
+  const ema = createMemo(() => (toggles.isEmaEnabled() ? computeEma(props.priceCandles) : []));
+  const sma = createMemo(() => (toggles.isSmaEnabled() ? computeSma(props.priceCandles) : []));
+  const bands = createMemo(() => (toggles.isBollingerEnabled() ? computeBollinger(props.priceCandles) : []));
+  const position = (price: number) => priceScalePosition(props.viewport.price, price, props.controls.priceScale);
+  const points = <T extends { time: number }>(series: T[], price: (point: T) => number) => {
+    const [start, end] = props.viewport.time;
+    const interval = props.candleInterval;
+    return series
+      .filter(({ time }) => time >= start - 2 * interval && time <= end + interval)
+      .map((point) => {
+        const x = markX((point.time - start + interval / 2) / (end - start));
+        // A lower band can extend below zero, outside the logarithmic domain.
+        const value = price(point);
+        const y =
+          props.controls.priceScale === "logarithmic" && value <= 0 ? plotSize().height + 1 : markY(position(value));
+        return `${x},${y}`;
+      });
+  };
+  const rails = createMemo(() => {
+    const upper = points(bands(), (p) => p.upper);
+    const lower = points(bands(), (p) => p.lower);
+    return { upper: upper.join(" "), lower: lower.join(" "), area: upper.concat(lower.reverse()).join(" ") };
+  });
+  const visibleLevels = createMemo(() => {
+    const levels = props.priceLevels
+      .map((level) => ({ ...level, position: position(level.price) }))
+      .filter((level) => level.position >= 0 && level.position <= 1)
+      .sort((a, b) => b.position - a.position);
+    // Keep the lines at their exact prices and stagger only the badges.
+    const bottom = plotSize().height - timeMarkLabelBandHeightPx - 9;
+    const count = Math.min(levels.length, Math.floor((bottom + 9) / 18));
+    let next = 9;
+    return levels.map((level, index) => {
+      const y = markY(level.position);
+      const badge = Math.min(Math.max(next, y), bottom - (count - index - 1) * 18);
+      next = badge + 18;
+      return { ...level, y, badge: index < count ? badge : null };
+    });
+  });
   const priceLabelBandWidth = (): number => Math.min(priceMarkLabelBandWidthPx, surfaceSize().width);
   const timeLabelBandHeight = (): number => Math.min(timeMarkLabelBandHeightPx, surfaceSize().height);
   const priceLabelBandX = (): number => surfaceSize().width - priceLabelBandWidth();
@@ -724,6 +776,19 @@ export const Chart: Component<ChartProps> = (props) => {
           onPointerCancel={handlePointerCancel}
           onWheel={handleWheel}
         />
+        <div class="pointer-events-none absolute left-2 top-2 z-1 flex flex-wrap gap-2 rounded bg-surface-body/90 px-2 py-1 font-mono text-[10px] empty:hidden sm:text-xs">
+          <Show when={toggles.isEmaEnabled()}>
+            <span style={{ color: indicatorColors.ema }}>{t("chart.controls.ema")}</span>
+          </Show>
+          <Show when={toggles.isSmaEnabled()}>
+            <span style={{ color: indicatorColors.sma }}>{t("chart.controls.sma")}</span>
+          </Show>
+          <Show when={toggles.isBollingerEnabled()}>
+            <span style={{ color: indicatorColors.bollinger }}>
+              {t(plotSize().width < 480 ? "chart.controls.bollingerShort" : "chart.controls.bollinger")}
+            </span>
+          </Show>
+        </div>
         <div
           class="pointer-events-none absolute right-3 top-3 z-20 opacity-0 transition-opacity duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100"
           style={plotSize().width < 400 ? { left: "6px", width: surfaceSize().width - 12 + "px" } : {}}
@@ -888,6 +953,66 @@ export const Chart: Component<ChartProps> = (props) => {
             return <line x1="0" x2={surfaceSize().width} y1={y()} y2={y()} stroke="rgba(34, 211, 238, 0.58)" />;
           }}
         </Show>
+        <svg width={plotSize().width} height={plotSize().height} overflow="hidden" fill="none">
+          <Show when={bands().length}>
+            <polygon points={rails().area} fill={indicatorColors.bollinger} fill-opacity="0.13" />
+            <g stroke={indicatorColors.bollinger} stroke-width="1.25">
+              <polyline points={rails().upper} />
+              <polyline points={rails().lower} />
+            </g>
+          </Show>
+          <Show when={ema().length}>
+            <polyline points={points(ema(), (p) => p.value).join(" ")} stroke={indicatorColors.ema} stroke-width="2" />
+          </Show>
+          <Show when={sma().length}>
+            <polyline points={points(sma(), (p) => p.value).join(" ")} stroke={indicatorColors.sma} stroke-width="2" />
+          </Show>
+          <For each={visibleLevels()}>
+            {(level) => (
+              <line
+                x1="0"
+                x2="100%"
+                y1={level.y}
+                y2={level.y}
+                stroke={levelColors[level.tone]}
+                stroke-dasharray={level.dashed ? "5 4" : undefined}
+                stroke-opacity="0.85"
+              />
+            )}
+          </For>
+          <For each={visibleLevels()}>
+            {(level) => {
+              const color = levelColors[level.tone];
+              const width = level.label.length * 6.2 + 14;
+              const right = () => plotSize().width - (hasOrderBookHistogram() ? 36 : priceMarkLabelBandWidthPx + 4);
+              return (
+                <Show when={level.badge !== null}>
+                  <g transform={`translate(${right()},${level.badge})`} data-level={level.id}>
+                    <rect
+                      x={-width}
+                      y="-8"
+                      width={width}
+                      height="16"
+                      rx="6"
+                      fill={markLabelBackgroundColor}
+                      stroke={color}
+                    />
+                    <text
+                      x="-7"
+                      y="0"
+                      dominant-baseline="central"
+                      text-anchor="end"
+                      fill={color}
+                      class="font-mono text-[10px]"
+                    >
+                      {level.label}
+                    </text>
+                  </g>
+                </Show>
+              );
+            }}
+          </For>
+        </svg>
         <Show when={pointerPriceMark()}>
           {(mark) => {
             const y = () => markY(mark().position);

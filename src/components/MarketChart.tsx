@@ -9,7 +9,7 @@ import { MarketPresets } from "./MarketPresets";
 import { createThrottledMemo, formatNumber } from "../utils";
 import { digits, Order } from "./Order";
 import type { SimulationOrchestratorController } from "../simulation/orchestrator";
-import { HistogramNormalization } from "../settings/settings";
+import { createChartToggles, HistogramNormalization } from "../settings/settings";
 
 const pollingInterval = 200;
 type SettingsTab = "chart" | "market" | "presets";
@@ -23,6 +23,7 @@ type MarketChartProps = {
 };
 
 export const MarketChart: Component<MarketChartProps> = (props) => {
+  const toggles = createChartToggles();
   const startTime = props.time.time();
   const priceSpread = createThrottledMemo(props.market.marketPriceSpread, pollingInterval);
   const [activeSettingsTab, setActiveSettingsTab] = createSignal<SettingsTab>("chart");
@@ -207,7 +208,9 @@ export const MarketChart: Component<MarketChartProps> = (props) => {
           <Chart
             class="h-full min-w-0 flex-1"
             candleInterval={candleInterval()}
+            priceLevels={[]}
             controls={{
+              toggles,
               candleInterval: candleInterval(),
               heatmapNormalization: heatmapNormalization(),
               isFrameRateVisible: showFrameRate(),
