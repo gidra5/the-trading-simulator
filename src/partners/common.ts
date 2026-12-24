@@ -6,8 +6,14 @@ import type { Command } from "./commands";
 import { isEmployed, type ContractsState, type DealAction } from "./contracts";
 import type { Seat } from "./seats";
 
-export function publicFounder(seat: Seat, p: GameSnapshot) {
-  const { company, network, plots, roads, metro, deliveries } = p.district;
+export const founderStats = (d: GameSnapshot["district"]) => ({
+  earned: d.earned,
+  deliveries: d.deliveries,
+  plotsCount: Object.keys(d.plots).length,
+  booksCount: d.academy.books.length,
+});
+export function publicFounder(seat: Seat, p: GameSnapshot, chair: Seat | null, online: boolean) {
+  const { company, network, plots, roads, metro } = p.district;
   const labor: Record<Borough, number> = { riverside: 0, foundry: 0, uptown: 0, heights: 0 };
   for (const area of boroughs) labor[area] = Math.floor(metro.population[area] / 3);
   for (const [cell, s] of Object.entries(network.shops))
@@ -15,6 +21,9 @@ export function publicFounder(seat: Seat, p: GameSnapshot) {
   return {
     seat,
     name: p.actor.meta.name,
+    online,
+    isChair: seat === chair,
+    ...founderStats(p.district),
     company: company.name,
     boards: boroughs.map((b) => boardDirective(p.district.finance, b)),
     books: p.district.academy.books,
@@ -24,7 +33,6 @@ export function publicFounder(seat: Seat, p: GameSnapshot) {
     trips: network.trips,
     shops: network.shops,
     labor,
-    deliveries,
   };
 }
 type Peer = ReturnType<typeof publicFounder>;
@@ -41,6 +49,10 @@ export function neighborhood(seat: Seat, peers: Peer[], player: GameSnapshot, bo
   const labor: Record<Borough, number> = { riverside: 0, foundry: 0, uptown: 0, heights: 0 };
   for (const p of peers) for (const b of boroughs) labor[b] += p.labor[b];
   return {
+    ventureBuff:
+      book.venture?.until && book.venture.pledges[seat]
+        ? { project: book.venture.project, until: book.venture.until }
+        : null,
     occupied: new Set(peers.flatMap((p) => Object.keys(p.plots).map(Number))),
     roads: peers.flatMap((p) => p.roads),
     labor,

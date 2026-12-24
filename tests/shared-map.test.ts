@@ -21,7 +21,7 @@ test("the public map renders another founder's streets and workshops without tra
     peer.district.build(277, "farm");
     peer.district.pave(278);
     peer.district.register("Harper's Corner");
-    const company = { ...publicFounder("blue", peer.snapshot()), online: true };
+    const company = publicFounder("blue", peer.snapshot(), null, true);
     const book = newContracts();
     const before = structuredClone(mine.state());
     mine.share(neighborhood("red", [company], local.snapshot(), book));
@@ -58,7 +58,7 @@ test("the public map follows the owner's production status through every shift a
     const shop = state.network.shops[276];
     const compare = () => {
       peer.district.restore(structuredClone(state));
-      const founder = { ...publicFounder("blue", peer.snapshot()), online: true };
+      const founder = publicFounder("blue", peer.snapshot(), null, true);
       const view = sharedMapView(local.district.state(), [founder], null);
       expect(sharedStatus(view.owners.get(276)!, 276)).toBe(peer.district.production(276)!.status);
     };
@@ -81,7 +81,7 @@ test("a contracted worker has a single commute while cargo from another founder 
   createRoot((dispose) => {
     const local = createGame(),
       other = createGame();
-    const peer = { ...publicFounder("gold", other.snapshot()), online: false };
+    const peer = publicFounder("gold", other.snapshot(), null, false);
     const book = newContracts();
     peer.roads.push(277, 278);
     peer.trips.push({

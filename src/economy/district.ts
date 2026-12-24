@@ -1,3 +1,6 @@
+import { createEvents, newCivicEvent, tickEvent } from "./events";
+import { headline, newChronicle, sampleCity } from "./chronicle";
+import type { VentureKind } from "../partners/contracts";
 import { createResidents, type Storefront } from "./residents";
 import type { Sector } from "./circulation";
 import { createFabrication, items, newFabrication, recipes } from "./fabrication";
@@ -141,6 +144,8 @@ export const cycleMs = 6000;
 const cyclesPerTide = 12;
 const emptyRound = { deadline: 0, delivered: 0, produced: 0, exports: 0 };
 const initial = () => ({
+  civicEvent: newCivicEvent(),
+  chronicle: newChronicle(),
   work: newWork(),
   network: newNetwork(),
   fabrication: newFabrication(),
@@ -178,6 +183,7 @@ const initial = () => ({
 export type DistrictSnapshot = ReturnType<typeof initial>;
 
 type SharedDistrict = {
+  ventureBuff: { project: VentureKind; until: number } | null;
   occupied: Set<number>;
   roads: number[];
   labor: Record<Borough, number>;
@@ -199,6 +205,11 @@ export const createDistrict = (
   const [state, set] = createSignal(initial());
   const [shared, share] = createSignal<SharedDistrict | null>(null);
   const { resources, addResource, removeResource, circulation } = inventory;
+  const venture = () => {
+    const buff = shared()?.ventureBuff;
+    return buff && buff.until > state().cycle ? buff.project : null;
+  };
+  const milestone = (entry: Parameters<typeof headline>[1]) => set((s) => ({ ...s, chronicle: headline(s, entry) }));
   const plots = createMemo(() => state().plots);
   const developed = createMemo(() => {
     const active: number[] = [];
@@ -216,7 +227,12 @@ export const createDistrict = (
   const government = () => trained(ProgressionNode.Government);
   const council = createCouncil(
     state,
-    (council) => set((s) => ({ ...s, council })),
+    (council) => {
+      const previous = state().council;
+      set((s) => ({ ...s, council }));
+      if (council.wins + council.defeats > previous.wins + previous.defeats)
+        milestone({ kind: "election", votes: council.votes });
+    },
     seed,
     government,
     circulation,
@@ -277,6 +293,7 @@ export const createDistrict = (
       league.exports >= targets.exports
     ) {
       league.round++;
+      milestone({ kind: "gold", round: league.round });
       league.deadline = 0;
     }
     set((s) => ({ ...s, league }));
@@ -478,6 +495,19 @@ export const createDistrict = (
     set((s) => ({ ...s, company: { ...s.company, ...change } }));
   const crew = createCrew(state, updateCompany, () => resources().Money, log, management);
   const shiftSentiment = (delta: number) => set((s) => ({ ...s, sentiment: clamp(s.sentiment + delta, -0.6, 0.6) }));
+  const civic = createEvents(
+    state,
+    inventory,
+    capacity,
+    council.relate,
+    shiftSentiment,
+    study,
+    (civicEvent, neighbors, decision) => {
+      set((s) => ({ ...s, civicEvent, neighbors }));
+      milestone({ kind: "event", event: decision.kind, choice: decision.choice });
+    },
+  );
+  const effect = () => state().civicEvent.effect;
   const hired = (role: Role) => company().staff.includes(role);
   const register = (name: string) => {
     if (!company().name && (permits() >= 4 || management()) && name.trim())
@@ -551,7 +581,15 @@ export const createDistrict = (
   const quoteTrade = (g: Good, amount: number, kind: Trade) => {
     const buying = kind === "purchase";
     const index = state().charter === "broker" ? clamp(quote(), 0.85, 1.3) * 1.12 : 1;
+    const policy = effect();
+    const medicine = g === Medicine && policy?.kind === "fluOutbreak";
+    const demand = medicine && policy.choice === "a" ? 1.2 : 1;
+    const sale =
+      (medicine && policy.choice === "b" ? 1.3 : 1) *
+      (policy?.kind === "expoBid" ? 1.12 : 1) *
+      (venture() === "exchangeHall" ? 1.08 : 1);
     const base =
+      demand *
       circulation.factor(g) *
       council.tradeFactor(buying) *
       basePrice[g] *
@@ -560,7 +598,7 @@ export const createDistrict = (
       neighborPrice(state().neighbors, g) *
       (event().good === g ? 1.65 : 1) *
       index;
-    const multiplier = buying ? (hired("agent") ? 1.26 : 1.45) : state().charter === "merchant" ? 1.15 : 1;
+    const multiplier = buying ? (hired("agent") ? 1.26 : 1.45) : sale * (state().charter === "merchant" ? 1.15 : 1);
     const floor = kind === "route" ? state().routes[g]!.floor : 0;
     let pressure = state().pressure[g];
     let cents = 0;
@@ -611,6 +649,8 @@ export const createDistrict = (
     (academy().mastery.Entrepreneur === "mentor" ? 8 : 0) +
     (perk("freight") ? 2 : 0);
   const freightRate = () =>
+    (effect()?.kind === "railStrike" ? (effect()?.choice === "a" ? 1.15 : 0.9) : 1) *
+    (venture() === "canal" ? 1.1 : 1) *
     (state().council.activeCharter === "transitAct" ? 1.1 : 1) *
     (perk("press") ? 1.25 : 1) *
     (1 + Math.min(count("yard"), 3) * 0.12) *
@@ -945,7 +985,7 @@ export const createDistrict = (
       Number(learned("assembly") && output === Engines) +
       Number(perk("harvest") && output === Food) +
       Number(perk("patent") && p.level === 3) +
-      Number(power) +
+      Number(power) * (1 + Number(effect()?.kind === "energyBoom") + Number(venture() === "powerLine")) +
       Number(coldChain) +
       gridBonus +
       Number(hired("engineer") && Object.keys(inputs).length > 0) +
@@ -1047,7 +1087,10 @@ export const createDistrict = (
         sites: { ...metro().sites, [area]: done ? null : cargo },
         levels: { ...metro().levels, [area]: metro().levels[area] + Number(done) },
       });
-      if (done) shiftSentiment(0.3);
+      if (done) {
+        shiftSentiment(0.3);
+        milestone({ kind: "landmark", area, stage: metro().levels[area] });
+      }
     });
   const housing = (area: Borough) => {
     return developed().active.reduce((sum, i) => {
@@ -1147,7 +1190,16 @@ export const createDistrict = (
   const step = () => {
     const pressure = { ...state().pressure };
     if (shared()?.publicShift !== false) for (const g of goods) pressure[g] *= 0.9;
-    set((s) => ({ ...s, cycle: s.cycle + 1, pressure, sentiment: s.sentiment * 0.75 }));
+    set((s) => ({
+      ...s,
+      cycle: s.cycle + 1,
+      pressure,
+      sentiment: s.sentiment * 0.75,
+      civicEvent:
+        shared()?.publicShift === false
+          ? s.civicEvent
+          : tickEvent(s.civicEvent, s.cycle + 1, shared()?.deliveries ?? s.deliveries, seed()),
+    }));
     circulation.update({ cycle: state().cycle });
     const c = company();
     if (c.project && c.deadline <= state().cycle) {
@@ -1191,6 +1243,7 @@ export const createDistrict = (
       }
     if (fair().deadline && state().cycle >= fair().deadline)
       set((s) => ({ ...s, league: { ...s.league, deadline: 0, misses: s.league.misses + 1 } }));
+    if (state().cycle % 4 === 0) set((s) => ({ ...s, chronicle: sampleCity(s, circulation.state(), quote()) }));
   };
   const advance = (now: number) =>
     batch(() => {
@@ -1204,6 +1257,7 @@ export const createDistrict = (
       consume(stage.cargo);
       log("project", -stage.cash);
       set((s) => ({ ...s, stage: s.stage + 1 }));
+      milestone({ kind: "landmark", area: "riverside", stage: state().stage });
     });
   const choose = (charter: Charter) => {
     if (permits() >= 2 && !state().charter) set((s) => ({ ...s, charter }));
@@ -1226,8 +1280,10 @@ export const createDistrict = (
       inherit(legacy);
       set((next) => ({
         ...next,
+        chronicle: s.chronicle,
         campaign: { ...next.campaign, name, generation: s.campaign.generation + 1, inherited: book, ancestors },
       }));
+      milestone({ kind: "generation", name });
       if (book) updateSchool({ tech: [book] });
     };
   };
@@ -1238,6 +1294,8 @@ export const createDistrict = (
   return {
     state,
     share,
+    canAnswerEvent: civic.canAnswer,
+    answerEvent: (choice: "a" | "b") => batch(() => civic.answer(choice)),
     employed: () => !!shared()?.employed,
     bank,
     logistics,

@@ -569,6 +569,7 @@ export function Career(props: { onLearn: Learn }) {
       <Show when={scheduler.nodes().length}>
         <ProgressionScheduleQueue
           nodes={scheduler.nodes()}
+          onReorder={scheduler.reorder}
           onMoveNode={scheduler.move}
           onScheduleFirst={scheduler.scheduleFirst}
           onScheduleLast={scheduler.scheduleLast}

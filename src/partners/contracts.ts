@@ -1,3 +1,4 @@
+import { createInventory } from "../economy/inventory";
 import { goods, plans, type DistrictSnapshot, type Good } from "../economy/district";
 import { program, research, techs, type Technology } from "../economy/knowledge";
 import { ProgressionNode } from "../progression/data";
@@ -14,7 +15,7 @@ import {
 import { landAt } from "../economy/terrain";
 import { validCell, worldDistance } from "../economy/world";
 import type { GameSnapshot } from "../routes/game/createGame";
-import type { Seat } from "./seats";
+import { seats, type Seat } from "./seats";
 
 type Players = Partial<Record<Seat, GameSnapshot>>;
 type Trip = DistrictSnapshot["network"]["trips"][number];
@@ -35,10 +36,24 @@ type Listing = Terms & {
   paid: number;
   cause: Cause;
 };
+export const ventureKinds = ["canal", "exchangeHall", "powerLine"] as const;
+export type VentureKind = (typeof ventureKinds)[number];
+export const targets = { canal: 120, exchangeHall: 200, powerLine: 160 };
+export const pledges = [20, 40, 60] as const;
+type Pledge = (typeof pledges)[number];
+type JointVenture = {
+  project: VentureKind;
+  author: Seat;
+  funded: number;
+  pledges: Partial<Record<Seat, number>>;
+  until: number | null;
+};
+type DispatchNote = { seat: Seat; cycle: number; text: string };
 type Outcome = "complete" | "canceled" | "expired" | "default" | "removed";
 type Receipt = Pick<Listing, "id" | "author" | "other" | "sent" | "paid"> &
   (
     | (Pick<Listing, "side" | "good" | "at" | "there"> & { outcome: Outcome })
+    | { side: "venture"; project: VentureKind; outcome: "complete" }
     | { side: "book"; tech: Technology; outcome: "complete" }
   );
 type Leg = { kind: "contract" | "transfer" | "rail"; path: number[]; duration: number };
@@ -46,6 +61,10 @@ type Load = { deal: number; buyer: Seat; at: number | null; trip: Trip & Pick<Le
 export const arrival = (load: Load) =>
   load.trip.due + (load.onward?.reduce((sum, stage) => sum + stage.duration, 0) ?? 0);
 export type DealAction =
+  | { kind: "venture"; project: VentureKind; pledge: Pledge }
+  | { kind: "pledge"; amount: Pledge }
+  | { kind: "cancelVenture" }
+  | { kind: "note"; text: string }
   | { kind: "read"; author: Seat; tech: Technology }
   | ({ kind: "post" } & Terms)
   | { kind: "cancel" | "withdraw"; id: number }
@@ -53,6 +72,8 @@ export type DealAction =
   | { kind: "bid"; id: number; at: number | null; cents: number }
   | { kind: "award"; id: number; bid: number };
 export const newContracts = () => ({
+  venture: null as JointVenture | null,
+  notes: [] as DispatchNote[],
   next: 1,
   cycle: 0,
   offers: [] as Listing[],
@@ -279,6 +300,54 @@ function sign(book: ContractsState, players: Players, o: Listing, bid: Omit<Bid,
   if (immediate) close(book, players, o, "complete");
   return true;
 }
+// Snapshot players share a treasury, but JSON round trips break object identity.
+// Settle once and publish only the public accounts changed by the transfer.
+function venturePayment(players: Players, seat: Seat, amount: number) {
+  const payer = players[seat]!;
+  const inventory = createInventory();
+  inventory.restore(payer.actor.inventory);
+  if (!inventory.transferCash("industry", -amount)) return false;
+  payer.actor.inventory.resources = inventory.resources();
+  const { balances, history } = inventory.circulation.state();
+  for (const p of Object.values(players)) Object.assign(p.actor.inventory.circulation, { balances, history });
+  return true;
+}
+function refund(players: Players, v: JointVenture) {
+  if (Object.values(players)[0]!.actor.inventory.circulation.balances.industry < v.funded) return false;
+  for (const s of seats) if (v.pledges[s]) venturePayment(players, s, -v.pledges[s]!);
+  return true;
+}
+function contribute(
+  book: ContractsState,
+  players: Players,
+  seat: Seat,
+  v: JointVenture,
+  pledge: Pledge,
+  cycle: number,
+) {
+  if (v.until || !pledges.includes(pledge)) return false;
+  const amount = Math.min(pledge, targets[v.project] - v.funded);
+  if (!venturePayment(players, seat, amount)) return false;
+  book.venture = v;
+  v.pledges[seat] = (v.pledges[seat] ?? 0) + amount;
+  v.funded += amount;
+  if (v.funded === targets[v.project]) {
+    v.until = cycle + 24;
+    if (v.project === "exchangeHall")
+      for (const s of seats) if (v.pledges[s]) players[s]!.district.academy.points += 15;
+    record(book, {
+      id: book.next++,
+      side: "venture",
+      author: v.author,
+      other: null,
+      project: v.project,
+      sent: 1,
+      paid: v.funded * 100,
+      outcome: "complete",
+    });
+  }
+  return true;
+}
 export function deal(book: ContractsState, players: Players, seat: Seat, action: DealAction, cycle: number): boolean {
   const actor = players[seat];
   if (
@@ -289,6 +358,32 @@ export function deal(book: ContractsState, players: Players, seat: Seat, action:
     Object.getPrototypeOf(action) !== Object.prototype
   )
     return false;
+  if (action.kind === "note") {
+    if (typeof action.text !== "string" || /\p{Cc}/u.test(action.text)) return false;
+    const text = action.text.trim();
+    if (!text || text.length > 120) return false;
+    book.notes = [{ seat, cycle, text }, ...book.notes.slice(0, 11)];
+    return true;
+  }
+  if (action.kind === "venture") {
+    if (book.venture || !ventureKinds.includes(action.project)) return false;
+    return contribute(
+      book,
+      players,
+      seat,
+      { project: action.project, author: seat, pledges: {}, funded: 0, until: null },
+      action.pledge,
+      cycle,
+    );
+  }
+  if (action.kind === "pledge")
+    return !!book.venture && contribute(book, players, seat, book.venture, action.amount, cycle);
+  if (action.kind === "cancelVenture") {
+    const v = book.venture;
+    if (!v || v.author !== seat || v.until || !refund(players, v)) return false;
+    book.venture = null;
+    return true;
+  }
   if (action.kind === "read") {
     const { author, tech } = action;
     if (typeof author !== "string" || !Object.hasOwn(players, author) || seat === author || !techs.includes(tech))
@@ -483,6 +578,7 @@ function dispatch(book: ContractsState, players: Players, o: Listing, cycle: num
 export function tickDeals(book: ContractsState, players: Players, cycle: number) {
   if (cycle <= book.cycle) return;
   book.cycle = cycle;
+  if (book.venture?.until && cycle >= book.venture.until) book.venture = null;
   unload(book, players, cycle);
   for (const o of [...book.offers]) {
     const a = players[o.author],
@@ -528,6 +624,18 @@ export function tickDeals(book: ContractsState, players: Players, cycle: number)
   }
 }
 export function releaseDeals(book: ContractsState, players: Players, seat: Seat) {
+  const v = book.venture;
+  if (v?.pledges[seat]) {
+    if (!v.until && v.author === seat) {
+      refund(players, v);
+      book.venture = null;
+    } else {
+      const amount = v.pledges[seat];
+      if (!v.until && venturePayment(players, seat, -amount)) v.funded -= amount;
+      delete v.pledges[seat];
+    }
+  }
+  book.notes = book.notes.filter((n) => n.seat !== seat);
   for (const o of [...book.offers]) {
     if (o.author === seat || o.other === seat) close(book, players, o, "removed");
     else o.bids = o.bids.filter((b) => b.seat !== seat);

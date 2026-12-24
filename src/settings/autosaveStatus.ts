@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX, SaveOff, TriangleAlert, type LucideIcon } from "lucide-solid";
+import { Save, FileX, SaveOff, TriangleAlert, type LucideIcon } from "lucide-solid";
 import type { SaveFileStoreEntry } from "../storage/persistence";
 import { t } from "../i18n/game";
 
@@ -46,11 +46,10 @@ const automaticReadyStatus = <T>(entry: SaveFileStoreEntry<T>): AutosaveStatus<T
   return { entry, reason: "automatic-ready", variant: "active" };
 };
 
-// todo: better icons, like save icon with subicon and color showing status
 export const autosaveIconConfig: Record<AutosaveStatusVariant, { Icon: LucideIcon; toneClass: string }> = {
-  active: { Icon: CircleCheck, toneClass: "text-success" },
+  active: { Icon: Save, toneClass: "text-success" },
   disabled: { Icon: SaveOff, toneClass: "text-text-secondary" },
-  error: { Icon: CircleX, toneClass: "text-danger" },
+  error: { Icon: FileX, toneClass: "text-danger" },
   "needs-attention": { Icon: TriangleAlert, toneClass: "text-warning" },
 };
 
@@ -58,7 +57,6 @@ export const autosaveStatusTitle = (reason: AutosaveStatusReason): string => t(`
 
 export const autosaveTooltipMessage = (reason: AutosaveStatusReason): string => t(`autosave.tooltip.${reason}`);
 
-// todo: review
 export const resolveAutosaveStatus = <T>(options: ResolveAutosaveStatusOptions<T>): AutosaveStatus<T> => {
   if (!options.enabled) {
     return {

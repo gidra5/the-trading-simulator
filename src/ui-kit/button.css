@@ -1,0 +1,22 @@
+button[data-tooltip] {
+  position: relative;
+}
+button[data-tooltip]:is(:hover, :focus-visible)::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(230px, 70vw);
+  white-space: normal;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #080d18;
+  border: 1px solid #5e6c82;
+  color: #f5f2e4;
+  font: 500 13px/1.4 system-ui;
+  box-shadow: 0 4px 12px #0005;
+}

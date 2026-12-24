@@ -199,3 +199,78 @@
     grid-column: 1/-1;
   }
 }
+
+.gazette {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  padding: clamp(12px, 2.4cqi, 24px);
+  border-radius: 12px;
+  background: #132936;
+  border: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.gazette h2,
+.gazette h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font:
+    700 19px/1.3 Georgia,
+    serif;
+}
+.gazette h2 {
+  font-size: clamp(21px, 3.8cqi, 32px);
+}
+.gazette svg:not(.lucide-chevron-down),
+.gazette strong:not(.text-success) {
+  color: var(--key);
+}
+.gazette table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.gazette thead {
+  color: var(--light);
+  font-size: 13px;
+}
+.gazette th,
+.gazette td {
+  padding: 8px 4px;
+  text-align: right;
+  border-bottom: 1px solid var(--edge);
+}
+.gazette th:first-child {
+  text-align: left;
+  width: 32%;
+}
+.gazette-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 345px), 1fr));
+  gap: 12px;
+}
+.gazette .contract-note {
+  align-content: start;
+}
+.gazette .contract-note button {
+  min-height: 36px;
+}
+.gazette .contract-badge {
+  max-width: 100%;
+}
+@container neighbors (max-width:470px) {
+  .gazette table,
+  .gazette thead,
+  .gazette th small {
+    font-size: 11px;
+  }
+  .gazette th,
+  .gazette td {
+    padding: 6px 2px;
+  }
+  .gazette th:first-child {
+    width: 24%;
+  }
+}

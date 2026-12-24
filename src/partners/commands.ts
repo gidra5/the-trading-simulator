@@ -207,6 +207,7 @@ function registry(game: Game) {
     skills,
   );
   const pending: Check = (v) => node(v) && !skill(v as ProgressionNode);
+  const index: Check = (v) => integer(0, progression.scheduler.nodes().length - 1)(v);
   const scheduled: Check = (v) => node(v) && progression.scheduler.nodes().includes(v as ProgressionNode);
   register(
     "scheduler",
@@ -214,11 +215,13 @@ function registry(game: Game) {
     {
       toggle: [pending],
       move: [scheduled, one([-1, 1])],
+      reorder: [index, index],
       scheduleFirst: [scheduled],
       scheduleLast: [scheduled],
     },
     skills,
   );
+  register("district", d, { answerEvent: [one(["a", "b"])] });
   register(
     "district",
     d,

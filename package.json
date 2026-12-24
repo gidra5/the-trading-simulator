@@ -11,6 +11,7 @@
     "desktop": "CAPITAL_SINGLE_BUNDLE=1 pnpm build && python3 scripts/package-desktop.py",
     "desktop:verify": "python3 scripts/check-release.py",
     "desktop:deb": "python3 scripts/package-linux.py release/capital-city-linux-x64.zip desktop release/capital-city-amd64.deb",
+    "test:chronicle": "pnpm build:partners && node scripts/play-chronicle-events.mjs dist",
     "test:city": "node scripts/play-city.mjs",
     "test:infrastructure": "node scripts/play-infrastructure.mjs",
     "test:careers": "node scripts/play-careers.mjs",

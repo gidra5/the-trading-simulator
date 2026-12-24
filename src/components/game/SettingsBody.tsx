@@ -1,3 +1,4 @@
+import { Chronicle } from "./Chronicle";
 import { WorldSettings } from "../../partners/WorldSettings";
 import { online } from "../../partners/online";
 import { Download, FolderOpen, RotateCcw, Save, Upload } from "lucide-solid";
@@ -52,6 +53,7 @@ export const SettingsBody: Component = () => {
     <div class="h-full overflow-auto p-4">
       <div class="mx-auto grid max-w-5xl gap-4">
         <WorldSettings />
+        <Chronicle />
         <Show when={!online.seat()}>
           <Panel title={t("saves.title")} bodyClass="grid gap-4">
             <div class="flex flex-wrap items-center justify-between gap-3">

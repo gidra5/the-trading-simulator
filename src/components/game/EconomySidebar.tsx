@@ -56,7 +56,7 @@ export function EconomySidebar(props: {
   const expansion = () => (area() === "riverside" ? null : (area() as Expansion));
   const stage = () => stages[state().stage];
   const fair = () => state().league;
-  const desksUnlocked = () => district.permits() >= 2;
+  const desksUnlocked = () => district.permits() >= 2 || !!state().civicEvent.active || !!state().civicEvent.effect;
   const [desk, select] = createSignal<Desk>(expansion() ? "works" : "freight");
   let panel!: HTMLDivElement;
   const open = (next: Desk) => {
@@ -128,8 +128,8 @@ export function EconomySidebar(props: {
                       <Check size={12} />
                     </b>
                   </Show>
-                  <Show when={id === "wire" && letters()}>
-                    <b title={t("neighbor.invite")}>
+                  <Show when={id === "wire" && (letters() || state().civicEvent.active)}>
+                    <b title={t(state().civicEvent.active ? "civic.title" : "neighbor.invite")}>
                       <Mail size={12} />
                     </b>
                   </Show>
@@ -391,6 +391,37 @@ export function EconomySidebar(props: {
         </Show>
       </Show>
       <Show when={desksUnlocked() && desk() === "wire"}>
+        <Show when={state().civicEvent.active} keyed>
+          {(kind) => (
+            <section class="civic-event">
+              <div class="kicker text-accent-primary">{t("civic.title")}</div>
+              <h2>{t(`civic.${kind}`)}</h2>
+              <For each={["a", "b"] as const}>
+                {(choice) => (
+                  <Button
+                    class="specialty"
+                    data-choice={choice}
+                    disabled={!district.canAnswerEvent(choice)}
+                    onClick={() => district.answerEvent(choice)}
+                  >
+                    <b>{t(`civic.${kind}.${choice}`)}</b>
+                    <small>{t(`civic.${kind}.${choice}.detail`)}</small>
+                  </Button>
+                )}
+              </For>
+            </section>
+          )}
+        </Show>
+        <Show when={state().civicEvent.effect}>
+          {(effect) => (
+            <section class="met">
+              {t("civic.until", {
+                title: t(`civic.${effect().kind}.${effect().choice}`),
+                cycles: effect().until - state().cycle,
+              })}
+            </section>
+          )}
+        </Show>
         <Show when={desksUnlocked()}>
           <Suspense>
             <NeighborNote onOpen={props.onNeighbors} />

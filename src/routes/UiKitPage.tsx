@@ -53,7 +53,8 @@ import { Select } from "../ui-kit/Select";
 import { TextInput } from "../ui-kit/TextInput";
 import { Textarea } from "../ui-kit/Textarea";
 import { Checkbox } from "../ui-kit/Checkbox";
-import { paletteSwatches } from "../ui-kit/theme";
+import { Sparkline } from "../ui-kit/Sparkline";
+import { paletteSwatches, themeColors } from "../ui-kit/theme";
 import { Link } from "../ui-kit/Link";
 import { typographyRoles, typographySizes, typographyTypes, typographyWeights } from "../ui-kit/typography";
 import clsx from "clsx";
@@ -1021,6 +1022,9 @@ export default function UiKitPage() {
 
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_22rem]">
           <Panel title="Controls">
+            <div class="max-w-sm">
+              <Sparkline values={[12, 15, 14, 18, 24, 21, 28]} label="Weekly sales" color={themeColors.success} />
+            </div>
             <div class="grid gap-4">
               <Radio class="flex-wrap" options={kitTabs} value={activeTab()} onChange={setActiveTab} />
 
@@ -1042,6 +1046,7 @@ export default function UiKitPage() {
                   Primary
                 </Button>
                 <Button variant="secondary">Secondary</Button>
+                <Button tooltip="Shown on hover or keyboard focus">With tooltip</Button>
                 <Button variant="ghost">Ghost</Button>
                 <Button variant="danger">Danger</Button>
                 <Button disabled>Disabled</Button>

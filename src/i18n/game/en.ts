@@ -1,3 +1,4 @@
+import { chronicle } from "./chronicle";
 import { contracts } from "./contracts";
 import { sharedMap } from "./sharedMap";
 import { residents } from "./residents";
@@ -17,6 +18,7 @@ import { city } from "./city";
 import { exchange } from "./exchange";
 import { saves } from "./saves";
 export const dict = {
+  ...chronicle,
   ...contracts,
   ...sharedMap,
   ...residents,

@@ -43,6 +43,7 @@ const firm = () => ({
   licensed: false,
   deals: 0,
   gifts: 0,
+  backstops: 0,
   festival: 0,
 });
 export const newNeighbors = () => ({
@@ -371,7 +372,9 @@ export function validNeighbors(state: Neighbors) {
         f.level <= 5 &&
         f.level >= 1 &&
         typeof f.licensed === "boolean" &&
-        f.trust === Math.min(f.gifts + Number(f.licensed), 4) &&
+        count(f.backstops) &&
+        f.backstops <= 4 &&
+        f.trust === Math.min(f.gifts + f.backstops + Number(f.licensed), 4) &&
         count(f.festival) &&
         f.festival <= 24 &&
         [f.cash, f.raw, f.stock, f.made, f.sold, f.quantity, f.level, f.trust, f.deals, f.gifts].every(count) &&

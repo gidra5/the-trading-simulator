@@ -1,3 +1,4 @@
+import "./button.css";
 import clsx from "clsx";
 import { splitProps, type Component, type JSX } from "solid-js";
 
@@ -5,6 +6,7 @@ type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "icon";
 type ButtonSize = "sm" | "md";
 
 type ButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
+  tooltip?: string;
   active?: boolean;
   size?: ButtonSize;
   variant?: ButtonVariant;
@@ -31,9 +33,8 @@ const iconButtonSizes: Record<ButtonSize, string> = {
   md: "h-8 w-8 min-h-8 min-w-8 p-0",
 };
 
-// todo: if tooltip present, show it on hover
 export const Button: Component<ButtonProps> = (props) => {
-  const [local, buttonProps] = splitProps(props, ["active", "class", "size", "variant"]);
+  const [local, buttonProps] = splitProps(props, ["active", "class", "size", "variant", "tooltip"]);
   const variant = () => local.variant ?? "secondary";
   const size = () => local.size ?? "md";
   const sizeClass = () => (variant() === "icon" ? iconButtonSizes[size()] : buttonSizes[size()]);
@@ -41,6 +42,8 @@ export const Button: Component<ButtonProps> = (props) => {
   return (
     <button
       {...buttonProps}
+      data-tooltip={local.tooltip}
+      aria-description={local.tooltip ?? buttonProps["aria-description"]}
       class={clsx(
         "inline-flex appearance-none items-center justify-center gap-2 rounded border transition disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
         buttonVariants[variant()],

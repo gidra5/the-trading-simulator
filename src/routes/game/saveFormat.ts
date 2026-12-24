@@ -1,3 +1,5 @@
+import { validCivicEvent } from "../../economy/events";
+import { validChronicle } from "../../economy/chronicle";
 import { validCirculation } from "../../economy/circulation";
 import { validFabrication } from "../../economy/fabrication";
 import { validNetwork } from "../../economy/logistics";
@@ -95,6 +97,8 @@ const validSites = (d: SaveFile["district"], seed: number) => {
 const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSnapshot) =>
   count(d.cycle) &&
   Math.abs(d.cycle - Math.floor(time.time / cycleMs)) <= 1 &&
+  validCivicEvent(d, settings.seed) &&
+  validChronicle(d) &&
   count(d.stage) &&
   d.stage <= stages.length &&
   count(d.deliveries) &&

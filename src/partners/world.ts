@@ -19,6 +19,7 @@ type World = {
   players: Partial<Record<Seat, GameSnapshot>>;
   contracts: ReturnType<typeof newContracts>;
   chair: Seat | null;
+  connected: Seat[];
   chairIdle: number;
   creditor: Seat | null;
   breaks: Partial<Record<Seat, { until: number; comfort: boolean }>>;
@@ -42,7 +43,7 @@ function balanced(w: World) {
 export function viewWorld(w: World, s: Seat): WorldView {
   return {
     player: active(w, s),
-    peers: peers(w, s).map((k) => publicFounder(k, active(w, k))),
+    peers: peers(w, s).map((k) => publicFounder(k, active(w, k), w.chair, w.connected.includes(k))),
     contracts: w.contracts,
     chair: w.chair,
     creditor: w.creditor,
@@ -56,7 +57,7 @@ export function viewWorld(w: World, s: Seat): WorldView {
 // property, inventory, education, brokerage, debts and payroll stay private.
 function publish(w: World, seat: Seat) {
   const source = active(w, seat);
-  const { council, pressure, neighbors, network, stage, metro, company } = source.district;
+  const { council, pressure, neighbors, network, stage, metro, company, civicEvent, chronicle } = source.district;
   const treasury = source.actor.inventory.circulation;
   for (const k of peers(w, seat)) {
     const target = active(w, k);
@@ -70,7 +71,8 @@ function publish(w: World, seat: Seat) {
       walkouts: person.walkouts,
       relief: person.relief,
     };
-    Object.assign(target.district, { council, pressure, neighbors, stage });
+    Object.assign(target.district, { council, pressure, neighbors, stage, civicEvent });
+    target.district.chronicle = { ...target.district.chronicle, milestones: chronicle.milestones };
     Object.assign(target.district.metro, { open: metro.open, levels: metro.levels, sites: metro.sites });
     target.district.company.wins = company.wins;
     Object.assign(target.district.network, { sites: network.sites, sources: network.sources });
@@ -157,6 +159,7 @@ export function openWorld(input: SaveFile | null, name: string, seed: number): W
         players: { red: player },
         contracts: newContracts(),
         chair: null,
+        connected: ["red"],
         chairIdle: 0,
         creditor: null,
         breaks: {},
@@ -182,6 +185,7 @@ export function joinWorld(w: World, s: Seat, name: string) {
   p.time = { ...host.time };
   p.actor.meta.birthDate = host.time.time;
   w.players[s] = p;
+  w.connected = [...w.connected, s];
   publish(w, "red");
   return true;
 }
@@ -203,6 +207,7 @@ export function removeFounder(w: World, s: Seat) {
   pool.balances.bank += cash(leaving);
   for (const good of goods) pool.stock[good] += Math.floor(leaving.actor.inventory.resources[good]);
   delete w.players[s];
+  w.connected = w.connected.filter((k) => k !== s);
   delete w.breaks[s];
   if (w.chair === s) releaseChair(w);
   if (w.creditor === s && host.district.neighbors.invoice) {
@@ -346,6 +351,7 @@ function action(w: World, s: Seat, a: WorldAction) {
 }
 
 export function simulateWorld(w: World, ms: number, s: Seat, request: WorldAction | null, connected: Seat[]) {
+  w.connected = connected;
   if (ms) advance(w, ms, connected);
   if (!request) return false;
   const candidate = structuredClone(w);

@@ -1,4 +1,6 @@
 import {
+  Newspaper,
+  Mail,
   ArrowRight,
   BookOpen,
   BriefcaseBusiness,
@@ -24,9 +26,21 @@ import { Field } from "../ui-kit/Field";
 import { Radio } from "../ui-kit/Radio";
 import { Select } from "../ui-kit/Select";
 import { TextInput } from "../ui-kit/TextInput";
-import { arrival, connection, eligibleEndpoint, isEmployed, sides, type ContractsState } from "./contracts";
+import { founderStats } from "./common";
+import {
+  pledges,
+  targets,
+  ventureKinds,
+  type VentureKind,
+  arrival,
+  connection,
+  eligibleEndpoint,
+  isEmployed,
+  sides,
+  type ContractsState,
+} from "./contracts";
 import { online } from "./online";
-import type { Seat } from "./seats";
+import { seats, type Seat } from "./seats";
 import "./contracts.css";
 
 type Contract = ContractsState["offers"][number];
@@ -475,13 +489,199 @@ function Publications() {
   );
 }
 
+export function Gazette() {
+  const [project, select] = createSignal<VentureKind>("canal");
+  const [note, write] = createSignal("");
+  const venture = () => book().venture;
+  const kind = () => venture()?.project ?? project();
+  const remaining = () => targets[kind()] - (venture()?.funded ?? 0);
+  const founders = createMemo(() =>
+    [
+      ...online.peers(),
+      {
+        seat: mine(),
+        name: actor.meta.name(),
+        online: true,
+        isChair: online.chair() === mine(),
+        ...founderStats(district.state()),
+      },
+    ].sort(
+      (a, b) => b.earned - a.earned || b.deliveries - a.deliveries || seats.indexOf(a.seat) - seats.indexOf(b.seat),
+    ),
+  );
+  const submit = () => {
+    if (!note().trim()) return;
+    online.deal({ kind: "note", text: note() });
+    write("");
+  };
+  return (
+    <section class="gazette">
+      <header class="contract-meta">
+        <h2>
+          <Newspaper size={23} />
+          {t("gazette.title")}
+        </h2>
+        <small>{t("gazette.cycle", { cycle: book().cycle })}</small>
+      </header>
+      <table>
+        <thead>
+          <tr>
+            <For each={["founder", "earned", "deliveries", "plots", "books"] as const}>
+              {(column) => <th scope="col">{t(`gazette.${column}`)}</th>}
+            </For>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={founders()}>
+            {(f) => (
+              <tr>
+                <th scope="row">
+                  <span class="contract-badge" data-seat={f.seat}>
+                    {f.name}
+                  </span>
+                  <small class="block">
+                    {t(f.online ? "partners.online" : "partners.away")}
+                    {f.isChair && " · " + t("gazette.chair")}
+                  </small>
+                </th>
+                <td>{formatMoney(f.earned)}</td>
+                <td>{f.deliveries}</td>
+                <td>{f.plotsCount}</td>
+                <td>{f.booksCount}</td>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+      <div class="gazette-columns">
+        <section class="contract-note">
+          <h3>
+            <HandCoins size={18} />
+            {t("venture.title")}
+          </h3>
+          <Show
+            when={venture()}
+            fallback={
+              <Select
+                aria-label={t("venture.project")}
+                value={project()}
+                onChange={(e) => select(e.currentTarget.value as VentureKind)}
+                options={ventureKinds.map((value) => ({
+                  value,
+                  label: t(`venture.${value}`) + " · " + formatMoney(targets[value]),
+                }))}
+              />
+            }
+          >
+            {(v) => (
+              <>
+                <div class="contract-meta">
+                  <b>{t(`venture.${v().project}`)}</b>
+                  <strong>
+                    {formatMoney(v().funded)} / {formatMoney(targets[kind()])}
+                  </strong>
+                </div>
+                <progress aria-label={t("venture.title")} value={v().funded} max={targets[kind()]} />
+                <small>{t("venture.by", { name: name(v().author) })}</small>
+                <div class="contract-row">
+                  <For each={seats}>
+                    {(seat) => (
+                      <Show when={v().pledges[seat]}>
+                        {(amount) => (
+                          <small class="contract-badge" data-seat={seat}>
+                            {name(seat)} · {formatMoney(amount())}
+                          </small>
+                        )}
+                      </Show>
+                    )}
+                  </For>
+                </div>
+              </>
+            )}
+          </Show>
+          <small>{t(`venture.${kind()}.reward`)}</small>
+          <Show
+            when={venture()?.until}
+            fallback={
+              <div class="contract-row">
+                <For each={pledges.filter((amount) => amount <= remaining())}>
+                  {(amount) => (
+                    <Button
+                      size="sm"
+                      disabled={stock().Money < amount}
+                      onClick={() =>
+                        online.deal(
+                          venture()
+                            ? { kind: "pledge", amount }
+                            : { kind: "venture", project: project(), pledge: amount },
+                        )
+                      }
+                    >
+                      {t(venture() ? "venture.add" : "venture.open", { amount: "$" + amount })}
+                    </Button>
+                  )}
+                </For>
+                <Show when={venture()?.author === mine()}>
+                  <Button size="sm" variant="ghost" onClick={() => online.deal({ kind: "cancelVenture" })}>
+                    {t("venture.cancel")}
+                  </Button>
+                </Show>
+              </div>
+            }
+          >
+            {(until) => <strong class="text-success">{t("venture.active", { cycles: until() - book().cycle })}</strong>}
+          </Show>
+        </section>
+        <section class="contract-note">
+          <h3>
+            <Mail size={18} />
+            {t("gazette.notes")}
+          </h3>
+          <form
+            class="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+          >
+            <TextInput
+              class="min-w-0"
+              aria-label={t("gazette.notes")}
+              maxlength={120}
+              value={note()}
+              placeholder={t("gazette.placeholder")}
+              onInput={(e) => write(e.currentTarget.value)}
+            />
+            <Button type="submit" class="shrink-0" variant="primary" size="sm" disabled={!note().trim()}>
+              {t("gazette.send")}
+            </Button>
+          </form>
+          <ol class="m-0 grid max-h-45 list-none gap-3 overflow-y-auto p-0">
+            <For each={book().notes}>
+              {(n) => (
+                <li>
+                  <div class="contract-meta">
+                    <b class="contract-badge" data-seat={n.seat}>
+                      {name(n.seat)}
+                    </b>
+                    <small>#{n.cycle}</small>
+                  </div>
+                  {n.text}
+                </li>
+              )}
+            </For>
+          </ol>
+        </section>
+      </div>
+    </section>
+  );
+}
+
 export type ContractFilter = { seat: Seat; at: number };
 export function Contracts(props: Inspect & { filter: ContractFilter | null; clear: () => void }) {
   const matches = (o: Contract | ContractsState["history"][number]) => {
     const f = props.filter;
-    return (
-      !f || (o.side !== "book" && ((o.author === f.seat && o.at === f.at) || (o.other === f.seat && o.there === f.at)))
-    );
+    return !f || ("at" in o && ((o.author === f.seat && o.at === f.at) || (o.other === f.seat && o.there === f.at)));
   };
   const history = createMemo(() => book().history.filter(matches));
   const loads = createMemo(() =>
@@ -604,7 +804,9 @@ export function Contracts(props: Inspect & { filter: ContractFilter | null; clea
                     {record.other && " · " + name(record.other)}
                   </b>
                   <small>
-                    {record.side === "book" ? (
+                    {record.side === "venture" ? (
+                      t(`venture.${record.project}`)
+                    ) : record.side === "book" ? (
                       t("deals.bookTitle", { subject: subject(record.tech) })
                     ) : (
                       <>

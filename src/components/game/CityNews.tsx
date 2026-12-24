@@ -49,8 +49,12 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
         const me = online.seat();
         if (!book || !last || !me) return;
         const receipt = book.history.find(
-          (r) => (r.author === me || r.other === me) && !last.history.some((prev) => prev.id === r.id),
+          (r) =>
+            (r.side === "venture" || r.author === me || r.other === me) &&
+            !last.history.some((prev) => prev.id === r.id),
         );
+        if (receipt?.side === "venture")
+          return announce(t("venture.complete", { name: t(`venture.${receipt.project}`) }));
         if (receipt)
           return announce(
             t("partners.settled", {
@@ -122,6 +126,9 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
   createEffect(
     on(district.state, (s, prev) => {
       if (!prev || gameSaves.busy() || prev.legacy !== s.legacy || prev.cycle > s.cycle) return announce("");
+      if (s.civicEvent.active && !prev.civicEvent.active)
+        return announce(t("civic.alert", { title: t(`civic.${s.civicEvent.active}`) }));
+      if (!s.civicEvent.active && prev.civicEvent.active) return announce("");
       const story = s.work.story,
         last = prev.work.story;
       if (story.briefing && !last.briefing) return announce(t("night.arrival"));

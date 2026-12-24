@@ -61,17 +61,16 @@ const createNodeScheduler = (
     setNodes((current) => [...current.filter((scheduledNode) => scheduledNode !== node), node]);
   };
 
+  const reorder = (fromIndex: number, toIndex: number) => {
+    const next = [...nodes()];
+    if (fromIndex === toIndex || !next[fromIndex] || !next[toIndex]) return;
+    const [node] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, node);
+    setNodes(next);
+  };
   const move = (node: ProgressionFrontierNode, offset: -1 | 1) => {
-    setNodes((current) => {
-      const index = current.indexOf(node);
-      const nextIndex = index + offset;
-
-      if (index === -1 || nextIndex < 0 || nextIndex >= current.length) return current;
-
-      const next = [...current];
-      [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
-      return next;
-    });
+    const index = nodes().indexOf(node);
+    reorder(index, index + offset);
   };
 
   const getNodeOrder = (node: ProgressionFrontierNode) => {
@@ -93,7 +92,7 @@ const createNodeScheduler = (
     }
   });
 
-  return { nodes, getNodeOrder, move, restore, scheduleFirst, scheduleLast, snapshot, toggle };
+  return { nodes, getNodeOrder, move, reorder, restore, scheduleFirst, scheduleLast, snapshot, toggle };
 };
 
 export type ProgressionState = ReturnType<typeof createProgression>;
