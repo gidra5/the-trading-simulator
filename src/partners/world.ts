@@ -1,4 +1,4 @@
-import type { Storefront } from "../economy/residents";
+import { storefront, type Storefront } from "../economy/residents";
 import { batch, createRoot } from "solid-js";
 import { accounts } from "../economy/circulation";
 import { cycleMs, goods } from "../economy/district";
@@ -10,7 +10,7 @@ import { validSave, type SaveFile } from "../routes/game/saveFormat";
 import { applyCommand } from "./commands";
 import { neighborhood, publicFounder, type WorldAction, type WorldView } from "./common";
 import { deal, isEmployed, newContracts, releaseDeals, tickDeals } from "./contracts";
-import { advanceExchange, bindBroker, compactExchange, validOpeningBook } from "./exchange";
+import { advanceExchange, bindBroker, compactExchange, unbindBroker, validOpeningBook } from "./exchange";
 import { seats, type Seat } from "./seats";
 
 type World = {
@@ -19,6 +19,7 @@ type World = {
   players: Partial<Record<Seat, GameSnapshot>>;
   contracts: ReturnType<typeof newContracts>;
   chair: Seat | null;
+  chairIdle: number;
   creditor: Seat | null;
   breaks: Partial<Record<Seat, { until: number; comfort: boolean }>>;
 };
@@ -55,7 +56,7 @@ export function viewWorld(w: World, s: Seat): WorldView {
 // property, inventory, education, brokerage, debts and payroll stay private.
 function publish(w: World, seat: Seat) {
   const source = active(w, seat);
-  const { council, pressure, neighbors, network } = source.district;
+  const { council, pressure, neighbors, network, stage, metro, company } = source.district;
   const treasury = source.actor.inventory.circulation;
   for (const k of peers(w, seat)) {
     const target = active(w, k);
@@ -65,24 +66,44 @@ function publish(w: World, seat: Seat) {
       stand: person.stand,
       influence: person.influence,
       bargaining: person.bargaining,
-      strike: person.strike,
+      strike: council.code.wages === 2 ? null : person.strike,
       walkouts: person.walkouts,
       relief: person.relief,
     };
-    Object.assign(target.district, { council, pressure, neighbors });
+    Object.assign(target.district, { council, pressure, neighbors, stage });
+    Object.assign(target.district.metro, { open: metro.open, levels: metro.levels, sites: metro.sites });
+    target.district.company.wins = company.wins;
     Object.assign(target.district.network, { sites: network.sites, sources: network.sources });
   }
-  if (!council.ticket) w.chair = null;
-  else w.chair ??= seat;
+  if (!council.ticket) {
+    w.chair = null;
+    w.chairIdle = 0;
+  } else w.chair ??= seat;
   if (!neighbors.invoice || neighbors.invoice.phase === "closed") w.creditor = null;
   else w.creditor ??= seat;
 }
-function withGame<T>(work: (game: Game) => T): T {
-  const { game, dispose } = createRoot((dispose) => ({ game: createGame(), dispose }));
+const newEngine = () =>
+  createRoot((dispose) => {
+    const game = createGame();
+    return { game, dispose, initial: structuredClone(game.snapshot()) };
+  });
+let pooled: ReturnType<typeof newEngine> | undefined;
+
+function withGame<T>(work: (game: Game, initial: GameSnapshot) => T): T {
+  // Check out the graph for this synchronous call. Nested work gets its own root.
+  const engine = pooled ?? newEngine();
+  pooled = undefined;
+  const { game, initial } = engine;
+  let completed = false;
   try {
-    return work(game);
+    const result = work(game, initial);
+    completed = true;
+    return result;
   } finally {
-    dispose();
+    unbindBroker(game);
+    game.district.share(null);
+    if (completed && !pooled) pooled = engine;
+    else engine.dispose();
   }
 }
 function save(game: Game) {
@@ -109,7 +130,8 @@ function withinBounds(p: GameSnapshot) {
 export function openWorld(input: SaveFile | null, name: string, seed: number): World | null {
   if (!validName(name)) return null;
   try {
-    return withGame((game) => {
+    return withGame((game, initial) => {
+      game.restore(structuredClone(initial));
       let player: GameSnapshot;
       if (input) {
         if (
@@ -123,7 +145,6 @@ export function openWorld(input: SaveFile | null, name: string, seed: number): W
           return null;
         input.settings = { ...game.settings.snapshot(), seed: input.settings.seed };
         input.district.work.story = newStory();
-        input.district.auction.book.orders = [];
         input.actor.meta.name = name;
         input.district.campaign.name = name;
         game.restore(input);
@@ -136,6 +157,7 @@ export function openWorld(input: SaveFile | null, name: string, seed: number): W
         players: { red: player },
         contracts: newContracts(),
         chair: null,
+        chairIdle: 0,
         creditor: null,
         breaks: {},
       };
@@ -151,7 +173,10 @@ export function openWorld(input: SaveFile | null, name: string, seed: number): W
 export function joinWorld(w: World, s: Seat, name: string) {
   if (!validName(name)) return false;
   const host = active(w, "red");
-  const p = withGame((g) => fresh(g, w.seed, name));
+  const p = withGame((game, initial) => {
+    game.restore(structuredClone(initial));
+    return fresh(game, w.seed, name);
+  });
   p.district.cycle = host.district.cycle;
   Object.assign(p, { market: host.market, simulation: host.simulation, orchestrator: host.orchestrator });
   p.time = { ...host.time };
@@ -159,6 +184,12 @@ export function joinWorld(w: World, s: Seat, name: string) {
   w.players[s] = p;
   publish(w, "red");
   return true;
+}
+function releaseChair(w: World) {
+  const council = active(w, "red").district.council;
+  Object.assign(council, { ticket: null, hearing: 0, due: 0 });
+  if (council.laborMarket) council.laborMarket.pact = null;
+  publish(w, "red");
 }
 export function removeFounder(w: World, s: Seat) {
   activate(w, s, false, null, (g) => {
@@ -173,11 +204,7 @@ export function removeFounder(w: World, s: Seat) {
   for (const good of goods) pool.stock[good] += Math.floor(leaving.actor.inventory.resources[good]);
   delete w.players[s];
   delete w.breaks[s];
-  if (w.chair === s) {
-    const council = host.district.council;
-    Object.assign(council, { ticket: null, hearing: 0, due: 0 });
-    if (council.laborMarket) council.laborMarket.pact = null;
-  }
+  if (w.chair === s) releaseChair(w);
   if (w.creditor === s && host.district.neighbors.invoice) {
     const bill = host.district.neighbors.invoice;
     host.district.neighbors.firms[bill.borough].cash += bill.held;
@@ -217,28 +244,23 @@ function advance(w: World, ms: number, connected: Seat[]) {
   const now = host.time.time + ms;
   const cycle = Math.floor((now + 1e-6) / cycleMs);
   const stepped = cycle > host.district.cycle;
+  if (w.chair) {
+    w.chairIdle = connected.includes(w.chair) ? 0 : w.chairIdle + (cycle - host.district.cycle);
+    if (w.chairIdle >= 12) releaseChair(w);
+  }
   // Households shop once after production. They compare live prices for
   // each unit, moving on when one seller reaches their stock reserve.
   const first = Math.floor(cycle / 4) % all.length;
   const order = [...all.slice(first), ...all.slice(0, first)];
-  const receipts: { seller: Seat; good: Parameters<Storefront["offer"]>[0]; amount: number }[] = [];
+  const receipts: { seller: Seat; sale: Parameters<Storefront["reserve"]> }[] = [];
   const stores = (): Storefront[] =>
     order.slice(0, -1).map((seller) => {
-      const {
-        resources,
-        circulation: { stand },
-      } = active(w, seller).actor.inventory;
-      const available = { ...resources };
-      return {
-        offer: (g) => (stand[g] && available[g] >= stand.reserve + 1 ? stand[g] : Infinity),
-        reserve: (good, amount) => {
-          available[good]--;
-          receipts.push({ seller, good, amount });
-        },
-      };
+      const player = active(w, seller);
+      return storefront(player.actor.inventory, player.district, (...sale) => receipts.push({ seller, sale }));
     });
   for (const seat of order) {
-    const ok = activate(w, seat, seat === order[0], stepped && seat === order.at(-1) ? stores() : null, (g) => {
+    const shopping = stepped && cycle % 4 === 0 && seat === order.at(-1);
+    const ok = activate(w, seat, seat === order[0], shopping ? stores() : null, (g) => {
       const { actor, district, economy } = g;
       const resting = w.breaks[seat];
       const awake = !resting && !actor.sleep.sleeping() && !actor.needs.dead();
@@ -265,7 +287,7 @@ function advance(w: World, ms: number, connected: Seat[]) {
   }
   for (const seat of new Set(receipts.map((r) => r.seller))) {
     activate(w, seat, false, null, (g) => {
-      for (const row of receipts) if (row.seller === seat) g.district.residents.fulfillSale(row.good, row.amount);
+      for (const row of receipts) if (row.seller === seat) g.district.residents.fulfillSale(...row.sale);
       return true;
     });
   }
@@ -316,7 +338,6 @@ function action(w: World, s: Seat, a: WorldAction) {
     for (const cmd of a.commands) {
       if (cmd?.group === "council" && w.chair && w.chair !== s) continue;
       if (cmd?.method === "resolveInvoice" && w.creditor !== s) continue;
-      if (cmd?.group === "desk" && cmd.method !== "spot") continue;
       if (cmd?.group === "office" && isEmployed(w.contracts, s) && ["shift", "clock"].includes(cmd.method)) continue;
       if (applyCommand(g, cmd)) changed = true;
     }

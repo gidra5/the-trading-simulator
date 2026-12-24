@@ -84,7 +84,10 @@ export function CityMap(props: CityMapProps) {
     return (i: number) => {
       const known = cache.get(i);
       if (known) return known;
-      if (cache.size >= 8192) cache.clear();
+      if (cache.size >= 8192) {
+        const oldest = cache.keys();
+        for (let n = 0; n < 2048; n++) cache.delete(oldest.next().value!);
+      }
       const terrain = landAt(key, i);
       cache.set(i, terrain);
       return terrain;
@@ -262,7 +265,7 @@ export function CityMap(props: CityMapProps) {
     return status(i);
   }
   function reserve(i: number, plan: Plan | null = plots()[i]?.kind) {
-    if (owner(i) || (plan !== "farm" && plan !== "mill")) return null;
+    if (plan !== "farm" && plan !== "mill" && plan !== "forge") return null;
     return landStock(props.network.sources, seed(), i, land(i), plan, props.cycle);
   }
   function stockLabel(field: ReturnType<typeof landStock>) {
@@ -305,7 +308,7 @@ export function CityMap(props: CityMapProps) {
       if (raw)
         return raw.stock * 4 < raw.capacity
           ? fields.resources.depleted
-          : fields.resources[raw.kind === "farm" ? "loam" : "grove"];
+          : fields.resources[({ farm: "loam", mill: "grove", forge: "ore" } as const)[raw.kind]];
       const field = land(i);
       if ((field === "loam" || field === "grove" || field === "ore") && !kind(i)) return fields.resources[field];
     } else if (shift(i) && !plots()[i]?.paused) {
@@ -453,22 +456,24 @@ export function CityMap(props: CityMapProps) {
           <use href={"#paths" + id} />
           <For each={scenery()}>
             {(i) => {
-              const plot = createMemo(() => plots()[i]);
+              const plot = createMemo(() => plots()[i], undefined, {
+                equals: (a, b) => a?.kind === b?.kind && a?.level === b?.level && a?.paused === b?.paused,
+              });
+              const site = createMemo(() => sites().get(i), undefined, {
+                equals: (a, b) => a?.firm === b?.firm && a?.kind === b?.kind,
+              });
               const plan = () => blueprint().get(i);
               const activity = createMemo(() => (plot() ? marker(i) : "running"));
               return (
                 <g transform={camera.position(i).at}>
                   <Show
                     when={plot()}
-                    keyed
                     fallback={
                       <Show
                         when={plan()}
-                        keyed
                         fallback={
                           <Show
-                            when={sites().get(i)}
-                            keyed
+                            when={site()}
                             fallback={
                               <Scenery
                                 id={id}
@@ -482,7 +487,7 @@ export function CityMap(props: CityMapProps) {
                             }
                           >
                             {(site) => (
-                              <g class="firm-site" data-owner={site.firm}>
+                              <g class="firm-site" data-owner={site().firm}>
                                 <path
                                   d={diamond}
                                   fill="#477a76"
@@ -490,7 +495,7 @@ export function CityMap(props: CityMapProps) {
                                   stroke-width={rim(i) ? 9 : 4}
                                 />
                                 <path d="M-87 0L0-43.5 87 0 0 43.5Z" fill="#b9bb90" />
-                                <use href={"#" + id + site.kind + "1running"} />
+                                <use href={"#" + id + site().kind + "1running"} />
                                 <g transform="translate(-57 15)">
                                   <path d="M-5 0L0-3 5 0 0 3Z" fill="#1e3d3f" />
                                   <path d="M0 0V-54" stroke="#264149" stroke-width="4" />
@@ -507,13 +512,13 @@ export function CityMap(props: CityMapProps) {
                             <path
                               d={diamond}
                               fill="#388799"
-                              fill-opacity={k === "road" ? ".27" : ".72"}
+                              fill-opacity={k() === "road" ? ".27" : ".72"}
                               stroke="#bffff9"
                               stroke-width="4"
                               stroke-dasharray="12 5"
                             />
-                            <Show when={k !== "road"}>
-                              <use href={"#" + id + k + "1idle"} opacity=".74" />
+                            <Show when={k() !== "road"}>
+                              <use href={"#" + id + k() + "1idle"} opacity=".74" />
                             </Show>
                           </g>
                         )}
@@ -530,13 +535,13 @@ export function CityMap(props: CityMapProps) {
                         />
                         <path
                           d="M-88 0L0-44 88 0 0 44Z"
-                          fill={p.kind === "farm" || p.kind === "turbine" ? "#a4b96c" : "#c2ac82"}
+                          fill={p().kind === "farm" || p().kind === "turbine" ? "#a4b96c" : "#c2ac82"}
                         />
                         <use
                           class="plot-building"
-                          href={"#" + id + p.kind + p.level + (activity() === "running" ? "running" : "idle")}
+                          href={"#" + id + p().kind + p().level + (activity() === "running" ? "running" : "idle")}
                           style={
-                            p.kind === "homes"
+                            p().kind === "homes"
                               ? { "--brick": ["#c96942", "#cf8556", "#b6513c", "#e5975c"][variant(i) % 4] }
                               : {}
                           }
@@ -562,9 +567,9 @@ export function CityMap(props: CityMapProps) {
                         <Show when={activity() !== "running"}>
                           <use class="plot-alert" href={"#" + id + activity()} x="0" y="28" />
                         </Show>
-                        <Show when={p.level > 1}>
+                        <Show when={p().level > 1}>
                           <path
-                            d={p.level === 2 ? "M34 22l7-9 7 2" : "M34 22l7-9 7 2M42 25l7-9 7 2"}
+                            d={p().level === 2 ? "M34 22l7-9 7 2" : "M34 22l7-9 7 2M42 25l7-9 7 2"}
                             stroke="#ffe294"
                             stroke-width="4"
                             fill="none"
@@ -780,8 +785,20 @@ export function CityMap(props: CityMapProps) {
             camera.navigate(x, y);
           }}
         >
-          <svg viewBox={`${camera.pixel().left - 2450} ${camera.pixel().top - 1260} 4900 2520`} aria-hidden="true">
+          <svg
+            viewBox={`${camera.pixel().left - 2450} ${camera.pixel().top - 1260} 4900 2520`}
+            data-season={weather().season}
+            aria-hidden="true"
+          >
             <For each={overview()}>{([fill, d]) => <path d={d} fill={fill} stroke={fill} stroke-width="8" />}</For>
+            <rect
+              class="seasonal-ground"
+              x={camera.pixel().left - 2450}
+              y={camera.pixel().top - 1260}
+              width={4900}
+              height={2520}
+              fill="transparent"
+            />
             <For each={overviewPoints()}>
               {(i) => (
                 <circle

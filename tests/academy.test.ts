@@ -3,6 +3,7 @@ import { actor, district, resetProgress, snapshot, restore } from "../src/routes
 import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
 import { createJobs, shiftStudy } from "../src/economy/jobs";
 import { masteryCost, program, research, techs, tracks } from "../src/economy/knowledge";
+import { Need } from "../src/economy/needs";
 import { Resource } from "../src/economy/inventory";
 import { careerPaths, ProgressionNode } from "../src/progression/data";
 import { cycleMs } from "../src/economy/district";
@@ -102,7 +103,7 @@ test("a first publication opens two distinct routes to scientific mastery", () =
   office.reply(Science, "cash");
   const saved = structuredClone(snapshot());
   specialize(Science, "mentor");
-  expect(shiftStudy("library", district)).toBe(12);
+  expect(shiftStudy("library", district)).toBe(16);
   expect(district.bookCost()).toBe(40);
   restore(saved);
   specialize(Science, "specialist");
@@ -121,8 +122,30 @@ test("a laborer's premium applies to automatic shifts", () => {
   office.clock("papers");
   const before = actor.inventory.resources().Money;
   office.tick();
-  expect(actor.inventory.resources().Money - before).toBeCloseTo(1.35);
+  expect(actor.inventory.resources().Money - before).toBeCloseTo(1.5);
 });
+test("mindful workers recover three calm per shift and personnel directors cut the actual payroll", () => {
+  const personal = ProgressionNode.PersonalDevelopment;
+  start(personal);
+  actor.inventory.addResource(Resource.Money, 100);
+  actor.progression.advanceFrontier(Management);
+  district.setWork({ ...district.state().work, deals: { PersonalDevelopment: "cash", Management: "cash" } });
+  study(2 * masteryCost);
+  specialize(personal, "specialist");
+  actor.needs.consumeNeed(Need.Stress, 10);
+  office.shift("papers");
+  expect(actor.needs.needs().Stress).toBe(93);
+
+  district.register("Evergreen");
+  district.hire("engineer");
+  const regular = district.payroll();
+  specialize(Management, "specialist");
+  expect(district.payroll()).toBeCloseTo(regular * 0.7);
+  const wallet = actor.inventory.resources().Money;
+  district.advance(cycleMs);
+  expect(wallet - actor.inventory.resources().Money).toBeCloseTo(regular * 0.7);
+});
+
 test("career benefits apply to both previews and the actual simulation", () => {
   start(Management);
   actor.inventory.addResource(Resource.Money, 2000);
@@ -135,7 +158,7 @@ test("career benefits apply to both previews and the actual simulation", () => {
   const revenue = () => district.council.budget(district.state().council.code).revenue;
   const before = revenue();
   specialize(Government, "specialist");
-  expect(revenue()).toBe(before + 4);
+  expect(revenue()).toBe(before + 8);
   specialize(Investment, "specialist");
   expect(district.bank.savingsRate()).toBe(30);
   specialize(Management, "mentor");

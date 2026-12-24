@@ -14,7 +14,7 @@ import { HistogramNormalization } from "../settings/settings";
 const pollingInterval = 200;
 type SettingsTab = "chart" | "market" | "presets";
 
-export type MarketChartProps = {
+type MarketChartProps = {
   market: MarketState;
   marketModelController: SimulationOrchestratorController;
   orderBookAcceleration: OrderBookAccelerationSettings;

@@ -2,7 +2,7 @@ import { createRoot } from "solid-js";
 import { expect, test } from "vitest";
 import { createDistrict, cycleMs } from "../src/economy/district";
 import { createInventory, Resource } from "../src/economy/inventory";
-import { landStock } from "../src/economy/sources";
+import { landStock, validSources } from "../src/economy/sources";
 import { validNetwork } from "../src/economy/logistics";
 import { worldId, worldMin, worldMax } from "../src/economy/world";
 
@@ -214,4 +214,47 @@ test("automatic machinery respects the harvest and cannot run against full stora
   expect(inventory.circulation.state().history).toContainEqual(
     expect.objectContaining({ from: "land", to: "factory", item: "Food", amount: drawn }),
   );
+});
+
+test("tool batches exhaust the local vein and prospecting doubles three seam renewals", () => {
+  const { d, step, harvest, ops, inventory, stock, network } = start();
+  const i = 274;
+  d.build(i, "forge");
+  d.build(i + 1, "depot");
+  d.build(i - 1, "turbine");
+  d.manage(i, "upgrade");
+  d.manage(i, "upgrade");
+  const field = harvest(i);
+  expect(field.kind).toBe("forge");
+  expect(field.interval).toBeGreaterThan(landStock({}, 17, i, "grove", "mill", 0).interval);
+  expect(landStock({}, 17, i, "ore", "forge", 0).capacity).toBeGreaterThan(field.capacity);
+  inventory.addResource(Resource.Commodities, 2000);
+  for (let turn = 0; turn < 160 && d.production(i)?.reason !== "depleted"; turn++) {
+    inventory.removeResource(Resource.Tools, stock().Tools);
+    const before = harvest(i);
+    const output = d.state().produced;
+    step();
+    const available = Math.min(before.capacity, before.stock + (before.next === 1 ? before.renewal : 0));
+    expect(harvest(i).stock).toBe(available - (d.state().produced - output));
+  }
+  expect(d.production(i)?.reason).toBe("depleted");
+  expect(ops.shop(i).batches).toBeGreaterThan(0);
+  expect(validNetwork(d.state())).toBe(true);
+  inventory.removeResource(Resource.Tools, stock().Tools);
+  ops.tend(i);
+  expect(harvest(i).tended).toBe(0);
+  inventory.addResource(Resource.Tools, 2);
+  const timber = stock().Commodities;
+  ops.tend(i);
+  ops.tend(i);
+  expect(stock()).toMatchObject({ Tools: 1, Commodities: timber - 1 });
+  expect(harvest(i).tended).toBe(3);
+  d.manage(i, "pause");
+  step(harvest(i).next);
+  expect(harvest(i)).toMatchObject({ stock: field.capacity, tended: 2 });
+  const seam = network().sources[i].forge!;
+  for (const invalid of [{ stock: -1 }, { stock: 121 }, { tended: 4 }, { cycle: d.state().cycle + 1 }]) {
+    expect(validSources({ [i]: { forge: { ...seam, ...invalid } } }, d.state().cycle)).toBe(false);
+  }
+  expect(validSources(network().sources, d.state().cycle)).toBe(true);
 });

@@ -26,6 +26,22 @@ test("progression nodes can be added to and removed from the schedule", () => {
   expect(progression.scheduler.getNodeOrder(ProgressionNode.Hardworking)).toBe(1);
 });
 
+test("locked and completed skills cannot block any position in the queue", () => {
+  const { inventory, progression } = createTestProgression();
+  const { Handwork, TradingLeverage } = ProgressionNode;
+  const { toggle, scheduleFirst, scheduleLast, nodes } = progression.scheduler;
+
+  for (const add of [toggle, scheduleFirst, scheduleLast]) add(TradingLeverage);
+  expect(nodes()).toEqual([]);
+  toggle(Handwork);
+  scheduleFirst(TradingLeverage);
+  expect(nodes()).toEqual([Handwork]);
+  inventory.addResource(Resource.Money, progression.price(Handwork).Money!);
+  expect(progression.isComplete(Handwork)).toBe(true);
+  for (const add of [toggle, scheduleFirst, scheduleLast]) add(Handwork);
+  expect(nodes()).toEqual([]);
+});
+
 test("progression nodes can be added to the start of the schedule", () => {
   const { progression } = createTestProgression();
 
@@ -109,7 +125,7 @@ test.each(careerPaths)("ten shifts let a new worker choose %s first and keep all
   progression.advanceFrontier(choice);
   expect(inventory.resources().Money).toBe(5 - price);
   expect(careerPaths.filter(progression.isComplete)).toEqual([choice]);
-  inventory.addResource(Resource.Money, 1914);
+  inventory.addResource(Resource.Money, 3159);
   for (const next of careerPaths) {
     if (next === choice) continue;
     expect(progression.getStatus(next)).toBe("available");
@@ -144,5 +160,5 @@ test("queued licenses use the new rate after each purchase while Handwork stays 
   inventory.addResource(Resource.Money, 7);
   expect(progression.isComplete(ProgressionNode.Trading)).toBe(true);
   expect(inventory.resources().Money).toBe(0);
-  expect(progression.price(ProgressionNode.Management).Money).toBe(30);
+  expect(progression.price(ProgressionNode.Management).Money).toBe(45);
 });

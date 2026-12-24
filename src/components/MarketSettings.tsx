@@ -12,7 +12,7 @@ type ScalarMarketModelSetting = Exclude<
   keyof MarketModelSettings,
   "excitementHalfLife" | "excitationMatrix" | "publicInterest"
 >;
-export type MarketSettingsController = {
+type MarketSettingsController = {
   getMarketModelSettings: () => MarketModelSettings;
   getOrderPriceDistribution: () => OrderPriceDistribution;
   getOrderSelectionDistribution: () => OrderSelectionDistribution;

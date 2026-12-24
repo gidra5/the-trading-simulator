@@ -28,7 +28,10 @@ type Listing = Terms & {
 };
 type Outcome = "complete" | "canceled" | "expired" | "default" | "removed";
 type Receipt = Pick<Listing, "id" | "author" | "other" | "sent" | "paid"> &
-  ((Pick<Listing, "side" | "good"> & { outcome: Outcome }) | { side: "book"; tech: Technology; outcome: "complete" });
+  (
+    | (Pick<Listing, "side" | "good" | "at" | "there"> & { outcome: Outcome })
+    | { side: "book"; tech: Technology; outcome: "complete" }
+  );
 type Leg = { kind: "contract" | "transfer" | "rail"; path: number[]; duration: number };
 type Load = { deal: number; buyer: Seat; at: number | null; trip: Trip & Pick<Leg, "kind">; onward?: Leg[] };
 export const arrival = (load: Load) =>
@@ -196,8 +199,8 @@ function close(book: ContractsState, players: Players, o: Listing, outcome: Outc
   if (a) release(a, o.at, o.id, o.good);
   if (b) release(b, o.there, o.id, o.good);
   book.offers.splice(book.offers.indexOf(o), 1);
-  const { id, side, author, other, good, sent, paid } = o;
-  record(book, { id, side, author, other, good, sent, paid, outcome });
+  const { id, side, author, other, at, there, good, sent, paid } = o;
+  record(book, { id, side, author, other, at, there, good, sent, paid, outcome });
 }
 function parties(o: Listing, other: Seat, there: number | null) {
   return o.side === "sale"

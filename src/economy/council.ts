@@ -136,6 +136,7 @@ export function createCouncil(
   seed: () => number,
   enabled: () => boolean,
   circulation: Circulation,
+  otherShops: () => number,
 ) {
   const office = () => state().council;
   const code = () => office().code;
@@ -146,6 +147,13 @@ export function createCouncil(
   const legitimacy = (bloc: Bloc) => office().legitimacy[bloc];
   const relate = (bloc: Bloc, amount: number) =>
     change({ legitimacy: { ...office().legitimacy, [bloc]: clamp(legitimacy(bloc) + amount, 0, 100) } });
+  const lobby = (bloc: Bloc) => {
+    const { influence } = circulation.state();
+    if (influence < 2) return;
+    circulation.update({ influence: influence - 2 });
+    change({ support: { ...office().support, [bloc]: Math.min(100, office().support[bloc] + 6) } });
+    relate(bloc, 2);
+  };
   // Taxes, borrowing and issuance go to the same treasury. Settle existing
   // invoices before making any newly available cash discretionary.
   const settle = (cash: number, expenses: Accounts) => {
@@ -317,15 +325,16 @@ export function createCouncil(
     const staff = workforce();
     const jobs = state().company.staff.length + staff;
     const stores = Object.values(state().neighbors.firms).filter((firm) => firm.active).length;
+    const shops = otherShops() + Object.keys(state().network.shops).filter((i) => !state().plots[+i].paused).length;
     const labor = employment(draft, jobs, stores);
     const available = (id: keyof Accounts, due: number) => Math.min(due, Math.floor(circulation.balance(id)));
     const receipts = {
       bank: available("bank", Math.max(0, Math.floor(state().finance.taxes) - office().collected)),
       households: available(
         "households",
-        7 + draft.tax * 7 + (state().academy.mastery.Government === "specialist" ? 4 : 0),
+        [7, 10, 14][draft.tax] + (state().academy.mastery.Government === "specialist" ? 8 : 0),
       ),
-      industry: available("industry", stores),
+      industry: available("industry", stores + [0, 4, 7][draft.tax] + (stores + shops) * [0, 1, 3][draft.tax]),
       employers: available("employers", jobs + (labor?.fees ?? 0)),
     };
     const expenses = {
@@ -378,6 +387,7 @@ export function createCouncil(
     if (issue !== "forum" && (!choices().some((key) => key === issue) || Math.abs(code()[issue] - level) !== 1)) return;
     const { draft, price, support } = preview(issue, level);
     if (price > office().favor) return;
+    if (draft.wages === 2 && circulation.strike() !== null) circulation.update({ strike: null });
     change({
       code: draft,
       last: issue,
@@ -468,6 +478,7 @@ export function createCouncil(
     unpaid,
     legitimacy,
     relate,
+    lobby,
     incumbent,
     canPrint,
     oppositionCost,

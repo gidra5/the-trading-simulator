@@ -45,6 +45,7 @@ try {
   await photo("first-hearing");
   assert.equal(await button("Labor agreements · Before the first vote").count(), 0);
   await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.getByRole("button", { name: /^Lobby / }).count(), 0);
   await photo("mobile-hearing");
   const noOverflow = await page.locator(".city-hall").evaluate((hall) => hall.scrollWidth <= hall.clientWidth);
   assert.ok(noOverflow, "City Hall should fit at phone width");

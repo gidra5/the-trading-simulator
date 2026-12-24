@@ -13,6 +13,7 @@ function chamber(seed = 1729) {
     () => seed,
     () => true,
     circulation,
+    () => 0,
   );
   const close = () => {
     expect(d.council.due).toBe(d.cycle + 3);
@@ -344,4 +345,14 @@ test("class confidence survives elections and moves the next vote in proportion 
   expect(council.legitimacy("labor")).toBe(100);
   expect(council.forecast().votes).toBeGreaterThan(neutral);
   expect(validCouncil(d.council)).toBe(true);
+});
+
+test("the top wage law ends an outstanding walkout when the bill passes", () => {
+  const { d, council, circulation } = chamber();
+  d.council.code.wages = 1;
+  council.stand("labor");
+  circulation.update({ strike: 275 });
+  council.move("wages", 2);
+  expect(d.council.code.wages).toBe(2);
+  expect(circulation.strike()).toBeNull();
 });

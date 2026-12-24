@@ -15,7 +15,7 @@ windows = OUT / "capital-city-win32-x64.zip"
 debian = OUT / "capital-city-amd64.deb"
 example = OUT / "Riverside.json"
 app = html.read_bytes()
-for url in (b'src="/', b'href="/', b'/first-shift.png', b'/capital-city.png'):
+for url in (b'src="/', b'href="/', b'/first-shift.webp', b'/capital-city.webp'):
     assert url not in app, f"Unbundled reference in offline game: {url!r}"
 assert json.loads((DESKTOP / "package.json").read_text())["version"] == json.loads((ROOT / "package.json").read_text())["version"]
 for path in (linux, windows):

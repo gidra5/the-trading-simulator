@@ -35,7 +35,8 @@ export function validOpeningBook(game: Game): boolean {
 // The server sends a small, replayable book. Only NPC quotes far from the
 // market can be dropped. A player keeps every order and its queue identity.
 function trimExchange(game: Game): Exchange {
-  const { market, simulation, orchestrator } = game.snapshot();
+  // A founder without Trading can still be driving the market for peers with charts.
+  const { market, simulation, orchestrator } = game.snapshotExchange(true);
   const current = game.market.orderBook();
   const owned = simulation.ownedOrders.orders;
   const capital = simulation.capital;
@@ -104,18 +105,27 @@ export function compactExchange(game: Game): Exchange {
   return snapshot;
 }
 
+export function unbindBroker(game: Game) {
+  const room = rooms.get(game);
+  if (!room) return;
+  room.dispose();
+  rooms.delete(game);
+  game.actor.account.reserveForPeers([], Infinity);
+}
+
 // Attach other founders' offers to the same matcher and settle both ends
 // against the shared ledger. Their private clocks and automations run only
 // when their own turn comes around.
 export function bindBroker(game: Game, peers: GameSnapshot[]) {
-  rooms.get(game)?.dispose();
+  unbindBroker(game);
   const { account, inventory } = game.actor;
   const reserve = () =>
     account.reserveForPeers(
       peers.map((peer) => peer.actor.account),
       openOffers,
     );
-  const room = createRoot((dispose) => {
+  createRoot((dispose) => {
+    rooms.set(game, { peers, dispose });
     batch(() => {
       reserve();
       const { reserved, total } = game.simulation.capital;
@@ -153,9 +163,7 @@ export function bindBroker(game: Game, peers: GameSnapshot[]) {
         maker.restore(peer.actor.account);
       }
     });
-    return { peers, dispose };
   });
-  rooms.set(game, room);
 }
 
 export function advanceExchange(game: Game, ms: number, drive = true) {

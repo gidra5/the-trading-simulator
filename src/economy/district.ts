@@ -169,10 +169,10 @@ type SharedDistrict = {
   roads: number[];
   labor: Record<Borough, number>;
   employed: boolean;
+  otherShops: number;
   publicShift: boolean;
   stores: Storefront[] | null;
   government: boolean;
-  marketOpen: Borough[];
   deliveries: number;
 };
 
@@ -200,7 +200,14 @@ export const createDistrict = (
   const metro = () => state().metro;
   const builder = () => state().campaign.mode === "builder";
   const government = () => trained(ProgressionNode.Government);
-  const council = createCouncil(state, (council) => set((s) => ({ ...s, council })), seed, government, circulation);
+  const council = createCouncil(
+    state,
+    (council) => set((s) => ({ ...s, council })),
+    seed,
+    government,
+    circulation,
+    () => shared()?.otherShops ?? 0,
+  );
   const hasCareer = () => careerPaths.some(trained);
   const waiting = () => !builder() && !rush() && !hasCareer() && !state().work.duty;
   const settling = () => !builder() && !rush() && state().orientation < 20;
@@ -320,7 +327,6 @@ export const createDistrict = (
     if (revenue) bank.settle(revenue);
     return true;
   };
-  const residents = createResidents(inventory, state, council, (amount) => log("retail", amount));
   const auction = createAuction(
     state,
     (auction) => set((s) => ({ ...s, auction })),
@@ -443,7 +449,7 @@ export const createDistrict = (
     updateCompany({ staff: hired(role) ? staff.filter((r) => r !== role) : [...staff, role] });
   };
   const salaries = () =>
-    (academy().mastery.Management === "specialist" ? 0.8 : 1) *
+    (academy().mastery.Management === "specialist" ? 0.7 : 1) *
     council.wageFactor() *
     company().staff.reduce((sum, r) => sum + wages[r] + (perk("union") ? 3 : 0), 0);
   const bidFor = (project: Project) =>
@@ -544,7 +550,7 @@ export const createDistrict = (
     (state().finance.policy === "freight" ? 3 : 0) +
     Math.min(10, company().wins.bridge) +
     (learned("switchyard") ? 3 : 0) +
-    (academy().mastery.Entrepreneur === "mentor" ? 5 : 0) +
+    (academy().mastery.Entrepreneur === "mentor" ? 8 : 0) +
     (perk("freight") ? 2 : 0);
   const freightRate = () => (perk("press") ? 1.25 : 1);
   const makeContract = (town: Town): Contract => {
@@ -637,6 +643,7 @@ export const createDistrict = (
     seed,
     capacity,
     wage: () => council.wageFactor(),
+    rewardRaise: () => council.relate("labor", 1),
     rapid: () => learned("trucking"),
     automation: () => learned("automation") || hired("engineer"),
     post: log,
@@ -658,6 +665,7 @@ export const createDistrict = (
     logistics.canAutomate,
     study,
   );
+  const residents = createResidents(inventory, state, council, (amount) => log("retail", amount), fabrication.take);
   const roadCost = () => (builder() ? 0 : 3);
   const pave = (i: number) =>
     batch(() => {
@@ -733,7 +741,7 @@ export const createDistrict = (
         else build(i, kind);
       }
     });
-  const upgradeCost = (p: Facility) => (builder() ? 0 : plans[p.kind].cost * p.level * 2);
+  const upgradeCost = (p: Facility) => (builder() ? 0 : buildPrice(p.kind) * p.level * 2);
   const manage = (i: number, action: "pause" | "upgrade" | "remove") =>
     batch(() => {
       const p = state().plots[i];
@@ -742,8 +750,10 @@ export const createDistrict = (
         log("salvage", Math.floor(p.paid * 0.65));
         logistics.relocate(i, null);
         changePlot(i, null);
-      } else if (action === "pause") changePlot(i, { ...p, paused: !p.paused });
-      else {
+      } else if (action === "pause") {
+        changePlot(i, { ...p, paused: !p.paused });
+        if (circulation.strike() === i) circulation.update({ strike: null });
+      } else {
         const amount = upgradeCost(p);
         if (!plans[p.kind].output || p.level >= 3 || resources().Money < amount) return;
         log("build", -amount);
@@ -919,7 +929,7 @@ export const createDistrict = (
           charter: s.charter,
           workforce,
           wage: council.wageFactor(),
-          boroughs: shared()?.marketOpen ?? s.metro.open,
+          boroughs: s.metro.open,
           pressure: s.pressure,
           seed: seed(),
         }),
@@ -1124,6 +1134,7 @@ export const createDistrict = (
     upgradeCost,
     move,
     production,
+    buildPrice,
     cost,
     isOpen,
     land,

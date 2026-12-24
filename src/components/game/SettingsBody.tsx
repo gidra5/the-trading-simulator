@@ -10,6 +10,7 @@ import { actor, settings } from "../../routes/game/state";
 import { HistogramNormalization } from "../../settings/settings";
 import { encodings, extensions, type StoreEncoding } from "../../storage/interface";
 import { Button } from "../../ui-kit/Button";
+import { confirmAction } from "../../ui-kit/confirmAction";
 import { Checkbox } from "../../ui-kit/Checkbox";
 import { Collapse } from "../../ui-kit/Collapse";
 import { Field } from "../../ui-kit/Field";
@@ -21,8 +22,8 @@ import { TextInput } from "../../ui-kit/TextInput";
 const checkboxFieldClass = "flex! items-center justify-between gap-3";
 const help = "font-body-primary-sm-rg text-text-secondary";
 const intervals = [15, 30, 60, 180, 300] as const;
-const reset = () => {
-  if (window.confirm(t("saves.resetConfirm"))) void gameSaves.reset();
+const reset = async () => {
+  if (await confirmAction(t("saves.resetConfirm"), true)) void gameSaves.reset();
 };
 const volumeControls = [
   { channel: "master", get: settings.masterVolume, set: settings.setMasterVolume },

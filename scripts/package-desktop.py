@@ -25,9 +25,9 @@ def offline_game():
     code = script.read_text().replace("</script", r"<\/script")
     html = re.sub(r'<script type="module"[^>]+></script>', lambda _: f'<script type="module">{code}</script>', html)
     html = re.sub(r'<link rel="stylesheet"[^>]+>', lambda _: f"<style>{style.read_text()}</style>", html)
-    for asset in ("first-shift.png", "capital-city.png"):
+    for asset in ("first-shift.webp", "capital-city.webp"):
         data = b64encode((DIST / asset).read_bytes()).decode()
-        html = html.replace(f"/{asset}", f"data:image/png;base64,{data}")
+        html = html.replace(f"/{asset}", f"data:image/webp;base64,{data}")
     icon = b64encode((DIST / "mark.svg").read_bytes()).decode()
     html = html.replace('href="/mark.svg"', f'href="data:image/svg+xml;base64,{icon}"')
     notices = (DIST / "NOTICES.md").read_text() + "\n" + (ROOT / "LICENSE").read_text()

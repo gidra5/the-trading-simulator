@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import { Resource } from "./inventory";
 
-export type ResourceQualities = Record<Resource, { mean: number; stddev: number }>;
+type ResourceQualities = Record<Resource, { mean: number; stddev: number }>;
 export type CraftingSnapshot = {
   skills: ResourceQualities;
 };

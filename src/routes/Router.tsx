@@ -1,10 +1,11 @@
+import { lazy, Suspense } from "solid-js";
 import { Feedback } from "../components/game/Feedback";
 import { t } from "../i18n/game";
 import { CityPoster, Skyline } from "../ui-kit/CityPoster";
 import GamePage from "./GamePage";
 
-import SimulationPage from "./SimulationPage";
-import UiKitPage from "./UiKitPage";
+const SimulationPage = lazy(() => import("./SimulationPage"));
+const UiKitPage = lazy(() => import("./UiKitPage"));
 
 export default function Router() {
   // An offline player may already have the browser game open. The inbox
@@ -29,9 +30,17 @@ export default function Router() {
     case "/partners":
       return <GamePage />;
     case "/simulation":
-      return <SimulationPage />;
+      return (
+        <Suspense>
+          <SimulationPage />
+        </Suspense>
+      );
     case "/ui-kit":
-      return <UiKitPage />;
+      return (
+        <Suspense>
+          <UiKitPage />
+        </Suspense>
+      );
     case "/game":
     default:
       return <GamePage />;

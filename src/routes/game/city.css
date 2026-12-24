@@ -490,6 +490,7 @@ button:focus-visible {
   padding: 16px 20px;
   background: #142635;
   border-top: 1px solid var(--edge);
+  box-shadow: 0 -14px 18px -6px #142635;
 }
 .work button {
   width: 100%;
@@ -767,22 +768,19 @@ button:focus-visible {
   }
 }
 .city-news {
-  position: relative;
-  z-index: 3;
-  pointer-events: none;
-}
-.city-news > div {
-  position: absolute;
+  position: fixed;
   left: 50%;
-  top: 16px;
+  bottom: 46px;
   transform: translateX(-50%);
+  z-index: 30;
+  pointer-events: none;
   width: max-content;
-  max-width: min(94vw, 460px);
+  max-width: min(94vw, 480px);
   text-align: center;
 }
 @media (max-width: 800px) {
-  .city-news > div {
-    top: 44px;
+  .city-news {
+    bottom: 40px;
   }
 }
 .map-frame .travel {

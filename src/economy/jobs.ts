@@ -16,7 +16,7 @@ export const shiftStudy = (job: Job, district: ReturnType<typeof createDistrict>
   (job === "library" ? (district.state().work.deals.Science === "partner" ? 8 : 4) : 1) *
     (district.learned("apprentices") ? 2 : 1) +
   (equipped(district.state().work.household) === "vest" ? 2 : 0) +
-  (job === "library" && district.academy().mastery.Science === "mentor" ? 4 : 0) +
+  (job === "library" && district.academy().mastery.Science === "mentor" ? 8 : 0) +
   (job === "library" && district.learned("correspondence") ? 2 : 0) +
   (job === "library" && district.council.program() === "mainStreet" ? 2 : 0) +
   (job === "library" && district.state().work.story.finished[1] === "local" ? 2 : 0);
@@ -59,7 +59,7 @@ export function createJobs(
     Math.round(
       (work().deals.Handwork === "partner" ? 125 : 100) *
         wage() *
-        (district.academy().mastery.Handwork === "specialist" ? 1.35 : 1) *
+        (district.academy().mastery.Handwork === "specialist" ? 1.5 : 1) *
         (work().story.finished[0] === "express" ? 1.2 : 1) *
         district.council.wageFactor() *
         (district.residents.negotiated() ? 1.15 : 1) *
@@ -86,7 +86,7 @@ export function createJobs(
       district.study(shiftStudy(job, district));
       if (job === "freight")
         needs.consumeNeed(Need.Stress, progression.isComplete(ProgressionNode.PersonalDevelopment) ? 0.5 : 1);
-      if (district.academy().mastery.PersonalDevelopment === "specialist") needs.fulfillNeed(Need.Stress, 1);
+      if (district.academy().mastery.PersonalDevelopment === "specialist") needs.fulfillNeed(Need.Stress, 3);
       const item = job === "freight" ? Resource.Commodities : Resource.Food;
       if (job !== "library" && count % 4 === 0) {
         const units = job === "freight" && work().story.finished[1] === "express" ? 2 : 1;

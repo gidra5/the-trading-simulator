@@ -6,7 +6,7 @@ import { online } from "../../partners/online";
 import { boroughOf } from "../../economy/metropolis";
 import { lotNumber } from "./location";
 import { residents } from "../../economy/neighbors";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, lazy, Show, Suspense } from "solid-js";
 import {
   Route,
   Flag,
@@ -32,10 +32,11 @@ import { buildings, plans, goods, cycleMs, type Plan, type Cargo } from "../../e
 import { t } from "../../i18n/game";
 import { actor, district, settings, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
-import { CityMap } from "../../ui-kit/CityMap";
 import { Workshop } from "../../ui-kit/Workshop";
 import { formatMoney } from "./format";
 import "./sharedMap.css";
+
+const CityMap = lazy(() => import("../../ui-kit/CityMap").then(({ CityMap }) => ({ default: CityMap })));
 
 const { state, production } = district;
 const { resources } = actor.inventory;
@@ -354,11 +355,15 @@ export function EconomyBody(props: { initial: number | null }) {
       const land = district.land(i);
       const hint = t(`plan.land.${land}`);
       if (!district.isOpen(i)) return hint;
-      const reserves = (["farm", "mill"] as const).map((kind) => {
+      const reserves = (["farm", "mill", "forge"] as const).map((kind) => {
         const field = landStock(state().network.sources, settings.seed(), i, land, kind, state().cycle);
         return t(`land.stock.${kind}`) + " " + field.stock + "/" + field.capacity;
       });
-      return [hint, ...reserves].join(" · ");
+      return (
+        <>
+          {hint} <span style={{ display: "inline-block" }}>{reserves.join(" · ")}</span>
+        </>
+      );
     }
     if (editing()) return t("plan.edit");
     return t(district.permits() ? "plan.local" : "plan.first");
@@ -366,7 +371,7 @@ export function EconomyBody(props: { initial: number | null }) {
   const planPrice = (kind: Plan) => {
     if (kind === "road") return district.roadCost();
     if (district.builder()) return 0;
-    return draft().some((x) => x.kind !== "road") ? plans[kind].cost : district.cost(kind);
+    return draft().some((x) => x.kind !== "road") ? district.buildPrice(kind) : district.cost(kind);
   };
   const next = createMemo(
     () =>
@@ -378,33 +383,35 @@ export function EconomyBody(props: { initial: number | null }) {
   return (
     <div class="map-body">
       <div class="map-frame">
-        <CityMap
-          network={view().network}
-          owners={view().owners}
-          focus={focus()}
-          onCenter={district.center}
-          progress={(time.time() % cycleMs) / cycleMs}
-          publicWorks={district.company().wins}
-          seed={settings.seed()}
-          roads={view().roads}
-          blueprint={blueprint()}
-          borough={area()}
-          cycle={state().cycle}
-          residents={state().metro.population[area()] + residents(state().neighbors, area())}
-          plots={view().plots}
-          stages={{ riverside: state().stage, ...state().metro.levels }}
-          open={state().metro.open}
-          deliveries={state().deliveries}
-          preview={preview()}
-          paused={settings.isSimulationPaused()}
-          isOpen={isOpen}
-          status={(i) => {
-            const peer = view().owners.get(i);
-            return peer ? sharedStatus(peer, i) : (production(i)?.status ?? "running");
-          }}
-          onSelect={place}
-          selected={selected()}
-        />
+        <Suspense>
+          <CityMap
+            network={view().network}
+            owners={view().owners}
+            focus={focus()}
+            onCenter={district.center}
+            progress={(time.time() % cycleMs) / cycleMs}
+            publicWorks={district.company().wins}
+            seed={settings.seed()}
+            roads={view().roads}
+            blueprint={blueprint()}
+            borough={area()}
+            cycle={state().cycle}
+            residents={state().metro.population[area()] + residents(state().neighbors, area())}
+            plots={view().plots}
+            stages={{ riverside: state().stage, ...state().metro.levels }}
+            open={state().metro.open}
+            deliveries={state().deliveries}
+            preview={preview()}
+            paused={settings.isSimulationPaused()}
+            isOpen={isOpen}
+            status={(i) => {
+              const peer = view().owners.get(i);
+              return peer ? sharedStatus(peer, i) : (production(i)?.status ?? "running");
+            }}
+            onSelect={place}
+            selected={selected()}
+          />
+        </Suspense>
         <HiringHall area={area()} inspect={inspect} />
         <Directory
           founders={view().founders}

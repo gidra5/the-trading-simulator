@@ -64,6 +64,7 @@ try {
   const chooser = page.waitForEvent("filechooser");
   await click("Import");
   await (await chooser).setFiles(file);
+  await click("Confirm");
   await page.getByText("Save imported.").waitFor();
   await tab("City");
   await page.locator(".city-view").waitFor();

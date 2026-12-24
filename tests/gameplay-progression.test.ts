@@ -174,7 +174,6 @@ const createTestProgression = (completedNodes: ProgressionNode[] = []) => {
       toggle: () => {},
     },
     addMetric: (metric, value) => setMetrics((current) => ({ ...current, [metric]: current[metric] + value })),
-    tierList: () => [],
     advanceFrontier: (node) => setNodeComplete(node, true),
     getStatus: (node) => (completed().has(node) ? "complete" : "inaccessible"),
     isComplete: (node) => completed().has(node),

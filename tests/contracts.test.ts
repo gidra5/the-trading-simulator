@@ -145,7 +145,9 @@ test("a named employee commutes, earns real wages only on completed batches and 
   expect(book.offers[0].sent).toBe(1);
   step(3);
   expect(book.history[0]).toMatchObject({ outcome: "complete", paid: 700, sent: 4 });
-  expect(wallet(players.red).Money + wallet(players.blue).Money).toBeCloseTo(200000);
+  const fees = players.blue.actor.inventory.circulation.stand.revenue;
+  expect(fees).toBe(6);
+  expect(wallet(players.red).Money + wallet(players.blue).Money - fees).toBeCloseTo(200000);
   expect(isEmployed(book, "blue")).toBe(false);
   expect(players.red.district.network.shops[275].shift).toBe("vacant");
   expect(validNetwork(players.red.district)).toBe(true);

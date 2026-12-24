@@ -12,6 +12,7 @@ export const knowledge = {
   "school.preview": "Preview {{ subject }}",
   "school.plan": "Plan · {{ points }} pts",
   "school.replace": "Change plan · {{ points }} pts",
+  "school.pts": "{{ points }} pts",
   "school.cost": "Total · {{ points }} pts",
   "school.active": "Automatic study",
   "school.completed": "Study plan complete · {{ name }}",

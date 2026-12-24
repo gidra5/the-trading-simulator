@@ -6,5 +6,5 @@ export const orderSideValues = ["buy", "sell"] as const satisfies readonly Order
 export const orderKindValues = ["market", "limit"] as const;
 export type OrderKind = (typeof orderKindValues)[number];
 
-export type AccountState = Account;
+type AccountState = Account;
 export type OrderHistoryEntry = ReturnType<AccountState["orderHistory"]>[number];

@@ -1,3 +1,65 @@
+## 2026-12-24 · Room creation and broker cleanup
+
+Opening a fresh room took **1.772 ms before and 0.904 ms after** per call on the same host. The server now serializes the city once and returns the inserted room directly. Releasing the pooled game also clears peer reservations. A SQLite trigger test rejects any second city write during opening.
+
+To reproduce, build the partners engine and use the seed-42 setup in `scripts/profile-game/index.mjs`. For each of six fresh in-memory databases, time 100 `open` commands with distinct owners, name Ada, null snapshot and clock 10000. Discard the first batch and take the median of the five remaining per-call means. Batch means ranged from 1.51–2.96 ms before and 0.67–2.14 ms after. This excludes HTTP and disk I/O.
+
+## 2026-12-24 · Server pooling, asset/bundle size, save compaction, map DOM stability, and O(1) order lookup
+
+Same shared Linux host, nvm Node 26.3.1. The baseline includes the uncommitted Phase 1 work. Room timings are warm means for one four-founder SQLite in-memory room, seed 42. They exclude HTTP, response encoding and disk I/O. Both campaign seeds produced the same cycle counts, retail sales and output before and after.
+
+| Operation | Before | After |
+| --- | ---: | ---: |
+| Lobby, 1,000 calls | 0.1571 ms | 0.0186 ms |
+| Current-version sync, 500 calls spaced 1 ms apart | 0.6280 ms | 0.0509 ms |
+| Idle JSON reply | 278 B | 278 B |
+| Sync advancing one second, 60 calls | 18.3794 ms | 15.9118 ms |
+| Single paper shift, 80 calls | 8.7285 ms | 7.9048 ms |
+| Two four-founder campaigns, wall time | 39.725 s | 28.642 s |
+| Order lookup, median per hit | 1.212 µs | 0.085 µs |
+| Cancellation, median per removal | 6.620 µs | 6.797 µs |
+| SVG groups removed / inserted over 20 restores | 220 / 220 | 0 / 0 |
+
+Each of 11 timed rounds began with 1,000 resting bids, ran 100,000 lookups and cancelled all bids in a fixed permutation. The index removes the ID scan. Locating the sorted position takes logarithmic time, but array splicing can still move a linear number of entries. End-to-end cancellation was 2.7% slower here. Chromium retained all ten buildings and one firm and rendered a subsequent upgrade. After 8,193 distinct terrain samples, revisiting cells 6,144–8,191 required 2,048 recalculations before and zero after. Seven simulated publishes with one shared stylesheet and a new script each time retained 7 → 4 builds and 8 → 3 live assets in temporary directories.
+
+| Raw bytes | Before | After |
+| --- | ---: | ---: |
+| Capital City artwork, 1672 × 941 | 2,526,784 | 292,060 |
+| First Shift artwork, 1942 × 809 | 2,767,918 | 341,560 |
+| Initial `/game` JS including preloads | 1,003,390 | 835,909 |
+| Largest web JS chunk | 1,003,390 | 481,495 |
+| All web JS / CSS | 1,003,390 / 165,783 | 1,014,635 / 165,784 |
+| Rebuilt self-contained HTML | 11,646,948 | 2,476,601 |
+| Five-minute solo JSON before Trading | 1,607,030 | 316,543 |
+| Same city immediately after learning Trading | 1,607,046 | 1,607,046 |
+| Riverside example, two-space JSON | 1,963,021 | 613,847 |
+
+Chromium encoded native-size WebP at quality 0.86. The map, trading chart, simulation and UI kit loaded on demand. Only the single-bundle desktop build still warns about chunk size. The solo run used seed 42, ten paper shifts and 1,500 economy ticks of 200 ms. Folding the checkpoint reduced the history array from 1,290,619 bytes to 2 while preserving orders, ownership and reserves. Riverside was re-exported from the same builder save.
+
+| Simulation profile | Mean ms/tick before → after | Wall ms before → after | End heap MiB before → after |
+| --- | ---: | ---: | ---: |
+| 1 minute, default Node | 0.2608 → 0.2115 | 118.38 → 112.03 | 15.83 → 15.84 |
+| 5 minutes, default Node | 0.0824 → 0.2636 | 157.52 → 583.41 | 16.38 → 16.31 |
+| 1 minute, reactive Solid | 1.2830 → 1.4748 | 437.35 → 487.31 | 17.90 → 18.08 |
+| 5 minutes, reactive Solid | 0.5537 → 0.5714 | 938.83 → 917.09 | 21.73 → 21.90 |
+
+The default profiler took 1.848 → 2.943 seconds including startup. Node resolves Solid's server build, so changing the seed after game creation did not reproduce the same revision counts (2,260 → 2,247 and 3,224 → 3,200). The reactive control used `--conditions=browser` and reproduced 3,136 and 9,684 revisions on every run. The table shows medians of six pairs, reversing run order halfway. For this follow-up, a temporary copy used the pre-change market and game factory files with the same Phase 1 dependencies. Five-minute wall times ranged from 633–1,163 ms before and 651–1,270 ms after. These results do not establish an overall tick speedup.
+
+Reproduce from the repository root with the same profiling harness on both revisions. For the original tree, use `node server/partners/build.mjs` in place of the new package command.
+
+```sh
+source ~/.nvm/nvm.sh
+pnpm build:partners
+node scripts/profile-game/index.mjs
+time node server/partners/campaign.check.mjs
+time SIM_RANDOM_SEED=42 node --expose-gc scripts/profile-simulation.mjs 1 5
+SIM_RANDOM_SEED=42 node --conditions=browser --expose-gc scripts/profile-simulation.mjs 1 5
+pnpm build
+wc -c public/* dist/assets/* release/Riverside.json
+CAPITAL_SINGLE_BUNDLE=1 pnpm build
+python3 -c 'import runpy; print(len(runpy.run_path("scripts/package-desktop.py")["offline_game"]().encode()))'
+```
+
 ## 2026-12-23 · City Partners heartbeats
 
 A temporary on-disk database received 300 consecutive sync requests with the current city version, one millisecond apart on the simulated clock. A founder attempted 100 garden placements before timing. The original SQLite journal took 4,247 ms. Write-ahead logging with normal synchronization took 222 and 293 ms in two runs on the same host. This measures the game service and disk writes only. Connections, network latency, rendering and concurrent users are outside this test. A sudden loss of power can roll back the latest writes under normal synchronization.

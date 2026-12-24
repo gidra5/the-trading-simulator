@@ -5,7 +5,7 @@ import type { RestingOrder } from "./types";
 
 type OwnedOrders = { buy: RestingOrder[]; sell: RestingOrder[] };
 
-export type CancellationOptions = {
+type CancellationOptions = {
   ownedOrders: Accessor<OwnedOrders>;
   removeOrder: (order: RestingOrder) => void;
   onCancel: (order: RestingOrder) => boolean;

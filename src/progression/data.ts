@@ -31,7 +31,7 @@ export type ProgressionPrice = Partial<Record<Resource, number>>;
 export type ProgressionMilestone = Partial<Record<ProgressionMetric, number>>;
 export type ProgressionMetrics = Record<ProgressionMetric, number>;
 
-export type ProgressionNodeData = {
+type ProgressionNodeData = {
   requirements: ProgressionNode[];
   milestones: ProgressionMilestone;
   prices: ProgressionPrice;
@@ -76,7 +76,7 @@ export const progressionGraph: ProgressionGraph = {
   [ProgressionNode.HandworkProficiency]: {
     requirements: [ProgressionNode.Handwork],
     milestones: { [ProgressionMetric.Handwork]: 10 },
-    prices: { [Resource.Money]: 10 },
+    prices: { [Resource.Money]: 4 },
   },
 
   [ProgressionNode.Hardworking]: {
@@ -94,24 +94,24 @@ export const progressionGraph: ProgressionGraph = {
   [ProgressionNode.Journaling]: {
     requirements: [ProgressionNode.Trading],
     milestones: { [ProgressionMetric.Trades]: 1 },
-    prices: { [Resource.Money]: 15 },
+    prices: { [Resource.Money]: 8 },
   },
 
   [ProgressionNode.TradingAdvanced]: {
     requirements: [ProgressionNode.Trading],
     milestones: { [ProgressionMetric.Trades]: 4 },
-    prices: { [Resource.Money]: 180 },
+    prices: { [Resource.Money]: 35 },
   },
 
   [ProgressionNode.TradingLeverage]: {
     requirements: [ProgressionNode.TradingAdvanced],
     milestones: { [ProgressionMetric.Trades]: 10 },
-    prices: { [Resource.Money]: 180 },
+    prices: { [Resource.Money]: 70 },
   },
 
   [ProgressionNode.LiquidationJournaling]: {
     requirements: [ProgressionNode.TradingLeverage],
     milestones: { [ProgressionMetric.Trades]: 15, [ProgressionMetric.LeveragedTime]: 30_000 },
-    prices: { [Resource.Money]: 200 },
+    prices: { [Resource.Money]: 100 },
   },
 };

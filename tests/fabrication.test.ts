@@ -249,10 +249,10 @@ test("engineering specialists improve every batch while guild instructors earn s
   });
   const points = d.academy().points;
   b.craft("flour");
-  expect(b.lot("flour").grade).toBe(95);
-  expect(d.academy().points).toBe(points + 1);
+  expect(b.lot("flour").grade).toBe(105);
+  expect(d.academy().points).toBe(points + 3);
   b.assign("bread");
   d.advance(cycleMs);
-  expect(b.lot("bread").grade).toBe(110);
-  expect(d.academy().points).toBe(points + 1);
+  expect(b.lot("bread").grade).toBe(120);
+  expect(d.academy().points).toBe(points + 3);
 });

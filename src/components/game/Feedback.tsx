@@ -1,5 +1,6 @@
 import { MessageSquare, Send, X } from "lucide-solid";
 import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
+import { feedbackUrl } from "../../config";
 import { locale, t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
 import { Dialog } from "../../ui-kit/Dialog";
@@ -22,7 +23,7 @@ type FeedbackItem = {
   updatedAt: string;
 };
 type Failure = "cookies" | "invalid" | "limited" | "unavailable";
-const live = "https://vmi3395973.contaboserver.net/game#feedback";
+const live = feedbackUrl;
 const endpoint = "/api/feedback";
 
 const eligible = () =>

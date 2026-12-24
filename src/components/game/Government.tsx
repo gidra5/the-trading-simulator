@@ -138,6 +138,7 @@ function Statutes() {
 
 function Constituencies() {
   const turnout = createMemo(council.turnout);
+  const canLobby = () => actor.inventory.circulation.state().influence >= 2;
   return (
     <div class="ward-groups">
       <For each={blocs}>
@@ -151,9 +152,21 @@ function Constituencies() {
                 <b>{office().support[b]}%</b>
               </h3>
               <progress max={100} value={office().support[b]} aria-label={bloc(b)} />
-              <small>{t("council.weight", { n: turnout()[b] })}</small>
-              <Show when={office().wins || council.legitimacy(b) !== 50}>
-                <small>{t("council.trust", { count: council.legitimacy(b) })}</small>
+              <div class="ward-turnout">
+                <small>{t("council.weight", { n: turnout()[b] })}</small>
+                <Show when={office().wins || council.legitimacy(b) !== 50}>
+                  <small>{t("council.trust", { count: council.legitimacy(b) })}</small>
+                </Show>
+              </div>
+              <Show when={canLobby() || observing()}>
+                <Button
+                  class="col-span-full mt-1 w-full"
+                  size="sm"
+                  disabled={!canLobby()}
+                  onClick={() => district.residents.lobby(b)}
+                >
+                  {t("people.lobby", { bloc: bloc(b) })}
+                </Button>
               </Show>
             </article>
           );
@@ -389,6 +402,7 @@ function PublicServices() {
     <Show when={office().wins}>
       <Collapse class="ward-laws" title={t("council.access.title")}>
         <p>{t("council.access.hint")}</p>
+        <p>{t("council.access.private")}</p>
         <div class="ward-programs">
           <For each={services}>
             {(service) => (
@@ -473,7 +487,17 @@ function CityAccounts() {
           <b>{formatMoney(ledger().balance)}</b>
         </div>
       </div>
-      <p>{t(observing() ? "council.shared.budget" : "council.ledger")}</p>
+      <div class="grid gap-1" classList={{ "col-span-full": observing() }}>
+        <p>
+          <strong>
+            {t("council.taxSplit", {
+              households: formatMoney(ledger().receipts.households),
+              industry: formatMoney(ledger().receipts.industry),
+            })}
+          </strong>
+        </p>
+        <p>{t(observing() ? "council.shared.budget" : "council.ledger")}</p>
+      </div>
       <Show when={!observing()}>
         <div class="line flex-wrap">
           <Button size="sm" disabled={!council.canBond()} onClick={council.bond}>

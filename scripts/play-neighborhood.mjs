@@ -97,6 +97,7 @@ try {
   const chooser = page.waitForEvent("filechooser");
   await click("Import");
   await (await chooser).setFiles(path);
+  await click("Confirm");
   await page.getByText("Save imported.").waitFor();
   await page.getByRole("radio", { name: "City", exact: true }).click();
   await click("Zoom out");

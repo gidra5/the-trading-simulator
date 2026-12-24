@@ -1,9 +1,4 @@
 import { online } from "../../partners/online";
-import { openBooks } from "../../economy/opening";
-import { newHousehold } from "../../economy/household";
-import { newStory } from "../../economy/story";
-import { newAuction } from "../../economy/auction";
-import { offsetOf } from "../../economy/metropolis";
 import { batch, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { t } from "../../i18n/game";
 import { openBrowserSlots } from "../../storage/browserSlots";
@@ -24,7 +19,7 @@ import {
   type GameSnapshot,
 } from "./state";
 import { Resource } from "../../economy/inventory";
-import { newFabrication } from "../../economy/fabrication";
+import { confirmAction } from "../../ui-kit/confirmAction";
 import { validSave, versionedStore, type SaveFile } from "./saveFormat";
 
 declare global {
@@ -76,42 +71,9 @@ const checkPendingOrders = (data: SaveFile) => {
   assert(pending.size === 0);
 };
 
-const applySave = (data: SaveFile, ask: boolean) => {
-  // Keep the live preview's existing downtown builds on their original parcels.
-  if (Array.isArray(data.district?.plots)) {
-    data.district.plots = Object.fromEntries(Object.entries(data.district.plots).filter(([, p]) => p));
-    data.district.metro.center = offsetOf(data.district.metro.current) + 276;
-  }
-  if (data.district && !("fabrication" in data.district))
-    Object.assign(data.district, { fabrication: newFabrication() });
-  if (data.district?.fabrication) {
-    data.district.fabrication.brand ??= newFabrication().brand;
-    data.district.fabrication.installed ??= [];
-    data.district.fabrication.missions ??= { completed: 0 };
-  }
-  if (data.district?.academy) {
-    data.district.academy.mastery ??= {};
-    data.district.academy.plan ??= [];
-  }
-  if (data.district?.metro) data.district.metro.bookmarks ??= [];
-  if (data.district?.finance) data.district.finance.future ??= null;
-  if (data.district?.council) data.district.council.grant ??= null;
-  if (data.district?.council) data.district.council.laborMarket ??= null;
-  if (data.district?.work) {
-    data.district.work.story ??= newStory();
-    data.district.work.household ??= newHousehold();
-  }
-  if (data.district?.auction) data.district.auction.book ??= newAuction().book;
-  if (data.district?.finance) data.district.finance.bulletin ??= null;
-  if (data.district?.neighbors) data.district.neighbors.invoice ??= null;
-  if (data.actor?.inventory && data.district?.network && data.district.council)
-    data.actor.inventory.circulation ??= openBooks(
-      data.district,
-      data.actor.inventory.resources.Money,
-      data.actor.account.portfolio.Money,
-    );
+const applySave = async (data: SaveFile, ask: boolean) => {
   if (!validSave(data, shape)) throw new Error(t("saves.invalid"));
-  if (ask && !window.confirm(t("saves.loadConfirm"))) return false;
+  if (ask && !(await confirmAction(t("saves.loadConfirm")))) return false;
   const previous = snapshot();
   batch(() => {
     try {
@@ -172,7 +134,7 @@ const transfer = async (operation: () => Promise<string>) => {
 
 const load = async (store: Store<SaveFile>) => {
   const data = await store.load();
-  if (!data || !applySave(data, true)) return t("settings.saveLoad.loadCanceled");
+  if (!data || !(await applySave(data, true))) return t("settings.saveLoad.loadCanceled");
   setDamaged(false);
   await saveResume();
   return t("saves.imported");
@@ -196,7 +158,7 @@ const manual = () => createManualStore<SaveFile, BlobPart>(fileOptions());
 const rewind = (frame: GameSnapshot) =>
   transfer(async () => {
     const index = history().indexOf(frame);
-    if (index < 0 || !window.confirm(t("time.rewindConfirm"))) return "";
+    if (index < 0 || !(await confirmAction(t("time.rewindConfirm")))) return "";
     const current = settings.snapshot();
     batch(() => {
       restore({ ...frame, settings: { ...current, isSimulationPaused: true } });
@@ -234,7 +196,7 @@ export const gameSaves = {
       if (!directory) return t("settings.saveLoad.loadCanceled");
       const store = createWebFileSystemStore<SaveFile, BlobPart>({ ...fileOptions(), directory: () => directory });
       if (action === "read") return load(store);
-      if (!window.confirm(t("saves.folderConfirm", { file: settings.autosaveFileName() }))) return "";
+      if (!(await confirmAction(t("saves.folderConfirm", { file: settings.autosaveFileName() })))) return "";
       await saveSnapshot(versionedStore(store));
       return t("saves.savedFolder");
     }),
@@ -242,8 +204,8 @@ export const gameSaves = {
     settings.setAutosaveEnabled(enabled);
     void saveResume();
   },
-  recover: () => {
-    if (!window.confirm(t("saves.replaceConfirm"))) return;
+  recover: async () => {
+    if (!(await confirmAction(t("saves.replaceConfirm"), true))) return;
     setDamaged(false);
     void saveResume();
   },
@@ -276,7 +238,7 @@ export const useGameSaves = () => {
         setCheckpoint(storage.slot("checkpoint"));
         const data = await resume.load();
         if (data && !closed) {
-          applySave(data, false);
+          await applySave(data, false);
           const elapsed = Date.now() - Date.parse(data.settings.lastSaveAt ?? "");
           if (
             elapsed >= 60_000 &&

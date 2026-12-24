@@ -22,6 +22,7 @@ const importGame = async (data) => {
   await (
     await chooser
   ).setFiles({ name: "test.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+  await click("Confirm");
   await page.getByText("Save imported.").waitFor();
 };
 try {
@@ -61,9 +62,11 @@ try {
   await button("Lot 299 · Sawmill").waitFor();
   await click("Settings");
   await click("Reset");
+  await click("Confirm");
   await click("Start working");
   await click("Settings");
   await click("Load");
+  await click("Confirm");
   await page.getByText("Save imported.").waitFor();
   await tab("City");
   await button("Lot 275 · Market garden").waitFor();
@@ -76,6 +79,7 @@ try {
     "1",
   );
   // Exercise late-game views through the real import boundary without special runtime hooks.
+  save.actor.inventory.circulation.balances.bank -= 8000 - save.actor.inventory.resources.Money;
   Object.assign(save.actor.inventory.resources, {
     Money: 8000,
     Food: 48,

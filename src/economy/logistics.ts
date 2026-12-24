@@ -1,5 +1,5 @@
 import { batch } from "solid-js";
-import { landStock, validSources, workLand, type Sources } from "./sources";
+import { landStock, validSources, workLand, type Crop, type Sources } from "./sources";
 import { validCell, worldDistance as distance, worldId, worldMax, worldMin, worldPosition } from "./world";
 import { basePrice, goods, plans, type Building, type Cargo, type DistrictSnapshot, type Good } from "./district";
 import { boroughOf, boroughs, offsetOf, type Borough } from "./metropolis";
@@ -54,6 +54,7 @@ type Options = {
   free: (i: number) => boolean;
   capacity: () => number;
   wage: () => number;
+  rewardRaise: () => void;
   seed: () => number;
   rapid: () => boolean;
   labor: (area: Borough) => number;
@@ -236,6 +237,7 @@ export function createLogistics(o: Options) {
     if (!s || s.partner?.hire || s.shift === "owner" || s.shift === "machine") return;
     if (s.shift === "vacant" && !available(boroughOf(i))) return;
     const shift = s.shift === "vacant" ? "home" : "vacant";
+    if (inventory.circulation.strike() === i) inventory.circulation.update({ strike: null });
     write({
       ...network(),
       recruiting: shift === "vacant" ? false : network().recruiting,
@@ -265,6 +267,7 @@ export function createLogistics(o: Options) {
         return;
       post("build", -150);
       inventory.removeResource(Resource.Engines, 2);
+      if (inventory.circulation.strike() === i) inventory.circulation.update({ strike: null });
       const machine = { ...s, shift: "machine" as const, until: 0 };
       if (s.partner?.hire) machine.partner = { ...s.partner, hire: 0, cents: 0, earned: 0 };
       write({
@@ -329,6 +332,8 @@ export function createLogistics(o: Options) {
       if (t.destination === null || (t.destination !== a && t.destination !== b)) return [t];
       return t.good ? [{ ...t, destination: address(t.destination) }] : [];
     });
+    const strike = inventory.circulation.strike();
+    if (strike !== null && (strike === a || strike === b)) inventory.circulation.update({ strike: address(strike) });
     write({ ...n, shops, lines, trips });
     return null;
   };
@@ -384,21 +389,30 @@ export function createLogistics(o: Options) {
     if (!s || s.partner?.hire || !signed(s) || !wageBands.includes(band) || band < wageFloor() || s.wageBand === band)
       return;
     setShop(i, { ...s, wageBand: band });
+    if (inventory.circulation.strike() === i && band > wageFloor()) {
+      inventory.circulation.update({ strike: null });
+      o.rewardRaise();
+    }
   };
   const source = (i: number) => {
     const kind = read().plots[i]?.kind;
-    if (kind !== "farm" && kind !== "mill") return null;
+    if (kind !== "farm" && kind !== "mill" && kind !== "forge") return null;
     return { i, ...landStock(network().sources, o.seed(), i, o.land(i), kind, read().cycle) };
+  };
+  const tending = (kind: Crop) => {
+    const item = kind === "forge" ? Resource.Tools : Resource.Food;
+    const units = kind === "forge" ? 1 : 2;
+    return { item, units, available: inventory.resources()[item] >= units && inventory.resources().Commodities >= 1 };
   };
   const tend = (i: number) =>
     batch(() => {
       const field = source(i);
       if (!field || field.tended || field.stock === field.capacity) return;
-      const { Food, Commodities } = inventory.resources();
-      if (Food < 2 || Commodities < 1) return;
-      inventory.removeResource(Resource.Food, 2);
+      const { item, units, available } = tending(field.kind);
+      if (!available) return;
+      inventory.removeResource(item, units);
       inventory.removeResource(Resource.Commodities, 1);
-      inventory.circulation.note("wallet", "land", Resource.Food, 2);
+      inventory.circulation.note("wallet", "land", item, units);
       inventory.circulation.note("wallet", "land", Resource.Commodities, 1);
       const sources = { ...network().sources };
       workLand(sources, field, "tend");
@@ -420,7 +434,7 @@ export function createLogistics(o: Options) {
       inventory.circulation.strike() === i
     )
       return "strike";
-    if (field && field.stock < run.amount) return "regrowing";
+    if (field && field.stock < run.amount) return field.kind === "forge" ? "depleted" : "regrowing";
     if (inventory.resources().Money < rate(i)) return "wages";
     if (goods.some((g) => (s.input[g] ?? 0) < (run.cargo[g] ?? 0))) return "inputs";
     if (s.output + run.amount > binLimit) return "blocked";
@@ -641,6 +655,7 @@ export function createLogistics(o: Options) {
     wage,
     setWage,
     source,
+    tending,
     tend,
     connect,
     line,

@@ -1,8 +1,10 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { ArrowRight, Store, Handshake, Wheat, GraduationCap } from "lucide-solid";
-import { accounts, classes, families, sectors } from "../../economy/circulation";
-import { goods } from "../../economy/district";
-import { staples } from "../../economy/residents";
+import { blocs } from "../../economy/council";
+import { Checkbox } from "../../ui-kit/Checkbox";
+import { accounts, classes, comfortGoods, families, sectors } from "../../economy/circulation";
+import { goods, type Good } from "../../economy/district";
+import { privateProviders, staples } from "../../economy/residents";
 import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
 import { actor, district } from "../../routes/game/state";
@@ -24,6 +26,7 @@ const family = (i: number) => c.state().residents[i];
 const broker = () => Math.max(0, actor.account.portfolio().Money);
 const pages = ["market", "ledger", "ledgerBook"] as const;
 function Storefront() {
+  const providers = createMemo(() => privateProviders(district.state().plots));
   return (
     <Panel
       class="grocery"
@@ -60,6 +63,29 @@ function Storefront() {
         </Field>
       </div>
       <p>{t("people.terms")}</p>
+      <div class="retail-extras">
+        <div>
+          <label class="flex cursor-pointer items-center gap-2">
+            <Checkbox checked={till().craftRetail} onChange={(e) => street.craftRetail(e.currentTarget.checked)} />
+            <b>{t("people.craftRetail", { count: till().crafted })}</b>
+          </label>
+          <Show when={till().craftRetail}>
+            <small>{comfortGoods.map((item) => t(`bench.${item}`)).join(" · ")}</small>
+          </Show>
+        </div>
+        <For each={["clinic", "college"] as const}>
+          {(kind) => (
+            <div>
+              <b classList={{ reward: providers()[kind] }}>
+                {t(`building.${kind}`)} · {t(providers()[kind] ? "people.active" : "people.openProvider")}
+              </b>
+              <small>
+                {t(`people.private.${kind}`, { count: kind === "clinic" ? till().visits : till().tuition })}
+              </small>
+            </div>
+          )}
+        </For>
+      </div>
     </Panel>
   );
 }
@@ -133,10 +159,26 @@ function Union(props: { inspect: (i: number) => void }) {
     >
       <p>{t("people.termsWork")}</p>
       <Show when={c.strike() !== null}>
-        <Button variant="primary" onClick={() => props.inspect(c.strike()!)}>
-          {t("people.inspect")}
-        </Button>
+        <p class="text-warning">{t("people.strike")}</p>
+        <div class="line flex-wrap">
+          <Button disabled={resources().Money < 8} onClick={street.settleStrike}>
+            {t("people.settle")}
+          </Button>
+          <Button variant="primary" onClick={() => props.inspect(c.strike()!)}>
+            {t("people.inspect")}
+          </Button>
+        </div>
       </Show>
+      <p>{t("people.lobbyHint")}</p>
+      <div class="line flex-wrap">
+        <For each={blocs}>
+          {(b) => (
+            <Button size="sm" disabled={c.state().influence < 2} onClick={() => street.lobby(b)}>
+              {t("people.lobby", { bloc: t(`council.bloc.${b}`) })}
+            </Button>
+          )}
+        </For>
+      </div>
       <div class="labor-actions">
         <div>
           <Button size="sm" disabled={street.negotiated() || c.state().influence < 4} onClick={street.bargain}>
@@ -255,6 +297,9 @@ export function Residents(props: { inspect: (i: number) => void }) {
   };
   const owner = (id: ReturnType<typeof c.state>["history"][number]["from"]) =>
     online.seat() && (id === "wallet" || id === "broker") ? t(`people.shared.${id}`) : t(`people.owner.${id}`);
+  const isGood = (item: string): item is Good => goods.some((g) => g === item);
+  const itemName = (item: Good | (typeof comfortGoods)[number]) =>
+    isGood(item) ? t(`resource.${item}`) : t(`bench.${item}`);
   const visible = createMemo(() => c.state().history.filter((e) => !focus() || focus() === e.to || focus() === e.from));
   return (
     <div class="residents">
@@ -291,7 +336,7 @@ export function Residents(props: { inspect: (i: number) => void }) {
                 <ArrowRight size={14} />
                 <span>{owner(e.to)}</span>
                 <b classList={{ reward: e.item === "Money" }}>
-                  {e.item === "Money" ? formatMoney(e.amount) : formatAmount(e.amount) + " " + t(`resource.${e.item}`)}
+                  {e.item === "Money" ? formatMoney(e.amount) : formatAmount(e.amount) + " " + itemName(e.item)}
                 </b>
               </div>
             )}

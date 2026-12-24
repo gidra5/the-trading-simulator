@@ -1,28 +1,23 @@
-import { batch, createEffect, createMemo, createSignal } from "solid-js";
+import { batch, createEffect, createSignal } from "solid-js";
 import {
   careerPaths,
   ProgressionMetric,
   ProgressionNode,
   type ProgressionGraph,
   type ProgressionMetrics,
-  type ProgressionNodeData,
 } from "./data";
 import { assert } from "../utils";
 import { Resource, resourceValues, type InventoryState } from "../economy/inventory";
 
 // nodes that have all their progression node requirements fulfilled
-export type ProgressionFrontierNode = ProgressionNode;
-export type ProgressionFrontier = Array<ProgressionFrontierNode>;
+type ProgressionFrontierNode = ProgressionNode;
+type ProgressionFrontier = Array<ProgressionFrontierNode>;
 
 // complete - the node is already completed
 // available - the node is available for completion
 // accessible - the node is at the frontier but cant be completed yet
 // inaccessible - the node is completely outside of the frontier
 type ProgressionNodeStatus = "complete" | "available" | "accessible" | "inaccessible";
-
-export type ProgressionTierNodeData = { node: ProgressionNode } & ProgressionNodeData;
-type ProgressionTier = ProgressionTierNodeData[];
-export type ProgressionTierList = ProgressionTier[];
 
 type NodeSchedulerSnapshot = {
   nodes: ProgressionFrontierNode[];
@@ -43,19 +38,26 @@ const getInitialFrontier = (graph: ProgressionGraph): ProgressionFrontier => {
 
 const metricValues = Object.values(ProgressionMetric) as ProgressionMetric[];
 
-const createNodeScheduler = (onComplete: (node: ProgressionFrontierNode) => boolean) => {
+const createNodeScheduler = (
+  isAtFrontier: (node: ProgressionNode) => boolean,
+  onComplete: (node: ProgressionFrontierNode) => boolean,
+) => {
   const [nodes, setNodes] = createSignal<ProgressionFrontierNode[]>([]);
+  const canSchedule = (node: ProgressionNode) => isAtFrontier(node) || nodes().includes(node);
   const toggle = (node: ProgressionFrontierNode) => {
+    if (!canSchedule(node)) return;
     setNodes((current) =>
       current.includes(node) ? current.filter((scheduledNode) => scheduledNode !== node) : [...current, node],
     );
   };
 
   const scheduleFirst = (node: ProgressionFrontierNode) => {
+    if (!canSchedule(node)) return;
     setNodes((current) => [node, ...current.filter((scheduledNode) => scheduledNode !== node)]);
   };
 
   const scheduleLast = (node: ProgressionFrontierNode) => {
+    if (!canSchedule(node)) return;
     setNodes((current) => [...current.filter((scheduledNode) => scheduledNode !== node), node]);
   };
 
@@ -118,7 +120,7 @@ export const createProgression = (graph: ProgressionGraph, inventory: InventoryS
   const isComplete = (node: ProgressionFrontierNode) => compareWithFrontier(node) < 0;
 
   const specialties = careerPaths.filter((node) => node !== ProgressionNode.Handwork);
-  const fees = [5, 12, 30, 65, 125, 240, 480, 960];
+  const fees = [5, 12, 45, 100, 200, 400, 800, 1600];
   const price = (node: ProgressionNode) => {
     if (!specialties.some((key) => key === node) || isComplete(node)) return graph[node].prices;
     const earned = specialties.filter(isComplete).length;
@@ -173,7 +175,7 @@ export const createProgression = (graph: ProgressionGraph, inventory: InventoryS
     return areMilestonesReached && arePricesAffordable;
   };
 
-  const scheduler = createNodeScheduler((node) => {
+  const scheduler = createNodeScheduler(isAtFrontier, (node) => {
     if (!isAvailable(node)) return false;
     advanceFrontier(node);
     return true;
@@ -197,26 +199,6 @@ export const createProgression = (graph: ProgressionGraph, inventory: InventoryS
     });
   };
 
-  const tierListState = createMemo<{ list: ProgressionTierList; frontier: ProgressionFrontier }>(
-    (state) => {
-      const tiers = state.list;
-      const delta = frontier().filter((node) => !state.frontier.includes(node));
-      if (delta.length === 0) return state;
-
-      for (const node of delta) {
-        const requirements = graph[node].requirements;
-        const tier = tiers.findLastIndex((tier) => tier.some((node) => requirements.includes(node.node)));
-        const nodeTier = tiers[tier + 1] ?? [];
-        tiers[tier + 1] = [...nodeTier, { node, ...graph[node] }];
-      }
-
-      return { list: tiers, frontier: frontier() };
-    },
-    { list: [[]], frontier: [] },
-    { equals: false },
-  );
-  const tierList = () => tierListState().list;
-
   return {
     graph,
 
@@ -227,7 +209,6 @@ export const createProgression = (graph: ProgressionGraph, inventory: InventoryS
     restore,
     snapshot,
 
-    tierList,
     price,
     advanceFrontier,
     getStatus,

@@ -1,9 +1,13 @@
 export const government = {
   "council.shared.open": "The first founder to make a pledge chairs the city council for this term.",
-  "council.shared.gallery": "{{ name }} chairs this term. Follow the hearings here and stand after the election.",
+  "council.shared.gallery":
+    "{{ name }} chairs this term. You can lobby the blocs. The chair opens after 12 cycles offline.",
   "council.shared.chair": "You chair this term. Your decisions affect every founder in the city.",
   "council.shared.pledge": "Campaign pledge",
   "council.shared.wait": "The chair can call the next vote in {{ cycles }} cycles.",
+  "council.taxSplit": "Hearing taxes · Households {{ households }} · Businesses {{ industry }}",
+  "council.access.private":
+    "Public coverage saves families a $6 Pharmacy visit or $10 Institute tuition. Without coverage, active private providers earn those fees.",
   "council.shared.budget": "Residents, businesses and sales taxes fund the budget. Unpaid bills cost votes and trust.",
   "tabs.government": "City Hall",
   "progression.node.title.Government": "Government official",
@@ -209,8 +213,10 @@ export const government = {
   "council.effect.services.1": "Restore 1 calm and 0.5 health each waking cycle.",
   "council.effect.services.2": "Restore 2 calm and 1 health each waking cycle.",
   "council.effect.tax.0": "Remove the citywide levy on operating revenue.",
-  "council.effect.tax.1": "Collect 3% of sales and up to $7 more per hearing.",
-  "council.effect.tax.2": "Collect 6% of sales and up to $14 more per hearing.",
+  "council.effect.tax.1":
+    "Collect 3% of sales, $3 more from households and $4 plus $1 per active business from industry.",
+  "council.effect.tax.2":
+    "Collect 6% of sales, $7 more from households and $7 plus $3 per active business from industry.",
   "council.effect.credit.0": "New $1,500 loans cost $1,700. A $500 bond pays $560.",
   "council.effect.credit.1": "New $1,500 loans cost $1,775. A $500 bond pays $580.",
   "council.effect.credit.2": "New $1,500 loans cost $1,850. A $500 bond pays $600.",

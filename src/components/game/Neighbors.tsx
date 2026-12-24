@@ -1,4 +1,4 @@
-import { Contracts } from "../../partners/Contracts";
+import { Contracts, type ContractFilter } from "../../partners/Contracts";
 import { online } from "../../partners/online";
 import {
   ArrowRight,
@@ -429,11 +429,11 @@ function Directory(props: Visit) {
   );
 }
 
-export function Neighbors(props: Visit) {
+export function Neighbors(props: Visit & { filter: ContractFilter | null; clear: () => void }) {
   return (
     <div class="neighbors-page">
       <Show when={online.seat()}>
-        <Contracts inspect={props.inspect} />
+        <Contracts {...props} />
       </Show>
       <Show
         when={district.permits() >= 3 || district.investor() || district.management()}

@@ -484,6 +484,7 @@
 @container (max-width: 495px) {
   .career .course-picker [role="radiogroup"] {
     width: 100%;
+    flex-wrap: wrap;
   }
   .career .course-picker [role="radio"] {
     flex: 1;
@@ -806,4 +807,27 @@
     border-left: 0;
     border-top: 1px solid #385266;
   }
+}
+.career-inspector {
+  background: #193444;
+  border: 1px solid #385266;
+  border-radius: 8px;
+  padding: 14px;
+}
+.career-inspector .career-license {
+  padding-top: 0;
+}
+.career-inspector progress {
+  width: 100%;
+  height: 7px;
+  accent-color: #8ddbc4;
+}
+.career-inspector .training {
+  grid-template-columns: minmax(0, 1fr);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.career-inspector .course {
+  padding-bottom: 0;
 }

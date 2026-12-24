@@ -8,13 +8,11 @@ export const extensions = {
   binary: "bin",
   json: "json",
 } as const satisfies Record<StoreEncoding, string>;
-export type StoreSerializerExtension = (typeof extensions)[StoreEncoding];
 
 export const mimeTypes = {
   binary: "application/octet-stream",
   json: "application/json",
 } as const satisfies Record<StoreEncoding, string>;
-export type StoreSerializerMimeType = (typeof mimeTypes)[StoreEncoding];
 
 export type Store<T> = {
   save(data: T): Promise<void>;

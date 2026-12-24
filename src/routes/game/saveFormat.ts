@@ -231,6 +231,8 @@ const validMarket = ({ market, simulation, actor: { account }, orchestrator, tim
     count(market.nextOrderId) &&
     checkpoint.kind === "snapshot" &&
     count(checkpoint.revision) &&
+    checkpoint.timestamp >= 0 &&
+    checkpoint.timestamp <= time.time &&
     sides.every(
       (side) =>
         checkpoint.orderBook[side].every(

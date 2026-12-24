@@ -375,7 +375,7 @@ export function Goods(props: { inspect: (i: number) => void }) {
               {t("desk.fleet", { units: freight(), jobs: vacancies() })}
             </Button>
           </Show>
-          <Show when={!online.seat() && outstanding() && !desk()}>
+          <Show when={outstanding() && !desk()}>
             <Button size="sm" variant="ghost" onClick={() => setView("desk")}>
               {t("desk.summary", { count: outstanding() })}
             </Button>

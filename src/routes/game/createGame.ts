@@ -89,14 +89,17 @@ export function createGame() {
     orderPlacement: orchestrator.orderPlacement,
     cancellation: { ...orchestrator.cancellation, candidatesCount: settings.cancellationCandidatesCount },
   });
+  const snapshotExchange = (includeHistory: boolean) => ({
+    market: includeHistory ? market.snapshot() : market.compactSnapshot(),
+    simulation: simulation.snapshot(),
+    orchestrator: orchestratorController.snapshot(),
+  });
   const snapshot = (): GameSnapshot => ({
     district: district.state(),
     actor: actor.snapshot(),
-    market: market.snapshot(),
-    orchestrator: orchestratorController.snapshot(),
+    ...snapshotExchange(actor.progression.isComplete(ProgressionNode.Trading)),
     rng: currentRng().snapshot(),
     settings: settings.snapshot(),
-    simulation: simulation.snapshot(),
     time: time.snapshot(),
   });
 
@@ -248,6 +251,7 @@ export function createGame() {
     saveSnapshot,
     settings,
     simulation,
+    snapshotExchange,
     snapshot,
     time,
   };

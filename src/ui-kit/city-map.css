@@ -477,13 +477,16 @@
 .city-map .seasonal-ground {
   transition: fill 2s;
 }
-.city-map[data-season="summer"] .seasonal-ground {
+.city-map[data-season="summer"] .seasonal-ground,
+.overview svg[data-season="summer"] .seasonal-ground {
   fill: #e2af3c24;
 }
-.city-map[data-season="fall"] .seasonal-ground {
+.city-map[data-season="fall"] .seasonal-ground,
+.overview svg[data-season="fall"] .seasonal-ground {
   fill: #d5803561;
 }
-.city-map[data-season="winter"] .seasonal-ground {
+.city-map[data-season="winter"] .seasonal-ground,
+.overview svg[data-season="winter"] .seasonal-ground {
   fill: #e3edf2a3;
 }
 .city-map[data-season="fall"] .canopy [fill="#67a448"] {

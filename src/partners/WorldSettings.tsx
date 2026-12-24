@@ -1,9 +1,11 @@
 import { Check, Copy, DoorOpen, Globe2, KeyRound, Lock, RefreshCw, UsersRound } from "lucide-solid";
 import { createSignal, For, onMount, Show } from "solid-js";
+import { partnersUrl } from "../config";
 import { t } from "../i18n/game";
 import { actor, district } from "../routes/game/state";
 import { gameSaves } from "../routes/game/saves";
 import { Button } from "../ui-kit/Button";
+import { confirmAction } from "../ui-kit/confirmAction";
 import { Field } from "../ui-kit/Field";
 import { Panel } from "../ui-kit/Panel";
 import { TextInput } from "../ui-kit/TextInput";
@@ -39,7 +41,7 @@ export function WorldSettings() {
             <small>{t("partners.desktop")}</small>
             <Button
               onClick={() =>
-                window.open("https://vmi3395973.contaboserver.net/partners", "_blank", "noopener,noreferrer")
+                window.open(partnersUrl, "_blank", "noopener,noreferrer")
               }
             >
               {t("partners.lobby")}
@@ -159,8 +161,8 @@ export function WorldSettings() {
                     <Show when={r().code}>
                       <Button
                         size="sm"
-                        onClick={() => {
-                          if (window.confirm(t("partners.kickPrompt", { name: p.name }))) online.kick(p.seat);
+                        onClick={async () => {
+                          if (await confirmAction(t("partners.kickPrompt", { name: p.name }), true)) online.kick(p.seat);
                         }}
                       >
                         {t("partners.kick", { name: p.name })}
@@ -173,8 +175,8 @@ export function WorldSettings() {
                 size="sm"
                 variant="ghost"
                 class="justify-self-start text-danger"
-                onClick={() => {
-                  if (window.confirm(t(r().code ? "partners.deletePrompt" : "partners.leavePrompt")))
+                onClick={async () => {
+                  if (await confirmAction(t(r().code ? "partners.deletePrompt" : "partners.leavePrompt"), true))
                     online.control("leave");
                 }}
               >

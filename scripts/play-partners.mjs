@@ -173,7 +173,16 @@ try {
   await a.page.getByLabel("Units", { exact: true }).fill("1");
   await a.page.getByLabel("Price per unit ($)", { exact: true }).fill("0.25");
   await a.button("Offer supply").click();
-  await b.tab("Neighbors");
+  await b.cell(274).click();
+  await b.button("View contracts").click();
+  await b.button("Show all").waitFor();
+  assert.equal(await b.button("Buy now").count(), 0);
+  await b.tab("Receipts · 0");
+  await b.page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent("open-neighbors", { detail: { seat: "red", at: 274 } }));
+  });
+  assert.ok(await b.page.getByRole("radio", { name: "Offers · 0" }).isChecked());
+  await b.button("Show all").click();
   await b.button("Buy now").waitFor();
   await b.photo("contract");
   const payment = await b.act(() => b.button("Buy now").click());

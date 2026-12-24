@@ -12,7 +12,7 @@ import {
   UsersRound,
   X,
 } from "lucide-solid";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import { formatMoney } from "../components/game/format";
 import { lotNumber } from "../components/game/location";
 import { basePrice, goods, plans, type Good } from "../economy/district";
@@ -475,29 +475,57 @@ function Publications() {
   );
 }
 
-export function Contracts(props: Inspect) {
+export type ContractFilter = { seat: Seat; at: number };
+export function Contracts(props: Inspect & { filter: ContractFilter | null; clear: () => void }) {
+  const matches = (o: Contract | ContractsState["history"][number]) => {
+    const f = props.filter;
+    return (
+      !f || (o.side !== "book" && ((o.author === f.seat && o.at === f.at) || (o.other === f.seat && o.there === f.at)))
+    );
+  };
+  const history = createMemo(() => book().history.filter(matches));
+  const loads = createMemo(() =>
+    book().loads.filter(
+      (load) =>
+        !props.filter ||
+        book().offers.some((o) => o.id === load.deal && matches(o)) ||
+        history().some((o) => o.id === load.deal),
+    ),
+  );
+  let board!: HTMLElement;
   const [view, setView] = createSignal<(typeof views)[number]>("open");
   const [editing, edit] = createSignal(false);
   const ids = (open: boolean) =>
     book()
-      .offers.filter((o) => (open ? !o.other : !!o.other))
+      .offers.filter((o) => matches(o) && (open ? !o.other : !!o.other))
       .map((o) => o.id);
+  const counts = createMemo(() => ({ open: ids(true).length, live: ids(false).length, history: history().length }));
   const panes = createMemo(
     () =>
       views.map((value) => ({
         value,
-        label: options(value) + " · " + (value === "history" ? book().history.length : ids(value === "open").length),
+        label: options(value) + " · " + counts()[value],
       })),
     [],
     { equals: sameOptions },
   );
   const rows = createMemo(() => ids(view() === "open"));
+  createEffect(
+    on(
+      () => props.filter,
+      (filter) => {
+        if (!filter) return;
+        setView(views.find((v) => counts()[v]) ?? "open");
+        board.scrollIntoView({ block: "start" });
+      },
+    ),
+  );
   const latest = () => {
     const r = book().history[0];
     return r?.side === "book" && (r.author === mine() || r.other === mine()) ? r : null;
   };
   return (
-    <section class="contract-board">
+    <section class="contract-board" ref={board}>
       <header>
         <div>
           <h2>
@@ -513,16 +541,29 @@ export function Contracts(props: Inspect) {
           {t(editing() ? "deals.discard" : "deals.post")}
         </Button>
       </header>
+      <Show when={props.filter}>
+        {(f) => (
+          <div class="contract-row">
+            <b>
+              {name(f().seat)} · {place(f().seat, f().at)}
+            </b>
+            <Button size="sm" onClick={props.clear}>
+              {t("deals.showAll")}
+            </Button>
+          </div>
+        )}
+      </Show>
       <Show when={editing()}>
         <Posting
           finish={() => {
             edit(false);
+            props.clear();
             setView("open");
           }}
         />
       </Show>
       <Radio value={view()} onChange={setView} options={panes()} />
-      <Show when={view() === "open" && !editing()}>
+      <Show when={view() === "open" && !editing() && !props.filter}>
         <Show when={district.science()}>
           <Publications />
         </Show>
@@ -553,8 +594,8 @@ export function Contracts(props: Inspect) {
           </Show>
         }
       >
-        <Show when={book().history.length} fallback={<p class="contracts-empty">{t("deals.empty.history")}</p>}>
-          <For each={book().history}>
+        <Show when={history().length} fallback={<p class="contracts-empty">{t("deals.empty.history")}</p>}>
+          <For each={history()}>
             {(record) => (
               <div class="contract-receipt">
                 <div>
@@ -580,13 +621,13 @@ export function Contracts(props: Inspect) {
           </For>
         </Show>
       </Show>
-      <Show when={book().loads.length}>
+      <Show when={loads().length}>
         <details class="contract-trucks">
           <summary>
-            {book().loads.some((l) => l.trip.kind === "rail") ? <TrainFront size={17} /> : <Truck size={17} />}
-            {t("deals.shipments")} · {book().loads.length}
+            {loads().some((l) => l.trip.kind === "rail") ? <TrainFront size={17} /> : <Truck size={17} />}
+            {t("deals.shipments")} · {loads().length}
           </summary>
-          <For each={book().loads}>
+          <For each={loads()}>
             {(load) => {
               const { buyer, at, trip } = load;
               const left = () => arrival(load) - book().cycle;

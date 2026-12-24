@@ -1,5 +1,7 @@
 import { batch, createRoot } from "solid-js";
 import { afterEach, expect, test } from "vitest";
+import { accounts } from "../src/economy/circulation";
+import { cycleMs } from "../src/economy/district";
 import { validBrokerage } from "../src/economy/account";
 import { Resource } from "../src/economy/inventory";
 import { applyCommand, recordCommands, type Command } from "../src/partners/commands";
@@ -9,6 +11,7 @@ import {
   bindBroker,
   brokerMethods,
   compactExchange,
+  unbindBroker,
   validOpeningBook,
 } from "../src/partners/exchange";
 import { openWorld, joinWorld, removeFounder, simulateWorld, viewWorld } from "../src/partners/world";
@@ -341,6 +344,22 @@ test("two careers can earn shares, cross the room book, and leave without abando
   expect(exchange()).toBeCloseTo(before + price * 2 * 0.0002, 7);
   expect(player("blue").market).toEqual(player("red").market);
   expect(player("blue").actor.inventory.circulation.balances.exchange).toBe(exchange());
+  // The pooled graph must forget the peer's shares and resting ask before another room opens.
+  game.restore(player("red"));
+  const solo = game.actor.account.exchangeBalances();
+  bindBroker(game, [player("blue")]);
+  expect(game.actor.account.exchangeBalances().Stock).toBe(solo.Stock - 2);
+  unbindBroker(game);
+  expect(game.actor.account.exchangeBalances()).toEqual(solo);
+  const next = openWorld(null, "Ada", 17)!;
+  expect(joinWorld(next, "blue", "Ben")).toBe(true);
+  for (const seat of ["red", "blue"] as const) {
+    const founder = viewWorld(next, seat).player;
+    expect(founder.actor.account.portfolio).toEqual({ Money: 0, Stock: 0 });
+    expect(founder.simulation.capital.total).toEqual({ Money: 100_000, Stock: 100_000 });
+    expect(founder.actor.account.activeOrders).toEqual([]);
+  }
+
   removeFounder(world, "blue");
   game.restore(player("red"));
   expect(game.market.hasOrder(id)).toBe(false);
@@ -391,4 +410,108 @@ test("a full partner desk fits in 60 kB with a replayable tape through repeated 
   expect(largest).toBeLessThan(60_000);
   expect(elapsed / 24).toBeLessThan(500);
   expect(game.time.time()).toBeCloseTo(216_000, 7);
+});
+
+test("imported and online Trade Desk rules keep priority, fill privately and conserve room cash", () => {
+  const game = empty();
+  game.settings.setSeed(17);
+  game.district.found("classic", "Morgan");
+  for (let i = 0; i < 38; i++) game.economy.office.shift("papers");
+  game.actor.progression.advanceFrontier(ProgressionNode.Trading);
+  const rule = {
+    give: Resource.Money,
+    take: Resource.Food,
+    units: 1,
+    limit: 15,
+    reserve: 0,
+    signal: "always",
+    watch: Resource.Food,
+    threshold: 0,
+    repeats: 2,
+    interval: 2,
+    lifetime: 20,
+  } as const;
+  expect(game.district.auction.desk.place(rule, null)).toBe(true);
+  const snapshot = { ...structuredClone(game.snapshot()), format: "capital-city/4" } as const;
+  const w = openWorld(snapshot, "Morgan", 17)!;
+  expect(w).toBeTruthy();
+  expect(joinWorld(w, "blue", "Lee")).toBe(true);
+  const view = () => viewWorld(w, "red");
+  const book = () => view().player.district.auction.book;
+  const audit = () => {
+    const { player, otherMoney } = view();
+    const { inventory, account } = player.actor;
+    const { issued, held } = accounts(
+      inventory.circulation,
+      player.district,
+      inventory.resources.Money + otherMoney,
+      account.portfolio.Money,
+    );
+    expect(held).toBeCloseTo(issued, 6);
+  };
+  const desk = (method: string, ...args: unknown[]) => {
+    const commands = [{ group: "desk", method, args }];
+    expect(simulateWorld(w, 0, "red", { kind: "commands", commands }, ["red", "blue"])).toBe(true);
+    audit();
+  };
+  expect(book().orders).toHaveLength(1);
+  desk("place", rule, null);
+  desk("place", { ...rule, units: 2 }, 2);
+  desk("first", 2);
+  desk("toggle", 2);
+  expect(book().orders[0]).toMatchObject({ active: false, id: 2 });
+  desk("toggle", 2);
+  simulateWorld(w, cycleMs, "blue", null, ["blue"]);
+  expect(book().history[0]).toMatchObject({ event: "fill", id: 2, received: 2 });
+  expect(book().orders[0].left).toBe(1);
+  expect(viewWorld(w, "blue").player.district.auction.book.orders).toHaveLength(0);
+  audit();
+  desk("cancel", 2);
+  simulateWorld(w, cycleMs, "red", null, ["red", "blue"]);
+  expect(book().history[0]).toMatchObject({ event: "fill", id: 1, received: 1 });
+  audit();
+});
+
+test("the shared market pays a peer for private visits, classes and one reserved workshop sale", () => {
+  const world = openWorld(null, "May", 17)!;
+  expect(joinWorld(world, "blue", "Lee")).toBe(true);
+  const peer = () => viewWorld(world, "blue").player;
+  const host = () => viewWorld(world, "red").player;
+  const commands: Command[] = [
+    ...Array(10).fill({ group: "office", method: "shift", args: ["papers"] }),
+    { group: "progression", method: "advanceFrontier", args: ["Entrepreneur"] },
+    { group: "district", method: "build", args: [273, "farm"] },
+  ];
+  expect(simulateWorld(world, 0, "blue", { kind: "commands", commands }, ["blue"])).toBe(true);
+  const shop = peer();
+  shop.district.deliveries = 5;
+  shop.actor.inventory.circulation.balances.bank -= 1000;
+  shop.actor.inventory.resources.Money += 1000;
+  shop.district.fabrication.lots.bread = { units: 2, grade: 100, made: 1 };
+  const open = [
+    { group: "district", method: "build", args: [274, "clinic"] },
+    { group: "district", method: "build", args: [275, "college"] },
+    { group: "residents", method: "craftRetail", args: [true] },
+  ];
+  expect(simulateWorld(world, 0, "blue", { kind: "commands", commands: open }, ["blue"])).toBe(true);
+  const before = peer().actor.inventory.resources.Money;
+  for (let cycle = 1; cycle <= 4; cycle++) {
+    simulateWorld(world, cycleMs, "red", null, ["red"]);
+    const { actor, district } = host();
+    const { held, issued } = accounts(
+      actor.inventory.circulation,
+      district,
+      actor.inventory.resources.Money + viewWorld(world, "red").otherMoney,
+      actor.account.portfolio.Money,
+    );
+    expect(held).toBeCloseTo(issued, 6);
+  }
+  const till = peer().actor.inventory.circulation.stand;
+  expect(till).toMatchObject({ crafted: 1, visits: 1 });
+  expect(till.tuition).toBeGreaterThan(0);
+  expect(till.revenue).toBe(12 + 10 * till.tuition);
+  expect(peer().actor.inventory.resources.Money).toBe(before + till.revenue);
+  expect(peer().district.fabrication.lots.bread?.units).toBe(1);
+  expect(host().actor.inventory.circulation.stand.sales).toBe(0);
+  expect(host().actor.inventory.circulation.residents).toEqual(peer().actor.inventory.circulation.residents);
 });

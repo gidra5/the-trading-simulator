@@ -198,21 +198,7 @@ export const createMarketState = (options: MarketStateOptions) => {
     return { time: start, open, high, low, close };
   };
 
-  const findOrderLocation = (id: number, side?: OrderSide): { side: OrderSide; index: number } | null => {
-    const sides = side ? [side] : (["buy", "sell"] as const);
-
-    // todo: binary search, prices and ids are sorted
-    for (const candidateSide of sides) {
-      const index = orderBookState.orderBook()[candidateSide].findIndex((order) => order.id === id);
-      if (index !== -1) {
-        return { side: candidateSide, index };
-      }
-    }
-
-    return null;
-  };
-
-  const hasOrder = (id: number, side?: OrderSide): boolean => findOrderLocation(id, side) !== null;
+  const hasOrder = (id: number, side?: OrderSide): boolean => !!orderBookState.findOrder(id, side);
 
   const makeOrder = (side: OrderSide, order: Order): MakeOrderResult => {
     const id = nextOrderId++;
@@ -291,17 +277,13 @@ export const createMarketState = (options: MarketStateOptions) => {
   };
 
   const cancelOrder = (id: number, side?: OrderSide): RestingOrder | null => {
-    const location = findOrderLocation(id, side);
-
-    if (!location) return null;
-
-    const order = orderBookState.orderBook()[location.side][location.index];
-
-    if (!order) return null;
-
-    orderBookState.appendChange([{ kind: "remove", side: location.side, order: cloneOrder(order) }]);
-    return order;
+    const found = orderBookState.findOrder(id, side);
+    if (!found) return null;
+    orderBookState.appendChange([{ kind: "remove", side: found.side, order: cloneOrder(found.order) }]);
+    return found.order;
   };
+
+  const compactSnapshot = (): MarketSnapshot => ({ nextOrderId, orderBook: orderBookState.compactSnapshot() });
 
   const snapshot = (): MarketSnapshot => ({
     nextOrderId,
@@ -323,6 +305,7 @@ export const createMarketState = (options: MarketStateOptions) => {
     marketPriceSpread: orderBookState.marketPriceSpread,
     midPrice: orderBookState.midPrice,
     cancelOrder,
+    compactSnapshot,
     getOrderBookHistogram,
     getOrderBookHistogramSeries,
     getOrderBookHistoryStats,

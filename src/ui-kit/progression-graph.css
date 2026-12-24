@@ -1,0 +1,162 @@
+.progression-graph {
+  min-width: 0;
+  border: 1px solid var(--edge, #344957);
+  border-radius: 9px;
+  background: linear-gradient(160deg, #142c3e, #0d1a26);
+  color: #f5f2e4;
+}
+.progression-graph [data-status="complete"] {
+  --tone: #71e1b4;
+}
+.progression-graph [data-status="available"] {
+  --tone: #ffc55d;
+}
+.progression-graph [data-status="accessible"] {
+  --tone: #c3adff;
+}
+.progression-graph [data-status="inaccessible"] {
+  --tone: #a0b2bd;
+}
+.progression-graph [data-status="planned"] {
+  --tone: #68d8f5;
+}
+.progression-graph-legend {
+  display: flex;
+  gap: 5px 16px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  font-size: 12px;
+}
+.progression-graph-legend span {
+  color: var(--tone);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.progression-graph-legend span::before {
+  content: "";
+  background: currentColor;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.progression-graph-scroll {
+  overflow: auto;
+  max-height: min(54dvh, 550px);
+  scroll-padding: 14px;
+  overscroll-behavior-x: contain;
+  scrollbar-color: #547487 #102530;
+}
+.progression-graph-canvas {
+  position: relative;
+  min-width: 100%;
+}
+.progression-graph-group {
+  position: absolute;
+  width: 100%;
+  border-top: 1px solid #365061;
+  padding: 9px 18px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #b7d8e7;
+}
+.progression-graph-group span {
+  position: sticky;
+  left: 18px;
+}
+.progression-graph-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.progression-graph-edge {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 2;
+  opacity: 0.6;
+}
+.progression-graph-edge[data-status="planned"] {
+  stroke-dasharray: 6 4;
+}
+.progression-graph-edge.active {
+  stroke-width: 3.5;
+  opacity: 1;
+}
+.progression-graph-node {
+  position: absolute;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 4px;
+  padding: 9px 11px;
+  text-align: left;
+  border-radius: 8px;
+  border: 1px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 8%, #112636);
+  color: #f5f2e4;
+  cursor: pointer;
+}
+.progression-graph-node[data-status="inaccessible"] {
+  border-style: dashed;
+  color: #cedae1;
+  background: #142735;
+}
+.progression-graph-node:hover {
+  background: #244255;
+}
+.progression-graph-node[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--tone);
+}
+.progression-graph-node:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 5px;
+}
+.progression-graph-node-head,
+.progression-graph-node-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  line-height: 1.35;
+}
+.progression-graph-node-head b {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.progression-graph-badge {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #0e2232;
+  color: var(--tone);
+}
+.progression-graph-subtitle {
+  font-size: 12px;
+  line-height: 1.3;
+  color: #c0d0da;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.progression-graph-node-foot {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--tone);
+}
+.progression-graph-bar {
+  flex: 1;
+  max-width: 72px;
+  height: 5px;
+  border-radius: 99px;
+  background: #0d1a26;
+  overflow: hidden;
+}
+.progression-graph-bar span {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+}

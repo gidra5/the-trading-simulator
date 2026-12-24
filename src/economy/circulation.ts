@@ -1,3 +1,4 @@
+import type { recipes } from "./fabrication";
 import type { Resource } from "./inventory";
 import { createSignal } from "solid-js";
 import type { DistrictSnapshot, Good } from "./district";
@@ -34,7 +35,22 @@ const outside = [
 ] as const;
 type Outside = (typeof outside)[number];
 type Owner = Sector | Family | Outside;
-type Transfer = { cycle: number; from: Owner; to: Owner; item: Good | "Money"; amount: number };
+export const comfortGoods = [
+  "bread",
+  "preserves",
+  "cake",
+  "soap",
+  "blanket",
+  "weekly",
+  "radio",
+] as const satisfies readonly (keyof typeof recipes)[];
+type Transfer = {
+  cycle: number;
+  from: Owner;
+  to: Owner;
+  item: Good | "Money" | (typeof comfortGoods)[number];
+  amount: number;
+};
 const provisions = { Food: 210, Commodities: 180, Medicine: 110, Tools: 95, Engines: 60 };
 const empty = () => ({ Food: 0, Commodities: 0, Medicine: 0, Tools: 0, Engines: 0 });
 const household = (i: number) => ({
@@ -53,7 +69,17 @@ const initial = () => ({
   balances: { ...deposits },
   printed: 0,
   cycle: 0,
-  stand: { Food: 0, Medicine: 0, reserve: 6, sales: 0, revenue: 0 },
+  stand: {
+    Food: 0,
+    Medicine: 0,
+    reserve: 6,
+    sales: 0,
+    revenue: 0,
+    craftRetail: false,
+    crafted: 0,
+    visits: 0,
+    tuition: 0,
+  },
   residents: families.map((_, i) => household(i)),
   stock: { ...provisions },
   supplied: empty(),
@@ -81,16 +107,6 @@ export const accounts = (s: CirculationSnapshot, d: DistrictSnapshot, wallet: nu
   issued: charter + s.printed,
   held: sum(s.balances) + personal(s) + institutions(d) + wallet + Math.max(0, broker),
 });
-export function fundedOpening(d: DistrictSnapshot, wallet: number, broker: number) {
-  const opening = initial();
-  const { held, issued } = accounts(opening, d, wallet, broker);
-  // Share existing fortunes across the founding institutions, keeping the exchange
-  // separate so resting orders retain their original backing.
-  const share = (held - issued) / (sum(deposits) - deposits.exchange);
-  for (const id of sectors) if (id !== "exchange") opening.balances[id] = deposits[id] * (1 - share);
-  opening.cycle = d.cycle;
-  return opening;
-}
 const finite = (n: number) => Number.isFinite(n) && n >= 0;
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const names = new Set<Owner>([...sectors, ...families, ...outside]);
@@ -111,6 +127,9 @@ export function validCirculation(s: CirculationSnapshot, d: DistrictSnapshot, wa
   const { held, issued } = accounts(s, d, wallet, broker);
   return (
     [s.stand.Food, s.stand.Medicine, s.stand.reserve, s.stand.sales].every(count) &&
+    typeof s.stand.craftRetail === "boolean" &&
+    [s.stand.crafted, s.stand.visits, s.stand.tuition].every(count) &&
+    s.stand.crafted + s.stand.visits + s.stand.tuition <= s.stand.sales &&
     finite(s.stand.revenue) &&
     s.stand.Food <= 20 &&
     s.stand.Medicine <= 50 &&
@@ -120,7 +139,7 @@ export function validCirculation(s: CirculationSnapshot, d: DistrictSnapshot, wa
     [s.printed, s.cycle, s.walkouts, s.influence, s.bargaining, s.relief].every(count) &&
     s.influence <= 12 &&
     finite(s.payday) &&
-    (s.strike === null || count(s.strike)) &&
+    (s.strike === null || (count(s.strike) && !!d.network.shops[s.strike] && !d.plots[s.strike]?.paused)) &&
     sectors.every((id) => finite(s.balances[id])) &&
     finite(s.plots.Food) &&
     finite(s.plots.Commodities) &&
@@ -132,7 +151,7 @@ export function validCirculation(s: CirculationSnapshot, d: DistrictSnapshot, wa
         count(t.cycle) &&
         names.has(t.from) &&
         names.has(t.to) &&
-        (t.item === "Money" || goods.includes(t.item)) &&
+        (t.item === "Money" || goods.some((g) => g === t.item) || comfortGoods.some((g) => g === t.item)) &&
         finite(t.amount),
     )
   );

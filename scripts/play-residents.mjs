@@ -27,6 +27,12 @@ try {
   await make("Food", 15);
   await tab("Goods");
   await tab("Residents");
+  await page.getByText("Pharmacy · Build or resume").waitFor();
+  await page.getByText("Institute · Build or resume").waitFor();
+  const retail = page.getByRole("checkbox", { name: /Sell workshop goods/ });
+  await page.getByText(/Sell workshop goods/).click();
+  assert.ok(await retail.isChecked());
+  await page.getByText(/Bakery loaves.*Table radio/).waitFor();
   await page.locator(".grocery select").first().selectOption("2");
   const opening = await cash();
   await skip(24);
@@ -45,6 +51,8 @@ try {
   await tab("Households");
   await page.setViewportSize({ width: 360, height: 800 });
   await photo("phone");
+  await page.locator(".grocery").evaluate((store) => store.scrollIntoView({ block: "center" }));
+  await photo("phone-store");
   assert.ok(await page.locator(".residents").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   assert.deepEqual(errors, []);
   console.log("Six families traded, followed Reed, reconciled cash and checked mobile.");

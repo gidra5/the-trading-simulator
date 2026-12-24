@@ -21,7 +21,7 @@ type MarketBodyProps = {
   viewport: ChartViewport;
 };
 
-export const MarketBody: Component<MarketBodyProps> = (props) => {
+const MarketBody: Component<MarketBodyProps> = (props) => {
   const [following, setFollowing] = createSignal(true);
   const bid = () => market.orderBook().buy.at(-1);
   const ask = () => market.orderBook().sell.at(-1);
@@ -234,3 +234,5 @@ export const MarketBody: Component<MarketBodyProps> = (props) => {
     </div>
   );
 };
+
+export default MarketBody;

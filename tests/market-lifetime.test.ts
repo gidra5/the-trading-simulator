@@ -136,3 +136,27 @@ test(
     }
   },
 );
+
+test("the order index follows partial fills, cancellations and restored checkpoints", () => {
+  const { market, dispose } = createSession();
+  try {
+    const { id } = market.makeOrder("sell", { price: 2, size: 5 }).order;
+    const checkpoint = market.compactSnapshot();
+    expect(market.hasOrder(id, "buy")).toBe(false);
+    expect(market.cancelOrder(id, "buy")).toBeNull();
+    market.takeOrder("buy", 2);
+    const partial = market.snapshot();
+    expect(market.cancelOrder(id)).toEqual({ id, price: 2, size: 3 });
+    expect(market.hasOrder(id)).toBe(false);
+    const other = market.makeOrder("buy", { price: 1, size: 1 }).order;
+    market.restore(checkpoint);
+    expect(market.hasOrder(other.id)).toBe(false);
+    expect(market.hasOrder(id, "sell")).toBe(true);
+    market.takeOrder("buy", 5);
+    expect(market.hasOrder(id)).toBe(false);
+    market.restore(partial);
+    expect(market.cancelOrder(id, "sell")?.size).toBe(3);
+  } finally {
+    dispose();
+  }
+});

@@ -171,7 +171,6 @@ export function FirmSite(props: { i: number; close: () => void }) {
 }
 
 export function LandReserve(props: { i: number }) {
-  const available = () => actor.inventory.resources().Food >= 2 && actor.inventory.resources().Commodities >= 1;
   return (
     <Show when={ops.source(props.i)}>
       {(field) => (
@@ -188,8 +187,13 @@ export function LandReserve(props: { i: number }) {
             when={field().tended}
             fallback={
               <Show when={field().stock < field().capacity}>
-                <Button size="sm" title={t("land.help")} disabled={!available()} onClick={() => ops.tend(props.i)}>
-                  {t("land.tend")}
+                <Button
+                  size="sm"
+                  title={t("land.help")}
+                  disabled={!ops.tending(field().kind).available}
+                  onClick={() => ops.tend(props.i)}
+                >
+                  {t(`land.tend.${field().kind}`)}
                 </Button>
                 <small>{t("land.help")}</small>
               </Show>
@@ -269,6 +273,11 @@ export function WorkshopStaff(props: { i: number }) {
           <small>{t("industry.pool", { count: available() })}</small>
         </Show>
       </Show>
+      <Show when={actor.inventory.circulation.strike() === props.i}>
+        <Button size="sm" disabled={actor.inventory.resources().Money < 8} onClick={district.residents.settleStrike}>
+          {t("people.settle")}
+        </Button>
+      </Show>
       <Show when={shop().shift !== "machine" && ops.canAutomate()}>
         <Button
           size="sm"
@@ -278,7 +287,7 @@ export function WorkshopStaff(props: { i: number }) {
           {t("industry.auto")}
         </Button>
       </Show>
-      <Show when={["wages", "inputs", "blocked", "regrowing", "strike"].includes(reason())}>
+      <Show when={["wages", "inputs", "blocked", "regrowing", "depleted", "strike"].includes(reason())}>
         <small class="text-warning">{t(`industry.${reason()}`)}</small>
       </Show>
       <For each={goods}>
@@ -323,7 +332,7 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
             freight().reduce((n, t) => (t.destination === i && t.good === g ? n + t.units : n), 0) < needed
           );
         });
-      return run.status === "full" || ["wages", "vacant", "strike", "regrowing"].includes(run.reason);
+      return run.status === "full" || ["wages", "vacant", "strike", "regrowing", "depleted"].includes(run.reason);
     });
     return { all: endpoints(), attention, routes: endpoints().filter((i) => linked.has(i)) };
   });

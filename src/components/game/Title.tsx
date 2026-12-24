@@ -1,10 +1,12 @@
 import { ArrowLeft, ArrowRight, BookOpen, Dices, Map, Play, UsersRound } from "lucide-solid";
 import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
+import { partnersUrl } from "../../config";
 import { modes, type Mode } from "../../economy/campaign";
 import { t } from "../../i18n/game";
 import { createRngSeed } from "../../rng";
 import { district, settings } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
+import { confirmAction } from "../../ui-kit/confirmAction";
 import { CityPoster, Skyline } from "../../ui-kit/CityPoster";
 import { Field } from "../../ui-kit/Field";
 import { TextInput } from "../../ui-kit/TextInput";
@@ -24,8 +26,8 @@ export function Title(props: {
   const dailySeed = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   const chosen = () => (mode() === "rush" ? dailySeed : seed());
   const back = () => go("main");
-  const begin = () => {
-    if (campaign().started && !window.confirm(t("home.replace"))) return;
+  const begin = async () => {
+    if (campaign().started && !(await confirmAction(t("home.replace"), true))) return;
     props.start(mode(), Number(chosen()), name().trim() || t("home.default"));
   };
   onMount(() => {
@@ -74,7 +76,7 @@ export function Title(props: {
                 <Button
                   onClick={() =>
                     location.protocol === "file:"
-                      ? window.open("https://vmi3395973.contaboserver.net/partners", "_blank", "noopener,noreferrer")
+                      ? window.open(partnersUrl, "_blank", "noopener,noreferrer")
                       : props.worlds()
                   }
                 >
@@ -93,7 +95,7 @@ export function Title(props: {
               class="city-program"
               onSubmit={(e) => {
                 e.preventDefault();
-                begin();
+                void begin();
               }}
             >
               <Button type="button" variant="ghost" size="sm" onClick={back}>

@@ -117,3 +117,166 @@ test("new cash, negative stock and unrecognized transfer parties fail the ledger
     s.history[0].to = "unknown" as never;
     expect(valid()).toBe(false);
   }));
+
+test("a walkout lasts through commutes, costs trust each market and settles from the wallet once", () =>
+  city(({ inv, c, d, check }) => {
+    d.build(274, "farm");
+    d.build(275, "mill");
+    d.logistics.employ(275);
+    d.advance(2 * cycleMs);
+    const batches = d.logistics.shop(275).batches;
+    c.update({ strike: 275 });
+    const trust = d.council.legitimacy("labor");
+    d.advance(13 * cycleMs);
+    expect(c.strike()).toBe(275);
+    expect(d.council.legitimacy("labor")).toBe(trust - 3);
+    expect(d.logistics.shop(275).batches).toBe(batches);
+    const saved = structuredClone(inv.snapshot());
+    const before = saved.circulation;
+    check();
+    inv.restore(saved);
+    d.residents.settleStrike();
+    d.residents.settleStrike();
+    expect(c.strike()).toBeNull();
+    expect(d.council.legitimacy("labor")).toBe(trust - 2);
+    expect(inv.resources().Money).toBe(saved.resources.Money - 8);
+    expect(c.state().balances).toEqual(before.balances);
+    c.state().residents.forEach((h, i) => {
+      const paid = [3, 3, 2, 0, 0, 0][i];
+      expect(h.cash).toBe(before.residents[i].cash + paid);
+      expect(h.income).toBe(before.residents[i].income + paid);
+    });
+    check();
+  }));
+
+test("raises, bargaining, pausing, automation and demolition end walkouts without orphaned lots", () =>
+  city(({ inv, c, d, check }) => {
+    d.build(274, "farm");
+    d.build(275, "mill");
+    d.logistics.employ(275);
+    c.update({ strike: 275 });
+    d.logistics.setWage(275, 1);
+    expect(d.council.legitimacy("labor")).toBe(51);
+    expect(c.strike()).toBeNull();
+    d.logistics.setWage(275, 0);
+    c.update({ strike: 275 });
+    d.move(275, 276);
+    expect(c.strike()).toBe(276);
+    d.manage(276, "pause");
+    expect(c.strike()).toBeNull();
+    d.manage(276, "pause");
+    c.update({ strike: 276, influence: 4 });
+    d.residents.bargain();
+    expect(c.strike()).toBeNull();
+    c.update({ strike: 276 });
+    d.manage(276, "remove");
+    expect(c.strike()).toBeNull();
+    d.build(277, "mill");
+    d.logistics.employ(277);
+    d.restore({ ...d.state(), academy: { ...d.state().academy, tech: ["automation"] } });
+    inv.addResource(Resource.Engines, 2);
+    c.update({ strike: 277 });
+    d.logistics.automate(277);
+    expect(c.strike()).toBeNull();
+    check();
+  }));
+
+test("workshop retail is opt-in, keeps a unit, and records the family's purchase and trust", () =>
+  city(({ inv, c, d, check }) => {
+    const fabrication = { ...d.state().fabrication, lots: { bread: { units: 2, grade: 100, made: 1 } } };
+    d.restore({ ...d.state(), fabrication });
+    d.advance(4 * cycleMs);
+    expect(d.fabrication.lot("bread").units).toBe(2);
+    d.residents.craftRetail(true);
+    const before = inv.resources().Money;
+    const prosperity = c.state().residents[2].prosperity;
+    d.advance(8 * cycleMs);
+    expect(d.fabrication.lot("bread").units).toBe(1);
+    expect(c.state().stand).toMatchObject({ crafted: 1, revenue: 6, sales: 1 });
+    expect(inv.resources().Money).toBe(before + 6);
+    expect(c.state().history).toContainEqual({ cycle: 8, from: "wallet", to: "chen", item: "bread", amount: 1 });
+    expect(c.state().residents[2].prosperity).toBe(prosperity + 6);
+    expect(d.council.legitimacy("labor")).toBe(51);
+    check();
+    for (const invalid of [{ craftRetail: 1 }, { visits: -1 }, { tuition: 0.1 }, { crafted: 2 }]) {
+      const s = structuredClone(c.state());
+      Object.assign(s.stand, invalid);
+      expect(validCirculation(s, d.state(), inv.resources().Money, 0)).toBe(false);
+    }
+  }));
+
+test("households rotate among ample workshop goods and pay for the grade of each lot", () =>
+  city(({ inv, c, d, check }) => {
+    const lots = { bread: { units: 20, grade: 100, made: 10 }, weekly: { units: 20, grade: 140, made: 10 } };
+    d.restore({ ...d.state(), fabrication: { ...d.state().fabrication, lots } });
+    d.residents.craftRetail(true);
+    const before = inv.resources().Money;
+    for (const [cycle, item, amount] of [
+      [4, "bread", 6],
+      [12, "weekly", 21],
+    ] as const) {
+      d.advance(cycle * cycleMs);
+      expect(c.state().history).toContainEqual({ cycle, from: "wallet", to: "brooks", item, amount: 1 });
+      expect(c.state().history).toContainEqual({ cycle, from: "brooks", to: "households", item: "Money", amount });
+      const bread = 20 - d.fabrication.lot("bread").units;
+      const papers = 20 - d.fabrication.lot("weekly").units;
+      expect(bread).toBeGreaterThan(0);
+      expect(papers).toBeGreaterThan(0);
+      expect(d.fabrication.lot("bread").units).toBeGreaterThan(1);
+      expect(c.state().stand.revenue).toBe(6 * bread + 21 * papers);
+      expect(inv.resources().Money).toBe(before + c.state().stand.revenue);
+      check();
+    }
+  }));
+
+test("private providers collect only uncovered care and tuition, with no second tuition", () =>
+  city(({ inv, c, d, check }) => {
+    d.build(274, "clinic");
+    d.build(275, "college");
+    const office = structuredClone(d.state().council);
+    office.publicServices.education.until.labor = 12;
+    office.publicServices.health.until.mainStreet = 8;
+    d.restore({ ...d.state(), council: office });
+    const before = inv.resources().Money;
+    d.advance(4 * cycleMs);
+    expect(c.state().residents.every((h) => h.skilled)).toBe(true);
+    expect(c.state().residents[4].visits).toBe(1);
+    expect(c.state().stand).toMatchObject({ tuition: 3, visits: 0, revenue: 30 });
+    d.advance(8 * cycleMs);
+    expect(c.state().stand).toMatchObject({ tuition: 3, visits: 1, revenue: 36 });
+    expect(inv.resources().Money).toBe(before + 36);
+    expect(c.state().consumed.Medicine).toBe(0);
+    d.manage(274, "pause");
+    d.advance(12 * cycleMs);
+    expect(c.state().stand.visits).toBe(1);
+    expect(c.state().consumed.Medicine).toBe(1);
+    check();
+  }));
+
+test("household and business schedules rise by bracket and exclude paused workshops", () =>
+  city(({ d, check }) => {
+    d.build(274, "farm");
+    d.build(275, "mill");
+    const receipts = (tax: 0 | 1 | 2) => d.council.budget({ ...d.state().council.code, tax }).receipts;
+    expect(receipts(0)).toMatchObject({ households: 7, industry: 0 });
+    expect(receipts(1)).toMatchObject({ households: 10, industry: 6 });
+    expect(receipts(2)).toMatchObject({ households: 14, industry: 13 });
+    d.manage(275, "pause");
+    expect(receipts(2).industry).toBe(10);
+    check();
+  }));
+
+test("lobbying uses personal influence, caps support and trust and never spends cash", () =>
+  city(({ d, c, check }) => {
+    const office = structuredClone(d.state().council);
+    office.support.industry = 98;
+    office.legitimacy.industry = 99;
+    d.restore({ ...d.state(), council: office });
+    c.update({ influence: 3 });
+    d.residents.lobby("industry");
+    d.residents.lobby("labor");
+    expect(c.state().influence).toBe(1);
+    expect(d.state().council.support).toMatchObject({ industry: 100, labor: 48 });
+    expect(d.council.legitimacy("industry")).toBe(100);
+    check();
+  }));

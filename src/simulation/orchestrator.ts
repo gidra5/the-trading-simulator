@@ -24,7 +24,7 @@ type ScalarMarketModelSetting = Exclude<
   "excitementHalfLife" | "excitationMatrix" | "publicInterest"
 >;
 
-export type SimulationOrchestrator = {
+type SimulationOrchestrator = {
   cancellation: {
     sampleOrderIndex: (orderCount: number) => number;
   };

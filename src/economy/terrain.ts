@@ -1,3 +1,4 @@
+import type { Crop } from "./sources";
 import { clamp } from "../utils";
 import { offsetOf, type Borough } from "./metropolis";
 import { side, worldId, worldMax, worldMin, worldPosition } from "./world";
@@ -100,10 +101,14 @@ export function adjoining(i: number) {
   return cells;
 }
 
-// A parcel has two independent natural stocks. The soil and tree stand stay
-// with its coordinates, including when a shop moves or changes hands.
-export function growingSeason(seed: number, i: number, land: Terrain, kind: "farm" | "mill") {
+// Each reserve stays with its parcel, even when a shop moves or changes hands.
+export function growingSeason(seed: number, i: number, land: Terrain, kind: Crop) {
   const { x, y } = worldPosition(i);
+  if (kind === "forge") {
+    const interval = 16;
+    const renewal = (land === "ore" ? 52 : 32) + Math.floor(corner(seed + 397, x, y) * 9);
+    return { interval, renewal, offset: Math.floor(corner(seed + 419, x, y) * interval), capacity: renewal * 2 };
+  }
   const farm = kind === "farm";
   const rich = land === (farm ? "loam" : "grove");
   const poor = land === "ore";

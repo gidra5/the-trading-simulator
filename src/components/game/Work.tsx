@@ -25,7 +25,7 @@ export function Work(props: WorkProps) {
   return (
     <div class="workplace">
       <div class="morning">
-        <img src="/first-shift.png" alt="" draggable={false} />
+        <img src="/first-shift.webp" alt="" draggable={false} />
         <div>
           <div class="kicker">{t("work.street")}</div>
           <h1>{t(shifts() >= 10 ? "work.day" : "work.title")}</h1>

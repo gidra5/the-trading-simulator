@@ -5,6 +5,7 @@ import { seats, openWorld, joinWorld, removeFounder, simulateWorld, viewWorld } 
 const invite = () => randomBytes(8).toString("hex").toUpperCase();
 const expires = 30 * 86400000;
 const roomLimit = 512;
+const cityLimit = 2_500_000;
 const failure = (error) => ({ error });
 
 // One service owns all writes. Reads and updates below run synchronously, with
@@ -21,7 +22,8 @@ export function openRooms(path) {
   CREATE TABLE IF NOT EXISTS rooms(
    id TEXT PRIMARY KEY, invite TEXT UNIQUE NOT NULL, locked INTEGER NOT NULL,
    updated INTEGER NOT NULL, elapsed INTEGER NOT NULL, rev INTEGER NOT NULL, version INTEGER NOT NULL,
-   city TEXT NOT NULL
+   city TEXT NOT NULL, host TEXT NOT NULL DEFAULT '', seed INTEGER NOT NULL DEFAULT 0,
+   kind TEXT NOT NULL DEFAULT 'world'
   ) STRICT;
   CREATE TABLE IF NOT EXISTS members(
    room TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
@@ -36,15 +38,34 @@ export function openRooms(path) {
   CREATE INDEX IF NOT EXISTS by_owner ON members(owner);
  `);
   const sql = (text) => db.prepare(text);
+  if (
+    !sql("PRAGMA table_info(rooms)")
+      .all()
+      .some((column) => column.name === "host")
+  ) {
+    db.exec(`
+      BEGIN;
+      ALTER TABLE rooms ADD COLUMN host TEXT NOT NULL DEFAULT '';
+      ALTER TABLE rooms ADD COLUMN seed INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE rooms ADD COLUMN kind TEXT NOT NULL DEFAULT 'world';
+      UPDATE rooms SET host=coalesce(json_extract(city,'$.players.red.actor.meta.name'),''),
+        seed=coalesce(json_extract(city,'$.seed'),0),kind=coalesce(json_extract(city,'$.kind'),'');
+      COMMIT;
+    `);
+  }
   const list = sql(
-    "SELECT id,seat,updated,json_extract(city,'$.players.red.actor.meta.name') host,json_extract(city,'$.seed') seed FROM rooms JOIN members ON id=room WHERE owner=? AND json_extract(city,'$.kind')='world' ORDER BY updated DESC",
+    "SELECT id,seat,updated,host,seed FROM rooms JOIN members ON id=room WHERE owner=? AND kind='world' ORDER BY updated DESC",
   );
   const team = sql("SELECT seat,seen FROM members WHERE room=?");
   const enter = sql("INSERT INTO members(room,owner,seat,seen) VALUES(?,?,?,?)");
   const member = sql("SELECT seat FROM members WHERE room=? AND owner=?");
-  const room = sql("SELECT * FROM rooms WHERE id=?");
-  const create = sql("INSERT INTO rooms VALUES(?,?,0,?,0,0,0,?)");
-  const find = sql("SELECT id FROM rooms WHERE invite=? AND locked=0 AND json_extract(city,'$.kind')='world' ");
+  const room = sql("SELECT invite,locked,updated,elapsed,rev,version FROM rooms WHERE id=? AND kind='world'");
+  const load = sql("SELECT city FROM rooms WHERE id=?");
+  const touch = sql("UPDATE rooms SET updated=?,elapsed=? WHERE id=?");
+  const create = sql(
+    "INSERT INTO rooms(id,invite,locked,updated,elapsed,rev,version,city,host,seed,kind) VALUES(?,?,0,?,0,0,0,?,?,?,?) RETURNING invite,locked,elapsed,rev,version",
+  );
+  const find = sql("SELECT id FROM rooms WHERE invite=? AND locked=0 AND kind='world'");
   const update = sql("UPDATE rooms SET updated=?,elapsed=?,rev=?,version=?,invite=?,locked=?,city=? WHERE id=?");
   const heartbeat = sql("UPDATE members SET seen=? WHERE room=? AND owner=?");
   const receipt = sql("SELECT accepted FROM receipts WHERE room=? AND owner=? AND token=?");
@@ -66,15 +87,34 @@ export function openRooms(path) {
     if (op === "lobby") return { rooms: list.all(key) };
     let id = request.id,
       joined = false;
+    function respond(seat, r, city, error) {
+      if (op !== "open") heartbeat.run(now, id, key);
+      return {
+        id,
+        seat,
+        rev: r.rev,
+        version: r.version,
+        elapsed: r.elapsed,
+        code: seat === "red" ? r.invite : null,
+        locked: !!r.locked,
+        members: team.all(id).map((m) => ({ seat: m.seat, online: now - m.seen <= 12000 })),
+        city: city ? viewWorld(city, seat) : null,
+        error,
+      };
+    }
     if (op === "open") {
       if (list.all(key).length >= 8 || count.get().n >= roomLimit) return failure("limit");
       id = randomBytes(12).toString("hex");
       const seed = randomInt(1, 0x100000000);
       const city = openWorld(request.snapshot, request.name, seed);
       if (!city) return failure("invalid");
-      create.run(id, invite(), now, JSON.stringify(city));
+      const data = JSON.stringify(city);
+      if (data.length > cityLimit) return failure("limit");
+      const r = create.get(id, invite(), now, data, city.players.red.actor.meta.name, city.seed, city.kind);
       enter.run(id, key, "red", now);
-    } else if (op === "join") {
+      return respond("red", r, city, null);
+    }
+    if (op === "join") {
       if (typeof request.code !== "string" || !/^[A-F0-9]{16}$/.test(request.code)) return failure("invite");
       id = find.get(request.code)?.id;
       if (!id) return failure("invite");
@@ -92,8 +132,19 @@ export function openRooms(path) {
     if (!seat) return failure("missing");
     const r = room.get(id);
     const host = seat === "red";
-    const city = JSON.parse(r.city);
-    if (city.kind !== "world") return failure("missing");
+    if (!r) return failure("missing");
+    // No unattended catch-up. A departed crew gets at most one final heartbeat.
+    const delta = Math.min(3000, Math.max(0, now - r.updated));
+    const elapsed = r.elapsed + delta;
+    const quantum = 1000;
+    const cycles = Math.floor(elapsed / quantum);
+    const remainder = elapsed % quantum;
+    if (op === "sync" && !cycles) {
+      r.elapsed = remainder;
+      touch.run(now, r.elapsed, id);
+      return respond(seat, r, request.version === r.version ? null : JSON.parse(load.get(id).city), null);
+    }
+    const city = JSON.parse(load.get(id).city);
     if (joined) {
       if (!joinWorld(city, seat, request.name)) {
         release.run(id, seat);
@@ -116,13 +167,8 @@ export function openRooms(path) {
       }
       return { rooms: list.all(key) };
     }
-    if (!["open", "join", "sync", "act", "kick", "rotate", "lock"].includes(op)) return failure("invalid");
-    // No unattended catch-up. A departed crew gets at most one final heartbeat.
-    const delta = Math.min(3000, Math.max(0, now - r.updated));
-    r.elapsed += delta;
-    const quantum = 1000;
-    const cycles = Math.floor(r.elapsed / quantum);
-    r.elapsed %= quantum;
+    if (!["join", "sync", "act", "kick", "rotate", "lock"].includes(op)) return failure("invalid");
+    r.elapsed = remainder;
     const controls = ["kick", "rotate", "lock"].includes(op);
     const act = op === "act";
     let error = null;
@@ -158,21 +204,9 @@ export function openRooms(path) {
       trim.run(id, key);
     }
     const data = JSON.stringify(city);
-    if (data.length > 2500000) return failure("limit");
+    if (data.length > cityLimit) return failure("limit");
     update.run(now, r.elapsed, r.rev, r.version, r.invite, r.locked, data, id);
-    heartbeat.run(now, id, key);
-    return {
-      id,
-      seat,
-      rev: r.rev,
-      version: r.version,
-      elapsed: r.elapsed,
-      code: host ? r.invite : null,
-      locked: !!r.locked,
-      members: team.all(id).map((m) => ({ seat: m.seat, online: now - m.seen <= 12000 })),
-      city: op === "sync" && request.version === r.version ? null : viewWorld(city, seat),
-      error,
-    };
+    return respond(seat, r, op === "sync" && request.version === r.version ? null : city, error);
   }
   const command = (key, request, now) => {
     db.exec("BEGIN IMMEDIATE");

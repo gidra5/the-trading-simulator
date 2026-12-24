@@ -1,3 +1,4 @@
+import type { ContractFilter } from "../partners/Contracts";
 import { online } from "../partners/online";
 import { WorldSettings } from "../partners/WorldSettings";
 import { FindActions } from "../components/game/FindActions";
@@ -19,7 +20,9 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  lazy,
   Match,
+  Suspense,
   on,
   onCleanup,
   onMount,
@@ -37,7 +40,6 @@ import { EconomyBody } from "../components/game/EconomyBody";
 import { EconomySidebar } from "../components/game/EconomySidebar";
 import { Footer } from "../components/game/Footer";
 import { Header, type Tab } from "../components/game/Header";
-import { MarketBody } from "../components/game/MarketBody";
 import { MarketSidebar } from "../components/game/MarketSidebar";
 import { SettingsBody } from "../components/game/SettingsBody";
 import { SettingsSidebar } from "../components/game/SettingsSidebar";
@@ -52,8 +54,11 @@ import { StockBar } from "../components/game/EconomyBody";
 import { formatMoney } from "../components/game/format";
 import "./game/city.css";
 import { Button } from "../ui-kit/Button";
+import { ConfirmHost } from "../ui-kit/ConfirmDialog";
 import { Dialog } from "../ui-kit/Dialog";
 import { createThrottledMemo, promiseYield } from "../utils";
+
+const MarketBody = lazy(() => import("../components/game/MarketBody"));
 
 const pollingInterval = 200;
 const timeSkipChunkMs = 2_000;
@@ -195,8 +200,15 @@ export default function GamePage() {
       resetNextAnimationFrameElapsed = true;
     }),
   );
+  const [contractFilter, filterContracts] = createSignal<ContractFilter | null>(null);
+  createEffect(() => {
+    if (activeTab() !== "neighbors") filterContracts(null);
+  });
   onMount(() => {
-    const board = () => setActiveTab("neighbors");
+    const board = (event: Event) => {
+      filterContracts(event instanceof CustomEvent ? event.detail : null);
+      setActiveTab("neighbors");
+    };
     window.addEventListener("open-neighbors", board);
     onCleanup(() => window.removeEventListener("open-neighbors", board));
   });
@@ -434,13 +446,15 @@ export default function GamePage() {
           <main>
             <Switch>
               <Match when={activeTab() === "market"}>
-                <MarketBody
-                  histogram={marketState.histogram()}
-                  orderBookHeatmap={marketState.heatmap()}
-                  priceCandles={marketState.candles()}
-                  viewport={marketState.viewport()}
-                  onViewportChange={marketState.setViewport}
-                />
+                <Suspense>
+                  <MarketBody
+                    histogram={marketState.histogram()}
+                    orderBookHeatmap={marketState.heatmap()}
+                    priceCandles={marketState.candles()}
+                    viewport={marketState.viewport()}
+                    onViewportChange={marketState.setViewport}
+                  />
+                </Suspense>
               </Match>
               <Match when={activeTab() === "account"}>
                 <AccountBody />
@@ -466,7 +480,7 @@ export default function GamePage() {
                 </Show>
               </Match>
               <Match when={activeTab() === "neighbors"}>
-                <Neighbors inspect={inspectSite} />
+                <Neighbors inspect={inspectSite} filter={contractFilter()} clear={() => filterContracts(null)} />
               </Match>
               <Match when={activeTab() === "company"}>
                 <Company />
@@ -651,6 +665,7 @@ export default function GamePage() {
           </Button>
         </div>
       </Dialog>
+      <ConfirmHost />
     </Show>
   );
 }

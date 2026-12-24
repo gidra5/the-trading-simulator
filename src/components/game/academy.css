@@ -160,3 +160,26 @@
     500 13px/1.5 system-ui,
     sans-serif;
 }
+.academy {
+  grid-template-columns: minmax(0, 1fr);
+}
+.subject-inspector {
+  --field: #9ddeeb;
+  gap: 10px;
+}
+.subject-inspector .research-path {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.subject-inspector .research-path p {
+  flex-basis: 100%;
+}
+.subject-inspector > button {
+  justify-self: start;
+}
+.subject-inspector progress {
+  width: 100%;
+  accent-color: var(--field);
+}

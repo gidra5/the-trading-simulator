@@ -369,7 +369,7 @@ export function createFabrication(
   };
   const grade = (i: Item, automated: boolean) => {
     const r = recipes[i];
-    const engineering = read().academy.mastery.Engineering === "specialist" ? 10 : 0;
+    const engineering = read().academy.mastery.Engineering === "specialist" ? 20 : 0;
     if (automated) return 100 + (mastery(r.trade) === "master" ? 15 : 0) + (installed("lathe") ? 10 : 0) + engineering;
     const ingredients = items.filter((p) => r.parts[p]);
     const input = ingredients.length ? ingredients.reduce((sum, p) => sum + lot(p).grade, 0) / ingredients.length : 100;
@@ -398,7 +398,7 @@ export function createFabrication(
       const units = old.units + r.yield;
       lots[i] = { units, grade: Math.round((old.grade * old.units + quality * r.yield) / units), made: old.made + 1 };
       change({ lots });
-      if (!automated && read().academy.mastery.Handwork === "mentor") study(1);
+      if (!automated && read().academy.mastery.Handwork === "mentor") study(3);
     });
   const demand = () => items[Math.floor(read().cycle / 12) % items.length];
   const brand = () => bench().brand;
@@ -569,6 +569,7 @@ export function createFabrication(
     demand,
     price,
     supplies,
+    take,
     benefits,
     use,
     sell,

@@ -77,6 +77,7 @@ type AcceleratedOrderBookMapState = {
 };
 
 type PriceHistoryMemoState = {
+  active: Map<number, { side: OrderSide; order: RestingOrder }>;
   entries: PriceHistoryEntry[];
   orderBook: OrderBook;
   processedEntries: number;
@@ -247,19 +248,20 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
     entries.push({ revision, timestamp, spread });
   };
 
+  const fromCheckpoint = (sourceEntries: OrderBookHistory): PriceHistoryMemoState => {
+    const orderBook = cloneOrderBookFrom(checkpoint.orderBook);
+    const active: PriceHistoryMemoState["active"] = new Map();
+    for (const side of ["buy", "sell"] as const)
+      for (const order of orderBook[side]) active.set(order.id, { side, order });
+    return { entries: [], orderBook, active, processedEntries: 0, sourceEntries };
+  };
+
   const priceHistoryState = createMemo<PriceHistoryMemoState>(
     (previousState) => {
       const sourceEntries = orderBookHistory();
       const canAppend =
         previousState.sourceEntries === sourceEntries && previousState.processedEntries <= sourceEntries.length;
-      const nextState = canAppend
-        ? previousState
-        : {
-            entries: [],
-            orderBook: cloneOrderBookFrom(checkpoint.orderBook),
-            processedEntries: 0,
-            sourceEntries,
-          };
+      const nextState = canAppend ? previousState : fromCheckpoint(sourceEntries);
 
       if (nextState.entries.length === 0) {
         appendPriceHistoryEntry(
@@ -272,7 +274,12 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
 
       for (let index = nextState.processedEntries; index < sourceEntries.length; index += 1) {
         const entry = sourceEntries[index]!;
-        applyChangeset(nextState.orderBook, entry.changes);
+        for (const change of entry.changes) {
+          applyChange(nextState.orderBook, change);
+          const { order, side } = change;
+          if (change.kind === "remove") nextState.active.delete(order.id);
+          else nextState.active.set(order.id, { side, order });
+        }
         appendPriceHistoryEntry(
           nextState.entries,
           entry.revision,
@@ -284,16 +291,15 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
       nextState.processedEntries = sourceEntries.length;
       return nextState;
     },
-    {
-      entries: [],
-      orderBook: cloneOrderBookFrom(checkpoint.orderBook),
-      processedEntries: 0,
-      sourceEntries: [],
-    },
+    fromCheckpoint(orderBookHistory()),
     { equals: false },
   );
   const orderBook = () => priceHistoryState().orderBook;
   const priceHistory = () => priceHistoryState().entries;
+  const findOrder = (id: number, side: OrderSide | undefined) => {
+    const found = priceHistoryState().active.get(id);
+    return side === undefined || found?.side === side ? found : undefined;
+  };
 
   const marketPriceSpread = () => {
     const history = priceHistory();
@@ -406,6 +412,16 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
     });
   };
 
+  const compactSnapshot = (): OrderBookSnapshot => ({
+    checkpoint: {
+      kind: "snapshot",
+      revision: revision(),
+      timestamp: time(),
+      orderBook: cloneOrderBookFrom(orderBook()),
+    },
+    history: [],
+  });
+
   const snapshot = (): OrderBookSnapshot => ({
     checkpoint: { ...checkpoint, orderBook: cloneOrderBookFrom(checkpoint.orderBook) },
     history: cloneOrderBookHistory(orderBookHistory()),
@@ -499,6 +515,8 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
 
     latestOrderBookChange,
     orderBook,
+    findOrder,
+    compactSnapshot,
     appendChange,
     restore,
     reconstruct,

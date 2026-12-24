@@ -1,5 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { openWorld, joinWorld, simulateWorld, viewWorld } from "../../.partners-build/engine.mjs";
 import { openRooms } from "./rooms.mjs";
 const shift = { group: "office", method: "shift", args: ["papers"] };
 const license = { group: "progression", method: "advanceFrontier", args: ["Entrepreneur"] };
@@ -142,4 +147,105 @@ test("breaking, sleeping and waking affect only the founder doing them", (t) => 
   assert.equal(act("b", shift).error, null);
   assert.equal(rest("interrupt").error, null);
   assert.equal(act("a", shift).error, null);
+});
+
+test("migration preserves the lobby and neither opening nor idle sync rewrites the city", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "capital-rooms-"));
+  const path = join(dir, "rooms.db");
+  t.after(() => rmSync(dir, { recursive: true }));
+  const db = new DatabaseSync(path);
+  t.after(() => db.close());
+  db.exec(`CREATE TABLE rooms(
+    id TEXT PRIMARY KEY, invite TEXT UNIQUE NOT NULL, locked INTEGER NOT NULL,
+    updated INTEGER NOT NULL, elapsed INTEGER NOT NULL, rev INTEGER NOT NULL, version INTEGER NOT NULL,
+    city TEXT NOT NULL
+  ) STRICT`);
+  const id = "a".repeat(24);
+  const city = openWorld(null, "Ada", 1729);
+  db.prepare("INSERT INTO rooms VALUES(?,?,0,1000,0,0,0,?)").run(id, "B".repeat(16), JSON.stringify(city));
+  const service = openRooms(path);
+  t.after(() => service.close());
+  db.exec(`INSERT INTO members VALUES('${id}', 'owner', 'red', 1000);
+    CREATE TRIGGER preserve_city BEFORE UPDATE OF city ON rooms BEGIN SELECT RAISE(ABORT, 'city rewritten'); END`);
+  const opened = service.command("new", { op: "open", snapshot: null, name: "Ben" }, 1000);
+  assert.equal(opened.city.player.actor.meta.name, "Ben");
+  assert.deepEqual(opened.members, [{ seat: "red", online: true }]);
+  const sync = (version, now) => service.command("owner", { op: "sync", id, version }, now);
+  assert.equal(sync(-1, 1200).city.player.actor.meta.name, "Ada");
+  // A current client and a lobby listing need only the metadata.
+  db.exec("DROP TRIGGER preserve_city; UPDATE rooms SET city='unreadable'");
+  const current = sync(0, 1700);
+  assert.equal(current.city, null);
+  assert.equal(current.elapsed, 700);
+  assert.equal(db.prepare("SELECT seen FROM members WHERE owner='owner'").get().seen, 1700);
+  const [room] = service.command("owner", { op: "lobby" }, 1700).rooms;
+  assert.deepEqual({ ...room }, { id, seat: "red", updated: 1700, host: "Ada", seed: 1729 });
+});
+
+test("tower floors, boroughs and public works appear immediately without transferring a founder's business", () => {
+  const w = openWorld(null, "Ada", 17);
+  assert.ok(joinWorld(w, "blue", "Ben"));
+  const player = (seat) => viewWorld(w, seat).player;
+  const act = (...commands) => assert.ok(simulateWorld(w, 0, "red", { kind: "commands", commands }, ["red", "blue"]));
+  const command = (method, ...args) => ({ group: "district", method, args });
+  act(...Array(10).fill(shift), license);
+  const a = player("red");
+  a.district.deliveries = 5;
+  a.actor.inventory.circulation.balances.bank -= 1200;
+  Object.assign(a.actor.inventory.resources, {
+    Money: a.actor.inventory.resources.Money + 1200,
+    Food: 62,
+    Commodities: 20,
+    Medicine: 25,
+  });
+  act(command("invest"));
+  assert.equal(player("blue").district.stage, 1);
+  act(command("annex", "foundry"), command("register", "Ada Ltd"), command("bidFor", "hospital"));
+  const blue = () => player("blue").district;
+  assert.ok(blue().metro.open.includes("foundry"));
+  assert.equal(blue().metro.current, "riverside");
+  assert.equal(blue().metro.center, 276);
+  assert.equal(blue().company.name, "");
+  assert.equal(blue().company.project, null);
+  act(command("supply"));
+  assert.equal(blue().company.wins.hospital, 1);
+  assert.equal(blue().company.wins.hospital, player("red").district.company.wins.hospital);
+  assert.equal(player("blue").actor.inventory.resources.Money, 0);
+});
+
+test("a non-chair can lobby and take over after twelve consecutive offline cycles", () => {
+  const w = openWorld(null, "Ada", 17);
+  assert.ok(joinWorld(w, "blue", "Ben"));
+  const player = (seat) => viewWorld(w, seat).player;
+  const act = (seat, ...commands) => simulateWorld(w, 0, seat, { kind: "commands", commands }, ["red", "blue"]);
+  const stand = { group: "council", method: "stand", args: ["labor"] };
+  for (const seat of ["red", "blue"]) {
+    assert.ok(act(seat, ...Array(10).fill(shift), { ...license, args: ["Government"] }));
+  }
+  assert.ok(act("red", stand));
+  assert.equal(w.chair, "red");
+  const before = player("red").district.council.support.labor;
+  player("blue").actor.inventory.circulation.influence = 2;
+  assert.ok(act("blue", { group: "residents", method: "lobby", args: ["labor"] }));
+  assert.equal(player("blue").actor.inventory.circulation.influence, 0);
+  assert.equal(player("red").district.council.support.labor, before + 6);
+  assert.equal(player("red").district.council.legitimacy.labor, 52);
+  const vote = { group: "council", method: "move", args: ["forum", 0] };
+  assert.equal(act("blue", vote), false);
+  assert.ok(act("red", vote));
+  const advance = (n, connected) => {
+    for (let i = 0; i < n; i++) simulateWorld(w, 6000, "blue", null, connected);
+  };
+  advance(6, ["blue"]);
+  advance(1, ["red", "blue"]);
+  advance(11, ["blue"]);
+  assert.equal(w.chair, "red");
+  advance(1, ["blue"]);
+  assert.equal(w.chair, null);
+  for (const seat of ["red", "blue"]) {
+    const { ticket, hearing, due } = player(seat).district.council;
+    assert.deepEqual({ ticket, hearing, due }, { ticket: null, hearing: 0, due: 0 });
+  }
+  assert.ok(act("blue", stand));
+  assert.equal(w.chair, "blue");
 });

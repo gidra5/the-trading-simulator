@@ -324,6 +324,7 @@ function registry(game: Game) {
     },
     city,
   );
+  register("residents", d.residents, { lobby: [bloc] });
   register(
     "residents",
     d.residents,
@@ -331,6 +332,8 @@ function registry(game: Game) {
       post: [one([...staples, "reserve"]), integer(0, 100)],
       relief: [],
       bargain: [],
+      settleStrike: [],
+      craftRetail: [flag],
     },
     exchange,
   );

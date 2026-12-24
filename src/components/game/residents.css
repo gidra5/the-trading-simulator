@@ -46,6 +46,19 @@
 .cash-holders {
   margin-bottom: 10px;
 }
+.retail-extras {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #456274;
+  font-size: 13px;
+}
+.retail-extras small {
+  display: block;
+  margin-top: 4px;
+}
 .grocery,
 .labor-office {
   background: linear-gradient(105deg, #193746, #192d3e);
@@ -161,6 +174,7 @@
 }
 @container (max-width: 680px) {
   .resident-grid,
+  .retail-extras,
   .money-summary,
   .cash-holders,
   .labor-actions {

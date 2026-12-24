@@ -41,45 +41,6 @@ afterEach(() => {
   resetProgress();
 });
 
-test("a late Spire preview migrates its fortune, stock and open bids onto funded books once", async () => {
-  const saves = await startGame();
-  actor.inventory.addResource(Resource.Money, 300);
-  actor.progression.addMetric(ProgressionMetric.Handwork, 10);
-  actor.progression.advanceFrontier(ProgressionNode.Trading);
-  actor.account.addMoney(40);
-  actor.progression.addMetric(ProgressionMetric.Trades, 10);
-  actor.progression.advanceFrontier(ProgressionNode.TradingAdvanced);
-  const order = actor.account.placeLimitOrder("buy", 0.01, 100)!;
-  await saves.save();
-  const old = files.get("checkpoint")!;
-  Reflect.deleteProperty(old.actor.inventory, "circulation");
-  // The actual RC4 founding family held more cash than the new bank alone.
-  old.actor.inventory.resources.Money = 1_594_167.62;
-  old.simulation.capital.total = { Money: 110_000, Stock: 110_000 };
-  old.actor.account.portfolio.Stock = 2;
-  old.actor.account.positionBasis = 2;
-  resetProgress();
-  await gameSaves.load();
-  expect(actor.account.portfolio()).toEqual({ Stock: 2, Money: 40 });
-  expect(simulation.snapshot().capital.total).toEqual({ Stock: 99_998, Money: 100_000 });
-  expect(actor.account.activeOrders()[0].id).toBe(order.order.id);
-  const wallet = actor.inventory.resources().Money;
-  expect(wallet).toBe(1_594_167.62);
-  expect(Object.values(actor.inventory.circulation.state().balances).every((balance) => balance >= 0)).toBe(true);
-  const books = accounts(
-    actor.inventory.circulation.state(),
-    district.state(),
-    wallet,
-    actor.account.portfolio().Money,
-  );
-  expect(books.held).toBeCloseTo(books.issued, 6);
-  await saves.save();
-  const funded = actor.inventory.circulation.state();
-  resetProgress();
-  await gameSaves.load();
-  expect(actor.inventory.circulation.state()).toEqual(funded);
-});
-
 const riverside = "release/Riverside.json";
 test.runIf(existsSync(riverside))("the bundled Riverside save opens with funded market makers", async () => {
   const file: SaveFile = JSON.parse(readFileSync(riverside, "utf8"));

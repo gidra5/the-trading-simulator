@@ -84,7 +84,7 @@ test("online founders can earn a license, plan a shop, fill its first contract a
 });
 
 test("handcraft, professions, household supplies and study use the seat's own resources and personal needs", () => {
-  const client = licensed(Engineering, PersonalDevelopment, Science);
+  const client = licensed(Engineering, PersonalDevelopment, Science, Trading);
   const { actor, district, economy } = client;
   actor.inventory.addResource(Food, 12);
   actor.inventory.addResource(Medicine, 1);
@@ -106,6 +106,7 @@ test("handcraft, professions, household supplies and study use the seat's own re
   district.planResearch("automation");
   economy.office.clock("library");
   actor.progression.scheduler.toggle(ProgressionNode.Journaling);
+  expect(actor.progression.scheduler.nodes()).toEqual([ProgressionNode.Journaling]);
   sync();
 });
 
@@ -277,6 +278,7 @@ test("server refuses locked actions, forged money, unsupported methods and malfo
     ["economy", "tick", 50000],
     ["progression", "addMetric", "Handwork", 10],
     ["progression", "advanceFrontier", "Trading"],
+    ["scheduler", "toggle", ProgressionNode.Journaling],
     ["account", "addMoney", 15],
     ["council", "stand", "labor"],
     ["council", "print", 999],

@@ -5,8 +5,7 @@ import { dict as en } from "./en";
 type Dictionary = Record<keyof typeof en, string>;
 
 const dictionaries = { en } satisfies Record<string, Dictionary>;
-export type Locale = keyof typeof dictionaries;
-export const locales = Object.keys(dictionaries) as Locale[];
+type Locale = keyof typeof dictionaries;
 
 const createIntl = () => {
   const [locale, setLocale] = createSignal<Locale>("en");

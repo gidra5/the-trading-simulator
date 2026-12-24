@@ -1,21 +1,21 @@
 import { assert, positiveFiniteOrZero } from "./utils";
 
-export type HawkesProcessEventTimes = {
+type HawkesProcessEventTimes = {
   events: number[];
   excitedInterest: number;
 };
 
-export type HawkesProcessEvent = {
+type HawkesProcessEvent = {
   events: number;
   excitedInterest: number;
 };
 
-export type MultivariateHawkesProcessEvent = {
+type MultivariateHawkesProcessEvent = {
   time: number;
   type: number;
 };
 
-export type MultivariateHawkesProcessEventTimes = {
+type MultivariateHawkesProcessEventTimes = {
   events: MultivariateHawkesProcessEvent[];
   excitedInterest: number[];
 };

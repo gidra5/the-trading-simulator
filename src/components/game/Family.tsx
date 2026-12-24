@@ -76,7 +76,7 @@ async function postcard() {
   const city = district.state();
   const data = foundingRecord(city, settings.seed());
   const image = new Image();
-  image.src = "/capital-city.png";
+  image.src = "/capital-city.webp";
   await image.decode();
   const canvas = document.createElement("canvas");
   canvas.width = 1600;

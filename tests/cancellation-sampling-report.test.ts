@@ -61,7 +61,7 @@ const measureDistribution = (
 };
 
 test("print cancellation order selection measurements", () => {
-  const distributions = createDistributions(createRng(0x5eed));
+  const distributions = createDistributions(createRng(0x5eed).sample);
 
   const measurements: DistributionMeasurement[] = [
     measureDistribution("uniform", distributions),

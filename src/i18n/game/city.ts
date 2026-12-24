@@ -26,7 +26,7 @@ export const city = {
   "plan.land.grass": "Open meadow. Any business can go here.",
   "plan.land.loam": "Fertile land. Crops regrow faster and gardens make one extra food per batch.",
   "plan.land.grove": "Woodland. Trees regrow faster and sawmills cut one extra timber per batch.",
-  "plan.land.ore": "Iron deposit. A tool shop here makes an extra tool each cycle.",
+  "plan.land.ore": "Iron deposit. Tool shops get a deeper vein and make an extra tool per batch.",
   "plan.land.ridge": "Steep ground. Choose a site below the ridge.",
   "plan.land.water": "River channel. Choose a site along the bank.",
   "plan.land.station": "Freight station. Build roads beside it to supply your businesses.",

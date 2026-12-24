@@ -13,7 +13,7 @@ export const metropolis = {
   "map.key.waiting": "Waiting",
   "map.key.running": "Running",
   "map.legend.resources":
-    "Bars track crop and timber reserves. Fertile soil and trees regrow faster. Iron helps tool shops.",
+    "Bars show crops, timber and iron ore. Fertile soil and trees regrow faster. Iron deposits boost tool shops.",
   "map.legend.staff": "Select a vacant workshop to hire. Nearby apartments shorten the commute.",
   "map.legend.freight": "Numbers show stock ready to ship. Arrows connect suppliers to customers.",
   "map.nextIssue": "Find a problem · {{ count }}",

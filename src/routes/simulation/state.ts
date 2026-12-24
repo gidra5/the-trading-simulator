@@ -13,7 +13,7 @@ type SimulationSettingsSnapshot = {
   seed: number;
 };
 
-export type SimulationPageSnapshot = {
+type SimulationPageSnapshot = {
   market: MarketSnapshot;
   orchestrator: SimulationOrchestratorSnapshot;
   rng: RngSnapshot;

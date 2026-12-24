@@ -44,7 +44,7 @@ export type SaveFileStoreEntry<T> =
       store: Store<T> | null;
     };
 
-export type SaveFileStore<T> = {
+type SaveFileStore<T> = {
   active: Accessor<SaveFileStoreEntry<T> | null>;
   refreshStorageUsage: () => Promise<void>;
   stores: Accessor<readonly SaveFileStoreEntry<T>[]>;

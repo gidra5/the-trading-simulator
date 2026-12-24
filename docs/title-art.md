@@ -1,6 +1,6 @@
 # Capital City title illustration
 
-Generated with the built-in image generator for the opening screen and player postcards. The original, unaltered image is [capital-city.png](../public/capital-city.png). Type, controls and statistics are rendered separately.
+Generated with the built-in image generator for the opening screen and player postcards. The full-resolution WebP is [capital-city.webp](../public/capital-city.webp). Type, controls and statistics are rendered separately.
 
 ## Final prompt
 
@@ -8,6 +8,6 @@ Create a single full bleed widescreen 16:9 horizontal game title background illu
 
 ## First shift
 
-The built-in image generator produced the [opening street scene](../public/first-shift.png) with this prompt.
+The built-in image generator produced the [opening street scene](../public/first-shift.webp) with this prompt.
 
 A wide panoramic 2.4:1 horizontal, full bleed illustration for the opening workday in an American city simulation game. Stylized, handsomely detailed original 1930s WPA screen-printed art deco illustration with a rich warm vintage railroad poster aesthetic, smooth bold shapes, subtle paper grain, burnt orange sunlight, teal and deep blue shadows. We are a young person with empty pockets walking out onto a promising and bustling city street on our first morning. The viewpoint is street level looking down a brick-paved street between three-to-six-story brick tenements and neighborhood shops. Foreground on the right, a newspaper seller in a cap carries a stack of papers, other employees in rolled sleeves unload wooden produce crates from an attractive old dark green delivery truck in front of a corner market with a striped ochre awning. A red streetcar and a few workers commute down the avenue in the middle distance. A steel elevated railway bridge crosses overhead in the midground. Tantalizing gleaming gold art deco spires visible far away against a sunlit turquoise sky along the center vanishing point. Inviting and cozy, whimsical but grounded, authentic American industrial city life. Mass the strongest visual details on the right half of the frame. Low-detail navy-shadowed brick facade on the far left for type to be overlaid later. This is pure artwork to be displayed wide in-game, edge-to-edge, no frame, absolutely NO visible writing, letters, text, storefront signs, numbers, watermark, UI or logo anywhere.

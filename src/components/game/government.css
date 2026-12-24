@@ -168,6 +168,12 @@
 .ward-groups b {
   margin-left: auto;
 }
+.ward-turnout {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
 .city-hall progress {
   display: block;
   height: 7px;
@@ -246,6 +252,9 @@
 .ward-ledger .line {
   justify-content: end;
 }
+.ward-ledger > small {
+  grid-column: 1 / -1;
+}
 .ward-deliberation > div {
   flex: 1 1 270px;
 }
@@ -318,6 +327,10 @@
   }
   .ward-groups small {
     font-size: 11px;
+  }
+  .ward-turnout {
+    max-width: 90px;
+    justify-content: end;
   }
   .ward-pledge,
   .ward-statute {

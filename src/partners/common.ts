@@ -22,7 +22,6 @@ export function publicFounder(seat: Seat, p: GameSnapshot) {
     trips: network.trips,
     shops: network.shops,
     labor,
-    open: metro.open,
     deliveries,
   };
 }
@@ -44,10 +43,10 @@ export function neighborhood(seat: Seat, peers: Peer[], player: GameSnapshot, bo
     roads: peers.flatMap((p) => p.roads),
     labor,
     employed: isEmployed(book, seat),
+    otherShops: peers.reduce((n, p) => n + Object.keys(p.shops).filter((i) => !p.plots[+i].paused).length, 0),
     publicShift: true,
     stores: null,
     government: true,
-    marketOpen: [...new Set([...player.district.metro.open, ...peers.flatMap((p) => p.open)])],
     deliveries: Math.max(player.district.deliveries, ...peers.map((p) => p.deliveries)),
   };
 }

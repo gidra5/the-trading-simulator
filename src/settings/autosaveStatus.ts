@@ -2,9 +2,9 @@ import { CircleCheck, CircleX, SaveOff, TriangleAlert, type LucideIcon } from "l
 import type { SaveFileStoreEntry } from "../storage/persistence";
 import { t } from "../i18n/game";
 
-export type AutosaveStatusVariant = "disabled" | "needs-attention" | "active" | "error";
+type AutosaveStatusVariant = "disabled" | "needs-attention" | "active" | "error";
 
-export type AutosaveStatusReason =
+type AutosaveStatusReason =
   | "autosave-disabled"
   | "automatic-ready"
   | "automatic-unavailable"
@@ -54,43 +54,9 @@ export const autosaveIconConfig: Record<AutosaveStatusVariant, { Icon: LucideIco
   "needs-attention": { Icon: TriangleAlert, toneClass: "text-warning" },
 };
 
-export const autosaveStatusTitle = (reason: AutosaveStatusReason): string => {
-  switch (reason) {
-    case "automatic-ready":
-      return t("autosave.status.active.title");
-    case "automatic-unavailable":
-      return t("autosave.status.unavailable.title");
-    case "autosave-disabled":
-      return t("autosave.status.disabled.title");
-    case "file-system-pending":
-      return t("autosave.status.pending.title");
-    case "opfs-quota-low":
-      return t("autosave.status.quotaLow.title");
-    case "storage-checking":
-      return t("autosave.status.checking.title");
-    case "store-error":
-      return t("autosave.status.error.title");
-  }
-};
+export const autosaveStatusTitle = (reason: AutosaveStatusReason): string => t(`autosave.status.${reason}.title`);
 
-export const autosaveTooltipMessage = (reason: AutosaveStatusReason): string => {
-  switch (reason) {
-    case "automatic-ready":
-      return t("autosave.tooltip.active");
-    case "automatic-unavailable":
-      return t("autosave.tooltip.unavailable");
-    case "autosave-disabled":
-      return t("autosave.tooltip.disabled");
-    case "file-system-pending":
-      return t("autosave.tooltip.pending");
-    case "opfs-quota-low":
-      return t("autosave.tooltip.quotaLow");
-    case "storage-checking":
-      return t("autosave.tooltip.checking");
-    case "store-error":
-      return t("autosave.tooltip.error");
-  }
-};
+export const autosaveTooltipMessage = (reason: AutosaveStatusReason): string => t(`autosave.tooltip.${reason}`);
 
 // todo: review
 export const resolveAutosaveStatus = <T>(options: ResolveAutosaveStatusOptions<T>): AutosaveStatus<T> => {

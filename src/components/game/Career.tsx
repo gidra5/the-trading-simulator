@@ -41,6 +41,7 @@ import { masteryCost, tracks as specialties } from "../../economy/knowledge";
 import { careerPaths, ProgressionMetric, ProgressionNode, type CareerPath } from "../../progression/data";
 import { Button } from "../../ui-kit/Button";
 import { CityBanner } from "../../ui-kit/CityBanner";
+import { ProgressionGraph, type GraphNode } from "../../ui-kit/ProgressionGraph";
 import { Radio } from "../../ui-kit/Radio";
 import { ProgressionScheduleQueue } from "../ProgressionScheduleQueue";
 import { Academy } from "./Academy";
@@ -88,12 +89,86 @@ const symbols = {
 const title = (node: ProgressionNode) => t(`progression.node.title.${node}`);
 
 type Learn = (node: ProgressionNode) => void;
+const metrics = (node: ProgressionNode) => Object.keys(graph[node].milestones) as ProgressionMetric[];
+function Milestones(props: { node: ProgressionNode }) {
+  const course = graph[props.node];
+  return (
+    <For each={metrics(props.node)}>
+      {(metric) => {
+        const goal = course.milestones[metric]!;
+        const total = () => Math.min(progression.metrics()[metric], goal);
+        const reached = () => total() === goal;
+        return (
+          <div class="course-goal">
+            <div class="course-gauge">
+              <i style={{ width: (total() / goal) * 100 + "%" }} />
+            </div>
+            <span classList={{ met: reached() }}>
+              {metric === ProgressionMetric.LeveragedTime
+                ? t("ops.leveraged", { value: Math.floor(total() / 1000), total: goal / 1000 })
+                : t(`progression.metric.${metric}`, { value: Math.floor(total()), total: goal })}
+            </span>
+          </div>
+        );
+      }}
+    </For>
+  );
+}
+
+function Purchase(props: { node: ProgressionNode; learn: Learn }) {
+  const node = props.node;
+  const cost = () => progression.price(node).Money ?? 0;
+  const status = () => progression.getStatus(node);
+  const queued = () => scheduler.getNodeOrder(node);
+  const license = careerPaths.some((path) => path === node);
+  const shortfall = () => cost() - inventory.resources().Money;
+  return (
+    <>
+      <Button
+        size="sm"
+        variant={license ? "secondary" : "primary"}
+        disabled={status() !== "available"}
+        aria-label={license ? t("ops.enroll", { title: title(node), price: formatMoney(cost()) }) : undefined}
+        onClick={() => props.learn(node)}
+      >
+        {t("city.learn")} {cost() ? formatMoney(cost()) : ""}
+      </Button>
+      <Show when={status() !== "available" || scheduler.nodes().length}>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-pressed={!!queued()}
+          aria-label={
+            queued()
+              ? t("progression.scheduleQueue.remove", { node: title(node) })
+              : t("ops.planLicense", { title: title(node) })
+          }
+          onClick={() => scheduler.toggle(node)}
+        >
+          <Show
+            when={queued()}
+            fallback={
+              <>
+                <ListEnd size={16} aria-hidden="true" />
+                {t("ops.queue")}
+              </>
+            }
+          >
+            <X size={14} aria-hidden="true" />
+            {t("ops.queued", { n: queued()! })}
+          </Show>
+        </Button>
+      </Show>
+      <Show when={shortfall() > 0}>
+        <small>{t("ops.shortfall", { amount: formatMoney(shortfall()) })}</small>
+      </Show>
+    </>
+  );
+}
+
 function Course(props: { node: ProgressionNode; learn: Learn }) {
   const node = props.node;
-  const course = graph[node];
-  const cost = course.prices.Money ?? 0;
   const status = createMemo(() => progression.getStatus(node));
-  const queued = () => scheduler.getNodeOrder(node);
   const Icon = symbols[node];
   return (
     <li class="course" data-status={status()}>
@@ -109,78 +184,20 @@ function Course(props: { node: ProgressionNode; learn: Learn }) {
             <span class="met">{t("city.learned")}</span>
           </Show>
         </div>
-        <Show
-          when={status() === "inaccessible"}
-          fallback={
-            <>
-              <p>{t(`progression.node.description.${node}`)}</p>
-              <Show when={status() !== "complete"}>
-                <For each={Object.keys(course.milestones) as ProgressionMetric[]}>
-                  {(metric) => {
-                    const goal = course.milestones[metric]!;
-                    const total = () => Math.min(progression.metrics()[metric], goal);
-                    const reached = () => total() === goal;
-                    return (
-                      <div class="course-goal">
-                        <div class="course-gauge">
-                          <i style={{ width: (total() / goal) * 100 + "%" }} />
-                        </div>
-                        <span classList={{ met: reached() }}>
-                          {metric === ProgressionMetric.LeveragedTime
-                            ? t("ops.leveraged", { value: Math.floor(total() / 1000), total: goal / 1000 })
-                            : t(`progression.metric.${metric}`, { value: Math.floor(total()), total: goal })}
-                        </span>
-                      </div>
-                    );
-                  }}
-                </For>
-                <div class="course-actions">
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    disabled={status() !== "available"}
-                    onClick={() => props.learn(node)}
-                  >
-                    {t("city.learn")} {cost ? formatMoney(cost) : ""}
-                  </Button>
-                  <Show when={status() !== "available" || scheduler.nodes().length}>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-pressed={!!queued()}
-                      title={
-                        queued()
-                          ? t("progression.scheduleQueue.remove", { node: title(node) })
-                          : t("progression.schedule.add")
-                      }
-                      onClick={() => scheduler.toggle(node)}
-                    >
-                      <Show
-                        when={queued()}
-                        fallback={
-                          <>
-                            <ListEnd size={16} aria-hidden="true" />
-                            {t("ops.queue")}
-                          </>
-                        }
-                      >
-                        <X size={14} aria-hidden="true" />
-                        {t("ops.queued", { n: queued()! })}
-                      </Show>
-                    </Button>
-                  </Show>
-                  <Show when={inventory.resources().Money < cost}>
-                    <small>{t("ops.shortfall", { amount: formatMoney(cost - inventory.resources().Money) })}</small>
-                  </Show>
-                </div>
-              </Show>
-            </>
-          }
-        >
+        <p>{t(`progression.node.description.${node}`)}</p>
+        <Show when={status() === "inaccessible"}>
           <span class="prerequisite">
             <LockKeyhole size={12} aria-hidden="true" />
-            {t("ops.requires", { course: course.requirements.map(title).join(", ") })}
+            {t("ops.requires", { course: graph[node].requirements.map(title).join(", ") })}
           </span>
+        </Show>
+        <Show when={status() !== "complete"}>
+          <Milestones node={node} />
+          <Show when={status() !== "inaccessible"}>
+            <div class="course-actions">
+              <Purchase node={node} learn={props.learn} />
+            </div>
+          </Show>
         </Show>
       </div>
     </li>
@@ -190,9 +207,9 @@ function Course(props: { node: ProgressionNode; learn: Learn }) {
 const licenses = () => careerPaths.filter(progression.isComplete);
 const pendingMastery = () => careerPaths.filter(district.canMaster);
 
-function Specialties() {
+function Specialties(props: { path: CareerPath | null }) {
   const [picked, inspect] = createSignal<CareerPath>();
-  const current = () => picked() ?? pendingMastery()[0] ?? licenses()[0];
+  const current = () => props.path ?? picked() ?? pendingMastery()[0] ?? licenses()[0];
   const points = () => district.academy().points;
   return (
     <Show keyed when={current()}>
@@ -207,7 +224,10 @@ function Specialties() {
               <small>{t("mastery.progress", { points: points(), cost: masteryCost })}</small>
             </div>
             <p>{t("mastery.guide")}</p>
-            <Show when={licenses().length > 1}>
+            <Show when={props.path && unlocked() && points() < masteryCost}>
+              <progress max={masteryCost} value={points()} aria-label={t("mastery.title")} />
+            </Show>
+            <Show when={!props.path && licenses().length > 1}>
               <div class="practice-picker">
                 <For each={licenses()}>
                   {(key) => {
@@ -300,7 +320,7 @@ function Skills(props: { learn: Learn }) {
           </div>
         )}
       </Show>
-      <Specialties />
+      <Specialties path={null} />
       <div class="training">
         <For each={(["craft", "finance"] as const).filter((key) => tracksOpen()[key])}>
           {(track) => {
@@ -333,91 +353,160 @@ function Skills(props: { learn: Learn }) {
   );
 }
 
-function Licenses(props: { learn: Learn; visit: Learn }) {
+function License(props: { node: CareerPath; learn: Learn; visit: Learn }) {
+  const node = props.node;
+  const Icon = symbols[node];
+  const status = createMemo(() => progression.getStatus(node));
   return (
-    <div class="license-list">
-      <For each={careerPaths}>
-        {(node) => {
-          const Icon = symbols[node];
-          const cost = () => progression.price(node).Money!;
-          const status = createMemo(() => progression.getStatus(node));
-          const queued = () => scheduler.getNodeOrder(node);
-          const shortfall = () => cost() - inventory.resources().Money;
-          return (
-            <article
-              class="career-license"
-              data-license={node}
-              classList={{ earned: status() === "complete", pending: status() === "accessible" }}
-            >
-              <div class="license-seal" aria-hidden="true">
-                <div>
-                  <Icon size={28} strokeWidth={1.8} />
-                </div>
+    <article
+      class="career-license"
+      data-license={node}
+      classList={{ earned: status() === "complete", pending: status() === "accessible" }}
+    >
+      <div class="license-seal" aria-hidden="true">
+        <div>
+          <Icon size={28} strokeWidth={1.8} />
+        </div>
+      </div>
+      <div class="license-copy">
+        <h3>{title(node)}</h3>
+        <p>{t(`progression.node.description.${node}`)}</p>
+        <div class="license-actions">
+          <Show
+            when={status() !== "complete"}
+            fallback={
+              <Button
+                size="sm"
+                title={t("ops.licensed")}
+                aria-label={t("ops.visit", { place: t(`ops.visit.${node}`) })}
+                onClick={() => props.visit(node)}
+              >
+                <BadgeCheck size={16} aria-hidden="true" />
+                {t(`ops.visit.${node}`)}
+                <ArrowRight size={14} aria-hidden="true" />
+              </Button>
+            }
+          >
+            <Purchase node={node} learn={props.learn} />
+          </Show>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+const masteryId = (path: CareerPath) => `mastery.${path}` as const;
+type CareerId = ProgressionNode | ReturnType<typeof masteryId>;
+function trainingNode(node: ProgressionNode, group: string): GraphNode<CareerId> {
+  const status = progression.getStatus(node);
+  const cost = progression.price(node).Money ?? 0;
+  const order = scheduler.getNodeOrder(node);
+  const progress = Math.min(
+    1,
+    cost ? inventory.resources().Money / cost : 1,
+    ...metrics(node).map((metric) => progression.metrics()[metric] / graph[node].milestones[metric]!),
+  );
+  return {
+    id: node,
+    title: title(node),
+    group,
+    requires: graph[node].requirements,
+    subtitle: t(`progression.node.description.${node}`),
+    cost: status === "complete" || !cost ? "" : formatMoney(cost),
+    status: order ? "planned" : status,
+    badge: order ? `#${order}` : undefined,
+    progress: progress < 1 ? progress : undefined,
+  };
+}
+
+function masterySummary(path: CareerPath) {
+  const chosen = district.academy().mastery[path];
+  return chosen
+    ? t(`mastery.effect.${chosen}.${path}`)
+    : specialties.map((track) => t(`mastery.${track}.${path}`)).join(" / ");
+}
+
+function masteryNode(path: CareerPath, group: string): GraphNode<CareerId> {
+  const chosen = district.academy().mastery[path];
+  const points = district.academy().points;
+  return {
+    id: masteryId(path),
+    group,
+    requires: [path],
+    title: chosen ? t(`mastery.${chosen}.${path}`) : t("mastery.node", { path: title(path) }),
+    subtitle: masterySummary(path),
+    cost: chosen ? "" : t("school.pts", { points: masteryCost }),
+    status: chosen
+      ? "complete"
+      : !district.canMaster(path)
+        ? "inaccessible"
+        : points >= masteryCost
+          ? "available"
+          : "accessible",
+    progress: district.canMaster(path) && points < masteryCost ? points / masteryCost : undefined,
+  };
+}
+
+function careerNodes() {
+  const craft = t("ops.path.craft");
+  const finance = t("ops.path.finance");
+  const other = t("ops.track.licenses");
+  return [
+    ...[Handwork, ...tracks.craft].map((node) => trainingNode(node, craft)),
+    masteryNode(Handwork, craft),
+    ...[Trading, ...tracks.finance].map((node) => trainingNode(node, finance)),
+    masteryNode(Trading, finance),
+    ...careerPaths
+      .filter((path) => path !== Handwork && path !== Trading)
+      .flatMap((path) => [trainingNode(path, other), masteryNode(path, other)]),
+  ];
+}
+
+function CareerGraph(props: { learn: Learn; visit: Learn }) {
+  const [selected, select] = createSignal<CareerId>(Handwork);
+  const mastery = () => careerPaths.find((path) => masteryId(path) === selected());
+  const license = () => careerPaths.find((path) => path === selected());
+  const skill = () => [...tracks.craft, ...tracks.finance].find((node) => node === selected());
+  return (
+    <>
+      <ProgressionGraph label={t("ops.careerGraph")} nodes={careerNodes()} selectedId={selected()} onSelect={select} />
+      <div class="career-inspector">
+        <Show keyed when={mastery()}>
+          {(path) => (
+            <>
+              <Show when={!progression.isComplete(path)}>
+                <License node={path} learn={props.learn} visit={props.visit} />
+              </Show>
+              <Specialties path={path} />
+            </>
+          )}
+        </Show>
+        <Show keyed when={license()}>
+          {(path) => (
+            <>
+              <License node={path} learn={props.learn} visit={props.visit} />
+              <Show when={!progression.isComplete(path)}>
+                <Milestones node={path} />
+              </Show>
+              <div class="course-actions">
+                <Button size="sm" onClick={() => select(masteryId(path))}>
+                  <Award size={16} />
+                  {t("mastery.title")}
+                </Button>
+                <small>{masterySummary(path)}</small>
               </div>
-              <div class="license-copy">
-                <h3>{title(node)}</h3>
-                <p>{t(`progression.node.description.${node}`)}</p>
-                <div class="license-actions">
-                  <Show
-                    when={status() !== "complete"}
-                    fallback={
-                      <Button
-                        size="sm"
-                        title={t("ops.licensed")}
-                        aria-label={t("ops.visit", { place: t(`ops.visit.${node}`) })}
-                        onClick={() => props.visit(node)}
-                      >
-                        <BadgeCheck size={16} aria-hidden="true" />
-                        {t(`ops.visit.${node}`)}
-                        <ArrowRight size={14} aria-hidden="true" />
-                      </Button>
-                    }
-                  >
-                    <Button
-                      size="sm"
-                      disabled={status() !== "available"}
-                      aria-label={t("ops.enroll", { title: title(node), price: formatMoney(cost()) })}
-                      onClick={() => props.learn(node)}
-                    >
-                      {t("city.learn")} {formatMoney(cost())}
-                    </Button>
-                    <Show when={shortfall() > 0 || queued()}>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-pressed={!!queued()}
-                        aria-label={
-                          queued()
-                            ? t("progression.scheduleQueue.remove", { node: title(node) })
-                            : t("ops.planLicense", { title: title(node) })
-                        }
-                        onClick={() => scheduler.toggle(node)}
-                      >
-                        <Show
-                          when={queued()}
-                          fallback={
-                            <>
-                              <ListEnd size={15} aria-hidden="true" />
-                              {t("ops.queue")}
-                            </>
-                          }
-                        >
-                          <X size={14} aria-hidden="true" />
-                          {t("ops.queued", { n: queued()! })}
-                        </Show>
-                      </Button>
-                    </Show>
-                    <Show when={shortfall() > 0}>
-                      <small>{t("ops.shortfall", { amount: formatMoney(shortfall()) })}</small>
-                    </Show>
-                  </Show>
-                </div>
-              </div>
-            </article>
-          );
-        }}
-      </For>
-    </div>
+            </>
+          )}
+        </Show>
+        <Show keyed when={skill()}>
+          {(node) => (
+            <ol class="training">
+              <Course node={node} learn={props.learn} />
+            </ol>
+          )}
+        </Show>
+      </div>
+    </>
   );
 }
 
@@ -427,13 +516,14 @@ export function Career(props: { onLearn: Learn }) {
     district.offered().length > 0 ||
     district.academy().perks.length > 0 ||
     district.permits() >= 5;
-  const [view, setView] = createSignal<"licenses" | "skills" | "school">("licenses");
+  const [view, setView] = createSignal<"licenses" | "skills" | "school" | "careerGraph">("licenses");
   const school = () => hasSchool() && view() === "school";
   const choices = createMemo(() =>
-    (["licenses", "skills", "school"] as const)
+    (["licenses", "skills", "school", "careerGraph"] as const)
       .filter(
         (key) =>
           key === "licenses" ||
+          key === "careerGraph" ||
           (key === "skills" ? !!licenses().length || Object.values(tracksOpen()).some(Boolean) : hasSchool()),
       )
       .map((value) => ({ value, label: t(`ops.track.${value}`) })),
@@ -455,9 +545,7 @@ export function Career(props: { onLearn: Learn }) {
         description={school() ? t("ops.study") : view() === "skills" ? t("city.skillsHint") : t("ops.chooseLicense")}
       />
       <div class="course-picker">
-        <Show when={choices().length > 1} fallback={<h2>{t("ops.track.licenses")}</h2>}>
-          <Radio options={choices()} value={view()} onChange={setView} />
-        </Show>
+        <Radio options={choices()} value={view()} onChange={setView} />
         <Show when={view() === "licenses" && pendingMastery().length}>
           <Button size="sm" onClick={() => setView("skills")}>
             <Award size={16} />
@@ -488,8 +576,16 @@ export function Career(props: { onLearn: Learn }) {
         />
       </Show>
       <Show when={!school()} fallback={<Academy />}>
-        <Show when={view() === "skills"} fallback={<Licenses learn={learn} visit={visit} />}>
+        <Show when={view() === "licenses"}>
+          <div class="license-list">
+            <For each={careerPaths}>{(node) => <License node={node} learn={learn} visit={visit} />}</For>
+          </div>
+        </Show>
+        <Show when={view() === "skills"}>
           <Skills learn={learn} />
+        </Show>
+        <Show when={view() === "careerGraph"}>
+          <CareerGraph learn={learn} visit={visit} />
         </Show>
       </Show>
     </div>

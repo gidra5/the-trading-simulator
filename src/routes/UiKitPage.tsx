@@ -1,9 +1,22 @@
 import { Changes } from "../ui-kit/Changes";
-import { boroughs } from "../economy/metropolis";
+import { boroughOf, boroughs } from "../economy/metropolis";
 import { CityPoster, Skyline } from "../ui-kit/CityPoster";
 import { NeighborhoodGallery } from "../components/game/Neighbors";
 import { CityBanner } from "../ui-kit/CityBanner";
 import { Notice } from "../ui-kit/Notice";
+import { landAt } from "../economy/terrain";
+import { forecast } from "../economy/weather";
+import { worldId } from "../economy/world";
+import { createMapCamera } from "../ui-kit/mapCamera";
+import { Workshop } from "../ui-kit/Workshop";
+import { CityLandmark } from "../ui-kit/CityLandmark";
+import { CityTree, Fountain, Institute, Office, PocketPark, WalkUp } from "../ui-kit/CivicBuildings";
+import { BoroughBlock } from "../ui-kit/BoroughScenery";
+import { Atmosphere, Forecast } from "../ui-kit/CityWeather";
+import { StreetLife, TripTraffic } from "../ui-kit/StreetLife";
+import { drawSurvey, Landscape, Scenery } from "../ui-kit/CityLandscape";
+import { ConfirmDialog } from "../ui-kit/ConfirmDialog";
+import { ProgressionGraph, type GraphNode } from "../ui-kit/ProgressionGraph";
 import { CityMap } from "../ui-kit/CityMap";
 import { buildings } from "../economy/district";
 import { Resource } from "../economy/inventory";
@@ -19,7 +32,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-solid";
-import { createMemo, createSignal, For } from "solid-js";
+import { createMemo, createSignal, For, type JSX } from "solid-js";
 import { createManualStore } from "../storage/manual";
 import { createOriginPrivateFileSystemStore, originPrivateFileSystemRoot } from "../storage/originPrivateFileSystem";
 import { createSaveFileStore, type SaveFileStoreStatus } from "../storage/persistence";
@@ -268,6 +281,316 @@ const encodedPayloadPreview = (payload: string, encoding: SaveEncoding): string 
   return bytesToHex(new Uint8Array(encoded));
 };
 
+const sampleTrips: ReturnType<typeof newNetwork>["trips"] = [
+  {
+    path: [274, 275, 276, 277, 278, 302],
+    kind: "contract",
+    start: 12,
+    due: 13,
+    units: 4,
+    good: Resource.Food,
+    destination: 302,
+  },
+  {
+    path: [300, 276, 275],
+    kind: "commute",
+    start: 12,
+    due: 13,
+    units: 1,
+    good: null,
+    destination: 275,
+  },
+];
+
+function InteractionSamples() {
+  const [open, setOpen] = createSignal(false);
+  const [result, setResult] = createSignal("No response yet");
+  const [selected, select] = createSignal("survey");
+  const nodes: GraphNode[] = [
+    {
+      id: "survey",
+      title: "Survey",
+      subtitle: "Map the district.",
+      group: "Public works",
+      requires: [],
+      status: "complete",
+      cost: "10 pts",
+    },
+    {
+      id: "roads",
+      title: "Roads",
+      subtitle: "Connect nearby workshops.",
+      group: "Public works",
+      requires: ["survey"],
+      status: "available",
+      cost: "20 pts",
+    },
+    {
+      id: "station",
+      title: "Station",
+      subtitle: "Open a commuter line.",
+      group: "Public works",
+      requires: ["survey"],
+      status: "accessible",
+      cost: "50 pts",
+      progress: 0.6,
+    },
+    {
+      id: "terminal",
+      title: "Rail terminal",
+      subtitle: "Link rail and road freight.",
+      group: "Public works",
+      requires: ["roads", "station"],
+      status: "planned",
+      cost: "75 pts",
+      badge: "#1",
+    },
+    {
+      id: "ports",
+      title: "River port",
+      subtitle: "Ship cargo to other cities.",
+      group: "Public works",
+      requires: ["terminal"],
+      status: "inaccessible",
+      cost: "120 pts",
+    },
+  ];
+  return (
+    <>
+      <Panel title="ConfirmDialog" bodyClass="flex items-center flex-wrap gap-3">
+        <Button onClick={() => setOpen(true)}>Open confirmation</Button>
+        <output>{result()}</output>
+        <ConfirmDialog
+          open={open()}
+          title="Discard draft?"
+          message="Your saved plan will stay available."
+          confirmLabel="Discard"
+          danger
+          onResult={(confirmed) => {
+            setOpen(false);
+            setResult(confirmed ? "Confirmed" : "Cancelled");
+          }}
+        />
+      </Panel>
+      <Panel title="ProgressionGraph" bodyClass="grid grid-cols-1 gap-3">
+        <ProgressionGraph label="Sample progression" nodes={nodes} selectedId={selected()} onSelect={select} />
+        <output>Selected · {nodes.find((node) => node.id === selected())!.title}</output>
+      </Panel>
+    </>
+  );
+}
+
+const tileGrid = "grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3";
+function Tile(props: { label: string; top: number; children: JSX.Element }) {
+  return (
+    <figure class="m-0 rounded bg-surface-secondary p-2 text-center">
+      <svg
+        class="mx-auto block w-full max-w-48"
+        viewBox={`-112 -${props.top} 224 ${props.top + 60}`}
+        role="img"
+        aria-label={props.label}
+      >
+        <path d="M-100 0L0-50 100 0 0 50Z" fill="#9abb69" stroke="#cfdf9a" stroke-width="2" />
+        {props.children}
+      </svg>
+      <figcaption class="font-body-primary-xs-semi">{props.label}</figcaption>
+    </figure>
+  );
+}
+
+function BuildingSamples() {
+  const [active, setActive] = createSignal(true);
+  const [level, setLevel] = createSignal(2);
+  const [stage, setStage] = createSignal(3);
+  const variants = [0, 1, 2, 3];
+  return (
+    <>
+      <Panel title="Workshop" bodyClass="grid gap-3">
+        <div class="flex flex-wrap items-center gap-5">
+          <Field label="Running" class="inline-flex items-center gap-2">
+            <Checkbox checked={active()} onChange={(event) => setActive(event.currentTarget.checked)} />
+          </Field>
+          <Field label={t("city.level", { level: level() })}>
+            <Range min={1} max={3} value={level()} onChange={setLevel} />
+          </Field>
+        </div>
+        <div class={tileGrid}>
+          <For each={buildings}>
+            {(kind) => (
+              <Tile label={t(`building.${kind}`)} top={158}>
+                <Workshop kind={kind} active={active()} level={level()} />
+              </Tile>
+            )}
+          </For>
+        </div>
+      </Panel>
+      <Panel title="CityLandmark" bodyClass="grid gap-3">
+        <Field label={`Stage ${stage()} of 3`} class="max-w-48">
+          <Range min={1} max={3} value={stage()} onChange={setStage} />
+        </Field>
+        <div class={tileGrid}>
+          <For each={boroughs}>
+            {(borough) => (
+              <Tile label={t(`borough.landmark.${borough}`)} top={272}>
+                <CityLandmark borough={borough} stage={stage()} />
+              </Tile>
+            )}
+          </For>
+        </div>
+      </Panel>
+      <Panel title="CivicBuildings" bodyClass={tileGrid}>
+        <Tile label="Fountain" top={150}>
+          <Fountain />
+        </Tile>
+        <Tile label="City tree" top={150}>
+          <CityTree />
+        </Tile>
+        <Tile label="Pocket park" top={150}>
+          <PocketPark />
+        </Tile>
+        <Tile label="Institute" top={150}>
+          <Institute />
+        </Tile>
+        <Tile label="Office" top={150}>
+          <Office />
+        </Tile>
+        <For each={variants}>
+          {(color) => (
+            <Tile label={`Walk-up ${color + 1}`} top={150}>
+              <WalkUp color={color} />
+            </Tile>
+          )}
+        </For>
+      </Panel>
+      <Panel title="BoroughScenery" bodyClass="grid gap-3">
+        <For each={boroughs.filter((borough) => borough !== "riverside")}>
+          {(borough) => (
+            <div class={tileGrid}>
+              <For each={variants}>
+                {(variant) => (
+                  <Tile label={`${t(`borough.${borough}`)} · ${variant + 1}`} top={192}>
+                    <BoroughBlock borough={borough} variant={variant} tree="#tree-kit-land" />
+                  </Tile>
+                )}
+              </For>
+            </div>
+          )}
+        </For>
+      </Panel>
+    </>
+  );
+}
+
+const sampleLand = (i: number) => landAt(117, i);
+function SceneSamples() {
+  let street!: SVGSVGElement;
+  let terrain!: SVGSVGElement;
+  const traffic = createMapCamera(() => street);
+  traffic.zoomBy(1.9);
+  const camera = createMapCamera(() => terrain);
+  camera.focus(worldId(13, 20));
+  const survey = createMemo(() => drawSurvey(camera, sampleLand, 117, boroughs));
+  const roads = new Set([274, 275, 276, 277, 278, 279, 252, 300]);
+  const [progress, setProgress] = createSignal(45);
+  const [bridge, setBridge] = createSignal(true);
+  const [paused, setPaused] = createSignal(false);
+  const conditions = Array.from({ length: 16 }, (_, index) => forecast(117, index * 12));
+  const skies = [...new Set(conditions.map((weather) => weather.sky))];
+  const [sky, setSky] = createSignal<(typeof skies)[number]>("showers");
+  const weather = () => conditions.find((condition) => condition.sky === sky())!;
+  return (
+    <>
+      <Panel title="CityWeather" bodyClass="grid gap-3">
+        <Radio
+          class="flex-wrap"
+          options={skies.map((value) => ({ value, label: t(`weather.${value}`) }))}
+          value={sky()}
+          onChange={setSky}
+        />
+        <Field label="Pause weather" class="inline-flex items-center gap-2">
+          <Checkbox checked={paused()} onChange={(event) => setPaused(event.currentTarget.checked)} />
+        </Field>
+        <div class="mx-auto w-full max-w-2xl overflow-hidden rounded">
+          <div
+            class="city-view"
+            style={{ height: "clamp(280px, 33vw, 350px)", background: "linear-gradient(#406785, #d49461)" }}
+          >
+            <div class="absolute inset-x-0 bottom-0 text-surface-body">
+              <Skyline />
+            </div>
+            <Atmosphere sky={sky()} paused={paused()} />
+            <Forecast conditions={weather()} />
+          </div>
+        </div>
+      </Panel>
+      <Panel title="StreetLife" bodyClass="grid gap-3">
+        <Field label={`Trip progress · ${progress()}%`}>
+          <Range min={0} max={100} value={progress()} onChange={setProgress} />
+        </Field>
+        <svg
+          ref={street}
+          viewBox={traffic.view()}
+          class="w-full rounded bg-surface-secondary"
+          style={{ height: "clamp(210px, 35vw, 360px)" }}
+          aria-label="Roads, planned streets, commuters and deliveries"
+          role="img"
+        >
+          <StreetLife
+            camera={traffic}
+            residents={180}
+            roads={roads}
+            plans={new Set([253, 254, 255])}
+            stations={[280]}
+            glow="#ffdd8a40"
+          />
+          <TripTraffic
+            id="-kit-street"
+            origin={traffic.origin()}
+            cycle={12}
+            progress={progress() / 100}
+            trips={sampleTrips}
+            inspect={276}
+            land={sampleLand}
+            roads={roads}
+            occupied={() => false}
+          />
+          <use href="#paths-kit-street" />
+        </svg>
+      </Panel>
+      <Panel title="CityLandscape" bodyClass="grid gap-3">
+        <Field label="Bridge" class="inline-flex items-center gap-2">
+          <Checkbox checked={bridge()} onChange={(event) => setBridge(event.currentTarget.checked)} />
+        </Field>
+        <svg
+          ref={terrain}
+          class="w-full rounded"
+          style={{ height: "clamp(240px, 36vw, 420px)" }}
+          viewBox={camera.view()}
+          aria-label="River valley and terrain"
+          role="img"
+        >
+          <Landscape id="-kit-land" camera={camera} land={sampleLand} survey={survey()} bridge={bridge()} />
+          <For each={camera.visible()}>
+            {(i) => (
+              <g transform={camera.position(i).at}>
+                <Scenery
+                  id="-kit-land"
+                  terrain={sampleLand(i)}
+                  variant={i % 81}
+                  borough={boroughOf(i)}
+                  stage={1}
+                  metro={false}
+                  hospital={false}
+                />
+              </g>
+            )}
+          </For>
+        </svg>
+      </Panel>
+    </>
+  );
+}
+
 export default function UiKitPage() {
   const [activeTab, setActiveTab] = createSignal<(typeof kitTabs)[number]["value"]>("market");
   const [heatmapEnabled, setHeatmapEnabled] = createSignal(true);
@@ -493,7 +816,7 @@ export default function UiKitPage() {
 
   return (
     <main class="font-body-primary-base-rg min-h-screen bg-surface-body p-6 text-text-primary">
-      <div class="mx-auto grid min-w-0 max-w-6xl gap-5">
+      <div class="mx-auto grid min-w-0 max-w-6xl grid-cols-1 gap-5">
         <header class="flex items-center justify-between gap-4">
           <div>
             <p class="font-body-primary-xs-semi text-text-secondary uppercase">UI Kit</p>
@@ -502,6 +825,7 @@ export default function UiKitPage() {
           <Link href="/game">Game</Link>
         </header>
 
+        <InteractionSamples />
         <Panel title="City map and workshops" bodyClass="overflow-hidden">
           <div class="relative mx-auto max-w-[820px] h-[470px] overflow-hidden">
             <CityMap
@@ -521,26 +845,7 @@ export default function UiKitPage() {
                 sites: [{ i: 302, firm: "riverside", kind: "clinic" }],
                 lines: [{ from: 274, to: 302, good: Resource.Food }],
                 shops: { 251: { shift: "vacant", wageBand: 0, until: 0, input: {}, output: 0, batches: 0 } },
-                trips: [
-                  {
-                    path: [274, 275, 276, 277, 278, 302],
-                    kind: "contract",
-                    start: 12,
-                    due: 13,
-                    units: 4,
-                    good: Resource.Food,
-                    destination: 302,
-                  },
-                  {
-                    path: [300, 276, 275],
-                    kind: "commute",
-                    start: 12,
-                    due: 13,
-                    units: 1,
-                    good: null,
-                    destination: 275,
-                  },
-                ],
+                trips: sampleTrips,
               }}
               blueprint={new Map([[298, "mill"]])}
               borough="riverside"
@@ -565,6 +870,8 @@ export default function UiKitPage() {
             />
           </div>
         </Panel>
+        <BuildingSamples />
+        <SceneSamples />
         <Panel title="City poster">
           <div class="h-96">
             <CityPoster>
@@ -712,10 +1019,10 @@ export default function UiKitPage() {
           </div>
         </Panel>
 
-        <div class="grid grid-cols-[1fr_22rem] gap-5">
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_22rem]">
           <Panel title="Controls">
             <div class="grid gap-4">
-              <Radio options={kitTabs} value={activeTab()} onChange={setActiveTab} />
+              <Radio class="flex-wrap" options={kitTabs} value={activeTab()} onChange={setActiveTab} />
 
               <div class="grid gap-2">
                 <For each={collapseSamples}>

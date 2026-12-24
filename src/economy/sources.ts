@@ -1,7 +1,7 @@
 import { growingSeason, type Terrain } from "./terrain";
 import { validCell } from "./world";
 
-type Crop = "farm" | "mill";
+export type Crop = "farm" | "mill" | "forge";
 type Stand = { stock: number; cycle: number; tended: number };
 export type Sources = Record<number, Partial<Record<Crop, Stand>>>;
 
@@ -39,11 +39,11 @@ export function validSources(sources: Sources, cycle: number) {
       !Array.isArray(fields) &&
       Object.entries(fields).every(
         ([kind, record]) =>
-          (kind === "farm" || kind === "mill") &&
+          (kind === "farm" || kind === "mill" || kind === "forge") &&
           !!record &&
           Number.isSafeInteger(record.stock) &&
           record.stock >= 0 &&
-          record.stock <= 126 &&
+          record.stock <= (kind === "forge" ? 120 : 126) &&
           Number.isSafeInteger(record.tended) &&
           record.tended >= 0 &&
           record.tended <= 3 &&

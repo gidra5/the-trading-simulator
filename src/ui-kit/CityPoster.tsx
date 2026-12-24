@@ -4,7 +4,7 @@ import "./city-poster.css";
 export function CityPoster(props: { children: JSX.Element }) {
   return (
     <div class="city-poster">
-      <img src="/capital-city.png" alt="" draggable={false} />
+      <img src="/capital-city.webp" alt="" draggable={false} />
       <div class="poster-frame" aria-hidden="true" />
       <div class="poster-print">{props.children}</div>
     </div>

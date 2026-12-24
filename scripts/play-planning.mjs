@@ -80,12 +80,14 @@ try {
   await page.getByRole("dialog").first().waitFor({ state: "hidden" });
   await click("Settings");
   await click("Cycle 10 · $95,000.00");
+  await click("Confirm");
   await page.getByText("Time restored. Your city is paused.").waitFor();
   const postcard = page.waitForEvent("download");
   await click("Save postcard");
   const card = await readFile(await (await postcard).path());
   assert.deepEqual([card.readUInt32BE(16), card.readUInt32BE(20)], [1600, 900]);
   await click("Load");
+  await click("Confirm");
   await page.getByText("Save imported.").waitFor();
   await tab("City");
   await button("Build 7 · $0.00").waitFor();
