@@ -1,3 +1,148 @@
+## 2026-12-24 · Milestone 14 calibration decision and repeat timing
+
+Across eight hours on six dates, 66 of 72 instrument-hours had complete, defined statistics. The 10th percentile of five-minute volatility was zero for XAU and XAG on both Sundays, BABA on December 13 and META on December 20. Excluding those six series means the medians describe active instruments.
+
+We tried seven sets of regime multipliers. With calm and turbulent quote distances at 0.65× and 1.35×, the five-minute volatility ratio reached 3.700. Narrowing the factors to 0.85× and 1.15× with the same sweep rates brought it down to 2.325. The selected model keeps absolute-return correlations positive through lag 10 at one, five and fifteen seconds. VR(15) moved from 1.498 to 1.171 against 1.093 in the panel. The simulated volatility ratio and minute-scale clustering still overshoot the panel. In particular, the broader archive gives 0.003 for one-minute absolute-return AC1, well below the previous half-hour estimate of 0.167 and the simulation's 0.268.
+
+The first cached comparison below took 2m 16s while desktop packaging and a web build were running. Repeating `pnpm calibrate:market` after the builds took 1m 19s, including 6.39s to verify and load cached inputs. All 46 market statistics per column repeated to three decimals. Use the repeat for latency comparisons. The new simulation took 10.0% longer per tick, retained 1.251 MiB more heap and ended with 4.144 MiB less RSS. Timings and memory vary with host load and garbage collection.
+
+| Repeat measurement    | Milestone 13 | Phase 3 |
+| --------------------- | -----------: | ------: |
+| Wall ms/tick          |        0.223 |   0.245 |
+| CPU ms/tick           |        0.217 |   0.258 |
+| Retained heap Δ (MiB) |        2.294 |   3.545 |
+| RSS (MiB)             |      190.445 | 186.301 |
+
+## 2026-12-24 · Milestone 14 · Phase 3 multi-day market calibration
+
+Reproduce on the collector host with `source ~/.nvm/nvm.sh && pnpm calibrate:market --write` using Node v26.3.1. Omit `--write` to print only. Three workers read complete hourly files. The first run decodes the tape and caches per-instrument statistics in `profiling/market-panel`. Repeat runs hash the raw inputs and analysis code to reuse unchanged samples. Pass `--refresh` to force a fresh decode.
+
+The initial extraction took 19m 20s on the shared collector host. This run spent 12.41 seconds loading the panel, including input verification.
+
+### Archive coverage
+
+8 UTC hours across 6 dates, 40 files (23 packed and 17 gzip), 66 usable instrument-hours (22.0× the previous sample). Each window starts at the top of the hour and runs for 3,600 seconds.
+
+- UTC starts — 2026-12-13T08:00Z, 2026-12-18T19:00Z, 2026-12-20T02:00Z, 2026-12-22T19:00Z, 2026-12-23T23:00Z, 2026-12-24T02:00Z, 2026-12-24T08:00Z, 2026-12-24T15:00Z.
+- Instrument-hours — BTCUSDT (8), ETHUSDT (8), SOLUSDT (8), NVDAUSDT (8), GOOGLUSDT (8), METAUSDT (7), XAUUSDT (6), XAGUSDT (6), BABAUSDT (7).
+- Class totals — Crypto Spot 24, Commodities 12, Equity Perps 30.
+
+Each second uses the last available bid and ask, seeded with the first quote in the file. Both ends of the hour must have a quote within 30 seconds. We omit instrument-hours with undefined statistics, including motionless stretches with zero 10th-percentile volatility. Each column gives the median of individual instrument-hours or seeds. Returns are non-overlapping midpoint log changes in basis points. AC is Pearson autocorrelation. Abs AC uses absolute returns. VR divides interval variance by interval seconds times one-second variance. Each run has 60 one-minute returns. Five-minute volatility is the square root of the sum of squared one-second returns in each of 12 disjoint blocks. Max swing is the log high/low range in basis points.
+
+Spread is relative to midpoint. Depth is distance to the same-side touch. Public zero-size updates include fills and positive updates include revisions. The simulator counts actual cancellations and adds. Gap, direction and size use spot prints, futures aggregate trades and individual simulated fills.
+
+| Statistic           | Crypto Spot | Commodities | Equity Perps | XAU only |
+| ------------------- | ----------: | ----------: | -----------: | -------: |
+| 1s σ (bp)           |       0.833 |       0.483 |        0.353 |    0.279 |
+| 1s excess kurtosis  |      33.429 |      20.751 |       31.608 |   25.898 |
+| 1s AC1              |       0.072 |       0.018 |        0.040 |    0.089 |
+| 5m Vol p90/p10      |       1.844 |       1.518 |        1.764 |    1.552 |
+| Max swing (bp)      |      92.912 |      41.503 |       34.471 |   30.842 |
+| 1s abs AC1          |       0.151 |       0.079 |        0.072 |    0.110 |
+| 1s abs AC3          |       0.070 |       0.032 |        0.025 |    0.048 |
+| 1s abs AC5          |       0.056 |       0.045 |        0.015 |    0.048 |
+| 1s abs AC10         |       0.058 |       0.018 |        0.008 |    0.018 |
+| 5s σ (bp)           |       1.966 |       1.071 |        0.816 |    0.684 |
+| 5s excess kurtosis  |      10.697 |       3.736 |        6.915 |    6.106 |
+| 5s AC1              |       0.016 |      -0.016 |        0.000 |    0.041 |
+| 5s abs AC1          |       0.131 |       0.055 |        0.061 |    0.058 |
+| 5s abs AC3          |       0.084 |       0.016 |        0.043 |    0.026 |
+| 5s abs AC5          |       0.036 |       0.017 |        0.026 |    0.017 |
+| 5s abs AC10         |       0.052 |       0.012 |        0.016 |    0.018 |
+| VR(5)               |       1.191 |       1.052 |        1.081 |    1.224 |
+| 15s σ (bp)          |       3.573 |       1.840 |        1.413 |    1.162 |
+| 15s excess kurtosis |       2.481 |       1.587 |        2.095 |    1.883 |
+| 15s AC1             |       0.030 |      -0.029 |        0.003 |    0.030 |
+| 15s abs AC1         |       0.104 |       0.025 |        0.050 |    0.024 |
+| 15s abs AC3         |       0.069 |       0.041 |        0.028 |    0.015 |
+| 15s abs AC5         |       0.030 |       0.015 |        0.014 |    0.009 |
+| 15s abs AC10        |       0.039 |      -0.030 |        0.004 |   -0.020 |
+| VR(15)              |       1.225 |       0.918 |        1.055 |    1.328 |
+| 60s σ (bp)          |       6.695 |       3.839 |        2.874 |    2.538 |
+| 60s excess kurtosis |       1.268 |       0.337 |        0.824 |    0.229 |
+| 60s AC1             |       0.018 |      -0.064 |        0.014 |   -0.043 |
+| 60s abs AC1         |      -0.015 |      -0.008 |        0.030 |    0.010 |
+| 60s abs AC3         |      -0.028 |      -0.048 |       -0.019 |   -0.095 |
+| 60s abs AC5         |       0.014 |      -0.059 |       -0.038 |   -0.151 |
+| 60s abs AC10        |      -0.060 |       0.083 |       -0.047 |    0.086 |
+| VR(60)              |       1.299 |       0.954 |        0.992 |    1.498 |
+| Spread p50 (bp)     |       0.065 |       1.179 |        0.534 |    0.027 |
+| Depth p50 (bp)      |       1.954 |       7.844 |        4.511 |    1.469 |
+| Spread p90 (bp)     |       0.066 |       1.181 |        0.535 |    0.028 |
+| Depth p90 (bp)      |      35.033 |      94.790 |       89.534 |   30.750 |
+| Spread p99 (bp)     |       0.067 |       1.181 |        0.689 |    0.028 |
+| Depth p99 (bp)      |    1233.872 |     470.697 |      500.035 |  190.578 |
+| Cancel/add          |       0.187 |       0.049 |        0.019 |    0.130 |
+| Gap CV              |       5.661 |       1.666 |        1.616 |    2.041 |
+| Sign AC1            |       0.936 |       0.344 |        0.356 |    0.568 |
+| Sign AC5            |       0.860 |       0.287 |        0.054 |    0.462 |
+| Sign AC15           |       0.743 |       0.189 |        0.018 |    0.259 |
+| Size CV             |       7.785 |       3.995 |        2.692 |    4.989 |
+| Size p99/p50        |    1390.818 |     569.532 |       80.046 |  873.660 |
+
+### Preset calibration
+
+Gold uses XAU alone because silver has a much wider tick. Equity and crypto use the class medians. To retain playable quotes, each preset scales the default price distances by the square root of its one-second volatility relative to the panel, and market order intensity by the square root of that distance factor. A quarter of the spread threshold follows the square root of relative median spread. Size dispersion follows the square root of relative size CV. Same-side excitation is 0.24 plus 0.065 times sign AC1. These are scaled profiles, so their absolute spreads and trade sizes differ from the exchange.
+
+### One-hour replay
+
+The benchmark builds `6339628` and the working tree separately. Each revision runs seeds 17, 42 and 314 at 200 ms per tick after 30 seconds of warmup. Timing uses a separate run without recording trades. Wall time includes contention on the live host. CPU time sums process user and system time. Retained heap change and ending process RSS follow forced GC. Median tick time fell by 7.4%. Milestone 13 had mid 0.9396–1.0438, 10–368 orders per side. Phase 3 had mid 0.9248–1.0106, 19–389 orders per side.
+
+| Statistic             | Archive (all) | Milestone 13 | Phase 3 |
+| --------------------- | ------------: | -----------: | ------: |
+| 1s σ (bp)             |         0.608 |        5.856 |   5.850 |
+| 1s excess kurtosis    |        28.990 |       43.150 |  12.684 |
+| 1s AC1                |         0.053 |        0.032 |   0.078 |
+| 5m Vol p90/p10        |         1.701 |        1.924 |   2.325 |
+| Max swing (bp)        |        45.369 |      524.848 | 497.972 |
+| 1s abs AC1            |         0.086 |        0.307 |   0.297 |
+| 1s abs AC3            |         0.041 |        0.170 |   0.251 |
+| 1s abs AC5            |         0.031 |        0.161 |   0.204 |
+| 1s abs AC10           |         0.024 |        0.090 |   0.135 |
+| 5s σ (bp)             |         1.369 |       13.051 |  14.617 |
+| 5s excess kurtosis    |         6.868 |       22.520 |  12.816 |
+| 5s AC1                |         0.004 |        0.144 |   0.143 |
+| 5s abs AC1            |         0.069 |        0.221 |   0.313 |
+| 5s abs AC3            |         0.052 |        0.136 |   0.222 |
+| 5s abs AC5            |         0.028 |        0.080 |   0.169 |
+| 5s abs AC10           |         0.019 |        0.005 |   0.106 |
+| VR(5)                 |         1.119 |        1.140 |   1.248 |
+| 15s σ (bp)            |         2.253 |       24.852 |  24.520 |
+| 15s excess kurtosis   |         1.963 |       12.239 |   5.540 |
+| 15s AC1               |         0.015 |        0.071 |   0.004 |
+| 15s abs AC1           |         0.055 |        0.134 |   0.284 |
+| 15s abs AC3           |         0.039 |       -0.002 |   0.158 |
+| 15s abs AC5           |         0.016 |       -0.011 |   0.132 |
+| 15s abs AC10          |        -0.009 |       -0.055 |   0.067 |
+| VR(15)                |         1.093 |        1.498 |   1.171 |
+| 60s σ (bp)            |         4.713 |       57.100 |  44.897 |
+| 60s excess kurtosis   |         0.770 |        4.739 |   2.786 |
+| 60s AC1               |         0.002 |       -0.051 |  -0.047 |
+| 60s abs AC1           |         0.003 |        0.017 |   0.268 |
+| 60s abs AC3           |        -0.028 |        0.106 |  -0.045 |
+| 60s abs AC5           |        -0.010 |       -0.099 |  -0.024 |
+| 60s abs AC10          |        -0.029 |        0.047 |  -0.026 |
+| VR(60)                |         1.102 |        1.714 |   0.999 |
+| Spread p50 (bp)       |         0.345 |       13.779 |  11.529 |
+| Depth p50 (bp)        |         3.836 |       15.782 |  15.117 |
+| Spread p90 (bp)       |         0.345 |       32.251 |  30.113 |
+| Depth p90 (bp)        |        47.562 |      110.619 | 107.923 |
+| Spread p99 (bp)       |         0.424 |       57.820 |  59.367 |
+| Depth p99 (bp)        |       997.854 |      494.553 | 515.949 |
+| Cancel/add            |         0.025 |        0.576 |   0.602 |
+| Gap CV                |         2.041 |        1.912 |   1.973 |
+| Sign AC1              |         0.551 |        0.657 |   0.654 |
+| Sign AC5              |         0.220 |        0.437 |   0.431 |
+| Sign AC15             |         0.098 |        0.295 |   0.299 |
+| Size CV               |         4.500 |        3.295 |   3.313 |
+| Size p99/p50          |       357.713 |      100.439 |  98.915 |
+| ms/tick               |             — |        0.571 |   0.529 |
+| CPU ms/tick           |             — |        0.230 |   0.242 |
+| Retained heap Δ (MiB) |             — |        2.085 |   3.477 |
+| RSS (MiB)             |             — |      204.480 | 190.496 |
+
+The active regime moves to calm or turbulent with equal probability. Each returns to active. Transitions average 250 trading seconds apart. Calm and turbulent sweep rates are 0.65× and 1.38× baseline, with quote distances of 0.85× and 1.15×. Makers replenish faster in calm stretches and cancel more often in turbulence. Headlines decay across transitions. Both sides use identical regime multipliers and integrated Hawkes rows remain capped at 0.76. The game retains wider spreads and larger one-second moves for readable candles. Three seeds and 60 one-minute observations per seed leave longer-lag estimates noisy.
+
 ## 2026-12-24 · Milestone 13 shared trading clock and solo replay
 
 Institutional orders now use the same trading clock as fills. Rooms run both at 1/20 activity. An initialized order keeps its direction at zero activity while the city clock advances. The Exchange omits pressures that round to 0% and keeps their full contribution to the simulation.

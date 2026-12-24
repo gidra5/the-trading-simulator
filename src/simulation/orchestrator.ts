@@ -6,6 +6,7 @@ import {
   eventVector,
   simulationEventTypes,
   type MarketModelSettings,
+  type MarketRegime,
   type MarketEventSetting,
   type OrderPriceDistribution,
   type OrderSelectionDistribution,
@@ -39,6 +40,7 @@ type SimulationOrchestrator = {
 };
 
 export type SimulationOrchestratorSnapshot = {
+  regime: MarketRegime;
   marketModelSettings: MarketModelSettings;
   marketParameterEffectInstances: MarketParameterEffectInstance[];
   marketParameterEffects: MarketParameterEffects;
@@ -48,6 +50,7 @@ export type SimulationOrchestratorSnapshot = {
 };
 
 export type SimulationOrchestratorController = {
+  regime: Accessor<MarketRegime>;
   getMarketModelSettings: () => MarketModelSettings;
   getOrderPriceDistribution: Accessor<OrderPriceDistribution>;
   getOrderSelectionDistribution: Accessor<OrderSelectionDistribution>;
@@ -104,13 +107,9 @@ type MarketParameterScenario = {
   events: MarketParameterScenarioEvent[];
 };
 
-type MarketParameterMode = {
-  settings: MarketModelSettings;
-};
-
 type MarketParameterTrigger =
   | { kind: "event"; event: MarketParameterEvent }
-  | { kind: "mode"; mode: MarketParameterMode }
+  | { kind: "regime" }
   | { kind: "scenario"; scenario: MarketParameterScenario };
 
 const zeroEventVector = (): SimulationEventVector => ({
@@ -255,7 +254,7 @@ const hasVisibleMarketParameterEffect = (effects: MarketParameterEffects): boole
   Math.abs(effects.spreadMaxFraction) > 0.001 ||
   Math.abs(effects.spreadMeanDistance) > 0.001;
 
-const effectFactor = (effect: number): number => Math.exp(effect);
+const effectFactor = (effect: number): number => Math.exp(clamp(effect, -1, 1));
 
 const scaleEventRate = (rate: number, effect: number): number => rate * effectFactor(effect);
 
@@ -326,29 +325,6 @@ const createMarketParameterEffects = (effects: MarketParameterEffectOverrides): 
   },
 });
 
-const createMarketModelSettings = (settings: MarketParameterEffectOverrides): MarketModelSettings => {
-  const base = cloneMarketModelSettings(defaultMarketModelSettings);
-
-  return cloneMarketModelSettings({
-    ...base,
-    ...settings,
-    publicInterest: { ...base.publicInterest, ...settings.publicInterest },
-    excitementHalfLife: { ...base.excitementHalfLife, ...settings.excitementHalfLife },
-    excitationMatrix: {
-      "market-buy": { ...base.excitationMatrix["market-buy"], ...settings.excitationMatrix?.["market-buy"] },
-      "market-sell": { ...base.excitationMatrix["market-sell"], ...settings.excitationMatrix?.["market-sell"] },
-      "order-buy": { ...base.excitationMatrix["order-buy"], ...settings.excitationMatrix?.["order-buy"] },
-      "order-sell": { ...base.excitationMatrix["order-sell"], ...settings.excitationMatrix?.["order-sell"] },
-      "cancel-buy": { ...base.excitationMatrix["cancel-buy"], ...settings.excitationMatrix?.["cancel-buy"] },
-      "cancel-sell": { ...base.excitationMatrix["cancel-sell"], ...settings.excitationMatrix?.["cancel-sell"] },
-    },
-  });
-};
-
-const marketParameterMode = (settings: MarketParameterEffectOverrides): MarketParameterMode => ({
-  settings: createMarketModelSettings(settings),
-});
-
 const marketParameterEvent = (
   effects: MarketParameterEffectOverrides,
   meanHalfLifeMs: number,
@@ -394,25 +370,37 @@ const marketParameterScenarios: MarketParameterScenario[] = [
   ]),
 ];
 
-const marketParameterModes: MarketParameterMode[] = [
-  marketParameterMode({}),
-  marketParameterMode({
-    publicInterest: { "market-buy": 0.9, "market-sell": 0.9 },
-    meanPrice: 0.0045,
-    priceVariance: 0.013,
-    spreadHalfRateSize: 0.013,
-  }),
-  marketParameterMode({
-    publicInterest: { "market-buy": 1.3, "market-sell": 1.3 },
-    meanPrice: 0.0055,
-    priceVariance: 0.015,
-    spreadHalfRateSize: 0.019,
-  }),
-];
+// Log multipliers preserve the selected preset and the balance between sides.
+// The same regime persists until the next transition, independently of headlines.
+function regimeEffects(sweeps: number, makers: number, cancels: number, distance: number) {
+  return createMarketParameterEffects({
+    publicInterest: {
+      "market-buy": Math.log(sweeps),
+      "market-sell": Math.log(sweeps),
+      "order-buy": Math.log(makers),
+      "order-sell": Math.log(makers),
+      "cancel-buy": Math.log(cancels),
+      "cancel-sell": Math.log(cancels),
+    },
+    meanPrice: Math.log(distance),
+    priceVariance: Math.log(distance),
+    spreadMeanDistance: Math.log(distance),
+    spreadHalfRateSize: Math.log(distance),
+  });
+}
+
+const regimes: Record<MarketRegime, MarketParameterEffects> = {
+  calm: regimeEffects(0.65, 1.08, 0.9, 0.85),
+  active: defaultMarketParameterEffects,
+  turbulent: regimeEffects(1.38, 1, 1.12, 1.15),
+};
 
 const marketParameterTriggers: MarketParameterTrigger[] = [
   ...marketParameterEvents.map((event): MarketParameterTrigger => ({ kind: "event", event })),
-  ...marketParameterModes.map((mode): MarketParameterTrigger => ({ kind: "mode", mode })),
+  // Three out of ten arrivals change regime, once every 250 trading seconds on average.
+  { kind: "regime" },
+  { kind: "regime" },
+  { kind: "regime" },
   ...marketParameterScenarios.map((scenario): MarketParameterTrigger => ({ kind: "scenario", scenario })),
 ];
 
@@ -437,21 +425,6 @@ const marketParameterScenarioInstances = (
     ),
   );
 
-const marketParameterTriggerInstances = (
-  trigger: MarketParameterTrigger,
-  distributions: Pick<Distributions, "sampleExponential">,
-  elapsedSinceTriggeredMs: number,
-): MarketParameterEffectInstance[] => {
-  switch (trigger.kind) {
-    case "event":
-      return marketParameterEventInstances(trigger.event, distributions);
-    case "mode":
-      return [];
-    case "scenario":
-      return marketParameterScenarioInstances(trigger.scenario, elapsedSinceTriggeredMs);
-  }
-};
-
 export const createOrchestrator = (
   options: SimulationOrchestratorOptions,
 ): {
@@ -459,6 +432,7 @@ export const createOrchestrator = (
   controller: SimulationOrchestratorController;
 } => {
   const { distributions } = options;
+  const [regime, setRegime] = createSignal<MarketRegime>("active");
   const [modelSettings, setModelSettings] = createSignal(defaultMarketModelSettings);
   const [orderPriceDistribution, setOrderPriceDistribution] = createSignal<OrderPriceDistribution>("lognormal");
   const [orderSizeDistribution, setOrderSizeDistribution] = createSignal<OrderSizeDistribution>("lognormal");
@@ -503,6 +477,7 @@ export const createOrchestrator = (
     setOrderSelectionDistribution(distribution);
   };
   const snapshot = (): SimulationOrchestratorSnapshot => ({
+    regime: regime(),
     marketModelSettings: getMarketModelSettings(),
     marketParameterEffectInstances: marketParameterEffectInstances().map(cloneMarketParameterEffectInstance),
     marketParameterEffects: cloneMarketParameterEffects(marketParameterEffects()),
@@ -512,6 +487,8 @@ export const createOrchestrator = (
   });
   const restore = (snapshot: SimulationOrchestratorSnapshot): void => {
     batch(() => {
+      // Room snapshots can cross a service update without passing through the solo file validator.
+      setRegime(snapshot.regime ?? "active");
       setMarketModelSettings(snapshot.marketModelSettings);
       setMarketParameterEffectInstances(
         snapshot.marketParameterEffectInstances.map(cloneMarketParameterEffectInstance),
@@ -525,10 +502,7 @@ export const createOrchestrator = (
   const marketParameterEffects = createMemo((): MarketParameterEffects => {
     return marketParameterEffectInstances()
       .filter((instance) => instance.startsInMs <= 0)
-      .reduce(
-        (effects, instance) => addMarketParameterEffects(effects, instance.effects),
-        defaultMarketParameterEffects,
-      );
+      .reduce((effects, instance) => addMarketParameterEffects(effects, instance.effects), regimes[regime()]);
   });
 
   const excitementDecay = createMemo(() => {
@@ -584,7 +558,7 @@ export const createOrchestrator = (
   const applyMarketParameterEvents = (dt: number, capital: SimulationCapitalState): void => {
     const eventTimes = distributions.samplePoissonProcessEventTimes(marketParameterEventRatePerSecond, dt);
     if (!eventTimes.length && !marketParameterEffectInstances().length) return;
-    let nextModeSettings: MarketModelSettings | null = null;
+    let nextRegime = regime();
 
     setMarketParameterEffectInstances((current) => {
       const next = current
@@ -609,15 +583,15 @@ export const createOrchestrator = (
 
       for (const eventTime of eventTimes) {
         const trigger = marketParameterTriggers[distributions.sampleUniformInteger(0, marketParameterTriggers.length)];
-        const elapsedSinceTriggeredMs = dt - eventTime;
-
-        if (trigger.kind === "mode") {
-          next.length = 0;
-          nextModeSettings = cloneMarketModelSettings(trigger.mode.settings);
+        if (trigger.kind === "regime") {
+          nextRegime = nextRegime === "active" ? (distributions.sampleBernoulli(0.5) ? "calm" : "turbulent") : "active";
           continue;
         }
-
-        for (const instance of marketParameterTriggerInstances(trigger, distributions, elapsedSinceTriggeredMs)) {
+        const instances =
+          trigger.kind === "event"
+            ? marketParameterEventInstances(trigger.event, distributions)
+            : marketParameterScenarioInstances(trigger.scenario, dt - eventTime);
+        for (const instance of instances) {
           next.push(applyStartedMarketParameterEffect(capital, instance));
         }
       }
@@ -625,7 +599,7 @@ export const createOrchestrator = (
       return next;
     });
 
-    if (nextModeSettings !== null) setModelSettings(nextModeSettings);
+    setRegime(nextRegime);
   };
 
   const sampleUniformWithStandardDeviation = (mean: number, standardDeviation: number, min: number): number => {
@@ -745,6 +719,7 @@ export const createOrchestrator = (
   };
 
   const controller: SimulationOrchestratorController = {
+    regime,
     getMarketModelSettings,
     getOrderPriceDistribution: orderPriceDistribution,
     getOrderSelectionDistribution: orderSelectionDistribution,

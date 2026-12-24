@@ -67,6 +67,16 @@ const check = (game: Game, peers: GameSnapshot[] = []) => {
   }
 };
 
+test("a room without a recorded regime resumes trading in the active regime", () => {
+  const snapshot = wire(trader());
+  delete snapshot.orchestrator.regime;
+  const resumed = empty();
+  resumed.restore(snapshot);
+  expect(resumed.economy.regime()).toBe("active");
+  resumed.simulation.tick(1000, 1 / 20);
+  check(resumed);
+});
+
 test("a server accepts only licensed, validated broker commands, including cancellations by local order ID", () => {
   const locked = empty();
   expect(applyBroker(locked, "addMoney", [1])).toBe(false);

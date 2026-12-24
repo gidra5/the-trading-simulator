@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, For, Show, untrack, type Compon
 import { Landmark, Radio } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { Changes } from "../../ui-kit/Changes";
+import { Popover } from "../../ui-kit/Popover";
 import { Button } from "../../ui-kit/Button";
 import { formatNumber } from "../../utils";
 import { digits, formatAmount, formatMoney, signedPercent } from "./format";
@@ -23,6 +24,7 @@ type MarketBodyProps = {
 };
 
 const MarketBody: Component<MarketBodyProps> = (props) => {
+  const [regimeHelp, setRegimeHelp] = createSignal(false);
   const [following, setFollowing] = createSignal(true);
   const bid = () => market.orderBook().buy.at(-1);
   const ask = () => market.orderBook().sell.at(-1);
@@ -240,6 +242,27 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
           </div>
         </Show>
         <div class="exchange-macro">
+          <Popover
+            open={regimeHelp()}
+            onOpenChange={setRegimeHelp}
+            align="start"
+            placement="top"
+            openOnHover
+            trigger={
+              <Button
+                size="sm"
+                class="exchange-regime"
+                data-regime={economy.regime()}
+                aria-expanded={regimeHelp()}
+                aria-description={t(`exchange.regime.help.${economy.regime()}`)}
+                onClick={() => setRegimeHelp(true)}
+              >
+                {t(`exchange.regime.${economy.regime()}`)}
+              </Button>
+            }
+          >
+            {t(`exchange.regime.help.${economy.regime()}`)}
+          </Popover>
           <strong title={t("exchange.macro.help")}>
             {t("exchange.macro", { value: signedPercent(economy.macroDrivers().bias) })}
           </strong>

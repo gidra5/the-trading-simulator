@@ -32,7 +32,7 @@ import {
 import { priceScaleKinds, quotePriceKinds } from "../../market";
 import { compareOrders, type RestingOrder } from "../../market/order";
 import { careerPaths, progressionGraph, type ProgressionNode } from "../../progression/data";
-import { simulationEventTypes } from "../../simulation/types";
+import { marketRegimes, simulationEventTypes } from "../../simulation/types";
 import { encodings, type Store } from "../../storage/interface";
 import type { GameSnapshot } from "./state";
 
@@ -248,9 +248,10 @@ const validActivity = ({ simulation, orchestrator }: SaveFile, shape: GameSnapsh
   )
     return false;
 
-  // News multiplies the event rate exponentially. Include scheduled events so
-  // a damaged file cannot stall the clock when one of them activates later.
+  // Budget for the maximum regime and news multiplier (e), even before
+  // the next transition. Also reject excessive scheduled shocks on import.
   return (
+    marketRegimes.includes(orchestrator.regime) &&
     positive(simulation.trendPrice) &&
     [-1, 0, 1].includes(simulation.institution) &&
     simulation.excitedInterest.length === simulationEventTypes.length &&
@@ -258,7 +259,8 @@ const validActivity = ({ simulation, orchestrator }: SaveFile, shape: GameSnapsh
       const base = orchestrator.marketModelSettings.publicInterest[kind];
       const excited = simulation.excitedInterest[i];
       const boost = events.reduce((sum, event) => sum + Math.max(0, event.effects.publicInterest[kind]), 0);
-      return base >= 0 && Number.isFinite(excited) && excited >= 0 && base * Math.exp(boost) + excited < 100_000;
+      const peak = base * Math.exp(Math.max(1, boost)) + excited;
+      return base >= 0 && Number.isFinite(excited) && excited >= 0 && peak < 100_000;
     })
   );
 };

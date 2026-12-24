@@ -17,6 +17,8 @@
     "test:city": "node scripts/play-city.mjs",
     "test:infrastructure": "node scripts/play-infrastructure.mjs",
     "test:careers": "node scripts/play-careers.mjs",
+    "test:regimes": "node scripts/play-market-regimes.mjs",
+    "test:exchange-pro": "node scripts/play-exchange-pro.mjs",
     "test:exchange": "node scripts/play-exchange-pro.mjs",
     "test:chart-overlays": "node scripts/play-chart-overlays.mjs",
     "test:planning": "node scripts/play-planning.mjs",

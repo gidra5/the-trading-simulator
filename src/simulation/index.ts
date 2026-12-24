@@ -253,7 +253,9 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
   let institution: TradingSimulationSnapshot["institution"] = 0;
 
   const tick = (dt: number, activity = 1): void => {
-    options.eventStream.applyMarketParameterEvents(dt, capital);
+    const tradingMs = dt * activity;
+    if (!tradingMs) return options.time.advance(dt);
+    options.eventStream.applyMarketParameterEvents(tradingMs, capital);
 
     // Settle at the requested clock time. Summing fractional event gaps a
     // second time can otherwise leave a skip just short of the next payday.
@@ -266,7 +268,6 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
 
     // Parent orders arrive every 2.5 seconds on average in trading time.
     // Shared rooms slow that clock for both the parent and its fills.
-    const tradingMs = dt * activity;
     const { sampleBernoulli } = options.orderPlacement.distributions;
     if (!institution || sampleBernoulli(1 - Math.exp(-tradingMs / 2500))) institution = sampleBernoulli(0.5) ? 1 : -1;
     options.eventStream.distributions.sampleMultivariateHawkesProcessEventTypes(

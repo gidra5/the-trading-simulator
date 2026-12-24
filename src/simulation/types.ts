@@ -1,5 +1,8 @@
 import type { OrderSide } from "../market/index";
 
+export const marketRegimes = ["calm", "active", "turbulent"] as const;
+export type MarketRegime = (typeof marketRegimes)[number];
+
 export type OrderSizeDistribution = "uniform" | "normal" | "lognormal";
 export type OrderPriceDistribution = "uniform" | "normal" | "lognormal";
 export type OrderSelectionDistribution = "uniform" | "normal";

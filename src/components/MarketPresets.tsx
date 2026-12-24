@@ -1,5 +1,6 @@
 import { t } from "../i18n/game";
-import { For, createSignal, type Component } from "solid-js";
+import { For, createMemo, type Component } from "solid-js";
+import { archivePresets } from "../simulation/archivePresets";
 import type { SimulationOrchestratorController } from "../simulation/orchestrator";
 import {
   cloneMarketModelSettings,
@@ -63,7 +64,7 @@ const presetSettings = (overrides: MarketPresetSettingsOverrides): MarketModelSe
 };
 
 const sumEvents = (events: SimulationEventVector, prefix: "cancel" | "market" | "order"): number =>
-  events[`${prefix}-buy`] + events[`${prefix}-sell`];
+  Number((events[`${prefix}-buy`] + events[`${prefix}-sell`]).toFixed(2));
 
 const marketPresets: readonly MarketPreset[] = [
   {
@@ -75,6 +76,17 @@ const marketPresets: readonly MarketPreset[] = [
     orderSizeDistribution: "lognormal",
     settings: defaultMarketModelSettings,
   },
+  ...archivePresets.map(
+    ({ id, settings }): MarketPreset => ({
+      id,
+      settings,
+      name: t(`exchange.preset.${id}`),
+      description: t(`exchange.preset.help.${id}`),
+      orderPriceDistribution: "lognormal",
+      orderSizeDistribution: "lognormal",
+      orderSelectionDistribution: "uniform",
+    }),
+  ),
   {
     id: "no-movement",
     name: "No movement",
@@ -461,14 +473,25 @@ const marketPresets: readonly MarketPreset[] = [
 export const MarketPresets: Component<{
   controller: SimulationOrchestratorController;
 }> = (props) => {
-  const [selectedPresetId, setSelectedPresetId] = createSignal("baseline");
+  // The panel unmounts between tabs. Match base settings so news and regime
+  // changes keep the selection, while a manual edit clears it.
+  const selectedPreset = createMemo(() => {
+    const controller = props.controller;
+    const settings = JSON.stringify(controller.getMarketModelSettings());
+    return marketPresets.find(
+      (preset) =>
+        preset.orderPriceDistribution === controller.getOrderPriceDistribution() &&
+        preset.orderSelectionDistribution === controller.getOrderSelectionDistribution() &&
+        preset.orderSizeDistribution === controller.getOrderSizeDistribution() &&
+        JSON.stringify(preset.settings) === settings,
+    );
+  });
 
   const applyPreset = (preset: MarketPreset): void => {
     props.controller.setMarketModelSettings(preset.settings);
     props.controller.setOrderPriceDistribution(preset.orderPriceDistribution);
     props.controller.setOrderSelectionDistribution(preset.orderSelectionDistribution);
     props.controller.setOrderSizeDistribution(preset.orderSizeDistribution);
-    setSelectedPresetId(preset.id);
   };
 
   return (
@@ -476,7 +499,7 @@ export const MarketPresets: Component<{
       <div class="grid grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] gap-3">
         <For each={marketPresets}>
           {(preset) => {
-            const isSelected = () => selectedPresetId() === preset.id;
+            const isSelected = () => selectedPreset() === preset;
 
             return (
               <section

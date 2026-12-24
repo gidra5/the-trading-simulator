@@ -119,12 +119,26 @@
   color: #ffda92;
   margin-right: 4px;
 }
+.exchange-macro .exchange-regime,
 .exchange-macro .changes {
   padding: 3px 9px;
   border-radius: 20px;
   border-color: #496572;
   box-shadow: none;
   cursor: help;
+}
+.exchange-macro .exchange-regime {
+  color: #a5deff;
+  background: #102d42;
+  white-space: nowrap;
+}
+.exchange-regime[data-regime="calm"] {
+  color: #81ecc0;
+  background: #0e302b;
+}
+.exchange-regime[data-regime="turbulent"] {
+  color: #ffc297;
+  background: #412628;
 }
 .exchange-course {
   display: flex;

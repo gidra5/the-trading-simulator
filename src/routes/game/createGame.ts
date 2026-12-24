@@ -261,6 +261,7 @@ export function createGame() {
     if (comfort) actor.needs.fulfillNeed(Need.Health, ratio * 5);
   };
   const economy = {
+    regime: orchestratorController.regime,
     macroDrivers,
     train,
     breakMs,

@@ -18,13 +18,16 @@ const run = (seed: number, measure: boolean) =>
       }
       global.gc!();
       const heap = process.memoryUsage().heapUsed;
+      const cpu = process.cpuUsage();
       const start = performance.now();
       for (let i = 0; i < ticks; i++) simulation.tick(simulationTickTime);
       const ms = (performance.now() - start) / ticks;
+      const { user, system } = process.cpuUsage(cpu);
       global.gc!();
       const memory = process.memoryUsage();
       return {
         "ms/tick": ms,
+        "CPU ms/tick": (user + system) / 1000 / ticks,
         "Retained heap Δ (MiB)": (memory.heapUsed - heap) / 2 ** 20,
         "RSS (MiB)": memory.rss / 2 ** 20,
       };

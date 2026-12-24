@@ -14,7 +14,12 @@ function correlation(x: number[], lag: number) {
   return mean(a.map((n, i) => (n - ma) * (b[i] - mb))) / Math.sqrt(variance(a) * variance(b));
 }
 export function percentile(x: number[], p: number) {
-  const sorted = x.toSorted((a, b) => a - b);
+  return quantile(
+    x.toSorted((a, b) => a - b),
+    p,
+  );
+}
+function quantile(sorted: number[], p: number) {
   const i = (sorted.length - 1) * p;
   return sorted[Math.floor(i)] + (i % 1) * (sorted[Math.ceil(i)] - sorted[Math.floor(i)]);
 }
@@ -52,15 +57,23 @@ export function tape() {
         fields[step + "s σ (bp)"] = Math.sqrt(v);
         fields[step + "s excess kurtosis"] = mean(r.map((n) => (n - m) ** 4)) / v ** 2 - 3;
         fields[step + "s AC1"] = correlation(r, 1);
+        if (step === 1) {
+          const vol = [];
+          for (let i = 0; i + 300 <= r.length; i += 300)
+            vol.push(Math.sqrt(r.slice(i, i + 300).reduce((sum, x) => sum + x * x, 0)));
+          fields["5m Vol p90/p10"] = percentile(vol, 0.9) / percentile(vol, 0.1);
+          fields["Max swing (bp)"] = 10000 * Math.log(Math.max(...prices) / Math.min(...prices));
+        }
         const absolute = r.map(Math.abs);
         for (const lag of [1, 3, 5, 10]) {
           if (r.length > lag + 1) fields[step + "s abs AC" + lag] = correlation(absolute, lag);
         }
-        if (step === 5 || step === 15) fields["VR(" + step + ")"] = v / (step * fields["1s σ (bp)"] ** 2);
+        if (step > 1) fields["VR(" + step + ")"] = v / (step * fields["1s σ (bp)"] ** 2);
       }
+      distances.sort((a, b) => a - b);
       for (const p of [50, 90, 99]) {
         fields["Spread p" + p + " (bp)"] = percentile(spreads, p / 100);
-        fields["Depth p" + p + " (bp)"] = percentile(distances, p / 100);
+        fields["Depth p" + p + " (bp)"] = quantile(distances, p / 100);
       }
       fields["Cancel/add"] = cancels / distances.length;
       fields["Gap CV"] = cv(times.slice(1).map((n, i) => n - times[i]));

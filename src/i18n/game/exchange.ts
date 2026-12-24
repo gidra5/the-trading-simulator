@@ -1,4 +1,13 @@
 export const exchange = {
+  "exchange.regime.calm": "Tape: Calm",
+  "exchange.regime.active": "Tape: Active",
+  "exchange.regime.turbulent": "Tape: Turbulent",
+  "exchange.regime.help.calm":
+    "Tighter spreads and steady quotes reduce slippage risk. Limit orders may take longer to fill.",
+  "exchange.regime.help.active":
+    "Balanced order flow keeps spreads moderate. Fills pick up as buyers or sellers gather momentum, with some risk of slippage.",
+  "exchange.regime.help.turbulent":
+    "Fast sweeps and cancellations widen spreads. Orders can fill quickly at several prices, increasing slippage risk.",
   "exchange.macro": "Macro drivers · Net {{ value }}%",
   "exchange.macro.neutral": "No active city pressures",
   "exchange.macro.help":
@@ -20,6 +29,14 @@ export const exchange = {
   "exchange.distribution.uniform": "Uniform",
   "exchange.distribution.normal": "Normal",
   "exchange.distribution.lognormal": "Lognormal",
+  "exchange.preset.archive-gold": "Gold Tape (XAU)",
+  "exchange.preset.archive-equity": "Equity Session (NVDA / GOOGL)",
+  "exchange.preset.archive-crypto": "Crypto Momentum (BTC / ETH / SOL)",
+  "exchange.preset.help.archive-gold": "Tight quotes and steady depth keep most gold price moves small.",
+  "exchange.preset.help.archive-equity":
+    "Quiet stretches give way to clusters of institutional orders across a moderately deep book.",
+  "exchange.preset.help.archive-crypto":
+    "Fast directional sweeps and widely varying trade sizes produce occasional large moves.",
   "exchange.baseline":
     "Calibrated from the live market archive. Directional sweeps move through tight quotes, then liquidity returns.",
   "exchange.level.entry": "BE {{ price }}",
