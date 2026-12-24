@@ -1,6 +1,7 @@
 import { batch, createEffect, createMemo, createSignal, For, Show, type Component } from "solid-js";
 import { CalendarClock, Landmark, Ticket, Wallet } from "lucide-solid";
 import { t } from "../../i18n/game";
+import { limitModes } from "../../economy/account";
 import type { OrderSide } from "../../market";
 import { Button } from "../../ui-kit/Button";
 import { Checkbox } from "../../ui-kit/Checkbox";
@@ -19,7 +20,7 @@ import { actor, market, simulation, time } from "../../routes/game/state";
 import { ProgressionNode } from "../../progression/data";
 import "./exchange.css";
 
-type TicketKind = OrderKind | "recurring";
+type TicketKind = OrderKind | "recurring" | "ladder";
 
 // Keep the initial ticket useful on a first paycheck. Live quotes must never
 // rewrite a share count the player has already entered.
@@ -32,15 +33,17 @@ const shareSizes = (capacity: number) => lots[capacity < 0.1 ? 0 : capacity < 1 
 const buySizes = (funds: number) => shareSizes(funds / (market.marketPriceSpread().buy * 1.01));
 const suggestedCash = (cash: number) => Math.min(10, Math.floor(cash * 10_000) / 10_000 || cash || 10);
 
-function RecurringBuys() {
+function Schedule() {
   const { account } = actor;
   const previous = account.recurring();
+  const [side, setSide] = createSignal<OrderSide>(previous?.side ?? "buy");
   const [lot, setLot] = createSignal(String(previous?.lot ?? buySizes(account.withdrawable()).starter));
   const [budget, setBudget] = createSignal(String(previous?.budget ?? suggestedCash(account.withdrawable())));
   const [price, setPrice] = createSignal(
     previous ? String(previous.limit) : quotedPrice(market.marketPriceSpread().buy, "buy"),
   );
-  const options = () => ({ limit: Number(price()), budget: Number(budget()), lot: Number(lot()) });
+  const useQuote = () => setPrice(quotedPrice(market.marketPriceSpread()[side()], side()));
+  const options = () => ({ side: side(), limit: Number(price()), budget: Number(budget()), lot: Number(lot()) });
   const issue = () => account.recurringIssue(options());
   const remaining = createMemo(() => Math.max(0, Math.ceil(((account.recurring()?.nextAt ?? 0) - time.time()) / 1000)));
   return (
@@ -59,17 +62,31 @@ function RecurringBuys() {
               </Show>
             </div>
             <p>
-              {t("exchange.auto.terms", { size: formatAmount(plan().lot), price: formatNumber(plan().limit, digits) })}
+              {t(`exchange.auto.terms.${plan().side}`, {
+                size: formatAmount(plan().lot),
+                price: formatNumber(plan().limit, digits),
+              })}
             </p>
-            <progress aria-label={t("exchange.auto.budget")} value={plan().spent} max={plan().budget} />
+            <progress
+              aria-label={t(`exchange.auto.budget.${plan().side}`)}
+              value={plan().side === "buy" ? plan().spent : plan().shares}
+              max={plan().budget}
+            />
             <div class="line flex-wrap">
               <b>
-                {t("exchange.auto.spent", { spent: exchangeMoney(plan().spent), budget: exchangeMoney(plan().budget) })}
+                {t(`exchange.auto.spent.${plan().side}`, {
+                  spent: exchangeMoney(plan().spent),
+                  budget: plan().side === "buy" ? exchangeMoney(plan().budget) : formatAmount(plan().budget),
+                })}
               </b>
               <span>{t("exchange.auto.summary", { shares: formatAmount(plan().shares), checks: plan().checks })}</span>
             </div>
             <Show when={plan().shares > 0}>
-              <p>{t("exchange.auto.average", { price: formatNumber(plan().spent / plan().shares, digits) })}</p>
+              <p>
+                {t(`exchange.auto.average.${plan().side}`, {
+                  price: formatNumber(plan().spent / plan().shares, digits),
+                })}
+              </p>
             </Show>
           </div>
         )}
@@ -82,12 +99,22 @@ function RecurringBuys() {
           </Button>
         }
       >
-        <p>{t("exchange.auto.explain", { interval: account.recurringInterval / 1000 })}</p>
+        <Radio
+          class="broker-ticket"
+          value={side()}
+          options={orderSideValues.map((value) => ({ value, label: t(`exchange.auto.side.${value}`) }))}
+          onChange={(value) => {
+            setSide(value);
+            useQuote();
+            setBudget(String(value === "buy" ? suggestedCash(account.withdrawable()) : account.portfolio().Stock));
+          }}
+        />
+        <p>{t(`exchange.auto.explain.${side()}`, { interval: account.recurringInterval / 1000 })}</p>
         <div class="flex items-end gap-2">
-          <Field label={t("exchange.auto.limit")} class="min-w-0 flex-1">
+          <Field label={t(`exchange.auto.limit.${side()}`)} class="min-w-0 flex-1">
             <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
           </Field>
-          <Button size="sm" class="h-9" onClick={() => setPrice(quotedPrice(market.marketPriceSpread().buy, "buy"))}>
+          <Button size="sm" class="h-9" onClick={useQuote}>
             {t("exchange.atQuote")}
           </Button>
         </div>
@@ -95,13 +122,13 @@ function RecurringBuys() {
           <Field label={t("exchange.auto.lot")}>
             <TextInput inputMode="decimal" value={lot()} onInput={(e) => setLot(e.currentTarget.value)} />
           </Field>
-          <Field label={t("exchange.auto.budget")}>
+          <Field label={t(`exchange.auto.budget.${side()}`)}>
             <TextInput inputMode="decimal" value={budget()} onInput={(e) => setBudget(e.currentTarget.value)} />
           </Field>
         </div>
         <Show when={issue()}>{(reason) => <p class="text-warning">{t(`exchange.auto.issue.${reason()}`)}</p>}</Show>
         <Button variant="primary" disabled={!!issue()} onClick={() => account.startRecurring(options())}>
-          {t("exchange.auto.start")}
+          {t(`exchange.auto.start.${side()}`)}
         </Button>
       </Show>
       <p>{t("exchange.auto.conflict")}</p>
@@ -115,6 +142,10 @@ export const MarketSidebar: Component = () => {
   const [side, changeSide] = createSignal<OrderSide>("buy");
   const [kind, changeKind] = createSignal<TicketKind>(account.recurringActive() ? "recurring" : "market");
   const [price, setPrice] = createSignal("");
+  const [high, setHigh] = createSignal("");
+  const [steps, setSteps] = createSignal("2");
+  const [mode, setMode] = createSignal<(typeof limitModes)[number]>("gtc");
+  const [exitMode, setExitMode] = createSignal<"fixed" | "trailing">("fixed");
   const cash = () => inventory.resources().Money;
   const funds = () => account.withdrawable() || cash();
   const [size, setSize] = createSignal(String(buySizes(funds()).starter));
@@ -127,7 +158,10 @@ export const MarketSidebar: Component = () => {
   const [amount, setAmount] = createSignal(String(suggestedCash(cash() || account.withdrawable())));
   const sideTabs = createMemo(() => orderSideValues.map((value) => ({ value, label: t(`order.side.${value}`) })));
   const kindTabs = createMemo(() =>
-    ([...orderKindValues, "recurring"] as const).map((value) => ({ value, label: t(`exchange.ticket.${value}`) })),
+    ([...orderKindValues, "ladder", "recurring"] as const).map((value) => ({
+      value,
+      label: t(`exchange.ticket.${value}`),
+    })),
   );
   const capacity = () => (account.capacity() === Infinity ? "∞" : formatAmount(account.capacity()));
   const peerOrders = createMemo(() => {
@@ -145,7 +179,17 @@ export const MarketSidebar: Component = () => {
     setReceipt(t("exchange.permitReceipt", { slots: capacity(), price: formatMoney(offer.cost) }));
   };
   const useQuote = () => setPrice(quotedPrice(market.marketPriceSpread()[side()], side()));
-  const order = createMemo(() => account.quote(side(), Number(size()), kind() === "limit" ? Number(price()) : null));
+  const ladder = () => [side(), Number(price()), Number(high()), Number(size()), Number(steps())] as const;
+  const order = createMemo(() =>
+    kind() === "ladder"
+      ? account.quoteLadder(...ladder())
+      : account.quote(
+          side(),
+          Number(size()),
+          kind() === "limit" ? Number(price()) : null,
+          kind() === "limit" ? mode() : "gtc",
+        ),
+  );
   const canTransfer = (available: number) => Number(amount()) > 0 && Number(amount()) <= available;
   const transfer = (action: "deposit" | "withdraw") =>
     batch(() => {
@@ -162,10 +206,15 @@ export const MarketSidebar: Component = () => {
   };
   const submit = () => {
     if (order().issue || (order().borrowing && !borrow())) return;
+    if (kind() === "ladder") {
+      const orders = account.placeLadderOrder(...ladder());
+      if (orders) setReceipt(t("exchange.ladder.placed", { steps: orders.length, size: size() }));
+      return;
+    }
     const result =
       kind() === "market"
         ? account.placeMarketOrder(side(), Number(size()))
-        : account.placeLimitOrder(side(), Number(price()), Number(size()));
+        : account.placeLimitOrder(side(), Number(price()), Number(size()), mode());
     if (!result) return;
     const filled = result.fulfilled
       ? t(`exchange.filled.${side()}`, {
@@ -177,7 +226,9 @@ export const MarketSidebar: Component = () => {
       "order" in result && result.order.size > 0
         ? t("exchange.placed", { amount: formatAmount(result.order.size), price: price() })
         : "";
-    setReceipt([filled, resting].join(" ").trim());
+    const canceled =
+      kind() === "limit" && mode() === "ioc" && result.fulfilled < Number(size()) ? t("exchange.iocCanceled") : "";
+    setReceipt([filled, resting, canceled].join(" ").trim());
     setBorrow(false);
   };
   createEffect(() => {
@@ -281,12 +332,17 @@ export const MarketSidebar: Component = () => {
               value={kind()}
               onChange={(value) => {
                 if (value === "limit") useQuote();
+                if (value === "ladder") {
+                  const mark = market.midPrice();
+                  setPrice(quotedPrice(mark * (side() === "buy" ? 0.94 : 1.02), side()));
+                  setHigh(quotedPrice(mark * (side() === "buy" ? 0.98 : 1.06), side()));
+                }
                 setReceipt("");
                 changeKind(value);
               }}
             />
           </Show>
-          <Show when={kind() !== "recurring"} fallback={<RecurringBuys />}>
+          <Show when={kind() !== "recurring"} fallback={<Schedule />}>
             <div class="flex items-center justify-between gap-1">
               <Radio class="broker-direction" options={sideTabs()} value={side()} onChange={changeSide} />
               <Show when={account.portfolio().Stock !== 0}>
@@ -295,8 +351,28 @@ export const MarketSidebar: Component = () => {
                 </Button>
               </Show>
             </div>
+            <Show when={kind() === "ladder"}>
+              <p class="font-body-primary-xs-rg text-text-secondary">{t("exchange.ladder.hint")}</p>
+              <div class="grid grid-cols-3 gap-1">
+                <Field label={t("exchange.ladder.low")}>
+                  <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
+                </Field>
+                <Field label={t("exchange.ladder.high")}>
+                  <TextInput inputMode="decimal" value={high()} onInput={(e) => setHigh(e.currentTarget.value)} />
+                </Field>
+                <Field label={t("exchange.ladder.steps")}>
+                  <TextInput inputMode="numeric" value={steps()} onInput={(e) => setSteps(e.currentTarget.value)} />
+                </Field>
+              </div>
+            </Show>
             <Show when={kind() === "limit"}>
-              <p class="font-body-primary-xs-rg text-text-secondary">{t("exchange.limit")}</p>
+              <Radio
+                class="broker-ticket"
+                value={mode()}
+                onChange={setMode}
+                options={limitModes.map((value) => ({ value, label: t(`exchange.mode.${value}`) }))}
+              />
+              <p class="font-body-primary-xs-rg text-text-secondary">{t(`exchange.limit.${mode()}`)}</p>
               <div class="flex items-end gap-2">
                 <Field class="min-w-0 flex-1" label={t("market.order.limitPrice")}>
                   <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
@@ -323,6 +399,9 @@ export const MarketSidebar: Component = () => {
                 )}
               </For>
             </div>
+            <Show when={kind() === "limit" && mode() === "ioc" && !order().issue && !order().size}>
+              <p class="font-body-primary-xs-rg text-warning">{t("exchange.iocEmpty")}</p>
+            </Show>
             <Show when={order().size > 0}>
               <div class="flex justify-between font-body-primary-sm-rg">
                 <span>{t(`exchange.total.${side()}`)}</span>
@@ -384,7 +463,7 @@ export const MarketSidebar: Component = () => {
           </p>
         </div>
       </Panel>
-      <Show when={kind() === "limit" && account.offer(false)}>
+      <Show when={(kind() === "limit" || kind() === "ladder") && account.offer(false)}>
         <Collapse
           class="broker-permit"
           title={
@@ -426,15 +505,25 @@ export const MarketSidebar: Component = () => {
               when={account.exitPlan()}
               fallback={
                 <>
-                  <p class="text-text-secondary">{t("exchange.planHint")}</p>
+                  <Radio
+                    class="broker-ticket"
+                    value={exitMode()}
+                    onChange={setExitMode}
+                    options={(["fixed", "trailing"] as const).map((value) => ({
+                      value,
+                      label: t(`exchange.exitMode.${value}`),
+                    }))}
+                  />
+                  <p class="text-text-secondary">{t(`exchange.planHint.${exitMode()}`)}</p>
                   <Show when={account.recurringActive()}>
                     <p class="text-warning">{t("exchange.auto.conflict")}</p>
                   </Show>
                   <div class="grid grid-cols-3 gap-1">
                     <For each={[2, 5, 10]}>
                       {(percent) => (
-                        <Button size="sm" onClick={() => account.watchPosition(percent)}>
-                          ±{percent}%
+                        <Button size="sm" onClick={() => account.watchPosition(percent, exitMode() === "trailing")}>
+                          {exitMode() === "fixed" && "±"}
+                          {percent}%
                         </Button>
                       )}
                     </For>
@@ -445,10 +534,19 @@ export const MarketSidebar: Component = () => {
               {(plan) => (
                 <>
                   <span class="font-mono-primary-sm-rg">
-                    {formatNumber(plan().low, digits)} – {formatNumber(plan().high, digits)}
+                    {plan().trail === null
+                      ? formatNumber(plan().low, digits) + " – " + formatNumber(plan().high, digits)
+                      : t("exchange.trailing", {
+                          percent: plan().trail!,
+                          price: formatNumber(account.portfolio().Stock > 0 ? plan().low : plan().high, digits),
+                        })}
                   </span>
-                  <p class="text-text-secondary">{plan().triggered ? t("exchange.closing") : t("exchange.armed")}</p>
-                  <Button size="sm" onClick={() => account.watchPosition(null)}>
+                  <p class="text-text-secondary">
+                    {plan().triggered
+                      ? t("exchange.closing")
+                      : t(plan().trail === null ? "exchange.armed" : "exchange.tracking")}
+                  </p>
+                  <Button size="sm" onClick={() => account.watchPosition(null, false)}>
                     {t("exchange.disarm")}
                   </Button>
                 </>

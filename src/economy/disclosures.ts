@@ -75,8 +75,8 @@ export function createDisclosures(
       (id) =>
         state().neighbors.firms[id].active &&
         !f.holdings[id] &&
-        !(f.future?.borough === id && f.future.close === null) &&
-        !(f.option?.borough === id && f.option.close === null) &&
+        !f.futures.some((p) => p.borough === id) &&
+        !f.options.some((p) => p.borough === id) &&
         !(f.venture?.borough === id && f.venture.sold === null),
     );
   };

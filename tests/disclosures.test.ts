@@ -40,7 +40,7 @@ test("The Board protects the opening period and preexisting investments", () => 
   advance(2);
   bank.openFuture("riverside", "short");
   expect(office.candidates()).toEqual([]);
-  bank.closeFuture();
+  bank.closeFuture(balance().futures[0].id);
   bank.back("riverside", 5);
   expect(office.candidates()).toEqual([]);
   advance(6);

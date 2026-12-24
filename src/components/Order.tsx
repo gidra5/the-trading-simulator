@@ -74,7 +74,7 @@ export const Order: Component<OrderProps> = (props) => {
     if (_size <= 0) return;
 
     if (kind() === "market") account.placeMarketOrder(side, _size);
-    else account.placeLimitOrder(side, price(), _size);
+    else account.placeLimitOrder(side, price(), _size, "gtc");
   };
 
   return (

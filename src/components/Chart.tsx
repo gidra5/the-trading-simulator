@@ -10,7 +10,7 @@ import {
   type Component,
   type JSX,
 } from "solid-js";
-import type { OrderBookHeatmapEntry, OrderBookHistogramEntry, PriceCandle } from "../market/index";
+import type { OrderBookHeatmapEntry, MarketState, PriceCandle } from "../market/index";
 import clsx from "clsx";
 import { ChartNoAxesColumn, ChevronLeft, ChevronRight } from "lucide-solid";
 import {
@@ -31,7 +31,7 @@ import {
   writeHeatmapTexture,
 } from "./chartUtils";
 import { createChartControls } from "./chartControls";
-import { formatNumber } from "../utils";
+import { createThrottledMemo, formatNumber } from "../utils";
 import { t } from "../i18n/game";
 import { themeColors } from "../ui-kit/theme";
 import { Button } from "../ui-kit/Button";
@@ -47,7 +47,8 @@ export type ChartViewport = {
 
 type ChartHistogram = {
   cumulative: boolean;
-  data: OrderBookHistogramEntry[];
+  query: MarketState["getOrderBookHistogram"];
+  now: () => number;
   normalization: HistogramNormalization;
   windowFraction: number;
 };
@@ -76,8 +77,6 @@ const viewportMatches = (left: ChartViewport, right: ChartViewport): boolean =>
   left.resolution[0] === right.resolution[0] &&
   left.resolution[1] === right.resolution[1];
 
-// todo: if the current time is outside the visible range, show the histogram of the orderbook at the right edge of the viewport.
-// todo: if the mouse is over some past time, show the histogram of the orderbook at that time.
 // TODO: fixed candle interval relative to viewport
 // TODO: micro and macro candles to smoothly transition between scales
 // todo: drawing tools?
@@ -118,7 +117,7 @@ const markLabelCornerFadeStartPx = -4;
 const priceMarkLabelFadePx = 20;
 const timeMarkLabelFadePx = 16;
 const priceMarkLabelBandWidthPx = 72;
-const orderBookHistogramWidthPx = 220;
+
 const timeMarkLabelBandHeightPx = 28;
 const timeMarkLabelOverflowPx = 56;
 const activeMarkLabelBackgroundHeightPx = 16;
@@ -382,6 +381,7 @@ export const Chart: Component<ChartProps> = (props) => {
     const price = priceAtScalePosition(props.viewport.price, 1 - pointer.y, props.controls.priceScale);
 
     return {
+      price,
       label: formatPriceMark(price, priceMarkInterval()),
       position: 1 - pointer.y,
     };
@@ -394,10 +394,34 @@ export const Chart: Component<ChartProps> = (props) => {
     const time = props.viewport.time[0] + timeSpan * pointer.x;
 
     return {
+      time,
       label: formatCursorDuration(time, timeMarkInterval()),
       position: pointer.x,
     };
   });
+
+  const inspectedAt = createMemo(() => {
+    const histogram = props.orderBookHistogram;
+    if (!histogram) return null;
+    const at = pointerTimeMark()?.time ?? props.viewport.time[1];
+    return at < histogram.now() ? at : null;
+  });
+  const depth = createThrottledMemo(() => {
+    const histogram = props.orderBookHistogram;
+    const at = inspectedAt();
+    if (!histogram) return { at, data: [] };
+    return {
+      at,
+      data: histogram.query(
+        {
+          price: props.viewport.price,
+          resolution: props.viewport.resolution[1],
+          priceScale: props.controls.priceScale,
+        },
+        at,
+      ),
+    };
+  }, 40);
 
   const reportViewport = (viewport: Pick<ChartViewport, "time" | "price">) => {
     if (!canvas) {
@@ -464,8 +488,9 @@ export const Chart: Component<ChartProps> = (props) => {
       : Math.min(surfaceSize().width, timeLabelBandWidth() + labelFadeStartAfterBand() + timeMarkLabelFadePx);
   const histogramToggleLabel = (): string =>
     props.isOrderBookHistogramVisible ? "Hide order book histogram" : "Show order book histogram";
-  const histogramToggleRight = (): string => (isOrderBookHistogramOpen() ? `${orderBookHistogramWidthPx - 1}px` : "0");
-  const histogramPanelWidth = (): string => (isOrderBookHistogramOpen() ? `${orderBookHistogramWidthPx}px` : "0");
+  const histogramWidth = () => Math.min(220, Math.round(surfaceSize().width * 0.48));
+  const histogramToggleRight = (): string => (isOrderBookHistogramOpen() ? `${histogramWidth() - 1}px` : "0");
+  const histogramPanelWidth = (): string => (isOrderBookHistogramOpen() ? `${histogramWidth()}px` : "0");
   const histogramPanelStyle = (): JSX.CSSProperties => ({
     opacity: isOrderBookHistogramOpen() ? 1 : 0,
     width: histogramPanelWidth(),
@@ -701,6 +726,7 @@ export const Chart: Component<ChartProps> = (props) => {
         />
         <div
           class="pointer-events-none absolute right-3 top-3 z-20 opacity-0 transition-opacity duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100"
+          style={plotSize().width < 400 ? { left: "6px", width: surfaceSize().width - 12 + "px" } : {}}
           onPointerEnter={clearPointerPosition}
           onPointerMove={clearPointerPosition}
         >
@@ -725,11 +751,15 @@ export const Chart: Component<ChartProps> = (props) => {
                 isOrderBookHistogramOpen() ? "translate-x-0" : "translate-x-full",
               )}
               cumulative={histogram().cumulative}
-              data={histogram().data}
+              data={depth().data}
+              hoveredPrice={pointerPriceMark()?.price ?? null}
+              price={props.viewport.price}
+              priceScale={props.controls.priceScale}
+              at={depth().at}
               normalization={histogram().normalization}
               onCumulativeChange={props.onOrderBookHistogramCumulativeChange}
               onNormalizationChange={props.onOrderBookHistogramNormalizationChange}
-              style={{ width: `${orderBookHistogramWidthPx}px` }}
+              style={{ width: `${histogramWidth()}px` }}
               windowFraction={histogram().windowFraction}
             />
           </div>

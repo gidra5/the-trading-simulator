@@ -1,6 +1,9 @@
 import clsx from "clsx";
 import { ChartNoAxesColumn, ChartNoAxesCombined, ChartSpline } from "lucide-solid";
-import { createEffect, createSignal, onCleanup, onMount, type Component, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, Show, onCleanup, onMount, type Component, type JSX } from "solid-js";
+import { normalizeScaleValue, priceScalePosition, type PriceScaleKind } from "../market/priceScale";
+import { themeColors } from "../ui-kit/theme";
+import { formatAmount } from "./game/format";
 import type { OrderBookHistogramEntry } from "../market/index";
 import { t } from "../i18n/game";
 import { Button } from "../ui-kit/Button";
@@ -10,6 +13,10 @@ type HistogramMode = "cumulative" | "regular";
 
 type OrderBookHistogramProps = {
   data: OrderBookHistogramEntry[];
+  price: [number, number];
+  priceScale: PriceScaleKind;
+  hoveredPrice: number | null;
+  at: number | null;
   class?: string;
   style?: JSX.CSSProperties;
   cumulative: boolean;
@@ -45,28 +52,6 @@ const resizeCanvas = (canvas: HTMLCanvasElement, width: number, height: number):
   context.lineCap = "round";
   context.lineJoin = "round";
   return context;
-};
-
-const normalizeLogarithmic = (value: number, maxValue: number): number => {
-  if (value <= 0 || maxValue <= 0) {
-    return 0;
-  }
-
-  return Math.log1p(value) / Math.log1p(maxValue);
-};
-
-const normalizeLinear = (value: number, maxValue: number): number => {
-  if (value <= 0 || maxValue <= 0) {
-    return 0;
-  }
-
-  return value / maxValue;
-};
-
-const normalize = (value: number, maxValue: number, mode: HistogramNormalization): number => {
-  return mode === HistogramNormalization.Logarithmic
-    ? normalizeLogarithmic(value, maxValue)
-    : normalizeLinear(value, maxValue);
 };
 
 const oppositeNormalization = (normalization: HistogramNormalization): HistogramNormalization =>
@@ -188,7 +173,7 @@ const drawArea = (
   let currentSegment: Array<{ x: number; y: number; row: number }> = [];
 
   for (let y = 0; y < options.rowCount; y += 1) {
-    const pointWidth = normalize(series[y] ?? 0, options.maxSize, options.normalization) * options.graphWidth;
+    const pointWidth = normalizeScaleValue(series[y] ?? 0, options.maxSize, options.normalization) * options.graphWidth;
 
     if (pointWidth <= 0) {
       if (currentSegment.length > 0) {
@@ -258,12 +243,23 @@ const drawArea = (
   }
 };
 
-// todo: add volume marks to the histogram with fixed intervals that handle scaling the same way it is done for the plot.
-// todo: when cursor is on chart, intersect with histogram and show another mark showing the exact volume at that price
 export const OrderBookHistogram: Component<OrderBookHistogramProps> = (props) => {
   let canvas: HTMLCanvasElement | undefined;
   const [size, setSize] = createSignal<CanvasSize>({ width: 0, height: 0 });
 
+  const series = createMemo(() =>
+    props.cumulative ? buildCumulativeSeries(props.data) : buildSeries(props.data, props.windowFraction),
+  );
+  const hover = createMemo(() => {
+    if (props.hoveredPrice === null || !series().rowCount) return null;
+    const position = priceScalePosition(props.price, props.hoveredPrice, props.priceScale);
+    const { rowCount, buySizes, sellSizes } = series();
+    const index = Math.min(rowCount - 1, Math.floor(position * rowCount));
+    // The regular chart smooths its line, but the readout uses raw volume.
+    const buy = props.cumulative ? buySizes[index] : props.data[2 * index].size;
+    const sell = props.cumulative ? sellSizes[index] : props.data[2 * index + 1].size;
+    return { top: (1 - position) * size().height, buy, sell };
+  });
   onMount(() => {
     if (!canvas) return;
 
@@ -299,9 +295,7 @@ export const OrderBookHistogram: Component<OrderBookHistogramProps> = (props) =>
     const context = resizeCanvas(canvas, width, height);
     if (!context) return;
 
-    const { buySizes, sellSizes, maxSize, rowCount } = props.cumulative
-      ? buildCumulativeSeries(props.data)
-      : buildSeries(props.data, props.windowFraction);
+    const { buySizes, sellSizes, maxSize, rowCount } = series();
     const baselineX = 0;
     const graphWidth = width;
 
@@ -329,6 +323,26 @@ export const OrderBookHistogram: Component<OrderBookHistogramProps> = (props) =>
       rowCount,
       stroke: "rgba(251, 146, 60, 0.82)",
     });
+    if (!maxSize) return;
+    context.font = "11px monospace";
+    context.fillStyle = themeColors.text.secondary;
+    context.strokeStyle = themeColors.border;
+    context.lineWidth = 1;
+    const ticks = width < 130 ? 1 : 2;
+    for (let i = 0; i <= ticks; i++) {
+      const fraction = i / ticks;
+      const volume =
+        props.normalization === HistogramNormalization.Linear
+          ? maxSize * fraction
+          : Math.expm1(Math.log1p(maxSize) * fraction);
+      const x = Math.round(fraction * (width - 1)) + 0.5;
+      context.beginPath();
+      context.moveTo(x, height - 19);
+      context.lineTo(x, height - 25);
+      context.stroke();
+      context.textAlign = i === 0 ? "left" : i === ticks ? "right" : "center";
+      context.fillText(String(Number(volume.toPrecision(3))), x, height - 5, width / (ticks + 1));
+    }
   });
 
   const normalizationTitle = (): string =>
@@ -339,6 +353,27 @@ export const OrderBookHistogram: Component<OrderBookHistogramProps> = (props) =>
   return (
     <div class={clsx("group relative", props.class)} style={props.style}>
       <canvas ref={canvas} class="pointer-events-none block h-full w-full" />
+      <Show when={hover()}>
+        {(mark) => (
+          <div
+            class="pointer-events-none absolute left-0 z-10 border-t border-accent-primary"
+            style={{ top: mark().top + "px", width: size().width + "px" }}
+          >
+            <output
+              class="absolute left-3 rounded bg-surface-body p-1 font-mono-primary-xs-rg"
+              data-at={props.at}
+              style={mark().top > 54 ? { bottom: "4px" } : { top: "4px" }}
+            >
+              <div class="text-success">
+                {t("exchange.price.sell")} {formatAmount(mark().buy)}
+              </div>
+              <div class="text-danger">
+                {t("exchange.price.buy")} {formatAmount(mark().sell)}
+              </div>
+            </output>
+          </div>
+        )}
+      </Show>
       <div class="pointer-events-none absolute right-2 top-2 flex items-center gap-1 rounded border border-border bg-surface-body/88 p-1 opacity-0 shadow-lg backdrop-blur transition-opacity duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
         <Button
           active={props.cumulative}

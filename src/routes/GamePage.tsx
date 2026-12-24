@@ -115,20 +115,9 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
     });
   }, pollingInterval);
 
-  const histogram = createThrottledMemo(() => {
-    if (!options.active() || !settings.isHistogramEnabled()) return null;
-
-    return options.market.getOrderBookHistogram({
-      price: viewport().price,
-      priceScale: settings.priceScale(),
-      resolution: viewport().resolution[1],
-    });
-  }, pollingInterval);
-
   return {
     candles,
     heatmap,
-    histogram,
 
     setViewport,
     viewport,
@@ -448,7 +437,6 @@ export default function GamePage() {
               <Match when={activeTab() === "market"}>
                 <Suspense>
                   <MarketBody
-                    histogram={marketState.histogram()}
                     orderBookHeatmap={marketState.heatmap()}
                     priceCandles={marketState.candles()}
                     viewport={marketState.viewport()}

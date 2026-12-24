@@ -5,7 +5,7 @@ import { blocs, issues, laws, services } from "../economy/council";
 import { buildings, charters, goods, type Good } from "../economy/district";
 import { channels, signatures } from "../economy/editions";
 import { items, trades } from "../economy/fabrication";
-import { futures, optionKinds, policies, principals } from "../economy/finance";
+import { futures, optionKinds, policies, principals, predictionMarkets, predictionSides } from "../economy/finance";
 import { clothes, houses, improvements } from "../economy/household";
 import { Resource, resourceValues } from "../economy/inventory";
 import { jobs } from "../economy/jobs";
@@ -398,7 +398,7 @@ function registry(game: Game) {
     },
     d.government,
   );
-  const investor = () => d.investor() || !!d.company().name;
+  const canAccessMarkets = () => !!state().company.name || d.investor();
   register(
     "bank",
     bank,
@@ -413,9 +413,10 @@ function registry(game: Game) {
       shares: [area, one(["buy", "sell"])],
       buyOption: [area, one(optionKinds)],
       openFuture: [area, one(futures.sides)],
-      closeFuture: [],
+      closeFuture: [id],
+      predict: [one(predictionMarkets), one(predictionSides), one(principals)],
     },
-    investor,
+    canAccessMarkets,
   );
   register(
     "disclosures",
@@ -431,7 +432,7 @@ function registry(game: Game) {
         },
       },
     },
-    investor,
+    canAccessMarkets,
   );
   register(
     "auction",
@@ -502,7 +503,7 @@ export function applyCommand(game: Game, command: Command): boolean {
     typeof command.method !== "string" ||
     command.group.length > 32 ||
     command.method.length > 32 ||
-    command.args.length > 3 ||
+    command.args.length > 5 ||
     game.actor.sleep.sleeping() ||
     game.actor.needs.dead()
   )

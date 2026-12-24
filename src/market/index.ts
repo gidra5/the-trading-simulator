@@ -15,6 +15,8 @@ import {
   type OrderBookHeatmapEntry,
   type OrderBookHeatmapRegion,
   type OrderBookSnapshot,
+  type OrderBookHistogramEntry,
+  type OrderBookHistogramRegion,
   type PriceSpread,
 } from "./orderBook";
 import { assert, binarySearchIndex } from "../utils";
@@ -71,12 +73,30 @@ export const createMarketState = (options: MarketStateOptions) => {
     levels: options.orderBookLevels,
   });
 
-  const { getOrderBookHistogram, getOrderBookHistogramSeries, querySideVolumeInPriceRange } = createHistogramState({
+  const { getOrderBookHistogramSeries, querySideVolumeInPriceRange } = createHistogramState({
     orderBook: orderBookState.orderBook,
     latestOrderBookChange: orderBookState.latestOrderBookChange,
     priceReference: options.histogramPriceReference,
     fanout: options.histogramFanout,
   });
+
+  const getOrderBookHistogram = (region: OrderBookHistogramRegion, at: number | null) => {
+    const { price, priceScale, resolution } = region;
+    const histogram: OrderBookHistogramEntry[] = [];
+    if (!resolution) return histogram;
+    for (let y = 0; y < resolution; y++) histogram.push({ kind: "buy", y, size: 0 }, { kind: "sell", y, size: 0 });
+    const depth = orderBookState.depthAt(at);
+    for (const side of ["buy", "sell"] as const) {
+      const offset = side === "buy" ? 0 : 1;
+      for (const order of depth[side].values()) {
+        const fraction = priceScalePosition(price, order.price, priceScale);
+        if (fraction < 0 || fraction > 1) continue;
+        const row = Math.min(resolution - 1, Math.floor(fraction * resolution));
+        histogram[row * 2 + offset].size += order.size;
+      }
+    }
+    return histogram;
+  };
 
   const getOrderBookHistoryStats = (): {
     entries: number;

@@ -42,7 +42,7 @@ const setup = (advanced = true) =>
     const tick = () => time.advance(account.recurringInterval);
     return { account, inventory, market, time, tick };
   });
-const rule = { lot: 2, limit: 1.5, budget: 10 };
+const rule = { side: "buy" as const, lot: 2, limit: 1.5, budget: 10 };
 
 test("advanced trading unlocks permits and automated buys", () => {
   const { account } = setup(false);
@@ -55,23 +55,23 @@ test("capacity covers outstanding orders on both sides while market orders remai
   const { account, market } = setup();
   market.makeOrder("sell", { price: 1, size: 2 });
   account.placeMarketOrder("buy", 2);
-  account.placeLimitOrder("buy", 0.5, 1);
-  account.placeLimitOrder("sell", 2, 1);
+  account.placeLimitOrder("buy", 0.5, 1, "gtc");
+  account.placeLimitOrder("sell", 2, 1, "gtc");
   expect(account.capacity()).toBe(2);
-  expect(account.quote("buy", 1, 0.5).issue).toBe("capacity");
-  expect(account.placeLimitOrder("sell", 2, 1)).toBeNull();
+  expect(account.quote("buy", 1, 0.5, "gtc").issue).toBe("capacity");
+  expect(account.placeLimitOrder("sell", 2, 1, "gtc")).toBeNull();
   market.makeOrder("sell", { price: 1, size: 2 });
-  expect(account.placeLimitOrder("buy", 1, 3)).toBeNull();
+  expect(account.placeLimitOrder("buy", 1, 3, "gtc")).toBeNull();
   expect(account.placeMarketOrder("buy", 1)?.fulfilled).toBe(1);
-  expect(account.placeLimitOrder("buy", 1, 1)?.fulfilled).toBe(1);
+  expect(account.placeLimitOrder("buy", 1, 1, "gtc")?.fulfilled).toBe(1);
   expect(account.activeOrders()).toHaveLength(2);
   account.cancelActiveOrder(account.activeOrders()[0]);
-  expect(account.placeLimitOrder("buy", 0.5, 1)).not.toBeNull();
+  expect(account.placeLimitOrder("buy", 0.5, 1, "gtc")).not.toBeNull();
 });
 
 test("permit prices consume only free funds, with no change to deposits", () => {
   const { account } = setup();
-  account.placeLimitOrder("buy", 1, 90);
+  account.placeLimitOrder("buy", 1, 90, "gtc");
   expect(account.buySlots(false)).toBe(false);
   account.cancelActiveOrder(account.activeOrders()[0]);
   const cost = account.offer(false)!.cost;
@@ -166,7 +166,7 @@ test("recurring buys skip unavailable funds without disturbing resting orders or
   market.makeOrder("sell", { price: 1, size: 100 });
   expect(account.startRecurring({ ...rule, budget: 101 })).toBe(false);
   account.startRecurring(rule);
-  account.placeLimitOrder("buy", 0.5, 195);
+  account.placeLimitOrder("buy", 0.5, 195, "gtc");
   tick();
   expect(account.recurring()?.status).toBe("cash");
   expect(account.portfolio()).toEqual({ Stock: 0, Money: 100 });
@@ -192,13 +192,13 @@ test("manual and resting sales cancel the plan, and a bracket will never reopen 
   expect(account.recurring()?.status).toBe("canceled");
   account.startRecurring(rule);
   tick();
-  account.placeLimitOrder("sell", 0.98, 1);
+  account.placeLimitOrder("sell", 0.98, 1, "gtc");
   tick();
   expect(account.recurring()?.status).toBe("empty");
   market.takeOrder("buy", 1);
   expect(account.recurringActive()).toBe(false);
   account.startRecurring(rule);
-  account.watchPosition(5);
+  account.watchPosition(5, false);
   expect(account.recurringActive()).toBe(false);
   expect(account.startRecurring(rule)).toBe(false);
   market.takeOrder("buy", 50);

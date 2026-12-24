@@ -6,15 +6,14 @@ import { formatNumber } from "../../utils";
 import { digits, formatAmount, formatMoney, signedPercent } from "./format";
 import { exchangeMoney, quotedPrice } from "./exchange";
 import { ProgressionNode } from "../../progression/data";
-import type { OrderBookHeatmapEntry, OrderBookHistogramEntry, PriceCandle } from "../../market";
+import type { OrderBookHeatmapEntry, PriceCandle } from "../../market";
 import { Panel } from "../../ui-kit/Panel";
 import { Chart, type ChartViewport } from "../Chart";
-import { actor, district, market, settings } from "../../routes/game/state";
+import { actor, district, market, settings, time } from "../../routes/game/state";
 import { tradingTarget } from "../../economy/account";
 import "./exchange.css";
 
 type MarketBodyProps = {
-  histogram: OrderBookHistogramEntry[] | null;
   onViewportChange: (viewport: ChartViewport) => void;
   orderBookHeatmap: OrderBookHeatmapEntry[] | null;
   priceCandles: PriceCandle[];
@@ -61,11 +60,12 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
     return t("exchange.watch");
   };
   const chartHistogram = createMemo(() => {
-    if (!props.histogram) return null;
+    if (!settings.isHistogramEnabled()) return null;
 
     return {
       cumulative: settings.isHistogramCumulative(),
-      data: props.histogram,
+      query: market.getOrderBookHistogram,
+      now: time.time,
       normalization: settings.histogramNormalization(),
       windowFraction: settings.histogramWindowFraction(),
     };

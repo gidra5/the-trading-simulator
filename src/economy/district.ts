@@ -320,6 +320,8 @@ export const createDistrict = (
     (kind, amount) => record(kind, amount, 0),
     investor,
     seed,
+    quote,
+    circulation.state,
   );
   const log = (kind: Ledger["kind"], amount: number) => {
     const revenue = Math.max(0, kind === "salvage" || kind === "refund" ? 0 : amount);
@@ -1000,9 +1002,9 @@ export const createDistrict = (
     settleCity(workforce);
     logistics.settle();
     fabrication.tick();
-    bank.tick();
     if (shared()?.government !== false) council.tick();
     residents.tick(shared() ? shared()!.stores : []);
+    bank.tick();
     if (settling() && hasCareer()) set((s) => ({ ...s, orientation: s.orientation + 1 }));
     auction.tick();
     score("produced", produced);

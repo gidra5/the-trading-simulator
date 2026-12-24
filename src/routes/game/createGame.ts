@@ -1,4 +1,4 @@
-import { assert } from "../../utils";
+import { assert, clamp } from "../../utils";
 import { ProgressionNode } from "../../progression/data";
 import { createRoutines } from "../../economy/routine";
 import { createJobs } from "../../economy/jobs";
@@ -76,15 +76,22 @@ export function createGame() {
   });
 
   const district = createDistrict(actor.inventory, settings.seed, market.midPrice, actor.progression.isComplete);
+  const macroBias = createMemo(() => {
+    const { sentiment, league, neighbors } = district.state();
+    const { circulation } = actor.inventory;
+    const strike = circulation.strike() !== null ? 0.1 : 0;
+    const inflation = Math.min(0.08, circulation.printed() / 20_000);
+    const medals = Math.min(0.06, league.round * 0.01);
+    const creditShock = neighbors.invoice?.phase === "default" ? 0.08 : 0;
+    return clamp(sentiment + medals - strike - inflation - creditShock, -0.25, 0.25);
+  });
   const simulation = createTradingSimulationState({
     market,
     time,
     initialCapital: actor.account.exchangeBalances,
     eventStream: {
       ...orchestrator.eventStream,
-      baselineActivity: createMemo(() =>
-        freightActivity(orchestrator.eventStream.baselineActivity(), district.state().sentiment),
-      ),
+      baselineActivity: createMemo(() => freightActivity(orchestrator.eventStream.baselineActivity(), macroBias())),
     },
     orderPlacement: orchestrator.orderPlacement,
     cancellation: { ...orchestrator.cancellation, candidatesCount: settings.cancellationCandidatesCount },

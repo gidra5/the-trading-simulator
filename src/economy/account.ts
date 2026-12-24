@@ -25,7 +25,9 @@ type PendingOrder = {
 };
 type ExitCause = "stop" | "target";
 type ExitReceipt = { kind: ExitCause | "liquidation"; size: number; price: number };
-type ExitPlan = { low: number; high: number; triggered: ExitCause | null };
+export const limitModes = ["gtc", "postOnly", "ioc"] as const;
+type LimitMode = (typeof limitModes)[number];
+type ExitPlan = { trail: number | null; low: number; high: number; triggered: ExitCause | null };
 type OrderHistoryEntry = {
   id: number;
   orderId: number;
@@ -35,6 +37,7 @@ type OrderHistoryEntry = {
   price: number | null;
   cost: number;
   timestamp: number;
+  pnl: number;
 };
 
 type OrderHistorySnapshot = {
@@ -58,8 +61,8 @@ const slotOffer = (upgrades: number, bundle: boolean) => {
 };
 
 const recurringInterval = 15_000;
-const recurringStatuses = ["scheduled", "price", "cash", "empty", "complete", "canceled"] as const;
-type RecurringOptions = { limit: number; budget: number; lot: number };
+const recurringStatuses = ["scheduled", "price", "cash", "shares", "empty", "complete", "canceled"] as const;
+type RecurringOptions = { side: OrderSide; limit: number; budget: number; lot: number };
 type Recurring = RecurringOptions & {
   spent: number;
   shares: number;
@@ -67,8 +70,8 @@ type Recurring = RecurringOptions & {
   nextAt: number;
   status: (typeof recurringStatuses)[number];
 };
-const validOptions = ({ limit, budget, lot }: RecurringOptions) =>
-  [limit, budget, lot].every((n) => Number.isFinite(n) && n > 0 && n <= 1e9);
+const validOptions = ({ side, limit, budget, lot }: RecurringOptions) =>
+  (side === "buy" || side === "sell") && [limit, budget, lot].every((n) => Number.isFinite(n) && n > 0 && n <= 1e9);
 export const validRecurring = (plan: Recurring | null) =>
   plan === null ||
   (!!plan &&
@@ -77,7 +80,7 @@ export const validRecurring = (plan: Recurring | null) =>
     Number.isSafeInteger(plan.checks) &&
     plan.checks >= 0 &&
     [plan.nextAt, plan.spent, plan.shares].every((n) => Number.isFinite(n) && n >= 0) &&
-    plan.spent <= plan.budget);
+    (plan.side === "buy" ? plan.spent : plan.shares) <= plan.budget);
 
 export type AccountSnapshot = {
   activeOrders: PendingOrder[];
@@ -89,6 +92,8 @@ export type AccountSnapshot = {
   netDeposits: number;
   fees: number;
   positionBasis: number;
+  costBasis: number;
+  realized: number;
   profitablePositions: number;
 };
 
@@ -159,6 +164,7 @@ type OrderIssue =
   | "liquidity"
   | "margin"
   | "pending"
+  | "cross"
   | "self"
   | "plan"
   | "capacity";
@@ -182,6 +188,8 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
   // Net cash paid since this position opened. Deposits, withdrawals and
   // permit purchases neither earn a win nor change the break-even price.
   const [positionBasis, setPositionBasis] = createSignal(0);
+  const [costBasis, setCostBasis] = createSignal(0);
+  const [realized, setRealized] = createSignal(0);
   const [profitablePositions, setProfitablePositions] = createSignal(0);
   const [activeOrders, setActiveOrders] = createSignal<PendingOrder[]>([]);
   const [orderUpgrades, setOrderUpgrades] = createSignal(0);
@@ -193,10 +201,10 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
   const [orderHistory, setHistory] = createSignal<OrderHistoryEntry[]>([]);
   let nextEntryId = 0;
   const marginEnabled = () => progression.isComplete(ProgressionNode.TradingLeverage);
-  const record = (entry: Omit<OrderHistoryEntry, "id" | "timestamp">) => {
+  const record = (entry: Omit<OrderHistoryEntry, "id" | "timestamp" | "pnl">) => {
     const required = entry.kind === "liquidation" ? ProgressionNode.LiquidationJournaling : ProgressionNode.Journaling;
     if (!progression.isComplete(required)) return;
-    const event = { ...entry, id: nextEntryId++, timestamp: time.time() };
+    const event = { ...entry, pnl: realized() + stockValue() - costBasis(), id: nextEntryId++, timestamp: time.time() };
     setHistory((current) => [event, ...current.slice(0, 119)]);
   };
 
@@ -253,11 +261,14 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
   const cancelRecurring = () => {
     if (recurringActive()) setRecurring({ ...recurring()!, status: "canceled" });
   };
-  const recurringIssue = (options: RecurringOptions): "locked" | "exit" | "short" | "invalid" | "cash" | null => {
+  const recurringIssue = (
+    options: RecurringOptions,
+  ): "locked" | "exit" | "short" | "invalid" | "cash" | "shares" | null => {
     if (!advanced() || recurringActive()) return "locked";
     if (exitPlan()) return "exit";
     if (portfolio().Stock < 0) return "short";
     if (!validOptions(options)) return "invalid";
+    if (options.side === "sell") return options.budget > availablePortfolio().Stock ? "shares" : null;
     if (options.budget > withdrawable()) return "cash";
     return null;
   };
@@ -302,49 +313,66 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
       return true;
     });
 
-  const watchPosition = (percent: number | null) => {
+  const watchPosition = (percent: number | null, trailing: boolean) => {
     if (percent === null) {
       setExitPlan(null);
       return;
     }
     const { Stock } = portfolio();
-    if (!advanced() || !Stock || activeOrders().length) return;
+    if (!advanced() || !Stock || activeOrders().length || !(percent > 0 && percent < 100)) return;
     cancelRecurring();
     const mark = market.marketPriceSpread()[Stock > 0 ? "sell" : "buy"];
     const gap = (mark * percent) / 100;
-    setExitPlan({ low: mark - gap, high: mark + gap, triggered: null });
+    setExitPlan({ trail: trailing ? percent : null, low: mark - gap, high: mark + gap, triggered: null });
   };
 
   // Market orders sweep the book. A limit reserves the unfilled part at its own price.
-  const quote = (side: OrderSide, size: number, price: number | null): OrderQuote => {
-    const reject = (issue: OrderIssue): OrderQuote => ({ issue, total: 0, size: 0, fee: 0, borrowing: false });
-    if (!(size > 0 && size <= 1e9) || (price !== null && !(price > 0 && price <= 1e9))) return reject("invalid");
-    if (price !== null && !advanced()) return reject("locked");
-
-    if (price !== null && exitPlan()) return reject("plan");
+  const reject = (issue: OrderIssue): OrderQuote => ({ issue, total: 0, size: 0, fee: 0, borrowing: false });
+  // Walk the opposite queue once, sharing liquidity across all rungs.
+  const preview = (side: OrderSide, size: number, prices: (number | null)[], mode: LimitMode): OrderQuote => {
+    const limit = prices[0] !== null;
+    if (!(size > 0 && size <= 1e9) || prices.some((p) => p !== null && !(p > 0 && p <= 1e9))) return reject("invalid");
+    if (!limit && mode !== "gtc") return reject("invalid");
+    if (limit && !advanced()) return reject("locked");
+    if (limit && exitPlan()) return reject("plan");
+    if (prices.length > 1 && activeOrders().length + prices.length > capacity()) return reject("capacity");
     let cost = 0;
     let filled = 0;
     let matchedCash = 0;
     let matchedShares = 0;
     const orders = market.orderBook()[oppositeSide(side)];
-    for (let index = orders.length - 1; index >= 0 && filled < size; index--) {
-      const order = orders[index];
-      if (price !== null && (side === "buy" ? order.price > price : order.price < price)) break;
-      if (subscriptions.has(order.id)) return reject("self");
-      const amount = Math.min(order.size, size - filled);
-      if (claims().orders.has(order.id)) {
-        matchedShares += amount;
-        matchedCash += order.price * amount;
+    let index = orders.length - 1;
+    let used = 0;
+    const lot = size / prices.length;
+    for (const price of prices) {
+      let left = lot;
+      while (index >= 0 && left > 0) {
+        const order = orders[index];
+        if (price !== null && (side === "buy" ? order.price > price : order.price < price)) break;
+        if (mode === "postOnly") return reject("cross");
+        if (subscriptions.has(order.id)) return reject("self");
+        const amount = Math.min(order.size - used, left);
+        if (claims().orders.has(order.id)) {
+          matchedShares += amount;
+          matchedCash += order.price * amount;
+        }
+        filled += amount;
+        cost += order.price * amount;
+        left -= amount;
+        used += amount;
+        if (used >= order.size) {
+          index--;
+          used = 0;
+        }
       }
-      filled += amount;
-      cost += order.price * amount;
+      if (price !== null && left > 0 && mode !== "ioc") {
+        if (activeOrders().length >= capacity()) return reject("capacity");
+        cost += left * price;
+      }
     }
-    if (price !== null && filled < size) {
-      if (activeOrders().length >= capacity()) return reject("capacity");
-      cost += (size - filled) * price;
-    }
-    const quantity = price === null ? filled : size;
-    if (quantity === 0) return reject("empty");
+    const quantity = !limit || mode === "ioc" ? filled : size;
+    if (!quantity)
+      return mode === "ioc" ? { issue: null, size: 0, total: 0, fee: 0, borrowing: false } : reject("empty");
     const fee = cost * options.feeRate();
     const total = side === "buy" ? cost + fee : cost - fee;
     const available = availablePortfolio();
@@ -358,7 +386,7 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
       if (cost - matchedCash + reserved().asks > backing.Money + 1e-9) return { ...result, issue: "liquidity" };
     }
     if (!borrowing) return { ...result, issue: null };
-    if (!marginEnabled() || price !== null) return { ...result, issue: side === "buy" ? "cash" : "shares" };
+    if (!marginEnabled() || limit) return { ...result, issue: side === "buy" ? "cash" : "shares" };
     if (activeOrders().length) return { ...result, issue: "pending" };
 
     // Closing a losing position must always be possible. Additional exposure needs 50% initial margin.
@@ -374,11 +402,20 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
     return { ...result, issue: covered ? null : "margin" };
   };
 
+  const quote = (side: OrderSide, size: number, price: number | null, mode: LimitMode) =>
+    preview(side, size, [price], mode);
+  const ladderPrices = (low: number, high: number, steps: number) =>
+    Array.from({ length: steps }, (_, i) => (i === steps - 1 ? high : low + ((high - low) * i) / (steps - 1)));
+  const quoteLadder = (side: OrderSide, low: number, high: number, size: number, steps: number) =>
+    Number.isInteger(steps) && steps >= 2 && steps <= 5 && low < high
+      ? preview(side, size, ladderPrices(low, high, steps), "gtc")
+      : reject("invalid");
+
   const exitEstimate = createMemo(() => {
     const stock = portfolio().Stock;
     if (!stock) return null;
     const side = stock > 0 ? "sell" : "buy";
-    const exit = quote(side, Math.abs(stock), null);
+    const exit = quote(side, Math.abs(stock), null, "gtc");
     const breakEven = positionBasis() / (stock * (1 - Math.sign(stock) * options.feeRate()));
     return {
       side: side as OrderSide,
@@ -392,15 +429,24 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
     orderId: number,
     size: number,
     cost: number,
-    kind: "partial-fill" | "filled" | "liquidation" | ExitCause,
+    kind: "partial-fill" | "filled" | "liquidation" | "scheduled" | ExitCause,
   ) => {
     if (!size) return;
-    if (side === "sell" || kind === "liquidation") cancelRecurring();
+    if (kind === "liquidation" || (side === "sell" && kind !== "scheduled")) cancelRecurring();
     const fee = cost * options.feeRate();
     const stock = portfolio().Stock;
     const quantity = side === "buy" ? size : -size;
     const debit = (side === "buy" ? cost : -cost) + fee;
     const nextStock = stock + quantity;
+    // Average cost allocates entry fees to partial closes. The position
+    // counter below still measures wins over complete round trips.
+    if (stock * quantity < 0) {
+      const closed = Math.min(Math.abs(stock), size);
+      const basis = costBasis() * (closed / Math.abs(stock));
+      const closingDebit = debit * (closed / size);
+      setRealized(realized() - basis - closingDebit);
+      setCostBasis(costBasis() - basis + (debit - closingDebit));
+    } else setCostBasis(costBasis() + debit);
     if (stock && Math.sign(nextStock) !== Math.sign(stock)) {
       // An order can close one side and open the other. Split its execution
       // value and fees in proportion to the shares on each side.
@@ -419,7 +465,7 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
       kind === "stop" || kind === "target" || kind === "liquidation" ? { kind, size, price: cost / size } : null,
     );
     if (kind !== "liquidation") progression.addMetric(ProgressionMetric.Trades, 1);
-    record({ orderId, side, size, price: cost / size, cost, kind });
+    record({ orderId, side, size, price: cost / size, cost, kind: kind === "scheduled" ? "filled" : kind });
   };
   const removeOrder = (id: number) => {
     subscriptions.get(id)?.();
@@ -450,25 +496,38 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
 
   const placeMarketOrder = (side: OrderSide, size: number) =>
     batch(() => {
-      if (quote(side, size, null).issue) return null;
+      if (quote(side, size, null, "gtc").issue) return null;
       const result = market.takeOrder(side, size);
       fill(side, result.id, result.fulfilled, result.cost, result.fulfilled < size ? "partial-fill" : "filled");
       return result;
     });
 
-  const placeLimitOrder = (side: OrderSide, price: number, size: number) => {
-    if (quote(side, size, price).issue) return null;
+  const executeLimit = (side: OrderSide, price: number, size: number, mode: LimitMode) => {
+    if (mode === "ioc") {
+      const result = market.takeOrder(side, size, price);
+      const orderId = result.id;
+      record({ kind: "submitted", orderId, side, size, price, cost: 0 });
+      fill(side, orderId, result.fulfilled, result.cost, result.fulfilled < size ? "partial-fill" : "filled");
+      if (result.fulfilled < size)
+        record({ kind: "canceled", orderId, side, size: size - result.fulfilled, price, cost: 0 });
+      return { ...result, order: { id: orderId, price, size: 0 } };
+    }
     const result = market.makeOrder(side, { price, size });
     const orderId = result.order.id;
-    batch(() => {
-      record({ kind: "submitted", orderId, side, size, price, cost: 0 });
-      fill(side, orderId, result.fulfilled, result.cost, result.order.size > 0 ? "partial-fill" : "filled");
-      if (result.order.size === 0) return;
+    record({ kind: "submitted", orderId, side, size, price, cost: 0 });
+    fill(side, orderId, result.fulfilled, result.cost, result.order.size > 0 ? "partial-fill" : "filled");
+    if (result.order.size > 0) {
       const order = { id: orderId, side, price, initialSize: size, size: result.order.size, createdAt: time.time() };
       subscribe(order);
       setActiveOrders((orders) => [...orders, order]);
-    });
+    }
     return result;
+  };
+  const placeLimitOrder = (side: OrderSide, price: number, size: number, mode: LimitMode) =>
+    quote(side, size, price, mode).issue ? null : batch(() => executeLimit(side, price, size, mode));
+  const placeLadderOrder = (side: OrderSide, low: number, high: number, size: number, steps: number) => {
+    if (quoteLadder(side, low, high, size, steps).issue) return null;
+    return batch(() => ladderPrices(low, high, steps).map((price) => executeLimit(side, price, size / steps, "gtc")));
   };
 
   const snapshot = (): AccountSnapshot => ({
@@ -479,6 +538,8 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
     portfolio: portfolio(),
     fees: fees(),
     positionBasis: positionBasis(),
+    costBasis: costBasis(),
+    realized: realized(),
     profitablePositions: profitablePositions(),
     exitPlan: exitPlan(),
     netDeposits: netDeposits(),
@@ -492,6 +553,8 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
       setNetDeposits(snapshot.netDeposits);
       setFees(snapshot.fees);
       setPositionBasis(snapshot.positionBasis);
+      setCostBasis(snapshot.costBasis);
+      setRealized(snapshot.realized);
       setProfitablePositions(snapshot.profitablePositions);
       setExitPlan(snapshot.exitPlan);
       setLastExit(null);
@@ -513,11 +576,18 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
     const side = stock > 0 ? "sell" : "buy";
     const mark = market.orderBook()[oppositeSide(side)].at(-1)?.price;
     if (!mark) return;
-    if (!plan.triggered && mark > plan.low && mark < plan.high) return;
-    const gain = stock > 0 ? mark >= plan.high : mark <= plan.low;
+    if (!plan.triggered && plan.trail !== null) {
+      const gap = (mark * plan.trail) / 100;
+      if (stock > 0 ? mark > plan.low : mark < plan.high) {
+        if (stock > 0 && mark - gap > plan.low) setExitPlan({ ...plan, low: mark - gap });
+        if (stock < 0 && mark + gap < plan.high) setExitPlan({ ...plan, high: mark + gap });
+        return;
+      }
+    } else if (!plan.triggered && mark > plan.low && mark < plan.high) return;
+    const gain = plan.trail === null && (stock > 0 ? mark >= plan.high : mark <= plan.low);
     const triggered = plan.triggered ?? (gain ? "target" : "stop");
     setExitPlan({ ...plan, triggered });
-    if (quote(side, Math.abs(stock), null).issue) return;
+    if (quote(side, Math.abs(stock), null, "gtc").issue) return;
     const result = market.takeOrder(side, Math.abs(stock));
     fill(side, result.id, result.fulfilled, result.cost, triggered);
   };
@@ -528,6 +598,23 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
     const plan = recurring();
     if (!plan || !recurringActive() || time.time() < plan.nextAt) return;
     const next = { ...plan, checks: plan.checks + 1, nextAt: time.time() + recurringInterval };
+    if (plan.side === "sell") {
+      const bid = market.orderBook().buy.at(-1);
+      if (!bid || subscriptions.has(bid.id)) return setRecurring({ ...next, status: "empty" });
+      if (bid.price < plan.limit) return setRecurring({ ...next, status: "price" });
+      const remaining = plan.budget - plan.shares;
+      const lot = Math.min(plan.lot, bid.size, remaining);
+      const sale = quote("sell", lot, plan.limit, "ioc");
+      if (sale.issue) return setRecurring({ ...next, status: sale.issue === "shares" ? "shares" : "empty" });
+      const result = market.takeOrder("sell", lot, plan.limit);
+      fill("sell", result.id, result.fulfilled, result.cost, "scheduled");
+      return setRecurring({
+        ...next,
+        spent: plan.spent + sale.total,
+        shares: lot === remaining ? plan.budget : plan.shares + lot,
+        status: lot === remaining ? "complete" : "scheduled",
+      });
+    }
     const ask = market.orderBook().sell.at(-1);
     if (!ask || subscriptions.has(ask.id)) return setRecurring({ ...next, status: "empty" });
     if (ask.price > plan.limit) return setRecurring({ ...next, status: "price" });
@@ -571,6 +658,7 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
       if (interest > availablePortfolio().Money && reserved().cash)
         for (const order of activeOrders()) if (order.side === "buy") cancelActiveOrder(order);
       if (Stock) setPositionBasis((basis) => basis + interest);
+      setRealized(realized() - interest);
       setFees((paid) => paid + interest);
       settle({ Stock, Money: Money - interest });
     });
@@ -585,7 +673,7 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
     const exit = market.marketPriceSpread()[side];
     if (marginEnabled() && (Stock > 0 ? exit > liquidation : exit < liquidation)) return;
     for (const order of activeOrders()) cancelActiveOrder(order);
-    if (quote(side, Math.abs(Stock), null).issue === "liquidity") return;
+    if (quote(side, Math.abs(Stock), null, "gtc").issue === "liquidity") return;
     const result = market.takeOrder(side, Math.abs(Stock));
     fill(side, result.id, result.fulfilled, result.cost, "liquidation");
   });
@@ -604,7 +692,11 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
     profitablePositions,
     netDeposits,
     fees,
+    realized,
+    unrealized: () => stockValue() - costBasis(),
     quote,
+    quoteLadder,
+    placeLadderOrder,
     capacity,
     offer,
     buySlots,

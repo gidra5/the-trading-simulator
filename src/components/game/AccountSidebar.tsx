@@ -39,9 +39,9 @@ export const AccountSidebar: Component<AccountSidebarProps> = (props) => {
               <strong>{t(`exchange.auto.status.${plan().status}`)}</strong>
               <div class="line flex-wrap">
                 <span>
-                  {t("exchange.auto.spent", {
+                  {t(`exchange.auto.spent.${plan().side}`, {
                     spent: exchangeMoney(plan().spent),
-                    budget: exchangeMoney(plan().budget),
+                    budget: plan().side === "buy" ? exchangeMoney(plan().budget) : formatAmount(plan().budget),
                   })}
                 </span>
                 <span>
@@ -49,7 +49,11 @@ export const AccountSidebar: Component<AccountSidebarProps> = (props) => {
                 </span>
               </div>
               <Show when={plan().shares}>
-                <p>{t("exchange.auto.average", { price: formatNumber(plan().spent / plan().shares, digits) })}</p>
+                <p>
+                  {t(`exchange.auto.average.${plan().side}`, {
+                    price: formatNumber(plan().spent / plan().shares, digits),
+                  })}
+                </p>
               </Show>
               <Show when={account.recurringActive()}>
                 <Button size="sm" onClick={account.cancelRecurring}>

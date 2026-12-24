@@ -210,6 +210,7 @@ const validActivity = ({ simulation, orchestrator }: SaveFile, shape: GameSnapsh
   // News multiplies the event rate exponentially. Include scheduled events so
   // a damaged file cannot stall the clock when one of them activates later.
   return (
+    positive(simulation.trendPrice) &&
     simulation.excitedInterest.length === simulationEventTypes.length &&
     simulationEventTypes.every((kind, i) => {
       const base = orchestrator.marketModelSettings.publicInterest[kind];
@@ -261,6 +262,8 @@ const validMarket = ({ market, simulation, actor: { account }, orchestrator, tim
     ) &&
     count(account.orderUpgrades) &&
     count(account.profitablePositions) &&
+    Number.isFinite(account.realized) &&
+    Number.isFinite(account.costBasis) &&
     Number.isFinite(account.positionBasis) &&
     (account.portfolio.Stock !== 0 || account.positionBasis === 0) &&
     account.orderUpgrades <= 72 &&
@@ -278,13 +281,15 @@ const validMarket = ({ market, simulation, actor: { account }, orchestrator, tim
         orderKinds.includes(e?.kind) &&
         sides.includes(e.side) &&
         count(e.orderId) &&
+        Number.isFinite(e.pnl) &&
         Number.isFinite(e.timestamp) &&
         positive(e.size) &&
         Number.isFinite(e.cost) &&
         (e.price === null || Number.isFinite(e.price)),
     ) &&
     (exitPlan === null ||
-      (Number.isFinite(exitPlan.low) &&
+      ((exitPlan.trail === null || (positive(exitPlan.trail) && exitPlan.trail < 100)) &&
+        Number.isFinite(exitPlan.low) &&
         Number.isFinite(exitPlan.high) &&
         [null, "stop", "target"].includes(exitPlan.triggered))) &&
     [

@@ -139,7 +139,7 @@ test(
     actor.account.addMoney(100);
     for (let i = 0; i < 4; i++) actor.account.placeMarketOrder("buy", 1);
     actor.progression.advanceFrontier(ProgressionNode.TradingAdvanced);
-    const limit = actor.account.placeLimitOrder("buy", 0.0001, 10)!;
+    const limit = actor.account.placeLimitOrder("buy", 0.0001, 10, "gtc")!;
     await saves.save();
     district.move(274, 275);
     await gameSaves.load();

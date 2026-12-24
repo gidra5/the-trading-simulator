@@ -2,6 +2,7 @@ import { batch } from "solid-js";
 import { createDisclosures, validBulletin, type Bulletin } from "./disclosures";
 import { boroughs, type Borough } from "./metropolis";
 import { neighborsByBorough } from "./neighbors";
+import type { CirculationSnapshot } from "./circulation";
 import type { DistrictSnapshot } from "./district";
 
 export const policies = ["standard", "housing", "freight"] as const;
@@ -20,6 +21,7 @@ export const optionCycles = 2;
 export const optionKinds = ["call", "put"] as const;
 type OptionKind = (typeof optionKinds)[number];
 type Option = {
+  id: number;
   borough: Borough;
   kind: OptionKind;
   strike: number;
@@ -29,6 +31,7 @@ type Option = {
 };
 export const futures = { sides: ["long", "short"], margin: 10, cycles: 12 } as const;
 type Future = {
+  id: number;
   borough: Borough;
   side: (typeof futures.sides)[number];
   entry: number;
@@ -38,6 +41,24 @@ type Future = {
 export const principals = [0.5, 5, 25, 50] as const;
 export const investmentTarget = 100;
 type Principal = (typeof principals)[number];
+export const positionLimit = 4;
+export const predictionMarkets = ["indexAbove", "shortage", "prosperity"] as const;
+export const predictionSides = ["yes", "no"] as const;
+export const predictionCycles = 12;
+type Prediction = {
+  id: number;
+  market: (typeof predictionMarkets)[number];
+  side: (typeof predictionSides)[number];
+  stake: Principal;
+  target: number;
+  due: number;
+  outcome: boolean | null;
+};
+// Fixed scenario probabilities. Opposite sides price complementary outcomes.
+const probability = { indexAbove: 0.45, shortage: 0.42, prosperity: 0.55 };
+const odds = (market: Prediction["market"], side: Prediction["side"]) =>
+  Math.round(100 / (side === "yes" ? probability[market] : 1 - probability[market])) / 100;
+const predictionPayout = ({ market, side, stake }: Prediction) => Math.round(stake * odds(market, side) * 100) / 100;
 export const newFinance = () => ({
   debt: 0,
   bulletin: null as Bulletin | null,
@@ -52,8 +73,13 @@ export const newFinance = () => ({
   income: 0,
   shareCost: emptyHoldings(),
   venture: null as Venture | null,
-  option: null as Option | null,
-  future: null as Future | null,
+  nextPositionId: 1,
+  options: [] as Option[],
+  futures: [] as Future[],
+  predictions: [] as Prediction[],
+  lastOption: null as Option | null,
+  lastFuture: null as Future | null,
+  lastPrediction: null as Prediction | null,
   policy: "standard" as Policy,
   nextBallot: 0,
   holdings: emptyHoldings(),
@@ -62,14 +88,43 @@ export const newFinance = () => ({
 type Balance = ReturnType<typeof newFinance>;
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const validPrice = (price: number) => count(price) && price >= 100 && price <= 540;
+function validPositions<T extends { due: number }>(
+  active: T[],
+  last: T | null,
+  limit: number,
+  valid: (position: T) => boolean,
+  settled: (position: T) => boolean,
+) {
+  const check = (p: T) => !!p && count(p.due) && p.due > 0 && valid(p);
+  return (
+    Array.isArray(active) &&
+    active.length <= limit &&
+    active.every((p) => check(p) && !settled(p)) &&
+    (last === null || (check(last) && settled(last)))
+  );
+}
+function validIds(positions: ({ id: number } | null)[], next: number) {
+  const ids = new Set<number>();
+  for (const p of positions) {
+    if (!p) continue;
+    if (!count(p.id) || !p.id || p.id >= next || ids.has(p.id)) return false;
+    ids.add(p.id);
+  }
+  return true;
+}
 export const validInvestment = ({
   bulletin,
   savings,
   savingsDue,
   renewSavings,
   venture,
-  option,
-  future,
+  options,
+  futures: contracts,
+  predictions,
+  lastOption,
+  lastFuture,
+  lastPrediction,
+  nextPositionId,
   bondDue,
   bondPayout,
   holdings,
@@ -84,25 +139,51 @@ export const validInvestment = ({
   savings <= 50 &&
   count(savingsDue) &&
   (savings === 0) === (savingsDue === 0) &&
-  (future === null ||
-    (!!future &&
-      boroughs.includes(future.borough) &&
-      futures.sides.includes(future.side) &&
-      validPrice(future.entry) &&
-      count(future.due) &&
-      future.due > 0 &&
-      (future.close === null || validPrice(future.close)))) &&
-  (option === null ||
-    (!!option &&
-      boroughs.includes(option.borough) &&
-      optionKinds.includes(option.kind) &&
-      validPrice(option.strike) &&
-      count(option.premium * 2) &&
-      option.premium >= 0.5 &&
-      option.premium <= 2.5 &&
-      count(option.due) &&
-      option.due > 0 &&
-      (option.close === null || validPrice(option.close)))) &&
+  count(nextPositionId) &&
+  nextPositionId > 0 &&
+  validPositions(
+    options,
+    lastOption,
+    positionLimit,
+    (o) =>
+      boroughs.includes(o.borough) &&
+      optionKinds.includes(o.kind) &&
+      validPrice(o.strike) &&
+      count(o.premium * 2) &&
+      o.premium >= 0.5 &&
+      o.premium <= 2.5 &&
+      (o.close === null || validPrice(o.close)),
+    (o) => o.close !== null,
+  ) &&
+  validPositions(
+    contracts,
+    lastFuture,
+    positionLimit,
+    (f) =>
+      boroughs.includes(f.borough) &&
+      futures.sides.includes(f.side) &&
+      validPrice(f.entry) &&
+      (f.close === null || validPrice(f.close)),
+    (f) => f.close !== null,
+  ) &&
+  validPositions(
+    predictions,
+    lastPrediction,
+    2,
+    (p) =>
+      predictionMarkets.includes(p.market) &&
+      predictionSides.includes(p.side) &&
+      principals.includes(p.stake) &&
+      (p.outcome === null || typeof p.outcome === "boolean") &&
+      Number.isFinite(p.target) &&
+      (p.market === "indexAbove"
+        ? p.target > 0
+        : p.market === "shortage"
+          ? p.target === 1
+          : Number.isInteger(p.target) && p.target >= 4 && p.target <= 95),
+    (p) => p.outcome !== null,
+  ) &&
+  validIds([...options, ...contracts, ...predictions, lastOption, lastFuture, lastPrediction], nextPositionId) &&
   (venture === null ||
     (!!venture &&
       boroughs.includes(venture.borough) &&
@@ -119,6 +200,8 @@ export function createFinance(
   log: (kind: FinanceEntry, amount: number) => boolean,
   investor: () => boolean,
   seed: () => number,
+  midPrice: () => number,
+  circulation: () => CirculationSnapshot,
 ) {
   const balance = () => state().finance;
   const firm = () => !!state().company.name;
@@ -211,21 +294,17 @@ export function createFinance(
       !investor() ||
       disclosures.blocked(borough) ||
       !state().neighbors.firms[borough].active ||
-      balance().option?.close === null
+      balance().options.length >= positionLimit
     )
       return;
-    const option = { ...optionTerms(borough), borough, kind, close: null };
-    apply("equity", -option.premium, { option });
+    const option = { id: balance().nextPositionId, ...optionTerms(borough), borough, kind, close: null };
+    apply("equity", -option.premium, { options: [...balance().options, option], nextPositionId: option.id + 1 });
   };
   const optionValue = (option: Option) => {
     const price = option.close ?? stockPrice(option.borough).mark;
     const movement = price - option.strike;
     const payout = Math.max(0, option.kind === "call" ? movement : -movement);
     return { price, payout, net: payout - option.premium };
-  };
-  const openValue = () => {
-    const option = balance().option;
-    return option?.close === null ? optionValue(option) : null;
   };
   // A single-share future can hedge an existing holding. The clearing house
   // closes the contract when collateral runs out, including across price gaps.
@@ -234,11 +313,18 @@ export function createFinance(
       !investor() ||
       disclosures.blocked(borough) ||
       !state().neighbors.firms[borough].active ||
-      balance().future?.close === null
+      balance().futures.length >= positionLimit
     )
       return;
-    const future = { borough, side, entry: stockPrice(borough).mark, due: state().cycle + futures.cycles, close: null };
-    apply("equity", -futures.margin, { future });
+    const future = {
+      id: balance().nextPositionId,
+      borough,
+      side,
+      entry: stockPrice(borough).mark,
+      due: state().cycle + futures.cycles,
+      close: null,
+    };
+    apply("equity", -futures.margin, { futures: [...balance().futures, future], nextPositionId: future.id + 1 });
   };
   const futureValue = (future: Future) => {
     const price = future.close ?? stockPrice(future.borough).mark;
@@ -246,15 +332,72 @@ export function createFinance(
     const payout = Math.max(0, futures.margin + move);
     return { price, payout, net: payout - futures.margin };
   };
-  const closeFuture = () => {
-    const future = balance().future;
-    if (!future || future.close !== null) return;
+  const closeFuture = (id: number) => {
+    const future = balance().futures.find((f) => f.id === id);
+    if (!future) return;
     const { price, payout, net } = futureValue(future);
-    apply("maturity", payout, { future: { ...future, close: price, due: state().cycle }, income: incomeAfter(net) });
+    apply("maturity", payout, {
+      futures: balance().futures.filter((f) => f.id !== id),
+      lastFuture: { ...future, close: price, due: state().cycle },
+      income: incomeAfter(net),
+    });
   };
-  const futureGain = () => {
-    const future = balance().future;
-    return future?.close === null ? futureValue(future).net : 0;
+  const exposure = () => {
+    const { options, futures: contracts } = balance();
+    return {
+      count: options.length + contracts.length,
+      margin: contracts.length * futures.margin,
+      net:
+        options.reduce((total, o) => total + optionValue(o).net, 0) +
+        contracts.reduce((total, f) => total + futureValue(f).net, 0),
+    };
+  };
+  const prosperity = () => {
+    const { residents } = circulation();
+    return residents.reduce((sum, home) => sum + home.prosperity, 0) / residents.length;
+  };
+  const predictionTarget = (market: Prediction["market"]) =>
+    market === "indexAbove"
+      ? midPrice() * 1.03
+      : market === "prosperity"
+        ? Math.min(95, Math.round(prosperity() + 4))
+        : 1;
+  const predict = (market: Prediction["market"], side: Prediction["side"], stake: Principal) => {
+    if (
+      balance().predictions.length >= 2 ||
+      !principals.includes(stake) ||
+      !predictionMarkets.includes(market) ||
+      !predictionSides.includes(side)
+    )
+      return;
+    const contract = {
+      id: balance().nextPositionId,
+      market,
+      side,
+      stake,
+      due: state().cycle + predictionCycles,
+      target: predictionTarget(market),
+      outcome: null,
+    };
+    apply("equity", -stake, { predictions: [...balance().predictions, contract], nextPositionId: contract.id + 1 });
+  };
+  const resolvePredictions = () => {
+    for (const p of balance().predictions) {
+      if (state().cycle < p.due) continue;
+      const { shortage } = circulation();
+      const outcome =
+        p.market === "indexAbove"
+          ? midPrice() > p.target
+          : p.market === "prosperity"
+            ? prosperity() >= p.target
+            : shortage.Food + shortage.Medicine >= p.target;
+      const payout = outcome === (p.side === "yes") ? predictionPayout(p) : 0;
+      apply("maturity", payout, {
+        predictions: balance().predictions.filter((contract) => contract.id !== p.id),
+        lastPrediction: { ...p, outcome },
+        income: incomeAfter(payout - p.stake),
+      });
+    }
   };
   const averageCost = (b: Borough) => balance().shareCost[b] / balance().holdings[b];
   const shares = (b: Borough, action: "buy" | "sell") => {
@@ -278,23 +421,25 @@ export function createFinance(
   };
   const stockValue = () => boroughs.reduce((sum, b) => sum + balance().holdings[b] * stockPrice(b).bid, 0);
   const invested = () => {
-    const { savings, bondDue, venture, future } = balance();
+    const { savings, bondDue, venture, predictions } = balance();
     return (
       savings +
       disclosures.held() +
       (bondDue ? 500 : 0) +
       (venture?.sold === null ? venture.stake : 0) +
-      (future?.close === null ? futures.margin : 0)
+      exposure().margin +
+      predictions.reduce((sum, p) => sum + p.stake, 0)
     );
   };
   const netWorth = () =>
-    cash() + invested() + stockValue() + (openValue()?.payout ?? 0) + futureGain() - balance().debt;
+    cash() +
+    invested() +
+    stockValue() +
+    balance().options.reduce((sum, o) => sum + o.premium, 0) +
+    exposure().net -
+    balance().debt;
   const profit = () =>
-    balance().income +
-    stockValue() -
-    boroughs.reduce((sum, b) => sum + balance().shareCost[b], 0) +
-    (openValue()?.net ?? 0) +
-    futureGain();
+    balance().income + stockValue() - boroughs.reduce((sum, b) => sum + balance().shareCost[b], 0) + exposure().net;
   const rate = () =>
     0.03 * state().council.code.tax +
     (balance().policy === "housing" ? 0.06 : balance().policy === "freight" ? 0.04 : 0);
@@ -313,13 +458,18 @@ export function createFinance(
     if (!firm() && !investor()) return;
     disclosures.tick();
     const cycle = state().cycle;
-    const future = balance().future;
-    if (future?.close === null && (cycle >= future.due || !futureValue(future).payout)) closeFuture();
-    const option = balance().option;
-    if (option?.close === null && cycle >= option.due) {
+    for (const future of balance().futures)
+      if (cycle >= future.due || !futureValue(future).payout) closeFuture(future.id);
+    for (const option of balance().options) {
+      if (cycle < option.due) continue;
       const { price, payout, net } = optionValue(option);
-      apply("maturity", payout, { option: { ...option, close: price }, income: incomeAfter(net) });
+      apply("maturity", payout, {
+        options: balance().options.filter((o) => o.id !== option.id),
+        lastOption: { ...option, close: price },
+        income: incomeAfter(net),
+      });
     }
+    resolvePredictions();
     const note = balance().venture;
     if (note?.sold === null && cycle >= note.due) {
       const sold = state().neighbors.firms[note.borough].sold - note.baseline;
@@ -375,6 +525,11 @@ export function createFinance(
     list,
     vote,
     shares,
+    exposure,
+    predictionTarget,
+    predictionPayout,
+    odds,
+    predict,
     optionTerms,
     buyOption,
     optionValue,

@@ -108,21 +108,12 @@ export const MarketChart: Component<MarketChartProps> = (props) => {
     });
   }, pollingInterval);
 
-  const histogram = createThrottledMemo(() => {
-    if (!isHistogramEnabled()) return null;
-    return props.market.getOrderBookHistogram({
-      price: viewport().price,
-      priceScale: priceScale(),
-      resolution: viewport().resolution[1],
-    });
-  }, pollingInterval);
   const chartHistogram = createMemo(() => {
-    const data = histogram();
-    if (!data) return null;
-
+    if (!isHistogramEnabled()) return null;
     return {
       cumulative: isHistogramCumulative(),
-      data,
+      query: props.market.getOrderBookHistogram,
+      now: props.time.time,
       normalization: histogramNormalization(),
       windowFraction: histogramWindowFraction(),
     };

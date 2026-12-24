@@ -222,6 +222,7 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
       const last = entries[checkpointStride - 1];
       checkpoint.revision = last.revision;
       checkpoint.timestamp = last.timestamp;
+      cursor = null;
       historyIndex = null;
       return entries.slice(checkpointStride);
     });
@@ -428,6 +429,7 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
   });
 
   const restore = (snapshot: OrderBookSnapshot): void => {
+    cursor = null;
     historyIndex = null;
     checkpoint = { ...snapshot.checkpoint, orderBook: cloneOrderBookFrom(snapshot.checkpoint.orderBook) };
     // A compact checkpoint can contain the most recent revision without
@@ -494,6 +496,41 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
     return reconstructAt(targetIndex);
   };
 
+  // Keep a single inspection cursor. Moving across adjacent timestamps
+  // only replays the deltas crossed, including in reverse while dragging.
+  let cursor: {
+    source: OrderBookHistory;
+    index: number;
+    buy: Map<number, RestingOrder>;
+    sell: Map<number, RestingOrder>;
+  } | null = null;
+  const depthAt = (at: number | null) => {
+    const source = orderBookHistory();
+    if (at === null || !source.length || at >= source[source.length - 1].timestamp) return orderBook();
+    const end = binarySearchIndex(source, (e) => (e.timestamp <= at ? -1 : 1));
+    if (!cursor || cursor.source !== source) {
+      cursor = { source, index: 0, buy: new Map(), sell: new Map() };
+      for (const side of ["buy", "sell"] as const)
+        for (const order of checkpoint.orderBook[side]) cursor[side].set(order.id, order);
+    }
+    while (cursor.index < end) {
+      for (const { kind, side, order } of source[cursor.index++].changes) {
+        if (kind === "remove") cursor[side].delete(order.id);
+        else cursor[side].set(order.id, order);
+      }
+    }
+    while (cursor.index > end) {
+      const changes = source[--cursor.index].changes;
+      for (let i = changes.length - 1; i >= 0; i--) {
+        const change = changes[i];
+        const { side, order } = change;
+        if (change.kind === "add") cursor[side].delete(order.id);
+        else cursor[side].set(order.id, change.kind === "remove" ? order : { ...order, size: change.prevSize });
+      }
+    }
+    return cursor;
+  };
+
   const regionHistory = (start: number, end: number) => {
     const entries = orderBookHistory();
     const first = binarySearchIndex(entries, (entry) => (entry.timestamp <= start ? -1 : 1));
@@ -520,6 +557,7 @@ export const createOrderBook = ({ deltaSnapshotInterval, fanout, levels, time, n
     appendChange,
     restore,
     reconstruct,
+    depthAt,
     regionHistory,
     snapshot,
 

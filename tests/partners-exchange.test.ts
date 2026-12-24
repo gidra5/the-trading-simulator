@@ -81,19 +81,22 @@ test("a server accepts only licensed, validated broker commands, including cance
     ["addMoney", [Number.NaN]],
     ["addMoney", [-50001]],
     ["buySlots", [1]],
-    ["placeLimitOrder", ["buy", 1, -1]],
-    ["placeLimitOrder", ["buy", 0.00001, "2"]],
-    ["placeLimitOrder", ["sell", Infinity, 1]],
+    ["placeLimitOrder", ["buy", 1, -1, "gtc"]],
+    ["placeLimitOrder", ["buy", 0.00001, "2", "gtc"]],
+    ["placeLimitOrder", ["sell", Infinity, 1, "gtc"]],
     ["placeMarketOrder", ["__proto__", 2]],
-    ["watchPosition", [200]],
-    ["startRecurring", [{ limit: 1, budget: 100, lot: 1, spent: -500 }]],
+    ["watchPosition", [200, false]],
+    ["placeLimitOrder", ["buy", 1, 1, "other"]],
+    ["placeLadderOrder", ["buy", 1, 2, 1, 100]],
+    ["startRecurring", [{ side: "other", limit: 1, budget: 2, lot: 1 }]],
+    ["startRecurring", [{ side: "buy", limit: 1, budget: 100, lot: 1, spent: -500 }]],
     ["cancelActiveOrder", [{ id: 123 }]],
     ["cancelRecurring", []],
   ] as [string, unknown[]][])
     expect(applyBroker(game, method, args)).toBe(false);
   expect(game.snapshot()).toEqual(original);
-  expect(brokerMethods).toHaveLength(8);
-  expect(applyBroker(game, "placeLimitOrder", ["buy", 0.01, 2])).toBe(true);
+  expect(brokerMethods).toHaveLength(9);
+  expect(applyBroker(game, "placeLimitOrder", ["buy", 0.01, 2, "gtc"])).toBe(true);
   const order = account.activeOrders()[0];
   expect(applyBroker(game, "cancelActiveOrder", [{ ...order, size: 1_000_000, side: "sell", price: 0 }])).toBe(true);
   expect(account.activeOrders()).toEqual([]);
@@ -107,9 +110,9 @@ test("reconnected price-time priority and automatic purchases survive real marke
   let game = trader();
   advanceExchange(game, 12_000);
   const best = game.market.marketPriceSpread();
-  expect(applyBroker(game, "placeLimitOrder", ["buy", best.buy - (best.buy - best.sell) / 100, 1])).toBe(true);
+  expect(applyBroker(game, "placeLimitOrder", ["buy", best.buy - (best.buy - best.sell) / 100, 1, "gtc"])).toBe(true);
   const pending = game.actor.account.activeOrders()[0];
-  expect(applyBroker(game, "placeLimitOrder", ["buy", 0.0001, 2])).toBe(true);
+  expect(applyBroker(game, "placeLimitOrder", ["buy", 0.0001, 2, "gtc"])).toBe(true);
   const distant = game.actor.account.activeOrders()[1];
   game = reconnect(game);
   expect(game.actor.account.activeOrders()[0]).toEqual(pending);
@@ -123,11 +126,11 @@ test("reconnected price-time priority and automatic purchases survive real marke
   expect(game.actor.account.portfolio().Stock).toBe(1);
   expect(game.actor.account.activeOrders()).toEqual([distant]);
   expect(applyBroker(game, "cancelActiveOrder", [distant.id])).toBe(true);
-  expect(applyBroker(game, "watchPosition", [5])).toBe(true);
+  expect(applyBroker(game, "watchPosition", [5, false])).toBe(true);
   game = reconnect(game);
   expect(game.actor.account.exitPlan()).not.toBeNull();
-  expect(applyBroker(game, "watchPosition", [null])).toBe(true);
-  expect(applyBroker(game, "startRecurring", [{ limit: 5, budget: 30, lot: 1 }])).toBe(true);
+  expect(applyBroker(game, "watchPosition", [null, false])).toBe(true);
+  expect(applyBroker(game, "startRecurring", [{ side: "buy", limit: 5, budget: 30, lot: 1 }])).toBe(true);
   const before = game.time.time();
   game = reconnect(game);
   advanceExchange(game, 33_000);
@@ -145,8 +148,8 @@ test("other investors' holdings and open offers fence off the common exchange be
   const second = trader();
   for (const game of [first, second]) advanceExchange(game, 18_000);
   expect(applyBroker(first, "placeMarketOrder", ["buy", 1])).toBe(true);
-  expect(applyBroker(first, "placeLimitOrder", ["sell", 99_999, 1])).toBe(true);
-  expect(applyBroker(first, "placeLimitOrder", ["buy", 0.01, 99_998])).toBe(true);
+  expect(applyBroker(first, "placeLimitOrder", ["sell", 99_999, 1, "gtc"])).toBe(true);
+  expect(applyBroker(first, "placeLimitOrder", ["buy", 0.01, 99_998, "gtc"])).toBe(true);
   second.restore({ ...second.snapshot(), ...compactExchange(first) });
   second.actor.inventory.circulation.restore(first.actor.inventory.circulation.state());
   const invite = first.snapshot();
@@ -156,8 +159,8 @@ test("other investors' holdings and open offers fence off the common exchange be
   expect(account.exchangeBalances().Money).toBeCloseTo(first.actor.inventory.circulation.balance("exchange") - 99_999);
   expect(second.simulation.capital.reserved.Stock()).toBeLessThanOrEqual(1);
   expect(second.simulation.capital.reserved.Money()).toBeLessThanOrEqual(account.exchangeBalances().Money);
-  expect(applyBroker(second, "placeLimitOrder", ["buy", 0.001, 2])).toBe(false);
-  expect(account.quote("sell", 1, 100).issue).toBe("liquidity");
+  expect(applyBroker(second, "placeLimitOrder", ["buy", 0.001, 2, "gtc"])).toBe(false);
+  expect(account.quote("sell", 1, 100, "gtc").issue).toBe("liquidity");
   advanceExchange(second, 12_000);
   expect(account.portfolio().Stock).toBe(0);
   expect(first.actor.account.snapshot()).toEqual(invite.actor.account);
@@ -176,11 +179,12 @@ test("recorded brokerage controls replay on the server without accepting client 
   account.addMoney(-1);
   account.buySlots(true);
   account.placeMarketOrder("buy", 2);
-  account.watchPosition(5);
-  account.watchPosition(null);
-  account.startRecurring({ limit: 5, lot: 1, budget: 10 });
+  account.watchPosition(5, false);
+  account.watchPosition(null, false);
+  account.startRecurring({ side: "buy", limit: 5, lot: 1, budget: 10 });
   account.cancelRecurring();
-  account.placeLimitOrder("buy", 0.0001, 2);
+  account.placeLimitOrder("buy", 0.0001, 2, "gtc");
+  account.placeLadderOrder("buy", 0.0001, 0.0002, 2, 2);
   account.cancelActiveOrder(account.activeOrders()[0]);
   undo();
   expect(new Set(sent.map((cmd) => cmd.method))).toEqual(new Set(brokerMethods));
@@ -202,7 +206,7 @@ test("one shared price tape settles partial and complete fills with an offline f
   bindBroker(seller, [other]);
   const spread = seller.market.marketPriceSpread();
   const price = (spread.buy + spread.sell) / 2;
-  expect(applyBroker(seller, "placeLimitOrder", ["sell", price, 3])).toBe(true);
+  expect(applyBroker(seller, "placeLimitOrder", ["sell", price, 3, "gtc"])).toBe(true);
   const sellerStore = { ...seller.snapshot(), ...compactExchange(seller) };
   const original = sellerStore.actor.account;
   const order = original.activeOrders[0];
@@ -245,7 +249,7 @@ test("one shared price tape settles partial and complete fills with an offline f
 test("hosting an imported book requires one funded owner per quote", () => {
   const game = trader();
   advanceExchange(game, 12_000);
-  expect(applyBroker(game, "placeLimitOrder", ["buy", 0.001, 2])).toBe(true);
+  expect(applyBroker(game, "placeLimitOrder", ["buy", 0.001, 2, "gtc"])).toBe(true);
   const loaded = reconnect(game);
   expect(validOpeningBook(loaded)).toBe(true);
   const original = loaded.actor.account.snapshot();
@@ -271,7 +275,8 @@ test("four full desks remain on one bounded book and only the driver advances pr
     game.actor.inventory.circulation.restore(ledger);
     bindBroker(game, room.slice());
     for (let i = 0; i < 3; i++) expect(applyBroker(game, "buySlots", [true])).toBe(true);
-    for (let i = 0; i < 72; i++) expect(applyBroker(game, "placeLimitOrder", ["buy", 0.00001, i + 1])).toBe(true);
+    for (let i = 0; i < 72; i++)
+      expect(applyBroker(game, "placeLimitOrder", ["buy", 0.00001, i + 1, "gtc"])).toBe(true);
     ledger = game.actor.inventory.circulation.state();
     room.push({ ...game.snapshot(), ...compactExchange(game) });
   }
@@ -332,7 +337,7 @@ test("two careers can earn shares, cross the room book, and leave without abando
   game.restore(player("red"));
   const { buy, sell } = game.market.marketPriceSpread();
   const price = (buy + sell) / 2;
-  act("blue", broker("placeLimitOrder", "sell", price, 3));
+  act("blue", broker("placeLimitOrder", "sell", price, 3, "gtc"));
   expect(account("blue").activeOrders).toHaveLength(1);
   const id = account("blue").activeOrders[0].id;
   const exchange = () => player("red").actor.inventory.circulation.balances.exchange;
@@ -374,8 +379,8 @@ test("a full partner desk fits in 60 kB with a replayable tape through repeated 
   for (let i = 0; i < 3; i++) expect(applyBroker(game, "buySlots", [true])).toBe(true);
   expect(game.actor.account.capacity()).toBe(72);
   expect(applyBroker(game, "buySlots", [true])).toBe(false);
-  for (let i = 0; i < 72; i++) expect(applyBroker(game, "placeLimitOrder", ["buy", 0.001, i + 1])).toBe(true);
-  expect(applyBroker(game, "placeLimitOrder", ["buy", 0.001, 1])).toBe(false);
+  for (let i = 0; i < 72; i++) expect(applyBroker(game, "placeLimitOrder", ["buy", 0.001, i + 1, "gtc"])).toBe(true);
+  expect(applyBroker(game, "placeLimitOrder", ["buy", 0.001, 1, "gtc"])).toBe(false);
   const original = game.actor.account.activeOrders();
   const fullSweep = performance.now();
   game.simulation.tick(60_000);

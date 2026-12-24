@@ -89,7 +89,7 @@ export const runProfile = (durations: number[]) =>
           price: [0, 2],
           priceScale: "linear",
           resolution: 200,
-        });
+        }, null);
         const depthSize = histogram.reduce((total, item) => total + item.size, 0);
         const regionEnd = game.time.time();
         const regionStart = Math.max(0, regionEnd - minutes * 60 * 1000);

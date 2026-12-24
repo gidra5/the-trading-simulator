@@ -165,6 +165,20 @@
   color: #ffdfa8;
   font-size: 14px;
 }
+.bank-positions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: 10px;
+}
+.bank-positions:empty {
+  display: none;
+}
+.bank-positions .bank-ticket {
+  padding: 14px;
+}
+.bank-positions .bank-prices small {
+  line-height: 1.2;
+}
 .bank-prices {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

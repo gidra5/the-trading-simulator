@@ -1,3 +1,46 @@
+## 2026-12-24 · Live and historical order-book histograms
+
+On the same shared Linux host with nvm Node 26.3.1, **1,000 live queries fell from 2,070 ms to 291 ms (86% less time)**. Each query now bins the resting orders in one pass instead of searching both price trees for each of 450 rows. The benchmark excludes chart rendering and order placement.
+
+Scrubbing backward and forward took **132 ms for 1,000 queries**. The first historical query builds a cursor from the retained checkpoint. `depthAt(at)` then applies or reverses only the changes between successive timestamps. Moving before the retained window returns the checkpoint. A live query reads the current book directly. The old implementation ignored the timestamp, so its live time cannot serve as a historical baseline.
+
+A second run during packaging and tests took 4,163 ms before and 181 ms after for live queries, and 119 ms for historical queries. Load varied between runs on this shared host, so the timings describe this fixture only.
+
+To reproduce, run the following from the repository root on the baseline (`867225b`) and again on the Milestone 2 revision with dependencies installed. Compare the live rows only. The fixture places 600 bid/ask pairs over 30 seconds, then times the live loop followed by a sweep from 30 seconds back to zero and forward in 60 ms steps.
+
+```sh
+source ~/.nvm/nvm.sh
+(
+  fixture=$(mktemp --suffix=.test.ts tests/depth-profile-XXXXXX)
+  trap 'rm -f "$fixture"' EXIT
+  cat > "$fixture" <<'TS'
+import { createRoot } from "solid-js";
+import { test } from "vitest";
+import { createGame } from "../src/routes/game/createGame";
+
+test("profile", () => createRoot(dispose => {
+  const game = createGame();
+  game.settings.setSeed(42);
+  for (let i = 0; i < 600; i++) {
+    game.time.advance(50);
+    game.market.makeOrder("buy", { price: 1 - i / 2000, size: 2 });
+    game.market.makeOrder("sell", { price: 1.001 + i / 2000, size: 2 });
+  }
+  for (const mode of ["live", "scrub"]) {
+    const start = performance.now();
+    for (let i = 0; i < 1000; i++) {
+      const at = mode === "live" ? null : Math.abs(500 - i) * 60;
+      game.market.getOrderBookHistogram({ price: [0.65, 1.35], priceScale: "linear", resolution: 450 }, at);
+    }
+    console.log(mode, performance.now() - start);
+  }
+  dispose();
+}), 30000);
+TS
+  pnpm exec vitest run "$fixture" --reporter=verbose
+)
+```
+
 ## 2026-12-24 · Room creation and broker cleanup
 
 Opening a fresh room took **1.772 ms before and 0.904 ms after** per call on the same host. The server now serializes the city once and returns the inserted room directly. Releasing the pooled game also clears peer reservations. A SQLite trigger test rejects any second city write during opening.

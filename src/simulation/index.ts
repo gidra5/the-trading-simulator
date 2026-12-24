@@ -49,6 +49,7 @@ type TradingSimulationOptions = {
 export type TradingSimulationSnapshot = {
   capital: SimulationCapitalSnapshot;
   ownedOrders: OwnedOrdersSnapshot;
+  trendPrice: number;
   excitedInterest: number[];
 };
 
@@ -140,8 +141,6 @@ const createOwnedOrders = (subscribeToOrder: SubscribeToOrder, onOwnedOrderChang
 // Separate capacity on each side prevents one-sided volume from blocking new offers.
 const maxMakerOrdersPerSide = 1024;
 
-// TODO: Preference to place orders in the direction of the movement
-// todo: Preference to place orders closer to spread?
 export const createTradingSimulationState = (options: TradingSimulationOptions) => {
   const capital = createSimulationCapitalState(options.initialCapital);
   const ownedOrders = createOwnedOrders(options.market.subscribeToOrder, capital.applyOwnedOrderChange);
@@ -175,9 +174,14 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
     ...options.orderPlacement,
   });
 
+  // A short exponential average survives compact saves and room tape trimming.
+  let trendPrice = options.market.midPrice();
   const simulateLimitOrderEvent = (side: OrderSide): void => {
     if (ownedOrders.orders()[side].length >= maxMakerOrdersPerSide) return;
-    const restingOrder = orderPlacement.simulateLimitOrderEvent(side);
+    const mid = options.market.midPrice();
+    const recentReturn = mid / trendPrice - 1;
+    trendPrice += (mid - trendPrice) / 32;
+    const restingOrder = orderPlacement.simulateLimitOrderEvent(side, recentReturn);
     if (!restingOrder) return;
 
     capital.reserveLimitOrder(restingOrder);
@@ -275,10 +279,12 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
   const snapshot = (): TradingSimulationSnapshot => ({
     capital: capital.snapshot(),
     ownedOrders: ownedOrders.snapshot(),
+    trendPrice,
     excitedInterest: [...excitedInterest],
   });
 
   const restore = (snapshot: TradingSimulationSnapshot): void => {
+    trendPrice = snapshot.trendPrice;
     excitedInterest = [...snapshot.excitedInterest];
     capital.restore(snapshot.capital);
     ownedOrders.restore(snapshot.ownedOrders);

@@ -1,25 +1,8 @@
 import { Accessor, createMemo } from "solid-js";
 import { OrderSide, RestingOrder } from "./order";
-import type { OrderBook, OrderBookHistoryEntry } from "./orderBook";
+import type { OrderBook, OrderBookHistoryEntry, OrderBookHistogramRegion, OrderBookHistogramSeries } from "./orderBook";
 import { binarySearchIndex, inRange } from "../utils";
-import { priceAtScalePosition, type PriceScaleKind } from "./priceScale";
-
-export type OrderBookHistogramEntry = {
-  kind: OrderSide;
-  y: number;
-  size: number;
-};
-
-export type OrderBookHistogramRegion = {
-  price: [min: number, max: number];
-  priceScale: PriceScaleKind;
-  resolution: number;
-};
-
-export type OrderBookHistogramSeries = {
-  cellHeight: number;
-  sizes: number[];
-};
+import { priceAtScalePosition } from "./priceScale";
 
 type HistogramAccelerationStructureOptions = {
   orderBook: Accessor<OrderBook>;
@@ -48,7 +31,6 @@ const createHistogramAccelerationStructure = (options: HistogramAccelerationStru
   );
 
   const getLogPrice = (price: number) => Math.log2(price / options.priceReference()) / Math.log2(options.fanout());
-  const getPrice = (logPrice: number) => options.priceReference() * options.fanout() ** logPrice;
 
   const makeLeaf = (minLogPrice: number, maxLogPrice: number): TreeState => ({
     minLogPrice,
@@ -253,7 +235,6 @@ const createHistogramAccelerationStructure = (options: HistogramAccelerationStru
     minPrice: number,
     maxPrice: number,
     includeMax = false,
-    minPriceRange = 0,
   ): number => {
     if (maxPrice <= 0 || maxPrice < minPrice) return 0;
 
@@ -263,7 +244,7 @@ const createHistogramAccelerationStructure = (options: HistogramAccelerationStru
     const minLogPrice = getLogPrice(safeMinPrice);
     const maxLogPrice = getLogPrice(safeMaxPrice);
 
-    return queryVolumeInRange(state, minLogPrice, maxLogPrice, minPrice, maxPrice, includeMax, minPriceRange);
+    return queryVolumeInRange(state, minLogPrice, maxLogPrice, minPrice, maxPrice, includeMax);
   };
   const querySideVolumeInPriceRange = (
     side: OrderSide,
@@ -274,16 +255,6 @@ const createHistogramAccelerationStructure = (options: HistogramAccelerationStru
     const tree = side === "buy" ? buyTreeState() : sellTreeState();
     return queryVolumeInPriceRange(tree, minPrice, maxPrice, includeMax);
   };
-  const querySideVolumeInPriceRangeAtResolution = (
-    side: OrderSide,
-    minPrice: number,
-    maxPrice: number,
-    minPriceRange: number,
-    includeMax = false,
-  ): number => {
-    const tree = side === "buy" ? buyTreeState() : sellTreeState();
-    return queryVolumeInPriceRange(tree, minPrice, maxPrice, includeMax, minPriceRange);
-  };
   const queryVolumeInRange = (
     state: TreeState,
     minLogPrice: number,
@@ -291,30 +262,15 @@ const createHistogramAccelerationStructure = (options: HistogramAccelerationStru
     minPrice: number,
     maxPrice: number,
     includeMax: boolean,
-    minPriceRange: number,
   ): number => {
     if (maxLogPrice <= state.minLogPrice || state.maxLogPrice <= minLogPrice) return 0;
     if (minLogPrice <= state.minLogPrice && state.maxLogPrice <= maxLogPrice) return state.volume;
-
-    if (minPriceRange > 0) {
-      const nodeMinPrice = getPrice(state.minLogPrice);
-      const nodeMaxPrice = getPrice(state.maxLogPrice);
-
-      if (nodeMaxPrice - nodeMinPrice <= minPriceRange) {
-        const nodeMidPrice = (nodeMinPrice + nodeMaxPrice) / 2;
-        const inside = includeMax
-          ? nodeMidPrice >= minPrice && nodeMidPrice <= maxPrice
-          : nodeMidPrice >= minPrice && nodeMidPrice < maxPrice;
-
-        return inside ? state.volume : 0;
-      }
-    }
 
     if (state.kind === "node") {
       let volume = 0;
 
       for (const child of state.children) {
-        volume += queryVolumeInRange(child, minLogPrice, maxLogPrice, minPrice, maxPrice, includeMax, minPriceRange);
+        volume += queryVolumeInRange(child, minLogPrice, maxLogPrice, minPrice, maxPrice, includeMax);
       }
 
       return volume;
@@ -332,44 +288,11 @@ const createHistogramAccelerationStructure = (options: HistogramAccelerationStru
     return volume;
   };
 
-  return { querySideVolumeInPriceRange, querySideVolumeInPriceRangeAtResolution };
+  return querySideVolumeInPriceRange;
 };
 
 export const createHistogramState = (options: HistogramAccelerationStructureOptions) => {
-  const accelerationStructure = createHistogramAccelerationStructure(options);
-  const querySideVolumeInPriceRange = accelerationStructure.querySideVolumeInPriceRange;
-  const querySideVolumeInPriceRangeAtResolution = accelerationStructure.querySideVolumeInPriceRangeAtResolution;
-
-  const getOrderBookHistogram = (region: OrderBookHistogramRegion): OrderBookHistogramEntry[] => {
-    const resolution = region.resolution;
-    if (resolution === 0) return [];
-
-    const histogram: OrderBookHistogramEntry[] = [];
-
-    for (let y = 0; y < resolution; y += 1) {
-      const cellMinPrice = priceAtScalePosition(region.price, y / resolution, region.priceScale);
-      const cellMaxPrice =
-        y === resolution - 1
-          ? priceAtScalePosition(region.price, 1, region.priceScale) + Number.EPSILON
-          : priceAtScalePosition(region.price, (y + 1) / resolution, region.priceScale);
-      const cellHeight = Math.max(cellMaxPrice - cellMinPrice, Number.EPSILON);
-
-      histogram.push({
-        y,
-        kind: "buy",
-        size: querySideVolumeInPriceRangeAtResolution("buy", cellMinPrice, cellMaxPrice, cellHeight),
-      });
-
-      histogram.push({
-        y,
-        kind: "sell",
-        size: querySideVolumeInPriceRangeAtResolution("sell", cellMinPrice, cellMaxPrice, cellHeight),
-      });
-    }
-
-    return histogram;
-  };
-
+  const querySideVolumeInPriceRange = createHistogramAccelerationStructure(options);
   const getOrderBookHistogramSeries = (region: OrderBookHistogramRegion, side: OrderSide): OrderBookHistogramSeries => {
     const resolution = Math.max(0, Math.floor(region.resolution));
     const cellHeight = Math.max(region.price[1] - region.price[0], Number.EPSILON) / Math.max(resolution, 1);
@@ -387,5 +310,5 @@ export const createHistogramState = (options: HistogramAccelerationStructureOpti
 
     return { cellHeight, sizes };
   };
-  return { getOrderBookHistogramSeries, getOrderBookHistogram, querySideVolumeInPriceRange };
+  return { getOrderBookHistogramSeries, querySideVolumeInPriceRange };
 };

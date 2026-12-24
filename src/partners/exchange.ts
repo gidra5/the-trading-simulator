@@ -181,6 +181,7 @@ export const brokerMethods = [
   "buySlots",
   "placeMarketOrder",
   "placeLimitOrder",
+  "placeLadderOrder",
   "cancelActiveOrder",
   "watchPosition",
   "startRecurring",
@@ -195,7 +196,7 @@ export function applyBroker(game: Game, method: string, args: unknown[]): boolea
   const { account, progression, needs, sleep } = game.actor;
   if (!Array.isArray(args) || !progression.isComplete(ProgressionNode.Trading) || needs.dead() || sleep.sleeping())
     return false;
-  const [first, second, third] = args;
+  const [first, second, third, fourth, fifth] = args;
   switch (method) {
     case "addMoney":
       return args.length === 1 && typeof first === "number" && quantity(Math.abs(first)) && account.addMoney(first);
@@ -210,11 +211,22 @@ export function applyBroker(game: Game, method: string, args: unknown[]): boolea
       );
     case "placeLimitOrder":
       return (
-        args.length === 3 &&
+        args.length === 4 &&
         (first === "buy" || first === "sell") &&
         quantity(second) &&
         quantity(third) &&
-        account.placeLimitOrder(first, second, third) !== null
+        (fourth === "gtc" || fourth === "postOnly" || fourth === "ioc") &&
+        account.placeLimitOrder(first, second, third, fourth) !== null
+      );
+    case "placeLadderOrder":
+      return (
+        args.length === 5 &&
+        (first === "buy" || first === "sell") &&
+        quantity(second) &&
+        quantity(third) &&
+        quantity(fourth) &&
+        quantity(fifth) &&
+        account.placeLadderOrder(first, second, third, fourth, fifth) !== null
       );
     case "cancelActiveOrder": {
       if (args.length !== 1) return false;
@@ -225,9 +237,14 @@ export function applyBroker(game: Game, method: string, args: unknown[]): boolea
       return true;
     }
     case "watchPosition": {
-      if (args.length !== 1 || (first !== null && first !== 2 && first !== 5 && first !== 10)) return false;
+      if (
+        args.length !== 2 ||
+        typeof second !== "boolean" ||
+        (first !== null && first !== 2 && first !== 5 && first !== 10)
+      )
+        return false;
       const previous = account.exitPlan();
-      account.watchPosition(first);
+      account.watchPosition(first, second);
       return previous !== account.exitPlan();
     }
     case "startRecurring": {
@@ -235,14 +252,21 @@ export function applyBroker(game: Game, method: string, args: unknown[]): boolea
         args.length !== 1 ||
         !first ||
         typeof first !== "object" ||
-        Object.keys(first).length !== 3 ||
+        Object.keys(first).length !== 4 ||
+        !("side" in first) ||
+        (first.side !== "buy" && first.side !== "sell") ||
         !("limit" in first) ||
         !("lot" in first) ||
         !("budget" in first)
       )
         return false;
       const { limit, lot, budget } = first;
-      return quantity(limit) && quantity(lot) && quantity(budget) && account.startRecurring({ limit, lot, budget });
+      return (
+        quantity(limit) &&
+        quantity(lot) &&
+        quantity(budget) &&
+        account.startRecurring({ side: first.side, limit, lot, budget })
+      );
     }
     case "cancelRecurring":
       if (args.length || !account.recurringActive()) return false;

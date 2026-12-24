@@ -62,7 +62,7 @@ test("deposits, maker fills, sale profits, permits and withdrawals settle agains
   expect(account.addMoney(Number.NaN)).toBe(false);
   expect(account.addMoney(50)).toBe(true);
   expect(inventory.resources().Money).toBe(50);
-  account.placeLimitOrder("buy", 2, 3);
+  account.placeLimitOrder("buy", 2, 3, "gtc");
   expectFunded(game);
   market.takeOrder("sell", 1);
   expect(account.exchangeBalances()).toEqual({ Stock: 99_999, Money: 100_002.02 });
@@ -87,14 +87,14 @@ test("pending orders cannot pledge the same exchange cash or issued shares twice
   const game = createTestAccount({ completedNodes: [ProgressionNode.TradingAdvanced] });
   const { account, market } = game;
   account.addMoney(50);
-  account.placeLimitOrder("buy", 0.0001, 99_999);
-  expect(account.quote("buy", 2, 0.0001).issue).toBe("float");
+  account.placeLimitOrder("buy", 0.0001, 99_999, "gtc");
+  expect(account.quote("buy", 2, 0.0001, "gtc").issue).toBe("float");
   expectFunded(game);
   account.cancelActiveOrder(account.activeOrders()[0]);
   market.makeOrder("sell", { price: 1, size: 3 });
   account.placeMarketOrder("buy", 3);
-  account.placeLimitOrder("sell", 60_000, 1);
-  expect(account.quote("sell", 1, 60_000).issue).toBe("liquidity");
+  account.placeLimitOrder("sell", 60_000, 1, "gtc");
+  expect(account.quote("sell", 1, 60_000, "gtc").issue).toBe("liquidity");
   expectFunded(game);
   account.cancelActiveOrder(account.activeOrders()[0]);
   const bid = market.makeOrder("buy", { price: 110_000, size: 1 });
@@ -261,9 +261,9 @@ test("account only places limit orders after advanced trading is enabled", () =>
   const { account, setNodeComplete } = createTestAccount();
   account.addMoney(2);
 
-  account.placeLimitOrder("buy", 0.5, 1);
+  account.placeLimitOrder("buy", 0.5, 1, "gtc");
   setNodeComplete(ProgressionNode.TradingAdvanced, true);
-  account.placeLimitOrder("buy", 0.5, 1);
+  account.placeLimitOrder("buy", 0.5, 1, "gtc");
 
   expect(account.activeOrders()).toHaveLength(1);
 });
@@ -294,10 +294,10 @@ test("account only tracks liquidation history after liquidation journaling is en
 test("cash and shares reserved by resting orders cannot be spent twice or withdrawn", () => {
   const { account, market } = createTestAccount({ completedNodes: [ProgressionNode.TradingAdvanced], feeRate: 0.01 });
   account.addMoney(10.1);
-  account.placeLimitOrder("buy", 1, 10);
+  account.placeLimitOrder("buy", 1, 10, "gtc");
   expect(account.withdrawable()).toBeCloseTo(0);
   expect(account.addMoney(-1)).toBe(false);
-  expect(account.quote("buy", 1, 1).issue).toBe("cash");
+  expect(account.quote("buy", 1, 1, "gtc").issue).toBe("cash");
   market.takeOrder("sell", 4);
   expect(account.portfolio().Stock).toBe(4);
   expect(account.activeOrders()[0].size).toBe(6);
@@ -305,8 +305,8 @@ test("cash and shares reserved by resting orders cannot be spent twice or withdr
   expect(account.placeMarketOrder("sell", 2)).toBeNull();
   account.cancelActiveOrder(account.activeOrders()[0]);
   expect(account.withdrawable()).toBeCloseTo(6.06);
-  account.placeLimitOrder("sell", 1, 4);
-  expect(account.quote("sell", 1, 1).issue).toBe("shares");
+  account.placeLimitOrder("sell", 1, 4, "gtc");
+  expect(account.quote("sell", 1, 1, "gtc").issue).toBe("shares");
   market.takeOrder("buy", 4);
   expect(account.fees()).toBeCloseTo(0.08);
   expect(account.portfolio().Stock).toBe(0);
@@ -320,18 +320,18 @@ test("fee-inclusive previews reject unaffordable purchases and quote partial liq
   addSellLiquidity(market, 2);
   market.makeOrder("sell", { price: 2, size: 1 });
   account.addMoney(4);
-  expect(account.quote("buy", 4, null)).toMatchObject({ size: 3, total: 4.04, fee: 0.04, issue: "cash" });
+  expect(account.quote("buy", 4, null, "gtc")).toMatchObject({ size: 3, total: 4.04, fee: 0.04, issue: "cash" });
   expect(account.placeMarketOrder("buy", 3)).toBeNull();
   account.addMoney(1);
   expect(account.placeMarketOrder("buy", 4)?.fulfilled).toBe(3);
   expect(account.portfolio().Money).toBeCloseTo(0.96);
-  expect(account.quote("buy", 4, null).issue).toBe("empty");
+  expect(account.quote("buy", 4, null, "gtc").issue).toBe("empty");
 });
 
 test("restoring an open order restores its single subscription, P&L and reservations", () => {
   const { account, market } = createTestAccount({ completedNodes: [ProgressionNode.TradingAdvanced] });
   account.addMoney(4);
-  account.placeLimitOrder("buy", 1, 3);
+  account.placeLimitOrder("buy", 1, 3, "gtc");
   const a = account.snapshot();
   const m = market.snapshot();
   market.takeOrder("sell", 2);
@@ -387,10 +387,10 @@ test("advanced exit plans persist and complete partial sales when liquidity retu
   addSellLiquidity(market, 3);
   const bid = market.makeOrder("buy", { price: 0.99, size: 3 });
   account.placeMarketOrder("buy", 3);
-  account.watchPosition(5);
-  expect(account.quote("sell", 1, 2).issue).toBe("plan");
+  account.watchPosition(5, false);
+  expect(account.quote("sell", 1, 2, "gtc").issue).toBe("plan");
   const saved = account.snapshot();
-  account.watchPosition(null);
+  account.watchPosition(null, false);
   account.restore(saved);
   time.advance(10);
   expect(account.portfolio().Stock).toBe(3);
@@ -415,11 +415,11 @@ test("exit plans close a short on an adverse move and cancel on a manual close",
   market.makeOrder("buy", { price: 1, size: 6 });
   const ask = market.makeOrder("sell", { price: 1.01, size: 4 });
   account.placeMarketOrder("sell", 2);
-  account.watchPosition(5);
+  account.watchPosition(5, false);
   account.placeMarketOrder("buy", 2);
   expect(account.exitPlan()).toBeNull();
   account.placeMarketOrder("sell", 2);
-  account.watchPosition(5);
+  account.watchPosition(5, false);
   market.cancelOrder(ask.order.id);
   market.makeOrder("sell", { price: 1.1, size: 4 });
   time.advance(10);

@@ -106,6 +106,17 @@ export const finance = {
   "bank.sharesHeld": "{{ count }} shares",
   "bank.buy": "Buy · {{ amount }}",
   "bank.sell": "Sell · {{ amount }}",
+  "bank.active": "Open derivatives",
+  "bank.locked": "Margin locked",
+  "prediction.title": "City Prediction Desk",
+  "prediction.hint":
+    "Choose a stake and a side. In {{ cycles }} cycles, a correct answer pays the displayed multiple including your stake. A miss loses the stake. Hold up to two contracts.",
+  "prediction.market.indexAbove": "Will the index midpoint finish above {{ target }}?",
+  "prediction.market.shortage": "Will food or medicine be in short supply?",
+  "prediction.market.prosperity": "Will average household prosperity reach {{ target }}?",
+  "prediction.side.yes": "Yes",
+  "prediction.side.no": "No",
+  "prediction.stake": "Stake {{ amount }}",
   "bank.options": "Local stock options",
   "bank.futures": "Single-share futures",
   "bank.futureTerms":

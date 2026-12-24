@@ -35,7 +35,7 @@ test("the live city and its order book share a single funded exchange across sav
   expect(account.addMoney(100)).toBe(true);
   for (let i = 0; i < 4; i++) expect(account.placeMarketOrder("buy", 1)?.fulfilled).toBe(1);
   progression.advanceFrontier(ProgressionNode.TradingAdvanced);
-  expect(account.placeLimitOrder("buy", 0.0001, 10)).not.toBeNull();
+  expect(account.placeLimitOrder("buy", 0.0001, 10, "gtc")).not.toBeNull();
   reconcile();
   const checkpoint = structuredClone(snapshot());
   const sell = () => {
