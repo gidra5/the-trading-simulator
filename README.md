@@ -2,6 +2,8 @@
 
 Step off the train on First Avenue with empty pockets. Pick up a shift, choose a career and decide what to leave your family. Play your own career offline or share your city with up to three friends. Solo saves stay on your device.
 
+The [game design document](docs/game-design.md) covers the core loop, unlocks, catalogs, economy, multiplayer rules and a reproducible opening playthrough.
+
 ## Start playing
 
 Play [in your browser](https://vmi3395973.contaboserver.net/game) or open **Capital City.html** offline in a recent Chromium browser. For desktop play, extract the entire archive and launch **Capital City.exe** on Windows or **capital-city** on Linux. F11 toggles fullscreen. The unsigned x64 builds are release candidates.
