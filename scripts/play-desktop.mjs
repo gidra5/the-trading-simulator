@@ -27,6 +27,9 @@ for (let run = 0; run < 3; run++) {
         shell.openExternal = async (target) => globalThis.openedLinks.push(target);
       });
       await button("Play together").click();
+      await page.getByRole("radio", { name: "Server", exact: true }).click();
+      await button("Open online lobby").click();
+      await page.keyboard.press("Escape");
       await page.evaluate(
         () => window.open("https://vmi3395973.contaboserver.net/partners?other", "_blank") && undefined,
       );

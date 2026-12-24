@@ -212,8 +212,8 @@ export const gameSaves = {
 };
 
 export const useGameSaves = () => {
-  // Save the solo frame before entering a world. While online the server
-  // owns the clock and a pagehide event must never copy that actor here.
+  // Save the solo frame before entering a world. A pagehide event must
+  // never copy a shared city's actor into the solo slot.
   createEffect(
     on(online.starting, (entering) => {
       if (entering && district.state().campaign.started) void autosave();
@@ -263,7 +263,7 @@ export const useGameSaves = () => {
       if (document.visibilityState === "hidden") autosave();
     };
     // The desktop process can wait for the storage transaction before exiting.
-    window.capitalCitySaveOnExit = autosave;
+    window.capitalCitySaveOnExit = () => (online.transport() === "p2p" ? online.saveHost() : autosave());
     window.addEventListener("pagehide", autosave);
     document.addEventListener("visibilitychange", hidden);
     onCleanup(() => {

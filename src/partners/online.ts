@@ -6,7 +6,7 @@ import { newContracts, type DealAction } from "./contracts";
 import { compactExchange, openOffers } from "./exchange";
 import type { Seat } from "./seats";
 
-type Room = {
+export type Room = {
   id: string;
   seat: Seat;
   code: string | null;
@@ -16,7 +16,8 @@ type Room = {
   members: { seat: Seat; online: boolean }[];
 };
 type Summary = { id: string; seat: Seat; seed: number; host: string; updated: number };
-type Failure =
+export type Failure =
+  | "storage"
   | "offline"
   | "cookies"
   | "limit"
@@ -35,6 +36,30 @@ type Message =
   | { op: "act"; action: WorldAction }
   | { op: "rotate" | "lock" | "leave" }
   | { op: "kick"; seat: Seat };
+const [transport, setTransport] = createSignal<"server" | "p2p" | null>(null);
+const [p2p, update] = createSignal({ saved: false, offer: "", reply: "", waiting: false });
+type Direct = Awaited<ReturnType<typeof import("./p2p").createP2p>>;
+let direct: Direct | undefined;
+let loading: Promise<Direct> | undefined;
+const loadDirect = () =>
+  (loading ??= import("./p2p")
+    .then(({ createP2p }) =>
+      createP2p({
+        update: (patch) => update((old) => ({ ...old, ...patch })),
+        warn: (problem) => {
+          if (problem && !room()) start(false);
+          warn(problem);
+        },
+        exit: () => disconnect(),
+        state: (room, city) =>
+          batch(() => {
+            apply({ ...room, city }, "p2p");
+            start(false);
+          }),
+      }),
+    )
+    .then((engine) => (direct = engine)));
+
 const [room, setRoom] = createSignal<Room | null>(null);
 const [view, setView] = createSignal<WorldView | null>(null);
 const [worlds, list] = createSignal<Summary[]>([]);
@@ -63,17 +88,20 @@ const queue: Message[] = [];
 export function wireOnline(instance: Game) {
   game = instance;
   recordCommands(game, (command) => {
-    if (!seat()) return;
-    enqueue(command);
+    if (seat()) enqueue(command);
   });
 }
-function apply(data: Room & { city: WorldView | null }) {
+function apply(data: Room & { city: WorldView | null }, kind: "server" | "p2p") {
   const { city, ...meta } = data;
   if (!room() && city) {
     solo = structuredClone(game.snapshot());
-    interval = window.setInterval(poll, 1200);
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", visibility);
+    setTransport(kind);
+    if (kind === "server") interval = window.setInterval(poll, 1200);
+    if (kind === "server" || meta.seat === "red") {
+      // Commit queued host commands before the P2P lifecycle listeners save the world.
+      window.addEventListener("pagehide", flush);
+      document.addEventListener("visibilitychange", visibility);
+    }
   }
   setRoom(meta);
   if (!city || queue.length) return;
@@ -90,7 +118,8 @@ function apply(data: Room & { city: WorldView | null }) {
   game.district.share(neighborhood(meta.seat, peers, player, contracts));
   dirty = false;
 }
-function disconnect() {
+function disconnect(remove = false) {
+  if (transport() === "p2p" || p2p().waiting) direct?.disconnect(remove);
   ++epoch;
   window.clearInterval(interval);
   window.removeEventListener("pagehide", flush);
@@ -106,6 +135,7 @@ function disconnect() {
       game.restore(solo);
       solo = null;
     }
+    setTransport(null);
     setView(null);
     setRoom(null);
     working(false);
@@ -166,7 +196,7 @@ async function send(message: Message | null) {
       link(true);
       if (data.error === "missing" || (data.rooms && current)) disconnect();
       if (data.rooms) list(data.rooms);
-      if (data.id) apply(data);
+      if (data.id) apply(data, "server");
       if (!sync || data.error || error() === "offline" || error() === "rates") warn(data.error ?? null);
     });
   } catch {
@@ -181,7 +211,17 @@ async function flush() {
   flushing = true;
   const gen = epoch;
   try {
-    while (queue.length && gen === epoch) await send(queue.shift()!);
+    while (queue.length && gen === epoch) {
+      const message = queue.shift()!;
+      if (transport() !== "p2p") await send(message);
+      else if (message.op === "act") {
+        editing(true);
+        const receipt = direct!.action(message.action, room()!.rev);
+        if (receipt) await receipt;
+      } else if (message.op === "lock") direct!.lock();
+      else if (message.op === "kick") direct!.kick(message.seat);
+      else if (message.op === "leave") disconnect(true);
+    }
   } finally {
     if (gen === epoch) {
       flushing = false;
@@ -196,7 +236,7 @@ function push(m: Message) {
 }
 function visibility() {
   if (document.hidden) void flush();
-  else poll();
+  else if (transport() === "server") poll();
 }
 function poll() {
   const here = room();
@@ -214,10 +254,13 @@ function enqueue(cmd: Command) {
   } else if (queue.length < 8) queue.push({ op: "act", action: { kind: "commands", commands: [cmd] } });
   else warn("rates");
   if (!timer)
-    timer = window.setTimeout(() => {
-      timer = 0;
-      void flush();
-    }, 140);
+    timer = window.setTimeout(
+      () => {
+        timer = 0;
+        void flush();
+      },
+      transport() === "p2p" && seat() === "red" ? 50 : 140,
+    );
 }
 const act = (action: WorldAction) => push({ op: "act", action });
 async function enter(m: Message) {
@@ -230,7 +273,49 @@ async function enter(m: Message) {
     start(false);
   }
 }
+const opening = (existing: boolean) =>
+  existing ? { ...game.snapshot(), ...compactExchange(game), format: "capital-city/4" as const } : null;
+async function handshake(work: (engine: Direct) => unknown, entering = false) {
+  if (busy() || starting()) return;
+  if (entering) start(true);
+  working(true);
+  warn(null);
+  const gen = epoch;
+  try {
+    const engine = await loadDirect();
+    if (gen === epoch) await work(engine);
+  } catch {
+    if (gen === epoch) warn("invite");
+  } finally {
+    if (gen === epoch) {
+      working(false);
+      if (!p2p().reply) start(false);
+    }
+  }
+}
+function cancelHandshake() {
+  ++epoch;
+  working(false);
+  direct?.cancel();
+  start(false);
+  warn(null);
+}
 export const online = {
+  transport,
+  isHost: () => seat() === "red",
+  p2p,
+  openP2p: (name: string, existing: boolean) => handshake((engine) => engine.open(name, opening(existing)), true),
+  resumeP2p: () => handshake((engine) => engine.resume(), true),
+  discardP2p: () => handshake((engine) => engine.discard()),
+  createOffer: () => handshake((engine) => engine.createOffer()),
+  cancelOffer: cancelHandshake,
+  acceptReply: (reply: string) => handshake((engine) => engine.acceptReply(reply)),
+  joinP2p: (name: string, code: string) => handshake((engine) => engine.join(name, code), true),
+  cancelJoin: cancelHandshake,
+  saveHost: () => {
+    if (seat() === "red") void flush();
+    return direct?.save() ?? Promise.resolve(true);
+  },
   seat,
   peers,
   contracts,
@@ -243,12 +328,22 @@ export const online = {
   creditor: () => view()?.creditor ?? null,
   otherMoney: () => view()?.otherMoney ?? 0,
   breakUntil: () => view()?.breakUntil ?? 0,
-  lobby: () => {
-    if (!room() && !busy() && !starting() && location.protocol !== "file:") void send(null);
+  lobby: (mode: "p2p" | "server") => {
+    if (room() || starting()) return;
+    if (mode === "p2p") {
+      ++epoch;
+      const gen = epoch;
+      working(true);
+      warn(null);
+      void loadDirect()
+        .catch(() => warn("storage"))
+        .finally(() => {
+          if (gen === epoch) working(false);
+        });
+    } else if (location.protocol !== "file:") void send(null);
   },
   open: (name: string, existing: boolean) => {
-    const snapshot = existing ? { ...game.snapshot(), ...compactExchange(game), format: "capital-city/4" } : null;
-    void enter({ op: "open", name, snapshot });
+    void enter({ op: "open", name, snapshot: opening(existing) });
   },
   join: (name: string, code: string) => void enter({ op: "join", name, code }),
   resume: (id: string) => void enter({ op: "sync", id, version: -1 }),
@@ -256,5 +351,5 @@ export const online = {
   kick: (seat: Seat) => push({ op: "kick", seat }),
   deal: (action: DealAction) => act({ kind: "deal", action }),
   personal: (kind: "break" | "comfort" | "sleep" | "interrupt" | "recover") => act({ kind }),
-  disconnect,
+  disconnect: () => disconnect(),
 };

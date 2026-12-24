@@ -14,10 +14,21 @@ import { autosaveIconConfig, autosaveStatusTitle, autosaveTooltipMessage } from 
 const needIcons = { Food: Apple, Health: HeartPulse, Sleep: Moon, Stress: Brain };
 export function Footer(props: { onLife: () => void; onSettings: () => void; onFeedback: (open: boolean) => void }) {
   const save = settings.autosaveStatus;
+  const direct = () => online.transport() === "p2p";
+  const tooltip = () =>
+    online.error()
+      ? t(`partners.error.${online.error()!}`)
+      : direct()
+        ? t(online.isHost() ? "partners.hosted" : "partners.connected")
+        : t("partners.synced");
   const presence = () =>
-    online.error() === "offline" || online.error() === "rates"
-      ? t("partners.sync")
-      : t("partners.footer", { count: online.room()?.members.filter((m) => m.online).length ?? 1 });
+    direct() && !online.isHost() && online.error() === "offline"
+      ? t("partners.disconnected")
+      : !direct() && (online.error() === "offline" || online.error() === "rates")
+        ? t("partners.sync")
+        : t(direct() ? "partners.p2pFooter" : "partners.footer", {
+            count: online.room()?.members.filter((m) => m.online).length ?? 1,
+          });
   const status = () => (online.seat() ? presence() : t("partners.one"));
   const seconds = createMemo(() => Math.floor(time.time() / 1000));
   const balance = createMemo(() => district.bank.netWorth() + actor.account.netWorth());
@@ -62,7 +73,7 @@ export function Footer(props: { onLife: () => void; onSettings: () => void; onFe
         class="world-status"
         size="sm"
         variant="ghost"
-        title={status()}
+        title={direct() ? tooltip() : status()}
         aria-label={status()}
         onClick={props.onSettings}
       >
@@ -76,8 +87,8 @@ export function Footer(props: { onLife: () => void; onSettings: () => void; onFe
             variant="ghost"
             size="sm"
             class="save-status"
-            title={online.error() ? t(`partners.error.${online.error()!}`) : t("partners.synced")}
-            aria-label={online.error() ? t(`partners.error.${online.error()!}`) : t("partners.synced")}
+            title={tooltip()}
+            aria-label={tooltip()}
             onClick={props.onSettings}
           >
             <Show when={online.error()} fallback={<CloudCheck size={16} class="met" />}>

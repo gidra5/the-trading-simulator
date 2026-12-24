@@ -665,6 +665,14 @@ export default function GamePage() {
           </Button>
         </div>
       </Dialog>
+      <Dialog
+        class="w-80"
+        open={online.transport() === "p2p" && online.error() === "offline" && !online.isHost()}
+        onOpenChange={online.disconnect}
+      >
+        <p>{t("partners.lost")}</p>
+        <Button onClick={online.disconnect}>{t("partners.solo")}</Button>
+      </Dialog>
       <ConfirmHost />
     </Show>
   );

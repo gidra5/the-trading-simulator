@@ -29,6 +29,7 @@
     "test:residents": "node scripts/play-residents.mjs",
     "test:treasury": "node scripts/play-treasury.mjs",
     "test:rooms": "node server/partners/build.mjs && node --test server/partners/*.check.mjs",
+    "test:p2p": "node scripts/play-p2p.mjs",
     "test:partners": "node server/partners/build.mjs && node scripts/play-partners.mjs",
     "test:actions": "node scripts/play-actions.mjs",
     "test:industries": "node scripts/play-industries.mjs",

@@ -1,6 +1,5 @@
 import { ArrowLeft, ArrowRight, BookOpen, Dices, Map, Play, UsersRound } from "lucide-solid";
 import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
-import { partnersUrl } from "../../config";
 import { modes, type Mode } from "../../economy/campaign";
 import { t } from "../../i18n/game";
 import { createRngSeed } from "../../rng";
@@ -73,13 +72,7 @@ export function Title(props: {
                   <Map size={19} />
                   {t(campaign().started ? "home.new" : "home.setup")}
                 </Button>
-                <Button
-                  onClick={() =>
-                    location.protocol === "file:"
-                      ? window.open(partnersUrl, "_blank", "noopener,noreferrer")
-                      : props.worlds()
-                  }
-                >
+                <Button onClick={props.worlds}>
                   <UsersRound size={19} />
                   {t("partners.lobby")}
                 </Button>
