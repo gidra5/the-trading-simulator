@@ -219,7 +219,13 @@ function Reply(props: { o: Contract }) {
   const rail = createMemo(() => {
     const author = peer(o().author);
     if (!author || hire() || direct()) return null;
-    return connection(author.plots, o().at, district.state().plots, at()).rail;
+    return connection(
+      author.plots,
+      o().at,
+      district.state().plots,
+      at(),
+      district.state().metro.wonders.transcontinental,
+    ).rail;
   });
   const gate = () => {
     if (hire() && isEmployed(book(), mine())) return t("deals.employed");

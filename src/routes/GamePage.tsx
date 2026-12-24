@@ -5,7 +5,7 @@ import { FindActions } from "../components/game/FindActions";
 import { ActionReceipt } from "../components/game/ActionReceipt";
 import { Work, TimeCard } from "../components/game/Work";
 import { Title } from "../components/game/Title";
-import { Postcard, Successor } from "../components/game/Family";
+import { FamilyAlbum, Postcard, Successor } from "../components/game/Family";
 import type { Mode } from "../economy/campaign";
 import { metropolisComplete } from "../economy/metropolis";
 import { createRngSeed } from "../rng";
@@ -509,6 +509,11 @@ export default function GamePage() {
             </Switch>
           </main>
           <aside>
+            <Show when={activeTab() === "skills" && !online.seat() && district.state().campaign.ancestors.length}>
+              <div class="p-3">
+                <FamilyAlbum />
+              </div>
+            </Show>
             <Switch>
               <Match when={activeTab() === "market"}>
                 <MarketSidebar />

@@ -449,6 +449,12 @@ button:focus-visible {
   color: var(--light);
   font-weight: 450;
 }
+.city-side .ordinances {
+  scroll-margin-top: 70px;
+}
+.ordinances button {
+  min-height: 34px;
+}
 .city-side .specialty {
   display: grid;
   gap: 4px;

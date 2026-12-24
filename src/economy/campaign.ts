@@ -1,6 +1,6 @@
 import { careerPaths, type CareerPath } from "../progression/data";
 import type { DistrictSnapshot } from "./district";
-import { boroughs, levelOf } from "./metropolis";
+import { completedLandmarks } from "./metropolis";
 import { techs, type Technology } from "./knowledge";
 import { endings, nightLineEnding } from "./story";
 
@@ -27,6 +27,24 @@ type Founder = {
   ending: ReturnType<typeof nightLineEnding>;
 };
 
+export const crests = ["patron", "scholar", "champion", "magnate"] as const;
+export function dynastyCrests(ancestors: readonly Founder[]) {
+  const totals = { patron: 0, scholar: 0, champion: 0, magnate: 0 };
+  for (const founder of ancestors) {
+    totals.patron += founder.landmarks;
+    totals.scholar += founder.honors.length;
+    totals.champion += founder.medals;
+    totals.magnate += founder.deliveries;
+  }
+  const targets = { patron: 2, scholar: 2, champion: 1, magnate: 40 };
+  return crests.filter((id) => totals[id] >= targets[id]);
+}
+
+export const studyGain = (d: DistrictSnapshot, amount: number) =>
+  amount *
+  (1 + 0.5 * d.metro.wonders.observatory) *
+  (dynastyCrests(d.campaign.ancestors).includes("scholar") ? 1.25 : 1);
+
 export const newCampaign = () => ({
   started: false,
   mode: "classic" as Mode,
@@ -44,7 +62,7 @@ export function foundingRecord(s: DistrictSnapshot, seed: number): Founder {
     seed,
     revenue: Math.floor(s.earned),
     deliveries: s.deliveries,
-    landmarks: boroughs.filter((b) => levelOf(s, b) === 3).length,
+    landmarks: completedLandmarks(s),
     medals: s.league.round,
     honors: s.work.honors,
     ending: nightLineEnding(s.work.story),

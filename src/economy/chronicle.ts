@@ -1,12 +1,13 @@
 import { averageProsperity, type CirculationSnapshot } from "./circulation";
 import type { DistrictSnapshot } from "./district";
 import { civicKinds } from "./events";
-import { boroughs, type Borough } from "./metropolis";
+import { boroughs, wonders, type Wonder, type Borough } from "./metropolis";
 
 type Stamp = { generation: number; cycle: number };
 type Sample = Stamp & { revenue: number; population: number; prosperity: number; index: number; printed: number };
 type Milestone =
   | { kind: "landmark"; area: Borough; stage: number }
+  | { kind: "wonder"; wonder: Wonder; stage: number }
   | { kind: "gold"; round: number }
   | { kind: "election"; votes: number }
   | { kind: "event"; event: (typeof civicKinds)[number]; choice: "a" | "b" }
@@ -67,6 +68,8 @@ export function validChronicle(d: DistrictSnapshot) {
       switch (m.kind) {
         case "landmark":
           return keys === 5 && boroughs.includes(m.area) && [1, 2, 3].includes(m.stage);
+        case "wonder":
+          return keys === 5 && wonders.includes(m.wonder) && [1, 2].includes(m.stage);
         case "gold":
           return keys === 4 && count(m.round) && m.round > 0;
         case "election":

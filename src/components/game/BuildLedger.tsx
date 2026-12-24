@@ -3,7 +3,7 @@ import type { JSX } from "solid-js";
 import { shopGear } from "../../economy/district";
 import { boardDirective } from "../../economy/finance";
 import { techs } from "../../economy/knowledge";
-import { boroughs } from "../../economy/metropolis";
+import { boroughs, wonders } from "../../economy/metropolis";
 import { routines } from "../../economy/routine";
 import { t } from "../../i18n/game";
 import { ProgressionNode } from "../../progression/data";
@@ -52,6 +52,22 @@ export function BuildLedger(props: { courses: ProgressionNode[] }) {
       }),
     );
   };
+  const policies = () =>
+    list(
+      boroughs.flatMap((id) => {
+        const policy = state().metro.ordinances[id];
+        return policy
+          ? [t("ordinance.current", { borough: t(`borough.${id}`), policy: t(`ordinance.${policy}`) })]
+          : [];
+      }),
+    );
+  const projects = () =>
+    list(
+      wonders.flatMap((id) => {
+        const stage = state().metro.wonders[id];
+        return stage ? [t("wonder.progress", { name: t(`wonder.${id}`), stage })] : [];
+      }),
+    );
   const seats = () =>
     list(
       boroughs.flatMap((id) => {
@@ -80,6 +96,8 @@ export function BuildLedger(props: { courses: ProgressionNode[] }) {
             <Row label={t("build.charter")}>{charter()}</Row>
             <Row label={t("council.rating")}>{t(`council.rating.${district.council.creditRating()}`)}</Row>
             <Row label={t("build.bill")}>{bill()}</Row>
+            <Row label={t("ordinance.title")}>{policies()}</Row>
+            <Row label={t("wonder.title")}>{projects()}</Row>
             <Row label={t("work.stamps")}>{state().work.honors.length}</Row>
           </dl>
         </section>
@@ -89,6 +107,7 @@ export function BuildLedger(props: { courses: ProgressionNode[] }) {
             {t("build.personal")}
           </h2>
           <dl>
+            <Row label={t("crest.title")}>{list(district.crests().map((id) => t(`crest.${id}`)))}</Row>
             <Row label={t("build.home")}>{residence()}</Row>
             <Row label={t("build.handwork")}>
               {t("build.efficiency", { rate: economy.pay(), amount: formatMoney(economy.office.pay("papers")) })}

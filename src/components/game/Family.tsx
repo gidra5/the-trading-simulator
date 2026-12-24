@@ -1,7 +1,7 @@
 import { type CareerPath } from "../../progression/data";
-import { Download } from "lucide-solid";
+import { Download, Shield, ShieldCheck } from "lucide-solid";
 import { createSignal, For, Show } from "solid-js";
-import { foundingRecord } from "../../economy/campaign";
+import { crests, foundingRecord } from "../../economy/campaign";
 import { nightLineEnding } from "../../economy/story";
 import type { Technology } from "../../economy/knowledge";
 import { t } from "../../i18n/game";
@@ -132,7 +132,7 @@ export function Postcard() {
 
 export function FamilyAlbum() {
   return (
-    <Panel title={t("home.history")} bodyClass="grid gap-3">
+    <Panel class="family-album" title={t("home.history")} bodyClass="grid gap-3">
       <b>{t("home.current", { name: campaign().name, number: campaign().generation })}</b>
       <span>{t(`home.mode.${campaign().mode}`)}</span>
       <Show when={campaign().inherited}>
@@ -141,6 +141,29 @@ export function FamilyAlbum() {
       <Show when={nightLineEnding(district.state().work.story)}>
         {(ending) => <small>{t("night.album", { ending: t(`night.ending.${ending()}`) })}</small>}
       </Show>
+      <div class="grid gap-2">
+        <h3 class="reward">{t("crest.title")}</h3>
+        <small class="text-text-secondary">{t("crest.hint")}</small>
+        <For each={crests}>
+          {(id) => {
+            const active = () => district.crests().includes(id);
+            return (
+              <div class="grid gap-1 border-t border-border pt-2">
+                <div class="line" classList={{ reward: active() }}>
+                  <b class="flex items-center gap-2">
+                    <Show when={active()} fallback={<Shield size={16} />}>
+                      <ShieldCheck size={16} />
+                    </Show>
+                    {t(`crest.${id}`)}
+                  </b>
+                  <small>{t(active() ? "crest.active" : "crest.locked")}</small>
+                </div>
+                <small>{t(`crest.${id}.detail`)}</small>
+              </div>
+            );
+          }}
+        </For>
+      </div>
       <Postcard />
       <For each={campaign().ancestors}>
         {(a) => (

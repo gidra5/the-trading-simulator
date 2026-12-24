@@ -1,5 +1,6 @@
 import { clamp } from "../utils";
 import type { Building, DistrictSnapshot } from "./district";
+import { boroughOf } from "./metropolis";
 import { adjoining, type Terrain } from "./terrain";
 
 type Plots = DistrictSnapshot["plots"];
@@ -27,7 +28,13 @@ export function energizedCells(plots: Plots) {
 
 const heavy = (kind: Building | undefined) => kind === "forge" || kind === "works" || kind === "mill";
 
-export function zoning(plots: Plots, powered: Set<number>, land: (i: number) => Terrain, i: number) {
+export function zoning(
+  plots: Plots,
+  powered: Set<number>,
+  land: (i: number) => Terrain,
+  i: number,
+  ordinances: DistrictSnapshot["metro"]["ordinances"],
+) {
   const active = (j: number) => (plots[j]?.paused ? undefined : plots[j]?.kind);
   const kind = active(i);
   const neighbors = adjoining(i);
@@ -38,7 +45,7 @@ export function zoning(plots: Plots, powered: Set<number>, land: (i: number) => 
     (sum, k, n) => sum + (k === "park" || k === "hall" ? 2 : Number(k === "college" || land(neighbors[n]) === "water")),
     0,
   );
-  const livability = amenities - industry * (park ? 1 : 2);
+  const livability = (ordinances[boroughOf(i)] === "garden" ? 2 : 0) + amenities - industry * (park ? 1 : 2);
   const residential = !plots[i] || kind === "homes";
   const conflict =
     (kind === "homes" && industry > 0 && !park) ||

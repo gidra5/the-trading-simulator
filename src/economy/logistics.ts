@@ -1,3 +1,4 @@
+import { dynastyCrests } from "./campaign";
 import { boardDirective } from "./finance";
 import { forecast } from "./weather";
 import { batch, createMemo } from "solid-js";
@@ -90,26 +91,28 @@ const range = 192;
 export const railEnabled = (d: DistrictSnapshot) =>
   d.campaign.mode === "builder" || d.academy.tech.includes("switchyard");
 const longHaul = (from: number, to: number) => distance(from, to) > range;
-const trainTime = (a: number, b: number) => 2 + Math.ceil(Math.log2(1 + distance(a, b) / 96));
-export function railLink(from: number, to: number, hubs: number[]) {
+const trainTime = (a: number, b: number, terminal: number) =>
+  Math.max(1, 2 + Math.ceil(Math.log2(1 + distance(a, b) / 96)) - Number(terminal > 0));
+export function railLink(from: number, to: number, hubs: number[], terminal: number) {
   if (!longHaul(from, to)) return null;
   const start = nearestStation(from, hubs),
     end = nearestStation(to, hubs);
-  return { start, end, cycles: trainTime(start, end) };
+  return { start, end, cycles: trainTime(start, end, terminal) };
 }
 const signed = (s: Shop) => s.shift !== "vacant" && s.shift !== "owner" && s.shift !== "machine";
 export const binLimit = 24;
 export function warehouseLimit(d: DistrictSnapshot, depots: number, vaults: number) {
-  return (
+  const base =
     48 +
+    (dynastyCrests(d.campaign.ancestors).includes("magnate") ? 20 : 0) +
     (d.academy.perks.includes("survey") ? 50 : 0) +
     (d.work.deals.Entrepreneur === "partner" ? 36 : 0) +
     60 * (d.metro.open.length - 1) +
     (d.academy.tech.includes("containers") ? 120 : 72) * depots +
     (d.academy.tech.includes("coldStorage") ? 140 : 90) * vaults +
     d.stage * 24 +
-    Math.min(d.company.wins.hospital, 10) * 10
-  );
+    Math.min(d.company.wins.hospital, 10) * 10;
+  return Math.floor(base * (1 + 0.25 * d.metro.wonders.reserve));
 }
 const product = (d: DistrictSnapshot, from: number) => {
   const site = d.network.sites.find((s) => s.i === from);
@@ -188,7 +191,7 @@ export function validNetwork(d: DistrictSnapshot) {
           ? // A private terminal may have been moved or removed since departure.
             t.path.length === 2 &&
             t.path.every(index) &&
-            t.due - t.start >= trainTime(t.path[0], t.path[1]) &&
+            t.due - t.start >= trainTime(t.path[0], t.path[1], d.metro.wonders.transcontinental) &&
             railEnabled(d)
           : t.path.every((p, i) => index(p) && (!i || adjoining(t.path[i - 1]).includes(p)))) &&
         (t.kind === "return" || t.kind === "commute"
@@ -439,7 +442,7 @@ export function createLogistics(o: Options) {
       cartDuration(route, plots(), o.rapid(), snow(), read().council.activeCharter === "transitAct") - Number(express),
     );
   const transit = (from: number, to: number) => {
-    const link = railLink(from, to, hubs());
+    const link = railLink(from, to, hubs(), read().metro.wonders.transcontinental);
     const express = line(from)?.express ?? false;
     if (!link) return { rail: false, cycles: duration(journey(from, to), express) };
     return {
@@ -573,7 +576,14 @@ export function createLogistics(o: Options) {
         const a = t.path.at(-1)!,
           b = station(i);
         if (a === b) go(a, i, "freight", i, good, units, t.express);
-        else n.trips.push({ ...t, kind: "rail", path: [a, b], start: now, due: now + trainTime(a, b) });
+        else
+          n.trips.push({
+            ...t,
+            kind: "rail",
+            path: [a, b],
+            start: now,
+            due: now + trainTime(a, b, d.metro.wonders.transcontinental),
+          });
         continue;
       }
       // Finish the current leg at its real stop before forwarding a load

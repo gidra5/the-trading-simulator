@@ -46,6 +46,7 @@ export const chronicle = {
   "chronicle.timeline": "City milestones",
   "chronicle.empty": "Landmarks, fair medals, elections and civic decisions will appear here.",
   "chronicle.stamp": "Gen {{ generation }} · Cycle {{ cycle }}",
+  "chronicle.wonder": "{{ name }} opened stage {{ stage }}",
   "chronicle.landmark": "{{ name }} reached stage {{ stage }}",
   "chronicle.gold": "Gold medal at the city fair · Round {{ round }}",
   "chronicle.election": "Election result · {{ votes }}% of the vote",

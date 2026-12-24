@@ -1,3 +1,4 @@
+import { studyGain } from "../../economy/campaign";
 import { online } from "../../partners/online";
 import { ContractShift } from "../../partners/Contracts";
 import { Mail, BadgeCheck, BookOpen, Box, BriefcaseBusiness, Check, Clock3, Newspaper, Star } from "lucide-solid";
@@ -87,7 +88,7 @@ export function Work(props: WorkProps) {
                           </span>
                         </Show>
                       </h3>
-                      <p>{t(`work.hint.${job}`, { points: shiftStudy(job, district) })}</p>
+                      <p>{t(`work.hint.${job}`, { points: studyGain(district.state(), shiftStudy(job, district)) })}</p>
                     </div>
                     <div class="job-actions">
                       <Show when={shifts() >= 3}>

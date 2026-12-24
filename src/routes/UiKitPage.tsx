@@ -1,5 +1,5 @@
 import { Changes } from "../ui-kit/Changes";
-import { boroughOf, boroughs } from "../economy/metropolis";
+import { boroughOf, boroughs, newMetropolis } from "../economy/metropolis";
 import { CityPoster, Skyline } from "../ui-kit/CityPoster";
 import { NeighborhoodGallery } from "../components/game/Neighbors";
 import { CityBanner } from "../ui-kit/CityBanner";
@@ -853,6 +853,7 @@ export default function UiKitPage() {
               }}
               blueprint={new Map([[298, "mill"]])}
               borough="riverside"
+              ordinances={newMetropolis().ordinances}
               cycle={12}
               residents={80}
               plots={Object.fromEntries(

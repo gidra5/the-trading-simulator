@@ -13,11 +13,15 @@ import { energizedCells, zoning } from "./zoning";
 import { forecast, seasonAt, weatherOutput } from "./weather";
 import { validCell } from "./world";
 import { adjoining, landAt, developable } from "./terrain";
-import { challenges, foundingRecord, newCampaign, type Mode } from "./campaign";
+import { challenges, dynastyCrests, foundingRecord, newCampaign, studyGain, type Mode } from "./campaign";
 import { createAuction, newAuction } from "./auction";
 import { boardDirective, createFinance, newFinance, type FinanceEntry } from "./finance";
 import {
   canAnnex,
+  completedLandmarks,
+  wonderStages,
+  type Wonder,
+  type Ordinance,
   concessions,
   newMetropolis,
   landmarks,
@@ -234,6 +238,21 @@ export const createDistrict = (
   });
   const count = (kind: Building) => developed().counts.get(kind) ?? 0;
   const metro = () => state().metro;
+  const ancestors = createMemo(() => state().campaign.ancestors);
+  const crests = createMemo(() => dynastyCrests(ancestors()));
+  const policies = createMemo(() => metro().ordinances);
+  const campusStudy = createMemo(() => {
+    const policy = policies();
+    if (!boroughs.some((b) => policy[b] === "campus")) return 0;
+    let points = 0;
+    for (const i of developed().active) {
+      if (policy[boroughOf(i)] !== "campus") continue;
+      const { kind } = plots()[i];
+      if (kind === "college") points += 3;
+      if (kind === "clinic" || kind === "office") points++;
+    }
+    return points;
+  });
   const builder = () => state().campaign.mode === "builder";
   const government = () => trained(ProgressionNode.Government);
   const council = createCouncil(
@@ -267,7 +286,7 @@ export const createDistrict = (
   const land = (i: number) => landAt(seed(), i);
   const powered = createMemo(() => energizedCells(plots()));
   const zone = (i: number) => {
-    const site = zoning(plots(), powered(), land, i);
+    const site = zoning(plots(), powered(), land, i, policies());
     return plots()[i]?.kind === "homes" && state().council.activeCharter === "greenBelt"
       ? { ...site, livability: site.livability + 1 }
       : site;
@@ -443,7 +462,7 @@ export const createDistrict = (
   };
   const study = (amount: number) => {
     if (amount > 0) {
-      updateSchool({ points: academy().points + amount });
+      updateSchool({ points: academy().points + studyGain(state(), amount) });
       followPlan();
     }
   };
@@ -619,6 +638,7 @@ export const createDistrict = (
     const medicine = g === Medicine && policy?.kind === "fluOutbreak";
     const demand = medicine && policy.choice === "a" ? 1.2 : 1;
     const sale =
+      (metro().wonders.reserve === 2 ? 1.15 : 1) *
       (medicine && policy.choice === "b" ? 1.3 : 1) *
       (policy?.kind === "expoBid" ? 1.12 : 1) *
       (venture() === "exchangeHall" ? 1.08 : 1);
@@ -676,13 +696,17 @@ export const createDistrict = (
       }));
     });
   const exportRate = () =>
-    4 +
-    (state().finance.policy === "freight" ? 3 : 0) +
-    Math.min(10, company().wins.bridge) +
-    (learned("switchyard") ? 3 : 0) +
-    (academy().mastery.Entrepreneur === "mentor" ? 8 : 0) +
-    (perk("freight") ? 2 : 0);
+    (metro().wonders.transcontinental === 2 ? 2 : 1) *
+    (4 +
+      (state().finance.policy === "freight" ? 3 : 0) +
+      Math.min(10, company().wins.bridge) +
+      (learned("switchyard") ? 3 : 0) +
+      (academy().mastery.Entrepreneur === "mentor" ? 8 : 0) +
+      (perk("freight") ? 2 : 0));
   const freightRate = () =>
+    (1 + 0.08 * boroughs.filter((b) => policies()[b] === "commerce").length) *
+    (1 + 0.15 * metro().wonders.transcontinental) *
+    (crests().includes("champion") ? 1.1 : 1) *
     (effect()?.kind === "railStrike" ? (effect()?.choice === "a" ? 1.15 : 0.9) : 1) *
     (venture() === "canal" ? 1.1 : 1) *
     (state().council.activeCharter === "transitAct" ? 1.1 : 1) *
@@ -833,9 +857,14 @@ export const createDistrict = (
       set((s) => ({ ...s, roads: [...s.roads, i] }));
     });
   const first = () => !Object.keys(state().plots).length && state().deliveries === 0;
-  const buildPrice = (kind: Building) =>
-    Math.ceil(plans[kind].cost * (academy().mastery.Entrepreneur === "specialist" ? 0.8 : 1));
-  const cost = (kind: Building) => (builder() || first() ? 0 : buildPrice(kind));
+  const buildPrice = (kind: Building, borough: Borough) =>
+    Math.ceil(
+      plans[kind].cost *
+        (academy().mastery.Entrepreneur === "specialist" ? 0.8 : 1) *
+        (crests().includes("patron") ? 0.85 : 1) *
+        (policies()[borough] === "commerce" ? 1.15 : 1),
+    );
+  const cost = (kind: Building, borough: Borough) => (builder() || first() ? 0 : buildPrice(kind, borough));
   const changePlot = (i: number, plot: Facility | null) =>
     set((s) => {
       const plots = { ...s.plots };
@@ -845,7 +874,7 @@ export const createDistrict = (
     });
   const build = (i: number, kind: Building) =>
     batch(() => {
-      const paid = cost(kind);
+      const paid = cost(kind, boroughOf(i));
       if (!isOpen(i) || state().plots[i] || permits() < plans[kind].unlock || resources().Money < paid) return;
       log("build", -paid);
       changePlot(i, { kind, paid, level: 1, paused: false, wear: 0, gear: null, cap: null });
@@ -862,10 +891,10 @@ export const createDistrict = (
   const pricePlan = createMemo(() => {
     let waived = first();
     let cash = 0;
-    for (const { kind } of draft()) {
+    for (const { kind, i } of draft()) {
       if (kind === "road") cash += roadCost();
       else if (waived) waived = false;
-      else if (!builder()) cash += buildPrice(kind);
+      else if (!builder()) cash += buildPrice(kind, boroughOf(i));
     }
     return cash;
   });
@@ -900,7 +929,7 @@ export const createDistrict = (
     const plot = plots()[i];
     if (plot && plans[plot.kind].output) changePlot(i, { ...plot, cap });
   };
-  const upgradeCost = (p: Facility) => (builder() ? 0 : buildPrice(p.kind) * p.level * 2);
+  const upgradeCost = (p: Facility, i: number) => (builder() ? 0 : buildPrice(p.kind, boroughOf(i)) * p.level * 2);
   const equip = (i: number, item: ShopGear | null) =>
     batch(() => {
       const p = plots()[i];
@@ -923,7 +952,7 @@ export const createDistrict = (
         changePlot(i, { ...p, paused: !p.paused });
         if (circulation.strike() === i) circulation.update({ strike: null });
       } else {
-        const amount = upgradeCost(p);
+        const amount = upgradeCost(p, i);
         if (!plans[p.kind].output || p.level >= 3 || resources().Money < amount) return;
         log("build", -amount);
         changePlot(i, { ...p, level: p.level + 1, paid: p.paid + amount });
@@ -952,7 +981,12 @@ export const createDistrict = (
       const i = +key,
         p = plots()[i];
       if (p.level === 1 || p.gear === "robot") continue;
-      const gain = Math.max(0, (p.level - 1) * (p.gear === "meter" ? 1 : 2) - Number(healthPlan()));
+      const policy = policies()[boroughOf(i)];
+      const protectedShop = policy === "industry" || (policy === "garden" && (p.kind === "farm" || p.kind === "mill"));
+      const gain = Math.max(
+        0,
+        (p.level - 1) * (p.gear === "meter" ? 1 : 2) - Number(healthPlan()) - Number(protectedShop),
+      );
       let wear = Math.min(100, p.wear + (completed.has(i) ? gain : 0));
       if (service && wear) {
         wear = Math.max(0, wear - 5);
@@ -1005,8 +1039,12 @@ export const createDistrict = (
       (area === "uptown" && output === Medicine) ||
       (area === "heights" && output === Engines);
     const weather = weatherOutput(state(), seed(), i);
+    const policy = policies()[area];
     const amount =
       units * p.level +
+      Number(policy === "industry") -
+      Number(policy === "garden" && (p.kind === "forge" || p.kind === "works")) +
+      Number(metro().wonders.observatory === 2 && (p.kind === "clinic" || p.kind === "works")) +
       gearBonus +
       weather +
       Number(regional) +
@@ -1086,6 +1124,24 @@ export const createDistrict = (
       log("annex", -price);
       updateMetro({ current: area, center: offsetOf(area) + 276, open: [...metro().open, area] });
     });
+  const ordinanceCost = () => (builder() ? 0 : 120);
+  const canLegislate = (area: Borough) => metro().open.includes(area) && permits() >= 4;
+  const setOrdinance = (area: Borough, policy: Ordinance | null) =>
+    batch(() => {
+      if (!canLegislate(area) || policies()[area] === policy) return;
+      if (policy && !log("project", -ordinanceCost())) return;
+      updateMetro({ ordinances: { ...policies(), [area]: policy } });
+    });
+  const wondersUnlocked = () => builder() || completedLandmarks(state()) > 0;
+  const fundWonder = (wonder: Wonder) =>
+    batch(() => {
+      const current = metro().wonders[wonder];
+      const plan = wonderStages[wonder][current];
+      if (!wondersUnlocked() || !plan || !has(plan.cargo) || !log("project", -plan.cash)) return;
+      consume(plan.cargo);
+      updateMetro({ wonders: { ...metro().wonders, [wonder]: current + 1 } });
+      milestone({ kind: "wonder", wonder, stage: current + 1 });
+    });
   const site = (area: Expansion) => {
     const plan = landmarks[area][metro().levels[area]];
     if (!plan || !metro().open.includes(area)) return null;
@@ -1138,7 +1194,9 @@ export const createDistrict = (
     const vaults = count("vault");
     if (learned("coldStorage") || vaults >= 2 || (g !== Food && g !== Medicine)) return null;
     const interval = g === Food ? 10 : 20;
-    const heat = g === Food && !vaults && forecast(seed(), state().cycle, state().campaign.mode).sky === "heat";
+    const summerHeat = g === Food && forecast(seed(), state().cycle, state().campaign.mode).sky === "heat";
+    if (summerHeat && metro().wonders.observatory) return null;
+    const heat = summerHeat && !vaults;
     const rate = (g === Food ? 0.04 : 0.02) * (heat ? 1.5 : 1) * (vaults ? 0.5 : 1);
     return {
       units: Math.max(0, Math.ceil((Math.floor(resources()[g]) - 12) * rate)),
@@ -1168,7 +1226,7 @@ export const createDistrict = (
           seed: seed(),
         }),
       }));
-    study(count("college") * studyRate() + (academy().tutorUntil >= cycle ? 3 : 0));
+    study(count("college") * studyRate() + campusStudy() + (academy().tutorUntil >= cycle ? 3 : 0));
     if (cycle % 4 === 0) {
       if (training()) study(2);
       const population = { ...metro().population };
@@ -1186,7 +1244,8 @@ export const createDistrict = (
         const occupied = local(b).filter((p) => p && !p.paused);
         const officers = occupied.filter((p) => p?.kind === "office").length;
         const multiplier = (b === "uptown" ? 2 : 1) + (occupied.some((p) => p?.kind === "park") ? 0.25 : 0);
-        rent += Math.floor(population[b] * (multiplier + officers * clamp(quote(), 0.5, 1.8) * 0.45));
+        const rentRate = policies()[b] === "industry" ? 0.8 : policies()[b] === "commerce" ? 1.25 : 1;
+        rent += Math.floor(population[b] * rentRate * (multiplier + officers * clamp(quote(), 0.5, 1.8) * 0.45));
       }
       updateMetro({ population });
       if (rent) log("rent", Math.min(rent, circulation.balance("households")));
@@ -1376,6 +1435,12 @@ export const createDistrict = (
     local,
     site,
     fund,
+    crests,
+    ordinanceCost,
+    canLegislate,
+    setOrdinance,
+    wondersUnlocked,
+    fundWonder,
     housing,
     deliverTender,
     respond,

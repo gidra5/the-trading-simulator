@@ -453,12 +453,17 @@ export function createCouncil(
       change({ code: { ...base, tax: 1 }, bond: 0, grant: null });
       relate("industry", -3);
     });
-  const creditRating = (): keyof typeof borrowingCost => {
+  const baseRating = (): keyof typeof borrowingCost => {
     const due = unpaid();
     const printed = circulation.printed();
     if (due) return due >= 20 || printed >= 160 ? "BB" : "BBB";
     if (net() >= 40 && !printed && office().wins) return "AAA";
     return net() >= 0 && printed < 120 ? "AA" : "A";
+  };
+  const creditRating = () => {
+    const rating = baseRating();
+    const upgraded = { BB: "BBB", BBB: "A", A: "AA", AA: "AAA", AAA: "AAA" } as const;
+    return state().metro.wonders.reserve ? upgraded[rating] : rating;
   };
   const bondCost = () => borrowingCost[creditRating()] + code().credit * 3;
   const canBond = () =>

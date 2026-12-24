@@ -127,7 +127,8 @@ function play(seed: number, charter: Charter, expand: boolean) {
       }
 
       const next = worklist.find(
-        ({ i, kind }) => !state().plots[i] && d.isOpen(i) && plans[kind].unlock <= deliveries && canSpend(d.cost(kind)),
+        ({ i, kind }) =>
+          !state().plots[i] && d.isOpen(i) && plans[kind].unlock <= deliveries && canSpend(d.cost(kind, boroughOf(i))),
       );
       if (
         expand &&
@@ -148,7 +149,7 @@ function play(seed: number, charter: Charter, expand: boolean) {
           !plot ||
           plot.level === 3 ||
           (plot.kind !== "farm" && plot.kind !== "mill") ||
-          !canSpend(d.upgradeCost(plot))
+          !canSpend(d.upgradeCost(plot, i))
         )
           continue;
         d.visit(boroughOf(i));

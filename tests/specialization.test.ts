@@ -109,7 +109,7 @@ test("contractor previews match the blueprint total after the free first buildin
     [275, "mill"],
     [276, "farm"],
   ] as const) {
-    const preview = district.buildPrice(kind);
+    const preview = district.buildPrice(kind, "riverside");
     expect(preview).toBe(Math.ceil(plans[kind].cost * 0.8));
     total += preview;
     district.sketch(i, kind);
@@ -127,9 +127,9 @@ test("a contractor's discount carries through to upgrades and salvage uses the a
   progression.advanceFrontier(Entrepreneur);
   district.build(274, "farm");
   const plot = () => district.state().plots[274];
-  const regular = district.upgradeCost(plot());
+  const regular = district.upgradeCost(plot(), 274);
   becomeContractor();
-  const discounted = district.upgradeCost(plot());
+  const discounted = district.upgradeCost(plot(), 274);
   expect(discounted).toBeLessThan(regular);
   const before = cash();
   district.manage(274, "upgrade");

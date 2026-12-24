@@ -1,3 +1,4 @@
+import { studyGain } from "../economy/campaign";
 import { createInventory } from "../economy/inventory";
 import { goods, plans, type DistrictSnapshot, type Good } from "../economy/district";
 import { program, research, techs, type Technology } from "../economy/knowledge";
@@ -125,10 +126,10 @@ const depot = (plots: Plots, site: number | null, peer: number | null) => {
   }
   return best;
 };
-export function connection(source: Plots, from: number | null, target: Plots, to: number | null) {
+export function connection(source: Plots, from: number | null, target: Plots, to: number | null, terminal: number) {
   const start = depot(source, from, to),
     end = depot(target, to, from);
-  return { start, end, rail: railLink(start, end, railTerminals({ ...source, ...target })) };
+  return { start, end, rail: railLink(start, end, railTerminals({ ...source, ...target }), terminal) };
 }
 function itinerary(
   players: Players,
@@ -137,7 +138,13 @@ function itinerary(
   from: number | null,
   to: number | null,
 ) {
-  const { start, end, rail } = connection(seller.district.plots, from, buyer.district.plots, to);
+  const { start, end, rail } = connection(
+    seller.district.plots,
+    from,
+    buyer.district.plots,
+    to,
+    seller.district.metro.wonders.transcontinental,
+  );
   const streets = new Set(Object.values(players).flatMap((p) => p.district.roads));
   const rapid = seller.district.academy.tech.includes("trucking");
   const snow = forecast(seller.settings.seed, seller.district.cycle, seller.district.campaign.mode).sky === "snow";
@@ -203,7 +210,7 @@ function payroll(employer: GameSnapshot, worker: GameSnapshot, o: Listing) {
   worker.district.work.income += earned;
   worker.district.work.shifts.freight++;
   worker.actor.progression.metrics.Handwork++;
-  worker.district.academy.points++;
+  worker.district.academy.points += studyGain(worker.district, 1);
   entry(employer, "wages", -earned);
   entry(worker, "order", earned);
   o.paid += binding.earned;
@@ -334,7 +341,8 @@ function contribute(
   if (v.funded === targets[v.project]) {
     v.until = cycle + 24;
     if (v.project === "exchangeHall")
-      for (const s of seats) if (v.pledges[s]) players[s]!.district.academy.points += 15;
+      for (const s of seats)
+        if (v.pledges[s]) players[s]!.district.academy.points += studyGain(players[s]!.district, 15);
     record(book, {
       id: book.next++,
       side: "venture",

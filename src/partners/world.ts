@@ -73,7 +73,13 @@ function publish(w: World, seat: Seat) {
     };
     Object.assign(target.district, { council, pressure, neighbors, stage, civicEvent });
     target.district.chronicle = { ...target.district.chronicle, milestones: chronicle.milestones };
-    Object.assign(target.district.metro, { open: metro.open, levels: metro.levels, sites: metro.sites });
+    Object.assign(target.district.metro, {
+      open: metro.open,
+      levels: metro.levels,
+      sites: metro.sites,
+      ordinances: metro.ordinances,
+      wonders: metro.wonders,
+    });
     target.district.company.wins = company.wins;
     Object.assign(target.district.network, { sites: network.sites, sources: network.sources });
   }

@@ -379,7 +379,8 @@ export function EconomyBody(props: { initial: number | null }) {
   const planPrice = (kind: Plan) => {
     if (kind === "road") return district.roadCost();
     if (district.builder()) return 0;
-    return draft().some((x) => x.kind !== "road") ? district.buildPrice(kind) : district.cost(kind);
+    const borough = selected() === null ? area() : boroughOf(selected()!);
+    return draft().some((x) => x.kind !== "road") ? district.buildPrice(kind, borough) : district.cost(kind, borough);
   };
   const next = createMemo(
     () =>
@@ -403,6 +404,7 @@ export function EconomyBody(props: { initial: number | null }) {
             roads={view().roads}
             blueprint={blueprint()}
             borough={area()}
+            ordinances={state().metro.ordinances}
             cycle={state().cycle}
             mode={state().campaign.mode}
             residents={state().metro.population[area()] + residents(state().neighbors, area())}
@@ -658,11 +660,11 @@ export function EconomyBody(props: { initial: number | null }) {
                   <Show when={p().level < 3 && run()}>
                     <Button
                       size="sm"
-                      disabled={resources().Money < district.upgradeCost(p())}
+                      disabled={resources().Money < district.upgradeCost(p(), selected()!)}
                       onClick={() => district.manage(selected()!, "upgrade")}
                     >
                       <ArrowUp size={15} />
-                      {t("city.upgrade", { price: formatMoney(district.upgradeCost(p())) })}
+                      {t("city.upgrade", { price: formatMoney(district.upgradeCost(p(), selected()!)) })}
                     </Button>
                   </Show>
                   <Button size="sm" onClick={() => district.manage(selected()!, "pause")}>

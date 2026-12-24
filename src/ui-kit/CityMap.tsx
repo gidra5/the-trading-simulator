@@ -53,6 +53,7 @@ const name = (kind: Plan) => (kind === "road" ? t("map.road") : t(`building.${ki
 
 type CityMapProps = {
   borough: Borough;
+  ordinances: DistrictSnapshot["metro"]["ordinances"];
   seed: number;
   cycle: number;
   mode: DistrictSnapshot["campaign"]["mode"];
@@ -316,10 +317,10 @@ export function CityMap(props: CityMapProps) {
     if (lens() !== "zoning") return result;
     const local = Object.fromEntries(Object.entries(plots()).filter(([i]) => !owner(+i)));
     const grid = energizedCells(local);
-    for (const key of Object.keys(local)) result.set(+key, zoning(local, grid, land, +key));
+    for (const key of Object.keys(local)) result.set(+key, zoning(local, grid, land, +key, props.ordinances));
     for (const i of camera.visible()) {
       if (local[i] || !props.isOpen(i)) continue;
-      const zone = zoning(local, grid, land, i);
+      const zone = zoning(local, grid, land, i, props.ordinances);
       if (zone.status !== "neutral") result.set(i, zone);
     }
     return result;

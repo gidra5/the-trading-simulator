@@ -1,3 +1,4 @@
+import { studyGain } from "../../economy/campaign";
 import {
   Award,
   BookOpen,
@@ -86,7 +87,7 @@ const ready = (id: Technology) => {
 };
 const line = (path: Technology[]) => path.map(name).join(" → ");
 const total = (path: Technology[]) => path.reduce((n, k) => n + research[k].points, 0);
-const libraryRate = () => shiftStudy("library", district);
+const libraryRate = () => studyGain(district.state(), shiftStudy("library", district));
 const shiftsNeeded = (price: number) => Math.ceil((price - academy().points) / libraryRate());
 
 function Seminars() {
@@ -395,7 +396,12 @@ export function Academy() {
             {tutorLeft() > 0 ? t("school.session", { count: tutorLeft() }) : t("school.tutor")}
           </Button>
         </div>
-        <p>{t("school.hint", { library: libraryRate(), base: shiftStudy("papers", district) })}</p>
+        <p>
+          {t("school.hint", {
+            library: libraryRate(),
+            base: studyGain(district.state(), shiftStudy("papers", district)),
+          })}
+        </p>
         <div class="study-path">
           <strong>
             <BookOpen size={16} />

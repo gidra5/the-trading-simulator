@@ -170,7 +170,7 @@ test("career benefits apply to both previews and the actual simulation", () => {
   specialize(Entrepreneur, "specialist");
   district.build(274, "farm");
   district.sketch(299, "mill");
-  expect(district.cost("mill")).toBe(29);
+  expect(district.cost("mill", "riverside")).toBe(29);
   expect(district.pricePlan()).toBe(29);
 });
 

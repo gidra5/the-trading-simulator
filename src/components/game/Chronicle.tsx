@@ -16,6 +16,7 @@ const colors = {
 const headline = (m: ReturnType<typeof history>["milestones"][number]) => {
   if (m.kind === "event")
     return t("chronicle.event", { title: t(`civic.${m.event}`), decision: t(`civic.${m.event}.${m.choice}`) });
+  if (m.kind === "wonder") return t("chronicle.wonder", { name: t(`wonder.${m.wonder}`), stage: m.stage });
   if (m.kind === "landmark") return t("chronicle.landmark", { name: t(`borough.landmark.${m.area}`), stage: m.stage });
   return t(`chronicle.${m.kind}`, m);
 };

@@ -188,7 +188,10 @@ test("park buffering and natural amenities change livability, tenancy and rent",
   step(24);
   expect(rent()).toBe(27);
   d.build(250, "college");
-  expect(zoning(d.state().plots, new Set(), (i) => (i === 298 ? "water" : "grass"), 274).livability).toBe(3);
+  expect(
+    zoning(d.state().plots, new Set(), (i) => (i === 298 ? "water" : "grass"), 274, d.state().metro.ordinances)
+      .livability,
+  ).toBe(3);
 });
 
 test.each(["farm", "mill", "forge"] as const)(

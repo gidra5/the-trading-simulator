@@ -16,7 +16,7 @@ import { orderCapacity, validRecurring, validBrokerage } from "../../economy/acc
 import { policies, validInvestment } from "../../economy/finance";
 import { validNeighbors } from "../../economy/neighbors";
 import { opportunities, techs, tracks, program } from "../../economy/knowledge";
-import { boroughs, boroughOf, levelOf } from "../../economy/metropolis";
+import { boroughs, boroughOf, levelOf, ordinances, wonders } from "../../economy/metropolis";
 import { companyBenefits, profitShares, projects, roles, validCrew } from "../../economy/company";
 import {
   cycleMs,
@@ -161,7 +161,15 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
     (b) => count(levelOf(d, b)) && levelOf(d, b) <= 3 && count(d.metro.production[b]) && count(d.metro.population[b]),
   ) &&
   Object.values(d.metro.sites).every((c) => c === null || validCargo(c)) &&
-  count(d.academy.points) &&
+  Object.keys(d.metro.ordinances).length === boroughs.length &&
+  boroughs.every((b) => {
+    const policy = d.metro.ordinances[b];
+    return policy === null || (d.metro.open.includes(b) && ordinances.includes(policy));
+  }) &&
+  Object.keys(d.metro.wonders).length === wonders.length &&
+  wonders.every((w) => [0, 1, 2].includes(d.metro.wonders[w])) &&
+  // Scholar and Observatory can combine to award 1.875 points per unit.
+  count(d.academy.points * 8) &&
   count(d.academy.trialUntil) &&
   d.academy.trialUntil <= d.cycle + 8 &&
   Object.entries(d.academy.licenses).every(

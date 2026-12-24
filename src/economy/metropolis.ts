@@ -3,6 +3,24 @@ import type { Building, Cargo, DistrictSnapshot } from "./district";
 
 export const boroughs = ["riverside", "foundry", "uptown", "heights"] as const;
 export type Borough = (typeof boroughs)[number];
+export const ordinances = ["industry", "commerce", "garden", "campus"] as const;
+export type Ordinance = (typeof ordinances)[number];
+export const wonders = ["transcontinental", "reserve", "observatory"] as const;
+export type Wonder = (typeof wonders)[number];
+export const wonderStages: Record<Wonder, { cash: number; cargo: Cargo }[]> = {
+  transcontinental: [
+    { cash: 1200, cargo: { Commodities: 40, Tools: 20, Engines: 8 } },
+    { cash: 4500, cargo: { Commodities: 100, Tools: 60, Engines: 24 } },
+  ],
+  reserve: [
+    { cash: 1500, cargo: { Medicine: 30, Tools: 25, Engines: 10 } },
+    { cash: 5000, cargo: { Medicine: 80, Tools: 70, Engines: 30 } },
+  ],
+  observatory: [
+    { cash: 1000, cargo: { Food: 40, Medicine: 30, Tools: 12 } },
+    { cash: 3800, cargo: { Food: 80, Medicine: 60, Tools: 30, Engines: 15 } },
+  ],
+};
 export type Expansion = Exclude<Borough, "riverside">;
 export const plotsPerBorough = side * side;
 export const boroughOf = (index: number) => {
@@ -20,6 +38,8 @@ export const newMetropolis = () => ({
   center: 276,
   bookmarks: [] as { i: number; name: string }[],
   open: ["riverside"] as Borough[],
+  ordinances: { riverside: null, foundry: null, uptown: null, heights: null } as Record<Borough, Ordinance | null>,
+  wonders: { transcontinental: 0, reserve: 0, observatory: 0 } as Record<Wonder, number>,
   production: { riverside: 0, foundry: 0, uptown: 0, heights: 0 },
   population: { riverside: 0, foundry: 0, uptown: 0, heights: 0 },
   levels: { foundry: 0, uptown: 0, heights: 0 },
@@ -68,6 +88,7 @@ export const localPlots = (s: DistrictSnapshot, area: Borough) =>
     .filter(([i]) => boroughOf(+i) === area)
     .map(([, p]) => p);
 export const levelOf = (s: DistrictSnapshot, b: Borough) => (b === "riverside" ? s.stage : s.metro.levels[b]);
+export const completedLandmarks = (s: DistrictSnapshot) => boroughs.filter((b) => levelOf(s, b) === 3).length;
 export const canAnnex = (s: DistrictSnapshot, b: Expansion) =>
   s.deliveries >= concessions[b].deliveries &&
   (b !== "heights" || (s.stage === 3 && s.metro.levels.foundry === 3 && s.metro.levels.uptown === 3));

@@ -19,7 +19,7 @@ import { Resource, resourceValues } from "../economy/inventory";
 import { jobs } from "../economy/jobs";
 import { branches, opportunities, techs, tracks } from "../economy/knowledge";
 import { wageBands } from "../economy/logistics";
-import { boroughs } from "../economy/metropolis";
+import { boroughs, ordinances, wonders } from "../economy/metropolis";
 import { Need } from "../economy/needs";
 import { staples } from "../economy/residents";
 import { routines } from "../economy/routine";
@@ -242,6 +242,8 @@ function registry(game: Game) {
       bookmark: [cell, nullable(label)],
       annex: [expansion],
       fund: [expansion],
+      setOrdinance: [area, nullable(one(ordinances))],
+      fundWonder: [one(wonders)],
       setRoute: [good, nullable(shape({ reserve: integer(0, 1_000_000), floor: price }))],
       startFair: [],
       deliverTender: [],

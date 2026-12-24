@@ -1,7 +1,15 @@
 import { online } from "../../partners/online";
 import { ChallengeProgress } from "./ChallengeProgress";
 import { LocalWorks } from "./Directory";
-import { levelOf, type Expansion } from "../../economy/metropolis";
+import {
+  levelOf,
+  ordinances,
+  wonders,
+  wonderStages,
+  type Wonder,
+  type Borough,
+  type Expansion,
+} from "../../economy/metropolis";
 import { lazy, Suspense, batch, createMemo, createEffect, createSignal, on, For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import {
@@ -25,6 +33,7 @@ import { actor, district, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { CityBanner } from "../../ui-kit/CityBanner";
 import { CityLandmark } from "../../ui-kit/CityLandmark";
+import { Select } from "../../ui-kit/Select";
 import { Stock } from "./EconomyBody";
 import { formatMoney, signedPercent } from "./format";
 
@@ -44,6 +53,110 @@ const specialize = (charter: Charter) =>
       actor.progression.advanceFrontier(ProgressionNode.Trading);
     }
   });
+
+function Ordinances(props: { area: Borough }) {
+  const active = () => state().metro.ordinances[props.area];
+  const [preview, choose] = createSignal(active() ?? ordinances[0]);
+  return (
+    <section class="ordinances">
+      <h2>
+        <Award size={18} />
+        {t("ordinance.title")}
+      </h2>
+      <div class="kicker reward">
+        {t("ordinance.current", {
+          borough: t(`borough.${props.area}`),
+          policy: active() ? t(`ordinance.${active()!}`) : t("common.none"),
+        })}
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <For each={ordinances}>
+          {(policy) => (
+            <Button
+              size="sm"
+              class="px-1"
+              active={preview() === policy}
+              aria-pressed={preview() === policy}
+              onClick={() => choose(policy)}
+            >
+              {t(`ordinance.${policy}`)}
+            </Button>
+          )}
+        </For>
+      </div>
+      <small>{t(`ordinance.${preview()}.detail`)}</small>
+      <Show when={district.canLegislate(props.area)} fallback={<small>{t("ordinance.locked")}</small>}>
+        <Show
+          when={active() !== preview()}
+          fallback={
+            <Button size="sm" onClick={() => district.setOrdinance(props.area, null)}>
+              {t("ordinance.clear")}
+            </Button>
+          }
+        >
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={resources().Money < district.ordinanceCost()}
+            onClick={() => district.setOrdinance(props.area, preview())}
+          >
+            {district.ordinanceCost() === 0
+              ? t("ordinance.enactFree")
+              : t("ordinance.enact", { price: formatMoney(district.ordinanceCost()) })}
+          </Button>
+        </Show>
+      </Show>
+    </section>
+  );
+}
+
+function Megaprojects() {
+  const [project, select] = createSignal<Wonder>(wonders[0]);
+  const level = (id: Wonder) => state().metro.wonders[id];
+  const next = () => wonderStages[project()][level(project())];
+  return (
+    <section class="megaprojects">
+      <h2>
+        <Landmark size={18} />
+        {t("wonder.title")}
+      </h2>
+      <Select
+        aria-label={t("wonder.title")}
+        value={project()}
+        onChange={(e) => select(e.currentTarget.value as Wonder)}
+        options={wonders.map((id) => ({
+          value: id,
+          label: t("wonder.progress", { name: t(`wonder.${id}`), stage: level(id) }),
+        }))}
+      />
+      <For each={["first", "second"] as const}>
+        {(stage, index) => (
+          <div class="flex items-start gap-2">
+            <b class={index() < level(project()) ? "met" : "text-text-secondary"}>
+              {index() < level(project()) ? <CircleCheck size={16} /> : index() + 1}
+            </b>
+            <small>{t(`wonder.${project()}.${stage}`)}</small>
+          </div>
+        )}
+      </For>
+      <Show when={next()}>
+        {(plan) => (
+          <Show when={district.wondersUnlocked()} fallback={<small>{t("wonder.locked")}</small>}>
+            <Stock cargo={plan().cargo} />
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!has(plan().cargo) || resources().Money < plan().cash}
+              onClick={() => district.fundWonder(project())}
+            >
+              {t("wonder.fund", { stage: level(project()) + 1, price: formatMoney(plan().cash) })}
+            </Button>
+          </Show>
+        )}
+      </Show>
+    </section>
+  );
+}
 
 export function EconomySidebar(props: {
   onNeighbors: () => void;
@@ -278,42 +391,6 @@ export function EconomySidebar(props: {
         <Show when={expansion()} keyed>
           {(b) => <LocalWorks area={b} output={output()} />}
         </Show>
-        <Show when={state().stage === stages.length}>
-          <section>
-            <div class="line">
-              <h2>
-                <Trophy size={18} />
-                {t("fair.title", { round: fair().round + 1 })}
-              </h2>
-              <Show when={fair().deadline}>
-                <b class="reward">{t("city.time", { seconds: until(fair().deadline) })}</b>
-              </Show>
-            </div>
-            <Show when={!fair().deadline}>
-              <p>{t("fair.rules")}</p>
-            </Show>
-            <For each={["delivered", "produced", "exports"] as const}>
-              {(key) => (
-                <div class="line" classList={{ met: !!fair().deadline && fair()[key] >= district.fairTargets()[key] }}>
-                  <span>{t(`fair.${key}`)}</span>
-                  <strong>
-                    {fair().deadline ? fair()[key] + " / " : ""}
-                    {district.fairTargets()[key]}
-                  </strong>
-                </div>
-              )}
-            </For>
-            <Show when={!fair().deadline}>
-              <Show when={!ready()}>
-                <small>{t("fair.depot")}</small>
-              </Show>
-              <Button disabled={!ready()} onClick={district.startFair}>
-                {t("fair.join")}
-              </Button>
-            </Show>
-            <small>{t("fair.record", { wins: fair().round, losses: fair().misses })}</small>
-          </section>
-        </Show>
         <Show when={!expansion()}>
           <section>
             <Show
@@ -356,6 +433,46 @@ export function EconomySidebar(props: {
                 </>
               )}
             </Show>
+          </section>
+        </Show>
+        <Show when={area()} keyed>
+          {(borough) => <Ordinances area={borough} />}
+        </Show>
+        <Megaprojects />
+        <Show when={state().stage === stages.length}>
+          <section>
+            <div class="line">
+              <h2>
+                <Trophy size={18} />
+                {t("fair.title", { round: fair().round + 1 })}
+              </h2>
+              <Show when={fair().deadline}>
+                <b class="reward">{t("city.time", { seconds: until(fair().deadline) })}</b>
+              </Show>
+            </div>
+            <Show when={!fair().deadline}>
+              <p>{t("fair.rules")}</p>
+            </Show>
+            <For each={["delivered", "produced", "exports"] as const}>
+              {(key) => (
+                <div class="line" classList={{ met: !!fair().deadline && fair()[key] >= district.fairTargets()[key] }}>
+                  <span>{t(`fair.${key}`)}</span>
+                  <strong>
+                    {fair().deadline ? fair()[key] + " / " : ""}
+                    {district.fairTargets()[key]}
+                  </strong>
+                </div>
+              )}
+            </For>
+            <Show when={!fair().deadline}>
+              <Show when={!ready()}>
+                <small>{t("fair.depot")}</small>
+              </Show>
+              <Button disabled={!ready()} onClick={district.startFair}>
+                {t("fair.join")}
+              </Button>
+            </Show>
+            <small>{t("fair.record", { wins: fair().round, losses: fair().misses })}</small>
           </section>
         </Show>
         <Show when={district.housing(area())}>
