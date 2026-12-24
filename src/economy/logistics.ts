@@ -12,7 +12,7 @@ import { Resource, type InventoryState } from "./inventory";
 
 type Site = { i: number; firm: Borough; kind: Building };
 type Line = { from: number; to: number; good: Good; express: boolean };
-export const expressCost = 25;
+export const expressCost = 35;
 const travel = ["commute", "return", "freight", "contract", "transfer", "rail"] as const;
 type Trip = {
   path: number[];

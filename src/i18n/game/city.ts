@@ -1,4 +1,14 @@
 export const city = {
+  "journey.next": "Next milestone",
+  "journey.step.build": "Build your first business for free.",
+  "journey.step.first": "Deliver your first freight order to unlock the Pharmacy.",
+  "journey.step.second": "Deliver a second order to unlock the Tool shop and City Charter.",
+  "journey.step.charter": "Choose your City Charter below.",
+  "journey.step.borough": "{{ deliveries }}/4 deliveries · Unlock borough expansion, ordinances and housing.",
+  "journey.step.tower":
+    "Exchange Tower · {{ stage }}/3 stages. Finish the tower to open metropolitan megaprojects and the World’s Fair.",
+  "journey.step.landmarks":
+    "{{ landmarks }}/4 borough landmarks · Complete all four to prepare for dynasty succession.",
   "desk.panel": "City activities",
   "desk.freight": "Freight",
   "ordinance.title": "Borough Ordinances",
@@ -33,7 +43,8 @@ export const city = {
   "desk.wire": "City wire",
   "desk.ready": "Ready for dispatch · {{ count }}",
   "desk.build": "Construction materials ready",
-  "desk.here": "Only goods made in {{ name }} count toward this stage.",
+  "desk.here":
+    "Only output from workshops in {{ name }} counts. Build or upgrade a local producer to speed up this stage.",
   "desk.output": "{{ count }} made here last cycle",
   "plan.title": "Site plan",
   "plan.draw": "Plan layout",
@@ -150,7 +161,10 @@ export const city = {
   "plan.vault":
     "+90 storage per item, or +140 with refrigeration. One halves spoilage. Two stop it. Adjacent gardens and pharmacies make +1.",
   "plan.yard": "Rail terminal. Adjacent workshops save one cart cycle. Freight rewards rise 12% per yard, up to 36%.",
-  "plan.substation": "Relays wind power up to two lots per hop. Adjacent tool shops and motor works make +1.",
+  "plan.substation":
+    "Extend a windmill’s reach by two lots per relay. Adjacent tool shops and motor works gain +1 when powered.",
+  "plan.base": "{{ amount }} base per cycle",
+  "plan.net": "+{{ amount }} net per cycle at base prices",
   "plan.hall": "+1 union influence every 12 cycles. Settle strikes for $5. Adjacent apartments gain 2 livability.",
   "building.depot": "Freight depot",
   "plan.farm": "Grows 3 food every 6s.",
@@ -183,8 +197,7 @@ export const city = {
   "city.rate": "Next cycle in {{ seconds }}s",
   "city.next": "Next • {{ name }} at delivery {{ count }}",
   "city.intro": "Your first block",
-  "city.welcome":
-    "Your first business is free. Pick a garden or sawmill, then choose any open land. Drag the map to explore.",
+  "city.welcome": "Pick a garden or sawmill, then choose any open land. Drag the map to explore.",
   "city.wait": "You run the first shop yourself. It makes a batch every six seconds. Your customer will wait.",
   "city.firstReady": "Your first load is ready. Select Deliver below to collect $55 and meet a second customer.",
   "city.nextOrder": "A second customer",

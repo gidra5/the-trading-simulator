@@ -95,15 +95,15 @@ export const plans: Record<Building, Recipe> = {
   clinic: { unlock: 1, cost: 80, inputs: { Food: 2 }, output: Medicine, units: 1 },
   forge: { unlock: 2, cost: 125, inputs: { Commodities: 2 }, output: Tools, units: 1 },
   vault: { unlock: 3, cost: 145, inputs: {}, output: null, units: 0 },
-  yard: { unlock: 5, cost: 320, inputs: {}, output: null, units: 0 },
-  substation: { unlock: 6, cost: 290, inputs: {}, output: null, units: 0 },
-  hall: { unlock: 4, cost: 195, inputs: {}, output: null, units: 0 },
+  yard: { unlock: 5, cost: 260, inputs: {}, output: null, units: 0 },
+  substation: { unlock: 6, cost: 140, inputs: {}, output: null, units: 0 },
+  hall: { unlock: 4, cost: 160, inputs: {}, output: null, units: 0 },
   depot: { unlock: 3, cost: 165, inputs: {}, output: null, units: 0 },
   turbine: { unlock: 5, cost: 270, inputs: {}, output: null, units: 0 },
   homes: { unlock: 4, cost: 210, inputs: {}, output: null, units: 0 },
   park: { unlock: 4, cost: 135, inputs: {}, output: null, units: 0 },
-  college: { unlock: 5, cost: 640, inputs: {}, output: null, units: 0 },
-  office: { unlock: 9, cost: 1350, inputs: {}, output: null, units: 0 },
+  college: { unlock: 5, cost: 520, inputs: {}, output: null, units: 0 },
+  office: { unlock: 9, cost: 960, inputs: {}, output: null, units: 0 },
   works: { unlock: 7, cost: 480, inputs: { Tools: 2, Medicine: 1 }, output: Engines, units: 1 },
 };
 export const handRecipes = {
@@ -117,6 +117,7 @@ export const handRecipes = {
 export const charters = ["maker", "merchant", "broker"] as const;
 export type Charter = (typeof charters)[number];
 export const basePrice = { Food: 3, Commodities: 5, Medicine: 12, Tools: 18, Engines: 80 };
+export const baseValue = (cargo: Cargo) => goods.reduce((v, g) => v + (cargo[g] ?? 0) * basePrice[g], 0);
 const events = ["picnic", "repairs", "fever", "expedition", "regatta"] as const;
 const towns = ["orchard", "quarry", "station"] as const;
 type Town = (typeof towns)[number];
@@ -730,7 +731,7 @@ export const createDistrict = (
     const cargo: Cargo = { [g]: Math.ceil(((25 + Math.min(deliveries, 24) * 8) * (1 + rng.sample())) / basePrice[g]) };
     cargo[g] = Math.min(cargo[g]!, 36);
     if (deliveries >= 4 && favorite !== g) cargo[favorite] = Math.ceil(36 / basePrice[favorite]);
-    const value = goods.reduce((v, item) => v + (cargo[item] ?? 0) * basePrice[item], 0);
+    const value = baseValue(cargo);
     return {
       town,
       cargo,

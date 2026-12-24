@@ -215,7 +215,7 @@ test("households rotate among ample workshop goods and pay for the grade of each
     const before = inv.resources().Money;
     for (const [cycle, item, amount] of [
       [4, "bread", 6],
-      [16, "weekly", 21],
+      [16, "weekly", 14],
     ] as const) {
       d.advance(cycle * cycleMs);
       expect(c.state().history).toContainEqual({ cycle, from: "wallet", to: "brooks", item, amount: 1 });
@@ -225,7 +225,7 @@ test("households rotate among ample workshop goods and pay for the grade of each
       expect(bread).toBeGreaterThan(0);
       expect(papers).toBeGreaterThan(0);
       expect(d.fabrication.lot("bread").units).toBeGreaterThan(1);
-      expect(c.state().stand.revenue).toBe(6 * bread + 21 * papers);
+      expect(c.state().stand.revenue).toBe(6 * bread + 14 * papers);
       expect(inv.resources().Money).toBe(before + c.state().stand.revenue);
       check();
     }

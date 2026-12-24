@@ -94,24 +94,24 @@ export const progressionGraph: ProgressionGraph = {
   [ProgressionNode.Journaling]: {
     requirements: [ProgressionNode.Trading],
     milestones: { [ProgressionMetric.Trades]: 1 },
-    prices: { [Resource.Money]: 8 },
+    prices: { [Resource.Money]: 6 },
   },
 
   [ProgressionNode.TradingAdvanced]: {
     requirements: [ProgressionNode.Trading],
     milestones: { [ProgressionMetric.Trades]: 4 },
-    prices: { [Resource.Money]: 35 },
+    prices: { [Resource.Money]: 24 },
   },
 
   [ProgressionNode.TradingLeverage]: {
     requirements: [ProgressionNode.TradingAdvanced],
     milestones: { [ProgressionMetric.Trades]: 10 },
-    prices: { [Resource.Money]: 70 },
+    prices: { [Resource.Money]: 52 },
   },
 
   [ProgressionNode.LiquidationJournaling]: {
     requirements: [ProgressionNode.TradingLeverage],
     milestones: { [ProgressionMetric.Trades]: 15, [ProgressionMetric.LeveragedTime]: 30_000 },
-    prices: { [Resource.Money]: 100 },
+    prices: { [Resource.Money]: 80 },
   },
 };

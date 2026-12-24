@@ -111,6 +111,13 @@
 .bench-equipment small {
   flex: 1 1 140px;
 }
+.fabrication .bench-margin {
+  color: #88e8bc;
+  font-weight: 600;
+}
+.fabrication .bench-margin.text-warning {
+  color: var(--key);
+}
 .bench-locked {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
@@ -122,7 +129,7 @@
   gap: 2px 8px;
 }
 .bench-locked .bench-row button {
-  grid-area: 1 / 2 / span 2;
+  grid-area: 1 / 2 / span 3;
 }
 @container (max-width: 760px) {
   .fabrication .bench-trades {

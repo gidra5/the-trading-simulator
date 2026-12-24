@@ -266,16 +266,16 @@ export function LocalWorks(props: { area: Expansion; output: number | undefined 
                   {project().value}/{project().plan.amount}
                 </b>
               </div>
-              <Show when={project().plan.source === "production"}>
-                <small>
-                  {t("desk.here", { name: t(`borough.${props.area}`) })}
-                  <Show when={props.output !== undefined}>
-                    <b>{t("desk.output", { count: props.output! })}</b>
-                  </Show>
-                </small>
-              </Show>
               <small classList={{ "text-success": project().localBuilt }}>
                 {t("borough.need", { building: t(`building.${project().plan.local}`) })}
+              </small>
+            </Show>
+            <Show when={project().plan.source === "production" && project().value < project().plan.amount}>
+              <small>
+                {t("desk.here", { name: t(`borough.${props.area}`) })}
+                <Show when={props.output !== undefined}>
+                  <b>{t("desk.output", { count: props.output! })}</b>
+                </Show>
               </small>
             </Show>
             <Stock cargo={project().remaining ?? project().plan.cargo} />

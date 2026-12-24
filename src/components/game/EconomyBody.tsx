@@ -28,7 +28,7 @@ import {
   Wallet,
   TrendingUp,
 } from "lucide-solid";
-import { buildings, plans, goods, cycleMs, type Plan, type Cargo } from "../../economy/district";
+import { basePrice, baseValue, buildings, plans, goods, cycleMs, type Plan, type Cargo } from "../../economy/district";
 import { t } from "../../i18n/game";
 import { actor, district, settings, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
@@ -349,7 +349,16 @@ export function EconomyBody(props: { initial: number | null }) {
     if (i !== null && !state().metro.open.includes(boroughOf(i)))
       return t("borough.locked", { name: t(`borough.${boroughOf(i)}`) });
     if (kind === "road") return t("plan.road");
-    if (kind) return t(`plan.${kind}`) + " " + t(editing() ? "plan.tap" : "plan.pick");
+    if (kind) {
+      const { inputs, output, units } = plans[kind];
+      let description = t(`plan.${kind}`);
+      if (output) {
+        const cost = baseValue(inputs);
+        const amount = formatMoney(units * basePrice[output] - cost);
+        description += " " + t(cost ? "plan.net" : "plan.base", { amount }) + ".";
+      }
+      return description + " " + t(editing() ? "plan.tap" : "plan.pick");
+    }
     if (i !== null) {
       if (road()) return t(district.links().has(i) ? "plan.connected" : "plan.road");
       const land = district.land(i);

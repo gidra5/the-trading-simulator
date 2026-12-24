@@ -22,6 +22,10 @@ export function Work(props: WorkProps) {
   const office = props.office;
   const shifts = office.progress;
   const duty = () => state().work.duty;
+  const milestone = () =>
+    shifts() < requiredShifts.freight ? "freight" : shifts() < requiredShifts.library ? "library" : "license";
+  const goals = { ...requiredShifts, license: 10 };
+  const target = () => goals[milestone()];
   const stamp = () => state().work.income;
   return (
     <div class="workplace">
@@ -45,6 +49,15 @@ export function Work(props: WorkProps) {
             </Button>
           </Show>
         </div>
+        <Show when={!earned().length}>
+          <div class="shift-progress" aria-live="polite">
+            <div class="line">
+              <strong>{t(`work.unlock.${milestone()}`)}</strong>
+              <span>{t("work.shifts", { count: Math.min(shifts(), target()), goal: target() })}</span>
+            </div>
+            <progress max={target()} value={shifts()} aria-label={t(`work.unlock.${milestone()}`)} />
+          </div>
+        </Show>
         <Show keyed when={careerPaths.find(office.invited)}>
           {(id) => (
             <section class="work-invite">
@@ -116,9 +129,6 @@ export function Work(props: WorkProps) {
               );
             }}
           </For>
-          <Show when={shifts() < 6}>
-            <p class="job-tip">{t(shifts() < 3 ? "work.first3" : "work.first6")}</p>
-          </Show>
           <Show when={shifts() >= 3}>
             <div class="work-status">
               <BriefcaseBusiness size={19} />

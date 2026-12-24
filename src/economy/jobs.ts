@@ -22,15 +22,15 @@ export const shiftStudy = (job: Job, district: ReturnType<typeof createDistrict>
   (job === "library" && district.state().work.story.finished[1] === "local" ? 2 : 0);
 // A branch sends its one-time invitation after the player has used its central mechanic.
 export const invitations = {
-  Government: { threshold: 1, check: 30 },
+  Government: { threshold: 1, check: 40 },
   Entrepreneur: { threshold: 1, check: 180 },
   Handwork: { threshold: 30, check: 25 },
-  Trading: { threshold: 4, check: 18 },
+  Trading: { threshold: 4, check: 32 },
   Science: { threshold: 1, check: 75 },
   Management: { threshold: 4, check: 55 },
-  Investment: { threshold: 1, check: 15 },
+  Investment: { threshold: 1, check: 30 },
   Engineering: { threshold: 1, check: 150 },
-  PersonalDevelopment: { threshold: 16, check: 22 },
+  PersonalDevelopment: { threshold: 16, check: 35 },
 } satisfies Record<CareerPath, { threshold: number; check: number }>;
 type Decision = "cash" | "partner";
 export const newWork = () => ({

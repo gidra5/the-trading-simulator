@@ -188,7 +188,7 @@ test.each(["belt", "cash"])("express line paid in %s doubles the cart load and s
   const cash = inv.resources().Money;
   expect(applyCommand(game, { group: "logistics", method: "upgradeLine", args: [274] })).toBe(true);
   ops.upgradeLine(274);
-  expect(inv.resources().Money).toBe(cash - (payment === "cash" ? 25 : 0));
+  expect(inv.resources().Money).toBe(cash - (payment === "cash" ? 35 : 0));
   expect(d.fabrication.lot("belt").units).toBe(0);
   expect(ops.transit(274, 282).cycles).toBe(duration - 1);
   const bad = save();

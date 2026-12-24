@@ -151,8 +151,8 @@ try {
   await click("Route output");
   await cell(275);
   const funds = await cash();
-  await click("Upgrade to express · $25.00");
-  assert.equal(await cash(), funds - 2500);
+  await click("Upgrade to express · $35.00");
+  assert.equal(await cash(), funds - 3500);
   const verify = async () => {
     await page.getByText("Express line", { exact: true }).waitFor();
     assert.equal(await cap.inputValue(), "20");

@@ -123,6 +123,7 @@ export const fabrication = {
   "bench.craft": "Make {{ units }}",
   "bench.grade": "{{ percent }}% quality",
   "bench.sell": "Sell {{ count }} · {{ price }}",
+  "bench.margin": "{{ gain }} vs raw · {{ percent }}% per batch",
   "bench.rate": "{{ price }} each",
   "bench.tools": "Fit tools · {{ count }} Tools",
   "bench.level": "Tools {{ level }} / 3",

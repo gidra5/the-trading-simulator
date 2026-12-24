@@ -449,6 +449,13 @@ button:focus-visible {
   color: var(--light);
   font-weight: 450;
 }
+.city-side .journey-step {
+  padding: 0;
+  margin: 12px;
+  border-left: 3px solid var(--key);
+  background: var(--panel);
+  font-size: 14px;
+}
 .city-side .ordinances {
   scroll-margin-top: 70px;
 }

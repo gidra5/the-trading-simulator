@@ -1,6 +1,6 @@
 import { batch } from "solid-js";
 import { newBrand, opening, terms, validBrand, visit, type Channel, type Signature } from "./editions";
-import { goods, type Cargo, type DistrictSnapshot } from "./district";
+import { baseValue, goods, type Cargo, type DistrictSnapshot } from "./district";
 import { Resource, type InventoryState } from "./inventory";
 import type { Technology } from "./knowledge";
 import { Need, type createNeeds } from "./needs";
@@ -53,7 +53,7 @@ type Item = (typeof items)[number];
 type Ingredients = Partial<Record<Item, number>>;
 type Recipe = { trade: Trade; goods: Cargo; parts: Ingredients; yield: number; price: number; tech: Technology | null };
 export const recipes: Record<Item, Recipe> = {
-  flour: { trade: "bakery", goods: { Food: 3 }, parts: {}, yield: 2, price: 5, tech: null },
+  flour: { trade: "bakery", goods: { Food: 3 }, parts: {}, yield: 2, price: 6, tech: null },
   bread: { trade: "bakery", goods: { Food: 1 }, parts: { flour: 1 }, yield: 2, price: 6, tech: null },
   preserves: {
     trade: "bakery",
@@ -77,7 +77,7 @@ export const recipes: Record<Item, Recipe> = {
     goods: {},
     parts: { bread: 2, preserves: 1, paper: 1 },
     yield: 2,
-    price: 29,
+    price: 24,
     tech: "dietary",
   },
   herbs: { trade: "laboratory", goods: { Food: 3 }, parts: {}, yield: 3, price: 4, tech: null },
@@ -122,18 +122,18 @@ export const recipes: Record<Item, Recipe> = {
     tech: "antibiotics",
   },
   cotton: { trade: "mill", goods: { Food: 3, Commodities: 1 }, parts: {}, yield: 4, price: 5, tech: null },
-  yarn: { trade: "mill", goods: {}, parts: { cotton: 2 }, yield: 3, price: 6, tech: "textiles" },
-  canvas: { trade: "mill", goods: {}, parts: { yarn: 3 }, yield: 2, price: 14, tech: "textiles" },
-  blanket: { trade: "mill", goods: {}, parts: { yarn: 3, canvas: 1 }, yield: 1, price: 54, tech: "textiles" },
+  yarn: { trade: "mill", goods: {}, parts: { cotton: 2 }, yield: 3, price: 4, tech: "textiles" },
+  canvas: { trade: "mill", goods: {}, parts: { yarn: 3 }, yield: 2, price: 8, tech: "textiles" },
+  blanket: { trade: "mill", goods: {}, parts: { yarn: 3, canvas: 1 }, yield: 1, price: 29, tech: "textiles" },
   overalls: {
     trade: "mill",
     goods: {},
     parts: { canvas: 2, yarn: 1, plate: 1 },
     yield: 1,
-    price: 88,
+    price: 52,
     tech: "textiles",
   },
-  belt: { trade: "mill", goods: {}, parts: { canvas: 2, ingot: 1 }, yield: 2, price: 41, tech: "machining" },
+  belt: { trade: "mill", goods: {}, parts: { canvas: 2, ingot: 1 }, yield: 2, price: 26, tech: "machining" },
   ore: { trade: "foundry", goods: { Food: 2, Tools: 1 }, parts: {}, yield: 4, price: 8, tech: null },
   sand: { trade: "foundry", goods: { Food: 2, Commodities: 1 }, parts: {}, yield: 3, price: 5, tech: null },
   charcoal: { trade: "foundry", goods: { Commodities: 3 }, parts: {}, yield: 3, price: 7, tech: null },
@@ -152,13 +152,13 @@ export const recipes: Record<Item, Recipe> = {
   pulp: { trade: "printingHouse", goods: { Commodities: 2, Food: 1 }, parts: {}, yield: 3, price: 6, tech: null },
   paper: { trade: "printingHouse", goods: {}, parts: { pulp: 2 }, yield: 3, price: 6, tech: "printing" },
   ink: { trade: "printingHouse", goods: {}, parts: { herbs: 1, charcoal: 1 }, yield: 3, price: 6, tech: "printing" },
-  weekly: { trade: "printingHouse", goods: {}, parts: { paper: 2, ink: 1 }, yield: 2, price: 15, tech: "printing" },
+  weekly: { trade: "printingHouse", goods: {}, parts: { paper: 2, ink: 1 }, yield: 2, price: 10, tech: "printing" },
   atlas: {
     trade: "printingHouse",
     goods: {},
     parts: { paper: 3, ink: 2, canvas: 1 },
     yield: 1,
-    price: 74,
+    price: 48,
     tech: "printing",
   },
   camera: {
@@ -166,7 +166,7 @@ export const recipes: Record<Item, Recipe> = {
     goods: {},
     parts: { lens: 2, gear: 1, plate: 2 },
     yield: 1,
-    price: 195,
+    price: 194,
     tech: "precision",
   },
   photobook: {
@@ -174,17 +174,17 @@ export const recipes: Record<Item, Recipe> = {
     goods: {},
     parts: { paper: 3, ink: 2, camera: 1, canvas: 1 },
     yield: 4,
-    price: 103,
+    price: 62,
     tech: "syndication",
   },
-  plate: { trade: "railshop", goods: { Tools: 1, Commodities: 3 }, parts: {}, yield: 3, price: 13, tech: null },
-  coil: { trade: "railshop", goods: { Tools: 2 }, parts: { plate: 2 }, yield: 2, price: 42, tech: "electrics" },
+  plate: { trade: "railshop", goods: { Tools: 1, Commodities: 3 }, parts: {}, yield: 3, price: 16, tech: null },
+  coil: { trade: "railshop", goods: { Tools: 2 }, parts: { plate: 2 }, yield: 2, price: 46, tech: "electrics" },
   meter: {
     trade: "railshop",
     goods: { Tools: 2 },
     parts: { coil: 1, plate: 2 },
     yield: 1,
-    price: 154,
+    price: 170,
     tech: "electrics",
   },
   tram: {
@@ -192,7 +192,7 @@ export const recipes: Record<Item, Recipe> = {
     goods: { Engines: 4, Tools: 5 },
     parts: { meter: 2, coil: 2, plate: 3 },
     yield: 1,
-    price: 1290,
+    price: 1580,
     tech: "assembly",
   },
   dynamo: {
@@ -228,6 +228,17 @@ export const recipes: Record<Item, Recipe> = {
     tech: "robotics",
   },
 };
+// Allocate each intermediate batch across its yield, including parts left for later batches.
+export function rawBatchCost(item: Item): number {
+  const { goods, parts } = recipes[item];
+  let cost = baseValue(goods);
+  for (const part of items) {
+    const units = parts[part];
+    if (units) cost += (units * rawBatchCost(part)) / recipes[part].yield;
+  }
+  return cost;
+}
+
 const provisions = [
   "bread",
   "preserves",
@@ -411,7 +422,8 @@ export function createFabrication(
   const price = (i: Item) => {
     const premium = { apprentice: 0, skilled: 0.1, master: 0.2 }[mastery(recipes[i].trade)];
     const factor = 1 + premium + brand().loyalty * 0.02 + (installed("atlas") ? 0.1 : 0) + (demand() === i ? 0.35 : 0);
-    return Math.round((recipes[i].price * lot(i).grade * factor) / 100);
+    const quality = lot(i).units ? lot(i).grade : grade(i, false);
+    return Math.round((recipes[i].price * quality * factor) / 100);
   };
   const take = (i: Item, units: number) =>
     change({ lots: { ...bench().lots, [i]: { ...lot(i), units: lot(i).units - units } } });

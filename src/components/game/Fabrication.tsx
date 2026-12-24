@@ -15,7 +15,7 @@ import {
 import { Dynamic } from "solid-js/web";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { goods, type Cargo } from "../../economy/district";
-import { items, recipes, trades } from "../../economy/fabrication";
+import { items, rawBatchCost, recipes, trades } from "../../economy/fabrication";
 import { program, research } from "../../economy/knowledge";
 import { actor, district } from "../../routes/game/state";
 import { t } from "../../i18n/game";
@@ -24,7 +24,7 @@ import { Panel } from "../../ui-kit/Panel";
 import { Button } from "../../ui-kit/Button";
 import { Collapse } from "../../ui-kit/Collapse";
 import { Editions } from "./Editions";
-import { formatMoney } from "./format";
+import { formatMoney, signedPercent } from "./format";
 import "./fabrication.css";
 const { fabrication: f } = district;
 const { resources } = actor.inventory;
@@ -42,6 +42,19 @@ type Project = "order" | { item: Item; units: number };
 const itemName = (item: Item) => t(`bench.${item}`);
 const batchOf = (item: Item) => ({ item, units: f.lot(item).units + recipes[item].yield });
 const customer = () => t(`bench.customer.${f.commission().customer}`);
+
+function BatchMargin(props: { item: Item }) {
+  const raw = rawBatchCost(props.item);
+  const gain = () => f.price(props.item) * recipes[props.item].yield - raw;
+  return (
+    <small class="bench-margin" classList={{ "text-warning": gain() < 0 }}>
+      {t("bench.margin", {
+        gain: (gain() > 0 ? "+" : "") + formatMoney(gain()),
+        percent: signedPercent(gain() / raw),
+      })}
+    </small>
+  );
+}
 
 function GoodsCost(props: { cargo: Cargo }) {
   return (
@@ -330,6 +343,7 @@ export function Fabrication() {
                     <b class="reward">{t("bench.deal")}</b>
                   </Show>
                 </div>
+                <BatchMargin item={i} />
                 <Show when={f.provision(i)}>
                   {(supply) => (
                     <small>
@@ -394,6 +408,7 @@ export function Fabrication() {
             {(i) => (
               <div class="bench-row">
                 <strong>{itemName(i)}</strong>
+                <BatchMargin item={i} />
                 <small>{t("bench.unlock", { name: t(`school.tech.${f.requiredTech(i)!}`) })}</small>
                 <Button size="sm" onClick={() => choose(batchOf(i))}>
                   {t("bench.plan")}

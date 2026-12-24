@@ -26,6 +26,7 @@
     "test:family": "node scripts/play-family.mjs",
     "test:campaign": "node scripts/play-campaign.mjs",
     "test:world": "node scripts/play-world.mjs",
+    "test:journey": "node scripts/play-journey-balance.mjs dist",
     "test:first-shift": "node scripts/play-first-shift.mjs",
     "test:quality": "node scripts/play-quality-patents.mjs dist",
     "test:workshop": "node scripts/play-workshop.mjs",

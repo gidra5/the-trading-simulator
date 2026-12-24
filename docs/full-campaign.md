@@ -1,5 +1,54 @@
 # Full city campaign
 
+## 2026-12-24 · Economy Balance & Player Journey
+
+All 18 matched campaigns finished all four landmarks, won three public works and earned three fair golds. Both runs made their first deliveries on cycle 2 and recorded zero strikes and zero missed fairs. Cash reconciled on every cycle. Across the matrix, finish cycles totaled 8,262 → 8,255, freight deliveries 2,942 → 2,937, expired offers 367 → 368 and production 861,068 → 862,155 units. The largest improvement was 13 cycles for the 48-site Merchant on seed 1729. The 60-site Merchant on seed 17 took eight more cycles.
+
+### Campaigns before and after
+
+Each pair compares a fresh run of `4ae07b0` with the rebalanced game. The 60-site layout adds 13 freight roads. Reproduce with `FULL_CITY_REPORT=1 pnpm exec vitest run tests/full-city.test.ts --reporter=verbose --maxWorkers=1`.
+
+| Seed | Charter | 48-site finish | Deliveries | 60-site finish | Deliveries |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 17 | Manufacturer | 475 → 475 | 178 → 178 | 427 → 427 | 157 → 157 |
+| 17 | Merchant | 489 → 486 | 178 → 178 | 441 → 449 | 158 → 163 |
+| 17 | Stockbroker | 477 → 477 | 172 → 172 | 431 → 431 | 157 → 157 |
+| 42 | Manufacturer | 483 → 483 | 158 → 158 | 434 → 434 | 137 → 137 |
+| 42 | Merchant | 457 → 457 | 152 → 152 | 422 → 422 | 134 → 134 |
+| 42 | Stockbroker | 482 → 482 | 147 → 147 | 435 → 435 | 120 → 120 |
+| 1729 | Manufacturer | 487 → 485 | 183 → 186 | 414 → 414 | 158 → 158 |
+| 1729 | Merchant | 511 → 498 | 205 → 191 | 443 → 445 | 178 → 180 |
+| 1729 | Stockbroker | 507 → 507 | 194 → 197 | 447 → 448 | 176 → 172 |
+
+Both four-founder campaigns reconciled cash every cycle and finished every landmark, public work and fair. All 16 room tests passed before and after with `pnpm test:rooms`.
+
+| Seed | Finish cycle | Deliveries | Retail sales | Units made |
+| --- | ---: | ---: | ---: | ---: |
+| 17 | 764 → 764 | 45 → 45 | 1,143 → 1,143 | 52,848 → 52,864 |
+| 1729 | 807 → 807 | 45 → 45 | 1,203 → 1,203 | 55,691 → 55,691 |
+
+### Prices and progression
+
+Across all 41 recipes, base value added ranged from **+11.11% to +463.74% before** and **+33.33% to +249.03% after**. Divide batch sale value by the base cost of its raw goods and subtract one. Each intermediate contributes its share of a batch, including fractional yields. At base grade, 40 → 41 recipes beat selling raw goods with the Merchant’s 15% premium. The weakest margin against that premium rose from −3.38% to +15.94%. Live offers can vary with grade, demand and sales bonuses.
+
+| Item | Before | After |
+| --- | ---: | ---: |
+| Power Substation | $290 | $140 |
+| Union Hall | $195 | $160 |
+| Rail Switchyard | $320 | $260 |
+| Institute | $640 | $520 |
+| Brokerage | $1,350 | $960 |
+| Drive belt | $41 | $26 |
+| Express upgrade | $25 | $35 |
+
+A relay now costs $130 less than a Windmill. Using a belt for express service saves $9 at base prices, reversing a $16 loss. A belt uses $9.25 in raw goods. Flour’s margin rose from +11.11% to +33.33%, the blanket fell from +414.29% to +176.19%, and the photobook fell from +463.74% to +239.34%. Pricing the camera at $194 instead of $195 brought the last recipe above +250% down to +249.03%.
+
+Trading courses now cost $6, $24, $52 and $80 in sequence, down from $8, $35, $70 and $100. One-time cash invitations rose for Trading ($18 → $32), Investment ($15 → $30), Personal Development ($22 → $35) and Government ($30 → $40).
+
+### Walkthrough
+
+`pnpm test:journey` checks the shift milestones, first free shop, two real deliveries and charter selection. It imports a funded copy of that save with a matching bank debit to check later blueprints, workshop margins, tower progress and the completed skyline. Desktop and phone checks cover 1440 px and 390 px. Screenshots are in `test-results/capital-city/journey-balance/`. The balance suite also checks all four challenge starts and reconciles cash through their first six cycles.
+
 ## 2026-12-23 · Funded markets and fair deliveries
 
 All 18 campaigns completed the four landmarks, three public works and three gold medals without a strike or missed fair. Every run made its first delivery on cycle 2. The audit reconciled cash held against cash issued on all 7,290 cycles, with 2,685 freight orders delivered. The campaign suite ran in 20.72 seconds with one worker.

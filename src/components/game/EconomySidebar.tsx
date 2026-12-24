@@ -2,6 +2,8 @@ import { online } from "../../partners/online";
 import { ChallengeProgress } from "./ChallengeProgress";
 import { LocalWorks } from "./Directory";
 import {
+  boroughs,
+  completedLandmarks,
   levelOf,
   ordinances,
   wonders,
@@ -31,6 +33,7 @@ import { ProgressionNode } from "../../progression/data";
 import { t } from "../../i18n/game";
 import { actor, district, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
+import { Panel } from "../../ui-kit/Panel";
 import { CityBanner } from "../../ui-kit/CityBanner";
 import { CityLandmark } from "../../ui-kit/CityLandmark";
 import { Select } from "../../ui-kit/Select";
@@ -193,6 +196,17 @@ export function EconomySidebar(props: {
       return units;
     }),
   );
+  const nextStep = createMemo<"build" | "first" | "second" | "charter" | "borough" | "tower" | "landmarks" | undefined>(
+    () => {
+      const city = state();
+      if (district.builder() || completedLandmarks(city) === boroughs.length) return;
+      if (!city.deliveries) return Object.keys(city.plots).length ? "first" : "build";
+      if (city.deliveries === 1) return "second";
+      if (!city.charter) return "charter";
+      if (city.deliveries < 4) return "borough";
+      return city.stage < stages.length ? "tower" : "landmarks";
+    },
+  );
   const firstStaff = createMemo(() => {
     const network = state().network;
     if (Object.values(network.shops).some((s) => s.shift === "vacant")) return "vacant";
@@ -261,6 +275,23 @@ export function EconomySidebar(props: {
       </Show>
       <ChallengeProgress />
       <Show when={!desksUnlocked() || desk() === "freight"}>
+        <Show when={nextStep()}>
+          {(step) => (
+            <Panel class="journey-step" bodyClass="grid gap-1">
+              <div class="kicker">
+                <Award size={15} />
+                {t("journey.next")}
+              </div>
+              <div aria-live="polite">
+                {t(`journey.step.${step()}`, {
+                  deliveries: state().deliveries,
+                  stage: state().stage,
+                  landmarks: completedLandmarks(state()),
+                })}
+              </div>
+            </Panel>
+          )}
+        </Show>
         <Show when={district.builder() && !Object.keys(state().plots).length}>
           <CityBanner
             scene="office"
