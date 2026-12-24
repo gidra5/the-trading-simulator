@@ -14,7 +14,7 @@ import { policies, validInvestment } from "../../economy/finance";
 import { validNeighbors } from "../../economy/neighbors";
 import { opportunities, techs, tracks, program } from "../../economy/knowledge";
 import { boroughs, boroughOf, levelOf } from "../../economy/metropolis";
-import { projects, roles, validCrew } from "../../economy/company";
+import { companyBenefits, profitShares, projects, roles, validCrew } from "../../economy/company";
 import { cycleMs, buildings, plans, shopGear, charters, goods, stages, type Cargo } from "../../economy/district";
 import { priceScaleKinds, quotePriceKinds } from "../../market";
 import { compareOrders, type RestingOrder } from "../../market/order";
@@ -109,6 +109,11 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   count(d.finance.debt) &&
   validInvestment(d.finance) &&
   validCrew(d.company.crew) &&
+  Array.isArray(d.company.benefits) &&
+  d.company.benefits.every((benefit) => companyBenefits.includes(benefit)) &&
+  new Set(d.company.benefits).size === d.company.benefits.length &&
+  profitShares.includes(d.company.profitShare) &&
+  (!!d.company.name || (!d.company.benefits.length && !d.company.profitShare)) &&
   validStory(d.work.story, d.cycle) &&
   validHousehold(d.work.household) &&
   d.work.household.shifts <= jobs.reduce((sum, id) => sum + d.work.shifts[id], 0) &&

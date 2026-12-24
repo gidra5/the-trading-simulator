@@ -1,4 +1,5 @@
 import { boroughOf, boroughs, type Borough } from "../economy/metropolis";
+import { boardDirective } from "../economy/finance";
 import { railEnabled } from "../economy/logistics";
 import type { GameSnapshot } from "../routes/game/createGame";
 import type { Command } from "./commands";
@@ -15,6 +16,7 @@ export function publicFounder(seat: Seat, p: GameSnapshot) {
     seat,
     name: p.actor.meta.name,
     company: company.name,
+    boards: boroughs.map((b) => boardDirective(p.district.finance, b)),
     books: p.district.academy.books,
     plots,
     roads,
@@ -45,6 +47,7 @@ export function neighborhood(seat: Seat, peers: Peer[], player: GameSnapshot, bo
     employed: isEmployed(book, seat),
     otherShops: peers.reduce((n, p) => n + Object.keys(p.shops).filter((i) => !p.plots[+i].paused).length, 0),
     publicShift: true,
+    directed: (b: Borough, policy: "growth" | "supply") => peers.some((p) => p.boards[boroughs.indexOf(b)] === policy),
     stores: null,
     government: true,
     deliveries: Math.max(player.district.deliveries, ...peers.map((p) => p.deliveries)),

@@ -55,9 +55,22 @@ export const city = {
     "Register a business to hire specialists and compete for public works. You can run it on your own or put a team on payroll.",
   "firm.register": "Register for free",
   "firm.team": "Staff",
+  "firm.benefits": "Employee benefits",
+  "firm.benefit.healthPlan": "Health plan",
+  "firm.benefit.trainingStipend": "Training stipend",
+  "firm.benefitHint.healthPlan":
+    "$2 per specialist and active hired crew each cycle. Gain 1 worker trust every 12 cycles and reduce wear by 1 per upgraded workshop batch.",
+  "firm.benefitHint.trainingStipend":
+    "$2 per cycle. Crafted goods gain 8 quality points, up to 150. Earn 2 study points every four cycles.",
+  "firm.sharing": "Profit sharing",
+  "firm.sharingHint":
+    "Pay households a share of sales revenue. At 5%, crews stop calling strikes. At 10%, each working crew also makes one extra unit per batch.",
+  "firm.share.0": "0%",
+  "firm.share.5": "5%",
+  "firm.share.10": "10%",
   "firm.pay": "Up to {{ amount }} every 6s",
   "firm.payHint":
-    "Includes specialists and all hired crews. Workshops pay per batch. If a specialist misses payday, your team resigns.",
+    "Includes specialists and all hired crews. Workshops pay per batch. Missing payroll ends benefits and your team resigns.",
   "firm.quit": "Your team left after a missed payroll. Hire again when cash is available.",
   "firm.role.engineer": "Evelyn • Engineer",
   "firm.role.agent": "Luis • Buyer",

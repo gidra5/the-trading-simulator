@@ -22,6 +22,7 @@ import { CityBanner } from "../../ui-kit/CityBanner";
 import { Collapse } from "../../ui-kit/Collapse";
 import { formatNumber } from "../../utils";
 import { digits, formatMoney } from "./format";
+import { BoardSeat } from "./BoardSeat";
 import "./finance.css";
 
 const { bank, state } = district;
@@ -670,6 +671,7 @@ function Markets() {
                   </Button>
                 </div>
               </div>
+              <BoardSeat borough={b} />
             </Show>
           )}
         </For>

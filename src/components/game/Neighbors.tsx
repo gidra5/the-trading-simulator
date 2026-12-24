@@ -25,6 +25,7 @@ import { Select } from "../../ui-kit/Select";
 import { Button } from "../../ui-kit/Button";
 import { formatAmount, formatMoney, signedPercent } from "./format";
 import { NeighborPortrait } from "./NeighborPortrait";
+import { BoardSeat } from "./BoardSeat";
 import "./neighbors.css";
 
 const neighborhood = () => district.state().neighbors;
@@ -358,6 +359,7 @@ function Directory(props: Visit) {
           </b>
         </Show>
       </div>
+      <BoardSeat borough={picked()} />
       <div class="neighbor-business">
         <div>
           <small>

@@ -17,6 +17,7 @@
     "test:exchange": "node scripts/play-exchange-pro.mjs",
     "test:planning": "node scripts/play-planning.mjs",
     "test:neighborhood": "node scripts/play-neighborhood.mjs",
+    "test:governance": "node scripts/play-governance.mjs dist",
     "test:government": "node scripts/play-government.mjs",
     "test:family": "node scripts/play-family.mjs",
     "test:campaign": "node scripts/play-campaign.mjs",

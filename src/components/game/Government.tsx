@@ -1,11 +1,22 @@
 import { BadgeCheck, Banknote, Check, Factory, Gavel, Handshake, HardHat, Landmark, Store, Vote } from "lucide-solid";
 import { createMemo, For, Match, Show, Switch } from "solid-js";
-import { blocs, grantCost, issues, laws, payees, pledges, services } from "../../economy/council";
+import {
+  blocs,
+  charterTerms,
+  civicCharters,
+  grantCost,
+  issues,
+  laws,
+  payees,
+  pledges,
+  services,
+} from "../../economy/council";
 import { ProgressionNode } from "../../progression/data";
 import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
 import { actor, district, settings } from "../../routes/game/state";
 import { Need } from "../../economy/needs";
+import { Select } from "../../ui-kit/Select";
 import { Panel } from "../../ui-kit/Panel";
 import { Button } from "../../ui-kit/Button";
 import { CityBanner } from "../../ui-kit/CityBanner";
@@ -350,8 +361,8 @@ function Grants() {
   );
 }
 
+const inflation = (issued: number) => Math.min(30, issued / 40);
 function Currency() {
-  const inflation = (issued: number) => Math.min(30, issued / 40);
   return (
     <Show when={council.incumbent()}>
       <Collapse class="ward-laws" title={t("council.press.title")}>
@@ -464,6 +475,55 @@ function PublicServices() {
   );
 }
 
+function Coalition() {
+  const active = () => office().activeCharter;
+  return (
+    <Show
+      when={active()}
+      keyed
+      fallback={
+        <Collapse class="ward-laws" title={t("council.coalition")}>
+          <p>{t("council.coalitionHint")}</p>
+          <div class="ward-pacts ward-charters">
+            <For each={civicCharters}>
+              {(id) => {
+                const terms = charterTerms[id];
+                return (
+                  <article>
+                    <h3>{t(`council.charter.${id}`)}</h3>
+                    <p>{t(`council.charterEffect.${id}`)}</p>
+                    <small>
+                      {blocs
+                        .filter((b) => terms[b])
+                        .map((b) => bloc(b) + " " + (terms[b] > 0 ? "+" : "") + terms[b])
+                        .join(" · ")}
+                    </small>
+                    <Button size="sm" disabled={office().treasury < terms.cost} onClick={() => council.passCharter(id)}>
+                      {terms.cost ? t("council.enact", { amount: formatMoney(terms.cost) }) : t("council.enactFree")}
+                    </Button>
+                  </article>
+                );
+              }}
+            </For>
+          </div>
+        </Collapse>
+      }
+    >
+      {(id) => (
+        <div class="ward-deliberation">
+          <BadgeCheck size={22} />
+          <div>
+            <h3>
+              {t(`council.charter.${id}`)} · {t("council.inForce")}
+            </h3>
+            <p>{t(`council.charterEffect.${id}`)}</p>
+          </div>
+        </div>
+      )}
+    </Show>
+  );
+}
+
 function CityAccounts() {
   const ledger = createMemo(() => council.budget(code()));
   const debt = () => office().bond;
@@ -504,13 +564,38 @@ function CityAccounts() {
             <Banknote size={18} />
             {debt() ? t("council.redeem", { amount: formatMoney(debt()) }) : t("council.issue")}
           </Button>
-          <Show when={!debt()}>
-            <small>{t("council.face", { amount: formatMoney(council.bondCost()) })}</small>
-          </Show>
         </div>
         <Show when={!debt() && !council.canBond()}>
           <small class="text-warning">{t("council.creditDry")}</small>
         </Show>
+      </Show>
+      <div class="ward-credit">
+        <h3>
+          {t("council.rating")} <b>{t(`council.rating.${council.creditRating()}`)}</b>
+        </h3>
+        <strong>{t("council.face", { amount: formatMoney(council.bondCost()) })}</strong>
+        <small>{t("council.inflation", { rate: inflation(council.printed()) })}</small>
+      </div>
+      <Show when={office().wins}>
+        <div class="ward-grant col-span-full">
+          <div class="grid gap-1">
+            <h3>
+              <HardHat size={17} />
+              {t("council.publicJobs")}
+            </h3>
+            <p>{t("council.jobsHint")}</p>
+          </div>
+          <Select
+            aria-label={t("council.publicJobs")}
+            disabled={observing()}
+            options={Array.from({ length: 7 }, (_, n) => ({
+              value: String(n),
+              label: t("council.positions", { count: n, amount: formatMoney(n * 2) }),
+            }))}
+            value={String(office().publicJobs)}
+            onChange={(e) => council.setPublicJobs(Number(e.currentTarget.value))}
+          />
+        </div>
       </Show>
       <Show when={council.unpaid()}>
         <small class="text-warning">{t("council.unpaid", { amount: formatMoney(council.unpaid()) })}</small>
@@ -611,6 +696,7 @@ function Hearing(props: { pact: number }) {
         <small>{t("council.forumHint")}</small>
       </div>
       <CityAccounts />
+      <Coalition />
       <Currency />
       <PublicServices />
       <Grants />

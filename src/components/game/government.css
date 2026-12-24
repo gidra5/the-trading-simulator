@@ -460,3 +460,25 @@
   border-left: 2px solid var(--edge);
   padding-left: 10px;
 }
+
+.ward-credit {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding-top: 12px;
+  border-top: 1px solid #37505e;
+  font-size: 13px;
+}
+.ward-credit b {
+  background: #193f41;
+  border: 1px solid #548d81;
+  color: var(--jade);
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+.ward-charters {
+  --bloc: var(--jade);
+  grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
+}

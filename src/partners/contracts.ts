@@ -123,7 +123,11 @@ function itinerary(
   const plots = { ...seller.district.plots, ...buyer.district.plots };
   const truck = (a: number, b: number, kind: "transfer" | "contract"): Leg => {
     const route = freightJourney(a, b, streets, (i) => landAt(seller.settings.seed, i));
-    return { kind, path: route.path, duration: cartDuration(route, plots, rapid, snow) };
+    return {
+      kind,
+      path: route.path,
+      duration: cartDuration(route, plots, rapid, snow, seller.district.council.activeCharter === "transitAct"),
+    };
   };
   if (!rail) return [truck(start, end, "contract")];
   if (!railEnabled(seller.district) && !railEnabled(buyer.district)) return null;

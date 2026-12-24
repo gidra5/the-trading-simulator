@@ -1,3 +1,4 @@
+import { boardDirective } from "./finance";
 import { forecast } from "./weather";
 import { batch, createMemo } from "solid-js";
 import { landStock, validSources, workLand, type Crop, type Sources } from "./sources";
@@ -221,14 +222,17 @@ type Journey = ReturnType<typeof freightJourney>;
 const travelTime = ({ path, express }: Journey, rapid: boolean) =>
   Math.ceil((path.length - 1) / ((express ? 14 : 5) + (rapid ? 5 : 0)));
 
-export function cartDuration(route: Journey, plots: Plots, rapid: boolean, snow: boolean) {
+export function cartDuration(route: Journey, plots: Plots, rapid: boolean, snow: boolean, transitAct: boolean) {
   const { path, express } = route;
   const nearYard = (i: number) =>
     !!plots[i] &&
     !!plans[plots[i].kind].output &&
     adjoining(i).some((j) => plots[j]?.kind === "yard" && !plots[j].paused);
   const fast = nearYard(path[0]) || nearYard(path.at(-1)!);
-  return Math.max(1, travelTime(route, rapid) + Number(snow && !express) - Number(fast));
+  return Math.max(
+    1,
+    travelTime(route, rapid) + Number(snow && !express) - Number(fast) - Number(express && transitAct),
+  );
 }
 
 export function createLogistics(o: Options) {
@@ -246,7 +250,15 @@ export function createLogistics(o: Options) {
     const hired = Object.entries(network().shops).filter(
       ([i, s]) => boroughOf(+i) === area && !s.partner?.hire && signed(s),
     ).length;
-    return Math.max(0, 12 + Math.floor(residents / 3) + read().council.code.immigration * 3 + o.labor(area) - hired);
+    return Math.max(
+      0,
+      12 +
+        Math.floor(residents / 3) +
+        read().council.code.immigration * 3 +
+        o.labor(area) -
+        hired -
+        read().council.publicJobs,
+    );
   };
   const setShop = (i: number, s: Shop) => write({ ...network(), shops: { ...network().shops, [i]: s } });
   const open = (i: number) => {
@@ -402,7 +414,8 @@ export function createLogistics(o: Options) {
     return result;
   };
   const snow = createMemo(() => forecast(o.seed(), read().cycle).sky === "snow");
-  const duration = (route: Journey) => cartDuration(route, plots(), o.rapid(), snow());
+  const duration = (route: Journey) =>
+    cartDuration(route, plots(), o.rapid(), snow(), read().council.activeCharter === "transitAct");
   const transit = (from: number, to: number) => {
     const link = railLink(from, to, hubs());
     if (!link) return { rail: false, cycles: duration(journey(from, to)) };
@@ -452,7 +465,10 @@ export function createLogistics(o: Options) {
   const price = (id: Borough, buy: boolean) => {
     const plan = neighborsByBorough[id];
     const trust = read().neighbors.firms[id].trust;
-    return Math.round(basePrice[buy ? plan.output : plan.input] * (buy ? 1.18 - trust * 0.05 : 0.9 + trust * 0.05));
+    const quote = Math.round(
+      basePrice[buy ? plan.output : plan.input] * (buy ? 1.18 - trust * 0.05 : 0.9 + trust * 0.05),
+    );
+    return buy && boardDirective(read().finance, id) === "supply" ? Math.round(quote * 0.85) : quote;
   };
   const reason = (i: number, run: Production, s = shop(i), field = source(i)) => {
     if (!s) return "vacant";
@@ -474,7 +490,7 @@ export function createLogistics(o: Options) {
       return "full";
     return "running";
   };
-  const tick = (active: number[], recipe: (i: number) => Production | null) => {
+  const tick = (active: number[], recipe: (i: number, working: boolean) => Production | null) => {
     if (network().recruiting) fillVacancies();
     const d = read(),
       now = d.cycle;
@@ -594,9 +610,6 @@ export function createLogistics(o: Options) {
     }
     for (const [key, s] of Object.entries(n.shops)) {
       const i = +key;
-      const run = recipe(i);
-      if (!run) continue;
-      const { cargo, output, amount } = run;
       const paused = d.plots[i]!.paused;
       if (s.shift === "commute" && s.until <= now) {
         s.shift = "working";
@@ -612,6 +625,9 @@ export function createLogistics(o: Options) {
         s.shift = "commute";
         s.until = go(nearest(i, "homes"), i, "commute", i, null, 1);
       }
+      const run = recipe(i, s.shift === "working");
+      if (!run) continue;
+      const { cargo, output, amount } = run;
       const depot = nearest(i, "depot");
       for (const g of goods) {
         if (!cargo[g] || s.partner?.imports[g] || lines().some((l) => l.to === i && l.good === g)) continue;

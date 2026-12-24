@@ -14,6 +14,15 @@ type Law = (typeof agenda)[number][number];
 type Level = 0 | 1 | 2;
 type Code = Record<Law, Level>;
 type Polls = Record<Bloc, number>;
+export const civicCharters = ["transitAct", "greenBelt", "tariffShield", "welfareCompact"] as const;
+type CivicCharter = (typeof civicCharters)[number];
+export const charterTerms = {
+  transitAct: { cost: 14, recipient: "employers", labor: 5, mainStreet: 4, industry: -3 },
+  greenBelt: { cost: 10, recipient: "households", labor: 4, mainStreet: 5, industry: -4 },
+  tariffShield: { cost: 0, recipient: "industry", labor: -5, mainStreet: 2, industry: 7 },
+  welfareCompact: { cost: 16, recipient: "households", labor: 8, mainStreet: 0, industry: -6 },
+} as const;
+const borrowingCost = { AAA: 30, AA: 33, A: 36, BBB: 39, BB: 42 };
 const base: Code = { wages: 0, immigration: 0, services: 0, tax: 0, credit: 0, exchange: 0 };
 export const laws = agenda.flat();
 export const pledges = { labor: "wages", mainStreet: "services", industry: "immigration" } as const;
@@ -79,6 +88,9 @@ export const newCouncil = () => ({
   treasury: 24,
   arrears: { bank: 0, households: 0, industry: 0, employers: 0 },
   printedTerm: 0,
+  publicJobs: 0,
+  activeCharter: null as CivicCharter | null,
+  charterTerm: 0,
   legitimacy: poll(() => 50),
   publicServices: { health: newService(), education: newService() },
   bond: 0,
@@ -106,7 +118,14 @@ export const validCouncil = (c: Council) =>
   !!c.support &&
   blocs.every((b) => count(c.support[b]) && c.support[b] <= 100) &&
   [c.favor, c.hearing, c.promised, c.due, c.wins, c.defeats, c.votes, c.bills, c.collected].every(count) &&
-  [0, 33, 36, 39].includes(c.bond) &&
+  (c.bond === 0 || (count(c.bond) && c.bond >= 30 && c.bond <= 48 && c.bond % 3 === 0)) &&
+  count(c.publicJobs) &&
+  c.publicJobs <= 6 &&
+  (!c.publicJobs || c.wins > 0) &&
+  count(c.charterTerm) &&
+  (c.activeCharter === null
+    ? c.charterTerm <= c.wins + c.defeats
+    : civicCharters.includes(c.activeCharter) && c.charterTerm === c.wins + c.defeats + 1) &&
   count(c.treasury) &&
   count(c.printedTerm) &&
   c.printedTerm <= c.wins + c.defeats + 1 &&
@@ -188,6 +207,21 @@ export function createCouncil(
   };
   const working = () => !!office().due;
   const ready = () => enabled() && !!office().ticket && !working() && office().hearing < agenda.length;
+  const setPublicJobs = (publicJobs: number) => {
+    if (ready() && office().wins && count(publicJobs) && publicJobs <= 6 && publicJobs !== office().publicJobs)
+      change({ publicJobs });
+  };
+  const passCharter = (id: CivicCharter) =>
+    batch(() => {
+      if (!ready() || office().charterTerm === term()) return;
+      const terms = charterTerms[id];
+      if (!disburse(terms.recipient, terms.cost)) return;
+      change({
+        activeCharter: id,
+        charterTerm: term(),
+        support: poll((b) => clamp(office().support[b] + terms[b], 0, 100)),
+      });
+    });
   const incumbent = () => office().votes > 50 && office().wins > 0;
   const canPrint = () => ready() && incumbent() && office().printedTerm !== term();
   const oppositionCost = (amount: Issue) => (amount === 40 ? 5 : 13);
@@ -326,7 +360,7 @@ export function createCouncil(
     const jobs = state().company.staff.length + staff;
     const stores = Object.values(state().neighbors.firms).filter((firm) => firm.active).length;
     const shops = otherShops() + Object.keys(state().network.shops).filter((i) => !state().plots[+i].paused).length;
-    const labor = employment(draft, jobs, stores);
+    const labor = employment(draft, jobs + office().publicJobs, stores);
     const available = (id: keyof Accounts, due: number) => Math.min(due, Math.floor(circulation.balance(id)));
     const receipts = {
       bank: available("bank", Math.max(0, Math.floor(state().finance.taxes) - office().collected)),
@@ -339,14 +373,17 @@ export function createCouncil(
     };
     const expenses = {
       bank: office().bond ? 2 : 0,
-      households: 5 + draft.wages * 2 + draft.immigration * 3 + (labor?.relief ?? 0),
+      households: 5 + draft.wages * 2 + draft.immigration * 3 + office().publicJobs * 2 + (labor?.relief ?? 0),
       industry: draft.exchange * 2,
       employers: draft.services * 7,
     };
     const revenue = sum(receipts);
     const costs = sum(expenses);
     const balance = revenue - costs;
-    const legitimacyAfter = net() + balance < 0 ? poll((b) => Math.max(0, legitimacy(b) - 2)) : office().legitimacy;
+    const penalty = net() + balance < 0 ? 2 : 0;
+    const legitimacyAfter = poll((b) =>
+      clamp(legitimacy(b) - penalty + Number(b === "labor" && office().publicJobs >= 2), 0, 100),
+    );
     return { revenue, costs, balance, labor, staff, receipts, expenses, legitimacyAfter };
   };
   const clinicsFunded = () => !office().arrears.employers && (!working() || net() + budget(code()).balance >= 0);
@@ -416,7 +453,14 @@ export function createCouncil(
       change({ code: { ...base, tax: 1 }, bond: 0, grant: null });
       relate("industry", -3);
     });
-  const bondCost = () => 33 + code().credit * 3;
+  const creditRating = (): keyof typeof borrowingCost => {
+    const due = unpaid();
+    const printed = circulation.printed();
+    if (due) return due >= 20 || printed >= 160 ? "BB" : "BBB";
+    if (net() >= 40 && !printed && office().wins) return "AAA";
+    return net() >= 0 && printed < 120 ? "AA" : "A";
+  };
+  const bondCost = () => borrowingCost[creditRating()] + code().credit * 3;
   const canBond = () =>
     ready() && (office().bond ? office().treasury >= office().bond : circulation.balance("bank") >= 30);
   const bond = () =>
@@ -425,8 +469,9 @@ export function createCouncil(
       if (office().bond) {
         if (disburse("bank", office().bond)) change({ bond: 0 });
       } else if (circulation.external("bank", "treasury", -30)) {
+        const bond = bondCost();
         deposit(30);
-        change({ bond: bondCost() });
+        change({ bond });
       }
     });
   const tick = () =>
@@ -461,9 +506,15 @@ export function createCouncil(
         ? newLaborMarket()
         : null;
     const ticket = office().ticket!;
+    const bonus = Number(votes > 50 && creditRating() === "AAA");
     change({
+      activeCharter: null,
       legitimacy: poll((b) =>
-        clamp(legitimacy(b) + (b === ticket ? (votes > 50 ? 2 : -2) : 0) + (b === bloc ? (kept ? 3 : -5) : 0), 0, 100),
+        clamp(
+          legitimacy(b) + bonus + (b === ticket ? (votes > 50 ? 2 : -2) : 0) + (b === bloc ? (kept ? 3 : -5) : 0),
+          0,
+          100,
+        ),
       ),
       laborMarket,
       ticket: null,
@@ -513,6 +564,9 @@ export function createCouncil(
     move,
     canRestructure,
     restructure,
+    creditRating,
+    setPublicJobs,
+    passCharter,
     bondCost,
     bond,
     tick,
@@ -529,7 +583,7 @@ export function createCouncil(
       const { code, laborMarket } = office();
       if (buying) return 1 + code.exchange * 0.1;
       const bonus = (program() === "industry" ? 5 : 0) + (laborMarket?.projects.industry ?? 0) * 3;
-      return (100 + code.exchange * 8 + bonus) / 100;
+      return (100 + code.exchange * 8 + bonus + (office().activeCharter === "tariffShield" ? 8 : 0)) / 100;
     },
   };
 }

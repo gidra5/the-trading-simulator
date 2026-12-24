@@ -1,11 +1,21 @@
 import { For, Match, Show, Switch, createMemo, createSignal } from "solid-js";
 import { BadgeCheck, Clock3, Landmark, Shuffle } from "lucide-solid";
-import { roles, wages, projects, progressBid, type Role, type Project } from "../../economy/company";
+import {
+  companyBenefits,
+  profitShares,
+  roles,
+  wages,
+  projects,
+  progressBid,
+  type Role,
+  type Project,
+} from "../../economy/company";
 import { cycleMs, goods, type Cargo } from "../../economy/district";
 import { Resource } from "../../economy/inventory";
 import { t } from "../../i18n/game";
 import { actor, district, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
+import { Checkbox } from "../../ui-kit/Checkbox";
 import { Radio } from "../../ui-kit/Radio";
 import { CityBanner } from "../../ui-kit/CityBanner";
 import { Field } from "../../ui-kit/Field";
@@ -165,6 +175,44 @@ function Registration() {
         {t("firm.register")}
       </Button>
     </form>
+  );
+}
+
+function Benefits() {
+  return (
+    <div class="grid gap-3">
+      <div class="article-title">
+        <h2>{t("firm.benefits")}</h2>
+      </div>
+      <div class="staff-directory">
+        <For each={companyBenefits}>
+          {(benefit) => (
+            <label class="staff-file benefit" classList={{ onShift: company().benefits.includes(benefit) }}>
+              <Checkbox
+                checked={company().benefits.includes(benefit)}
+                aria-label={t(`firm.benefit.${benefit}`)}
+                onChange={() => district.toggleBenefit(benefit)}
+              />
+              <div class="staff-details">
+                <h3>{t(`firm.benefit.${benefit}`)}</h3>
+                <p>{t(`firm.benefitHint.${benefit}`)}</p>
+              </div>
+            </label>
+          )}
+        </For>
+        <div class="staff-file sharing" classList={{ onShift: company().profitShare > 0 }}>
+          <div class="staff-details">
+            <h3>{t("firm.sharing")}</h3>
+            <p>{t("firm.sharingHint")}</p>
+          </div>
+          <Radio
+            options={profitShares.map((rate) => ({ value: String(rate), label: t(`firm.share.${rate}`) }))}
+            value={String(company().profitShare)}
+            onChange={(value) => district.setProfitShare(Number(value) as (typeof profitShares)[number])}
+          />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -422,6 +470,7 @@ export function Company() {
           fallback={
             <>
               <Staff />
+              <Benefits />
               <Projects />
             </>
           }

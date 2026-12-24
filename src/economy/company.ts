@@ -1,6 +1,9 @@
 import { batch } from "solid-js";
 import type { Cargo, Good, DistrictSnapshot } from "./district";
 
+export const companyBenefits = ["healthPlan", "trainingStipend"] as const;
+type Benefit = (typeof companyBenefits)[number];
+export const profitShares = [0, 5, 10] as const;
 export const roles = ["engineer", "agent", "dispatcher"] as const;
 export type Role = (typeof roles)[number];
 export const wages = { engineer: 9, agent: 5, dispatcher: 8 };
@@ -44,6 +47,8 @@ export const validCrew = (crew: Crew) =>
 export const newCompany = () => ({
   name: "",
   staff: [] as Role[],
+  benefits: [] as Benefit[],
+  profitShare: 0 as (typeof profitShares)[number],
   wins: { metro: 0, hospital: 0, bridge: 0 },
   failed: 0,
   strikes: 0,

@@ -5,6 +5,9 @@ import { neighborsByBorough } from "./neighbors";
 import type { CirculationSnapshot } from "./circulation";
 import type { DistrictSnapshot } from "./district";
 
+export const directives = ["growth", "dividend", "supply"] as const;
+type Directive = (typeof directives)[number];
+const majority = 6;
 export const policies = ["standard", "housing", "freight"] as const;
 type Policy = (typeof policies)[number];
 export type FinanceEntry = "loan" | "repayment" | "bond" | "maturity" | "dividend" | "equity" | "listing" | "tax";
@@ -83,9 +86,15 @@ export const newFinance = () => ({
   policy: "standard" as Policy,
   nextBallot: 0,
   holdings: emptyHoldings(),
+  directives: { riverside: "growth", foundry: "growth", uptown: "growth", heights: "growth" } as Record<
+    Borough,
+    Directive
+  >,
   sales: emptyHoldings(),
 });
 type Balance = ReturnType<typeof newFinance>;
+export const boardDirective = (finance: Balance, b: Borough) =>
+  finance.holdings[b] >= majority ? finance.directives[b] : null;
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const validPrice = (price: number) => count(price) && price >= 100 && price <= 540;
 function validPositions<T extends { due: number }>(
@@ -128,9 +137,13 @@ export const validInvestment = ({
   bondDue,
   bondPayout,
   holdings,
+  directives: strategy,
   shareCost,
 }: Balance) =>
   validBulletin(bulletin) &&
+  !!strategy &&
+  Object.keys(strategy).length === boroughs.length &&
+  boroughs.every((b) => directives.includes(strategy[b]) && (holdings[b] >= majority || strategy[b] === "growth")) &&
   (bondDue ? [560, 580, 600].includes(bondPayout) : bondPayout === 0) &&
   boroughs.every((b) => (holdings[b] ? shareCost[b] > 0 && shareCost[b] <= holdings[b] * 543 : shareCost[b] === 0)) &&
   typeof renewSavings === "boolean" &&
@@ -399,6 +412,11 @@ export function createFinance(
       });
     }
   };
+  const boardSeat = (b: Borough) => boardDirective(balance(), b) !== null;
+  const setDirective = (b: Borough, directive: Directive) => {
+    if (!boardSeat(b) || balance().directives[b] === directive) return;
+    update({ directives: { ...balance().directives, [b]: directive } });
+  };
   const averageCost = (b: Borough) => balance().shareCost[b] / balance().holdings[b];
   const shares = (b: Borough, action: "buy" | "sell") => {
     const current = balance().holdings[b];
@@ -415,6 +433,7 @@ export function createFinance(
       holdings: { ...balance().holdings, [b]: current + (buy ? 1 : -1) },
       shareCost: { ...balance().shareCost, [b]: remaining },
     };
+    if (!buy && current === majority) change.directives = { ...balance().directives, [b]: "growth" };
     if (!buy) change.income = incomeAfter(bid - (cost - remaining));
     if (buy && !current) change.sales = { ...balance().sales, [b]: state().neighbors.firms[b].sold };
     apply("equity", amount, change);
@@ -500,12 +519,13 @@ export function createFinance(
     let dividends = 0;
     for (const b of boroughs) {
       sales[b] = state().neighbors.firms[b].sold;
-      dividends += Math.min(12, Math.floor((sales[b] - balance().sales[b]) / 2)) * balance().holdings[b];
+      const payout = Math.min(12, Math.floor((sales[b] - balance().sales[b]) / 2)) * balance().holdings[b];
+      dividends += boardDirective(balance(), b) === "dividend" ? Math.floor(payout * 1.5) : payout;
     }
     if (state().academy.tech.includes("dividends")) dividends = Math.floor(dividends * 1.5);
     if (state().academy.mastery.Investment === "mentor") dividends = Math.floor(dividends * 1.5);
     if (dividends > 0 && !log("dividend", dividends)) return;
-    update({ sales, income: balance().income + dividends });
+    update({ sales, income: incomeAfter(dividends) });
   };
   return {
     disclosures,
@@ -525,6 +545,8 @@ export function createFinance(
     list,
     vote,
     shares,
+    boardSeat,
+    setDirective,
     exposure,
     predictionTarget,
     predictionPayout,

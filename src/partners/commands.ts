@@ -1,11 +1,19 @@
 import { batch } from "solid-js";
 import { products } from "../economy/auction";
-import { projects, roles } from "../economy/company";
-import { blocs, issues, laws, services } from "../economy/council";
+import { companyBenefits, profitShares, projects, roles } from "../economy/company";
+import { blocs, civicCharters, issues, laws, services } from "../economy/council";
 import { buildings, charters, goods, shopGear, type Good } from "../economy/district";
 import { channels, signatures } from "../economy/editions";
 import { items, trades } from "../economy/fabrication";
-import { futures, optionKinds, policies, principals, predictionMarkets, predictionSides } from "../economy/finance";
+import {
+  directives,
+  futures,
+  optionKinds,
+  policies,
+  principals,
+  predictionMarkets,
+  predictionSides,
+} from "../economy/finance";
 import { clothes, houses, improvements } from "../economy/household";
 import { Resource, resourceValues } from "../economy/inventory";
 import { jobs } from "../economy/jobs";
@@ -262,6 +270,8 @@ function registry(game: Game) {
     {
       register: [label],
       hire: [one(roles)],
+      toggleBenefit: [one(companyBenefits)],
+      setProfitShare: [one(profitShares)],
       bidFor: [one(projects)],
       supply: [],
     },
@@ -377,6 +387,8 @@ function registry(game: Game) {
       sign: [bloc],
       fund: [bloc],
       print: [one(issues)],
+      setPublicJobs: [integer(0, 6)],
+      passCharter: [one(civicCharters)],
       commission: [one(services)],
       move: [one([...laws, "forum"]), one([0, 1, 2])],
       restructure: [],
@@ -415,6 +427,7 @@ function registry(game: Game) {
       back: [area, one(principals)],
       vote: [one(policies)],
       shares: [area, one(["buy", "sell"])],
+      setDirective: [area, one(directives)],
       buyOption: [area, one(optionKinds)],
       openFuture: [area, one(futures.sides)],
       closeFuture: [id],

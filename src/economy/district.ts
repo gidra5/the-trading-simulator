@@ -12,7 +12,7 @@ import { validCell } from "./world";
 import { adjoining, landAt, developable } from "./terrain";
 import { foundingRecord, newCampaign, railRush, type Mode } from "./campaign";
 import { createAuction, newAuction } from "./auction";
-import { createFinance, newFinance, type FinanceEntry } from "./finance";
+import { boardDirective, createFinance, newFinance, type FinanceEntry } from "./finance";
 import {
   canAnnex,
   concessions,
@@ -184,6 +184,7 @@ type SharedDistrict = {
   employed: boolean;
   otherShops: number;
   publicShift: boolean;
+  directed: (b: Borough, policy: "growth" | "supply") => boolean;
   stores: Storefront[] | null;
   government: boolean;
   deliveries: number;
@@ -238,7 +239,12 @@ export const createDistrict = (
   const capacity = createMemo(() => warehouseLimit(state(), count("depot"), count("vault")));
   const land = (i: number) => landAt(seed(), i);
   const powered = createMemo(() => energizedCells(plots()));
-  const zone = (i: number) => zoning(plots(), powered(), land, i);
+  const zone = (i: number) => {
+    const site = zoning(plots(), powered(), land, i);
+    return plots()[i]?.kind === "homes" && state().council.activeCharter === "greenBelt"
+      ? { ...site, livability: site.livability + 1 }
+      : site;
+  };
   const streets = createMemo(() => state().roads);
   const roads = createMemo(() => new Set([...streets(), ...(shared()?.roads ?? [])]));
   const links = createMemo(() => {
@@ -342,7 +348,11 @@ export const createDistrict = (
   const log = (kind: Ledger["kind"], amount: number) => {
     const revenue = Math.max(0, kind === "salvage" || kind === "refund" ? 0 : amount);
     if (!record(kind, amount, revenue)) return false;
-    if (revenue) bank.settle(revenue);
+    if (revenue > 0 && kind !== "wages") {
+      const share = Math.round(revenue * company().profitShare) / 100;
+      if (share && inventory.transferCash("households", -share)) circulation.wage(share);
+      bank.settle(revenue);
+    }
     return true;
   };
   const auction = createAuction(
@@ -478,10 +488,27 @@ export const createDistrict = (
     const staff = company().staff;
     updateCompany({ staff: hired(role) ? staff.filter((r) => r !== role) : [...staff, role] });
   };
+  const toggleBenefit = (benefit: DistrictSnapshot["company"]["benefits"][number]) => {
+    const { name, benefits } = company();
+    if (!name) return;
+    updateCompany({
+      benefits: benefits.includes(benefit) ? benefits.filter((b) => b !== benefit) : [...benefits, benefit],
+    });
+  };
+  const setProfitShare = (profitShare: DistrictSnapshot["company"]["profitShare"]) => {
+    if (company().name && company().profitShare !== profitShare) updateCompany({ profitShare });
+  };
+  const healthPlan = () => company().benefits.includes("healthPlan");
+  const training = () => company().benefits.includes("trainingStipend");
+  const covered = () =>
+    company().staff.length +
+    Object.keys(state().network.shops).filter((key) => !plots()[+key].paused && logistics.rate(+key) > 0).length;
   const salaries = () =>
+    (healthPlan() ? 2 * covered() : 0) +
+    (training() ? 2 : 0) +
     (academy().mastery.Management === "specialist" ? 0.7 : 1) *
-    council.wageFactor() *
-    company().staff.reduce((sum, r) => sum + wages[r] + (perk("union") ? 3 : 0), 0);
+      council.wageFactor() *
+      company().staff.reduce((sum, r) => sum + wages[r] + (perk("union") ? 3 : 0), 0);
   const bidFor = (project: Project) =>
     batch(() => {
       const c = company();
@@ -584,6 +611,7 @@ export const createDistrict = (
     (academy().mastery.Entrepreneur === "mentor" ? 8 : 0) +
     (perk("freight") ? 2 : 0);
   const freightRate = () =>
+    (state().council.activeCharter === "transitAct" ? 1.1 : 1) *
     (perk("press") ? 1.25 : 1) *
     (1 + Math.min(count("yard"), 3) * 0.12) *
     (seasonAt(state().cycle) === "fall" ? 1.1 : 1);
@@ -848,7 +876,7 @@ export const createDistrict = (
       const i = +key,
         p = plots()[i];
       if (p.level === 1 || p.gear === "robot") continue;
-      const gain = (p.level - 1) * (p.gear === "meter" ? 1 : 2);
+      const gain = Math.max(0, (p.level - 1) * (p.gear === "meter" ? 1 : 2) - Number(healthPlan()));
       let wear = Math.min(100, p.wear + (completed.has(i) ? gain : 0));
       if (service && wear) {
         wear = Math.max(0, wear - 5);
@@ -870,7 +898,7 @@ export const createDistrict = (
       changePlot(to, a);
       return null;
     });
-  const recipe = (i: number) => {
+  const recipe = (i: number, working: boolean) => {
     const p = state().plots[i];
     if (!p) return null;
     const { output, units, inputs } = plans[p.kind];
@@ -924,7 +952,7 @@ export const createDistrict = (
       Number(connected) +
       Number(state().charter === "maker" && !Object.keys(inputs).length);
     return {
-      amount: Math.max(1, amount - Number(p.wear >= 70)),
+      amount: Math.max(1, amount - Number(p.wear >= 70)) + Number(working && company().profitShare === 10),
       output,
       cargo,
       connected,
@@ -939,7 +967,7 @@ export const createDistrict = (
     };
   };
   const production = (i: number) => {
-    const run = recipe(i);
+    const run = recipe(i, state().network.shops[i]?.shift === "working");
     if (!run) return null;
     const reason = logistics.reason(i, run);
     const status = state().plots[i]!.paused
@@ -1054,6 +1082,7 @@ export const createDistrict = (
           ),
           charter: s.charter,
           workforce,
+          directed: (b, policy) => boardDirective(s.finance, b) === policy || !!shared()?.directed(b, policy),
           wage: council.wageFactor(),
           boroughs: s.metro.open,
           pressure: s.pressure,
@@ -1062,6 +1091,7 @@ export const createDistrict = (
       }));
     study(count("college") * studyRate() + (academy().tutorUntil >= cycle ? 3 : 0));
     if (cycle % 4 === 0) {
+      if (training()) study(2);
       const population = { ...metro().population };
       let rent = 0;
       for (const b of metro().open) {
@@ -1128,8 +1158,9 @@ export const createDistrict = (
     const pay = salaries();
     if (pay > 0) {
       if (resources().Money >= pay) log("wages", -pay);
-      else updateCompany({ staff: [], strikes: c.strikes + 1 });
+      else updateCompany({ staff: [], benefits: [], strikes: c.strikes + 1 });
     }
+    if (state().cycle % 12 === 0 && healthPlan() && covered() > 0) council.relate("labor", 1);
     const contracts = state().contracts.map((c) => {
       if (!c.due || c.due > state().cycle) return c;
       shiftSentiment(-0.12);
@@ -1268,6 +1299,8 @@ export const createDistrict = (
     register,
     hire,
     hired,
+    toggleBenefit,
+    setProfitShare,
     payroll,
     bidFor,
     supply,

@@ -171,6 +171,8 @@ export function createResidents(
     const pickets = hired.filter(([, s]) => s.shift === "working" && s.until > cycle + 1 && s.wageBand <= floor);
     if (
       c.strike() !== null ||
+      office.activeCharter === "welfareCompact" ||
+      read().company.profitShare >= 5 ||
       !periodic ||
       cycle < 24 ||
       floor === 2 ||
@@ -229,6 +231,7 @@ export function createResidents(
     const residents = s.residents.map((h) => ({ ...h }));
     for (const g of goods) shortage[g] = 0;
     const dividend = Math.min(8, Math.floor(s.payday / 3));
+    const prosperity = Number(office.publicJobs >= 3) + (office.activeCharter === "welfareCompact" ? 3 : 0);
     // Rotate the queue each payday so a shortage never falls on the same family by array order.
     for (let n = 0; n < families.length; n++) {
       const i = (n + cycle / 4) % families.length,
@@ -315,7 +318,7 @@ export function createResidents(
       }
       const missed = !ate || (needsCare && !treated);
       h.short = missed ? h.short + 1 : 0;
-      h.prosperity = clamp(h.prosperity + (missed ? -9 : needsCare ? 3 : 1), 0, 100);
+      h.prosperity = clamp(h.prosperity + prosperity + (missed ? -9 : needsCare ? 3 : 1), 0, 100);
       if (missed && cycle >= 24) council.relate(bloc, -1);
       if (!h.skilled && purchase("college", 6, Infinity)) h.skilled = true;
       if (missed) continue;

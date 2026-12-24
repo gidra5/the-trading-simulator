@@ -25,6 +25,7 @@ const setup = (open: readonly Borough[], charter: Charter | null) => {
     boroughs: open,
     charter,
     wage: 1,
+    directed: () => false,
     workforce: { riverside: 6, foundry: 6, uptown: 6, heights: 6 },
   };
   let s = newNeighbors();

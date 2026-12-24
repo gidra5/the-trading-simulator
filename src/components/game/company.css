@@ -263,3 +263,16 @@
     font-size: 13px;
   }
 }
+
+.staff-file.benefit {
+  grid-template-columns: auto 1fr;
+  cursor: pointer;
+}
+.staff-file.sharing {
+  grid-template-columns: 1fr auto;
+}
+@container (max-width: 520px) {
+  .staff-file.sharing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

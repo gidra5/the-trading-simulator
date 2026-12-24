@@ -63,6 +63,7 @@ type Context = {
   boroughs: readonly Borough[];
   pressure: Record<Good, number>;
   workforce: Record<Borough, number>;
+  directed: (id: Borough, policy: "growth" | "supply") => boolean;
   wage: number;
   seed: number;
 };
@@ -154,6 +155,11 @@ export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
     const block = { ...current, festival: Math.max(0, current.festival - 1) };
     const plan = neighborsByBorough[id];
     const { input, output } = plan;
+    if (context.directed(id, "growth")) {
+      block.stock++;
+      block.made++;
+      circulation.note("factory", "neighbors", output, 1);
+    }
     // A firm posts a binding quote. It can trade or reinvest only the rest of its cash.
     const reserve = next.offer?.borough === id ? next.offer.bid : 0;
     const spendable = block.cash - reserve;
@@ -231,7 +237,9 @@ export function stepNeighbors(state: Neighbors, context: Context): Neighbors {
     next.cooldown--;
     return next;
   }
-  const borough = context.boroughs[(seed + next.visits) % context.boroughs.length];
+  // Supply partners get a second turn in every invitation rotation.
+  const rotation = [...context.boroughs, ...context.boroughs.filter((b) => context.directed(b, "supply"))];
+  const borough = rotation[(seed + next.visits) % rotation.length];
   const contact = next.firms[borough];
   const plan = neighborsByBorough[borough];
   const random = createRng(seed + next.visits * 381);
