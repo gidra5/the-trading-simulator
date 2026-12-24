@@ -51,6 +51,7 @@
     "test:integrity": "node scripts/play-integrity.mjs",
     "test:story": "node scripts/play-story.mjs",
     "test:desktop": "node scripts/play-desktop.mjs",
+    "calibrate:market": "node scripts/fit-market-archive.mjs",
     "measure:cancellation-sampling": "vitest run tests/cancellation-sampling-report.test.ts --reporter=verbose",
     "profile:page": "node scripts/profile-page-heatmap.mjs",
     "test": "vitest run --exclude tests/cancellation-sampling-report.test.ts",

@@ -9,7 +9,8 @@ type Exchange = Pick<GameSnapshot, "market" | "simulation" | "orchestrator">;
 const sides = ["buy", "sell"] as const;
 const makerDepth = 36;
 export const openOffers = 72;
-const tapeLength = 64;
+// Retain quote changes across longer runs of fills at the same price.
+const tapeLength = 96;
 
 // A hosted solo save must account for every reconstructed quote exactly
 // once. Otherwise a fill could reward two owners or settle against nobody.
@@ -92,7 +93,7 @@ function trimExchange(game: Game): Exchange {
     checkpoint.orderBook[side] = [...retained[side].values()].sort((a, b) => compareOrders(a, side, b));
   // Older news has already moved prices. Keep the recent modifiers bounded
   // even when a room stays open for days without a market regime change.
-  orchestrator.marketParameterEffectInstances = orchestrator.marketParameterEffectInstances?.slice(-6);
+  orchestrator.marketParameterEffectInstances = orchestrator.marketParameterEffectInstances.slice(-6);
   return { market, simulation, orchestrator };
 }
 

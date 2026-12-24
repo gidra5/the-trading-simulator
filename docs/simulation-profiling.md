@@ -1,3 +1,68 @@
+## 2026-12-24 · Exchange replay and room checks
+
+A second run with the shared test sampler reproduced all 43 market statistics below to three decimal places. It reused the same six archive summaries and reran both simulators. Under concurrent build load the median tick took 0.686 ms before and 0.346 ms after calibration (49.6% faster). Retained heap growth dropped from 6.107 to 3.310 MiB and ending RSS from 211.234 to 173.492 MiB.
+
+The full partner desk fixture had two flat quote histories in 24 reconnects when retaining 64 changes. Keeping 96 changes preserved price movement in all 24. The largest serialized exchange grew from 33,350 to 38,605 bytes, within the 60,000-byte budget. The four-founder campaigns reconciled all 764 cycles on seed 17 and all 807 on seed 1729.
+
+## 2026-12-24 · Exchange calibration against the live archive
+
+Run `source ~/.nvm/nvm.sh && pnpm calibrate:market` on the collector host with Node v26.3.1. Add `--write` to prepend a new measurement. The script reads the 2026-12-24 15:01–15:31 UTC window for BTC, ETH and SOL spot and XAU, NVDA and GOOGL perpetuals against USDT. It uses the collector's read-only decoder for packed MKT-LZST2 files.
+
+Each column reports the median of individual instrument or seed statistics. The benchmark builds `ab824e7` and the working tree separately and runs createGame with seeds 17, 42 and 314 at 200 ms per tick for 30 minutes after 30 seconds of warmup. Timing uses a separate run without trade recording. Heap change and ending process RSS follow forced GC. Tick time fell by 55.7%. Before, mid 0.1281–1.2578, 674–1024 orders per side. After, mid 0.9635–1.0415, 52–363 orders per side.
+
+Each second uses the last available bid and ask. Returns are non-overlapping log changes in the midpoint, in basis points. AC is Pearson autocorrelation and abs AC uses absolute returns. VR divides the interval variance by interval seconds times one-second variance. The 60-second estimates use only 30 observations per series. Spreads are relative to the midpoint. Depth measures absolute distance to the same-side touch. Public depth updates only approximate placements and cancellations. Zero-size updates include fills and positive updates include revisions. The simulator counts actual cancellations and adds. Gap and size statistics use spot trade prints, futures aggregate trades and individual simulator fills, including simultaneous fills in a sweep.
+
+| Statistic | Archive | Before | Calibrated |
+| --- | ---: | ---: | ---: |
+| 1s σ (bp) | 1.793 | 254.852 | 6.055 |
+| 1s excess kurtosis | 7.156 | 2.634 | 11.079 |
+| 1s AC1 | 0.076 | -0.298 | -0.085 |
+| 1s abs AC1 | 0.136 | 0.180 | 0.300 |
+| 1s abs AC3 | 0.102 | 0.097 | 0.198 |
+| 1s abs AC5 | 0.078 | 0.054 | 0.167 |
+| 1s abs AC10 | 0.071 | 0.079 | 0.099 |
+| 5s σ (bp) | 4.338 | 350.818 | 12.286 |
+| 5s excess kurtosis | 2.772 | 0.145 | 4.203 |
+| 5s AC1 | -0.010 | -0.401 | -0.081 |
+| 5s abs AC1 | 0.112 | 0.192 | 0.249 |
+| 5s abs AC3 | 0.008 | 0.206 | 0.189 |
+| 5s abs AC5 | 0.047 | 0.051 | 0.120 |
+| 5s abs AC10 | 0.065 | 0.094 | 0.088 |
+| VR(5) | 1.177 | 0.379 | 0.797 |
+| 15s σ (bp) | 7.453 | 391.071 | 19.296 |
+| 15s excess kurtosis | 0.621 | -0.200 | 2.811 |
+| 15s AC1 | -0.036 | -0.389 | -0.082 |
+| 15s abs AC1 | 0.100 | 0.150 | 0.237 |
+| 15s abs AC3 | 0.101 | 0.024 | 0.162 |
+| 15s abs AC5 | 0.094 | 0.025 | 0.117 |
+| 15s abs AC10 | -0.016 | 0.081 | 0.028 |
+| VR(15) | 1.161 | 0.155 | 0.685 |
+| 60s σ (bp) | 14.567 | 457.854 | 33.190 |
+| 60s excess kurtosis | 1.081 | -0.378 | 0.233 |
+| 60s AC1 | 0.094 | -0.265 | 0.061 |
+| 60s abs AC1 | 0.167 | 0.277 | 0.226 |
+| 60s abs AC3 | -0.194 | 0.027 | -0.097 |
+| 60s abs AC5 | 0.105 | -0.108 | 0.004 |
+| 60s abs AC10 | 0.058 | -0.229 | 0.004 |
+| Spread p50 (bp) | 0.203 | 75.827 | 8.066 |
+| Depth p50 (bp) | 3.553 | 231.377 | 16.027 |
+| Spread p90 (bp) | 0.203 | 346.170 | 22.861 |
+| Depth p90 (bp) | 30.158 | 1292.331 | 108.725 |
+| Spread p99 (bp) | 0.568 | 764.466 | 46.337 |
+| Depth p99 (bp) | 899.965 | 2382.137 | 506.757 |
+| Cancel/add | 0.105 | 0.261 | 0.630 |
+| Gap CV | 2.931 | 1.799 | 1.963 |
+| Sign AC1 | 0.656 | 0.502 | 0.578 |
+| Sign AC5 | 0.467 | 0.018 | 0.323 |
+| Sign AC15 | 0.250 | 0.000 | 0.167 |
+| Size CV | 5.735 | 0.720 | 3.225 |
+| Size p99/p50 | 1068.923 | 3.362 | 101.328 |
+| ms/tick | — | 0.646 | 0.286 |
+| Retained heap Δ (MiB) | — | 6.148 | 3.296 |
+| RSS (MiB) | — | 203.594 | 186.688 |
+
+The index deliberately trades with wider spreads and larger one-second moves than the archive median for playable candles. Same-side excitation sustains sweeps and the integrated excitation row bound is 0.76. The simulator still reverses more often and has less persistent trade direction than the archive. The size cap limits the largest fills.
+
 ## 2026-12-24 · Lazy loading game tabs
 
 The largest web JavaScript chunk fell from **489.73 kB to 323.85 kB (−33.9%)** after splitting Finance, Government, Neighbors, Goods and Company and loading the sidebar neighbor note on demand. The split web build emitted no oversized-chunk warnings.

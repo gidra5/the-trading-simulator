@@ -1,4 +1,9 @@
 export const exchange = {
+  "exchange.distribution.uniform": "Uniform",
+  "exchange.distribution.normal": "Normal",
+  "exchange.distribution.lognormal": "Lognormal",
+  "exchange.baseline":
+    "Calibrated from the live market archive. Directional sweeps move through tight quotes, then liquidity returns.",
   "exchange.level.entry": "BE {{ price }}",
   "exchange.level.stop": "SL",
   "exchange.level.trailing": "TSL",

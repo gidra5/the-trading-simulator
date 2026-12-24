@@ -21,7 +21,7 @@ export type SimulationOrderPlacementOptions = {
 };
 
 export const createOrderPlacementState = (options: SimulationOrderPlacementOptions) => {
-  const sampleOrderPrice = (side: OrderSide, recentReturn: number): number => {
+  const sampleOrderPrice = (side: OrderSide, recentReturn: number, pressure: number): number => {
     const spread = options.market.marketPriceSpread();
 
     // Three trend followers per two contrarians. Assign by revision to
@@ -31,10 +31,14 @@ export const createOrderPlacementState = (options: SimulationOrderPlacementOptio
 
     // in spread sample
     const spreadSize = spread.buy - spread.sell;
-    const ramp = Math.LN2 / options.inSpread.halfRateSize();
+    const mid = (spread.buy + spread.sell) / 2;
+    const ramp = Math.LN2 / (mid * options.inSpread.halfRateSize());
+    // During a sweep the following side improves more often while the
+    // exposed side waits for flow to subside before stepping inside.
+    const skew = side === "buy" ? pressure : -pressure;
     const max = options.inSpread.max();
-    if (options.distributions.sampleBernoulli(max * (1 - Math.exp(-ramp * spreadSize)))) {
-      const mean = options.inSpread.mean() * (1 + tilt);
+    if (options.distributions.sampleBernoulli(max * (1 - Math.exp(-ramp * spreadSize * Math.exp(skew * 3))))) {
+      const mean = mid * options.inSpread.mean() * (1 + tilt);
       const distance = options.distributions.sampleTruncatedExponential(mean, spreadSize);
 
       if (side === "buy") return spread.sell + distance;
@@ -45,10 +49,10 @@ export const createOrderPlacementState = (options: SimulationOrderPlacementOptio
     return side === "buy" ? spread.sell / distance : spread.buy * distance;
   };
 
-  const simulateLimitOrderEvent = (side: OrderSide, recentReturn: number): RestingOrder | null => {
+  const simulateLimitOrderEvent = (side: OrderSide, recentReturn: number, pressure: number): RestingOrder | null => {
     if (!options.distributions.sampleBernoulli(options.capital.freeFraction(side))) return null;
 
-    const price = sampleOrderPrice(side, recentReturn);
+    const price = sampleOrderPrice(side, recentReturn, pressure);
     const size = options.capital.limitOrderSize(side, price, options.sampleOrderSize());
     if (size <= 0) return null;
 

@@ -1,3 +1,4 @@
+import { t } from "../i18n/game";
 import { For, createSignal, type Component } from "solid-js";
 import type { SimulationOrchestratorController } from "../simulation/orchestrator";
 import {
@@ -33,18 +34,30 @@ type MarketPreset = {
   settings: MarketModelSettings;
 };
 
-const presetSettings = (overrides: MarketPresetSettingsOverrides = {}): MarketModelSettings => {
+const presetSettings = (overrides: MarketPresetSettingsOverrides): MarketModelSettings => {
   const base = cloneMarketModelSettings(defaultMarketModelSettings);
   const { excitementHalfLife, excitationMatrix, publicInterest, ...scalarOverrides } = overrides;
 
   for (const source of simulationEventTypes) {
-    Object.assign(base.excitationMatrix[source], excitationMatrix?.[source]);
+    for (const target of simulationEventTypes)
+      base.excitationMatrix[source][target] = excitationMatrix?.[source]?.[target] ?? 0;
   }
 
   return {
     ...base,
+    spreadHalfRateSize: 0.01,
+    spreadMaxFraction: 1,
+    spreadMeanDistance: 1,
     ...scalarOverrides,
-    excitementHalfLife: { ...base.excitementHalfLife, ...excitementHalfLife },
+    excitementHalfLife: {
+      "market-buy": 0,
+      "market-sell": 0,
+      "order-buy": 1,
+      "order-sell": 1,
+      "cancel-buy": 0,
+      "cancel-sell": 0,
+      ...excitementHalfLife,
+    },
     publicInterest: { ...base.publicInterest, ...publicInterest },
   };
 };
@@ -56,11 +69,11 @@ const marketPresets: readonly MarketPreset[] = [
   {
     id: "baseline",
     name: "Baseline",
-    description: "Balanced event rates with moderate two-sided self-excitation.",
-    orderPriceDistribution: "normal",
+    description: t("exchange.baseline"),
+    orderPriceDistribution: "lognormal",
     orderSelectionDistribution: "uniform",
-    orderSizeDistribution: "normal",
-    settings: presetSettings(),
+    orderSizeDistribution: "lognormal",
+    settings: defaultMarketModelSettings,
   },
   {
     id: "no-movement",
@@ -78,56 +91,6 @@ const marketPresets: readonly MarketPreset[] = [
         "cancel-buy": 0,
         "cancel-sell": 0,
       }, // event rates per second before self-excitation
-      excitationMatrix: {
-        "market-buy": {
-          "market-buy": 0,
-          "market-sell": 0,
-          "order-buy": 0,
-          "order-sell": 0,
-          "cancel-buy": 0,
-          "cancel-sell": 0,
-        },
-        "market-sell": {
-          "market-buy": 0,
-          "market-sell": 0,
-          "order-buy": 0,
-          "order-sell": 0,
-          "cancel-buy": 0,
-          "cancel-sell": 0,
-        },
-        "order-buy": {
-          "market-buy": 0,
-          "market-sell": 0,
-          "order-buy": 0,
-          "order-sell": 0,
-          "cancel-buy": 0,
-          "cancel-sell": 0,
-        },
-        "order-sell": {
-          "market-buy": 0,
-          "market-sell": 0,
-          "order-buy": 0,
-          "order-sell": 0,
-          "cancel-buy": 0,
-          "cancel-sell": 0,
-        },
-        "cancel-buy": {
-          "market-buy": 0,
-          "market-sell": 0,
-          "order-buy": 0,
-          "order-sell": 0,
-          "cancel-buy": 0,
-          "cancel-sell": 0,
-        },
-        "cancel-sell": {
-          "market-buy": 0,
-          "market-sell": 0,
-          "order-buy": 0,
-          "order-sell": 0,
-          "cancel-buy": 0,
-          "cancel-sell": 0,
-        },
-      },
       meanPrice: 0.0,
       priceVariance: 0.1,
       meanSize: 100,
@@ -543,8 +506,11 @@ export const MarketPresets: Component<{
                   <dt>Cancel rate</dt>
                   <dd class="text-right text-slate-200">{sumEvents(preset.settings.publicInterest, "cancel")}/s</dd>
                   <dt>Spread mean</dt>
-                  <dd class="text-right text-slate-200">{Math.round(preset.settings.meanPrice * 100)}%</dd>
+                  <dd class="text-right text-slate-200">{Number((preset.settings.meanPrice * 100).toFixed(2))}%</dd>
                   <dt>Price dist.</dt>
+                  <dd class="text-right text-slate-200">
+                    {t(`exchange.distribution.${preset.orderPriceDistribution}`)}
+                  </dd>
                 </dl>
               </section>
             );

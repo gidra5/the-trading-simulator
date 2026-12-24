@@ -181,7 +181,9 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
     const mid = options.market.midPrice();
     const recentReturn = mid / trendPrice - 1;
     trendPrice += (mid - trendPrice) / 32;
-    const restingOrder = orderPlacement.simulateLimitOrderEvent(side, recentReturn);
+    // Market buys and sells are the first two intensities in simulationEventTypes.
+    const pressure = (excitedInterest[0] - excitedInterest[1]) / (2 + excitedInterest[0] + excitedInterest[1]);
+    const restingOrder = orderPlacement.simulateLimitOrderEvent(side, recentReturn, pressure);
     if (!restingOrder) return;
 
     capital.reserveLimitOrder(restingOrder);
@@ -192,7 +194,11 @@ export const createTradingSimulationState = (options: TradingSimulationOptions) 
     const size = affordableMarketOrderSize(side, options.orderPlacement.sampleOrderSize());
     if (size <= 0) return;
 
-    const result = options.market.takeOrder(side, size);
+    // Cap simulated sweeps at 40 bp beyond the best funded maker. A
+    // remote player order must not become the reference when depth runs out.
+    const { buy, sell } = ownedOrders.orders();
+    const limit = side === "buy" ? (sell[0]?.price ?? trendPrice) * 1.004 : (buy.at(-1)?.price ?? trendPrice) / 1.004;
+    const result = options.market.takeOrder(side, size, limit);
     capital.applySimulatedMarketFill(side, result.fulfilled, result.cost);
   };
 

@@ -333,11 +333,10 @@ const validMarket = ({ market, simulation, actor: { account }, orchestrator, tim
         Number.isFinite(exitPlan.low) &&
         Number.isFinite(exitPlan.high) &&
         [null, "stop", "target"].includes(exitPlan.triggered))) &&
-    [
-      orchestrator.orderPriceDistribution,
-      orchestrator.orderSelectionDistribution,
-      orchestrator.orderSizeDistribution,
-    ].every((kind) => kind === "normal" || kind === "uniform")
+    (orchestrator.orderSelectionDistribution === "normal" || orchestrator.orderSelectionDistribution === "uniform") &&
+    [orchestrator.orderPriceDistribution, orchestrator.orderSizeDistribution].every(
+      (kind) => kind === "normal" || kind === "uniform" || kind === "lognormal",
+    )
   );
 };
 

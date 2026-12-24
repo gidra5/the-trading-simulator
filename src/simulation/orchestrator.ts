@@ -40,7 +40,7 @@ type SimulationOrchestrator = {
 
 export type SimulationOrchestratorSnapshot = {
   marketModelSettings: MarketModelSettings;
-  marketParameterEffectInstances?: MarketParameterEffectInstance[];
+  marketParameterEffectInstances: MarketParameterEffectInstance[];
   marketParameterEffects: MarketParameterEffects;
   orderPriceDistribution: OrderPriceDistribution;
   orderSelectionDistribution: OrderSelectionDistribution;
@@ -85,7 +85,6 @@ type MarketParameterEffectOverrides = Partial<
 type MarketParameterEvent = {
   effects: MarketParameterEffects;
   meanHalfLifeMs: number;
-  permanentProbability: number;
 };
 
 type MarketParameterEffectInstance = {
@@ -148,7 +147,7 @@ const defaultMarketParameterEffects: MarketParameterEffects = {
   spreadMeanDistance: 0,
 };
 
-const marketParameterEventRatePerSecond = 1 / (60 * 5);
+const marketParameterEventRatePerSecond = 1 / 75;
 const cloneMarketParameterEffects = (effects: MarketParameterEffects): MarketParameterEffects =>
   createMarketParameterEffects(effects);
 
@@ -157,8 +156,8 @@ const cloneMarketParameterEffectInstance = (
 ): MarketParameterEffectInstance => ({
   effects: cloneMarketParameterEffects(instance.effects),
   halfLifeMs: instance.halfLifeMs,
-  startsInMs: instance.startsInMs ?? 0,
-  capitalFlowApplied: instance.capitalFlowApplied ?? true,
+  startsInMs: instance.startsInMs,
+  capitalFlowApplied: instance.capitalFlowApplied,
 });
 
 const addEventVector = (left: SimulationEventVector, right: SimulationEventVector): SimulationEventVector => ({
@@ -353,11 +352,9 @@ const marketParameterMode = (settings: MarketParameterEffectOverrides): MarketPa
 const marketParameterEvent = (
   effects: MarketParameterEffectOverrides,
   meanHalfLifeMs: number,
-  permanentProbability: number,
 ): MarketParameterEvent => ({
   effects: createMarketParameterEffects(effects),
   meanHalfLifeMs,
-  permanentProbability,
 });
 
 const scenarioEvent = (
@@ -372,215 +369,44 @@ const scenarioEvent = (
 
 const marketParameterScenario = (events: MarketParameterScenarioEvent[]): MarketParameterScenario => ({ events });
 
-const diagonalExcitation = (effect: number): PartialSimulationExcitationMatrix => ({
-  "market-buy": { "market-buy": effect },
-  "market-sell": { "market-sell": effect },
-  "order-buy": { "order-buy": effect },
-  "order-sell": { "order-sell": effect },
-  "cancel-buy": { "cancel-buy": effect },
-  "cancel-sell": { "cancel-sell": effect },
-});
-
+// News changes the intensity of trading and the willingness to quote near
+// the touch together. All shocks decay so successive headlines cannot build
+// up a permanent directional bias or push distances out of the basis-point range.
+const rush = { "market-buy": 0.55, "market-sell": 0.55 };
+const recovery = { spreadHalfRateSize: -0.3, spreadMeanDistance: -0.2 };
 const marketParameterEvents: MarketParameterEvent[] = [
-  marketParameterEvent(
-    { publicInterest: { "market-buy": 0.35, "order-buy": 0.35, "market-sell": -0.2, "order-sell": -0.2 } },
-    90_000,
-    0.08,
-  ),
-  marketParameterEvent(
-    { publicInterest: { "market-buy": -0.2, "order-buy": -0.2, "market-sell": 0.35, "order-sell": 0.35 } },
-    90_000,
-    0.08,
-  ),
-  marketParameterEvent({ publicInterest: { "market-buy": 0.45, "market-sell": 0.45 } }, 30_000, 0.01),
-  marketParameterEvent({ capitalFlow: 0.08 }, 180_000, 0.2),
-  marketParameterEvent({ capitalFlow: -0.08 }, 180_000, 0.2),
-  marketParameterEvent({ publicInterest: { "cancel-buy": 0.5, "cancel-sell": 0.5 } }, 20_000, 0.01),
-  marketParameterEvent({ publicInterest: { "cancel-buy": -0.25, "cancel-sell": -0.25 } }, 20_000, 0.01),
-  marketParameterEvent({ spreadHalfRateSize: -0.35 }, 120_000, 0.12),
-  marketParameterEvent({ spreadHalfRateSize: 0.35 }, 120_000, 0.12),
-  marketParameterEvent({ spreadMaxFraction: 0.25 }, 120_000, 0.12),
-  marketParameterEvent({ spreadMaxFraction: -0.25 }, 120_000, 0.12),
-  marketParameterEvent({ spreadMeanDistance: -0.35 }, 120_000, 0.12),
-  marketParameterEvent({ spreadMeanDistance: 0.35 }, 120_000, 0.12),
-  marketParameterEvent({ excitationMatrix: diagonalExcitation(0.35) }, 45_000, 0.03),
-  marketParameterEvent({ excitationMatrix: diagonalExcitation(-0.25) }, 45_000, 0.03),
-  marketParameterEvent({ meanPrice: -0.18, priceVariance: -0.12 }, 120_000, 0.08),
-  marketParameterEvent({ meanPrice: 0.22, priceVariance: 0.18 }, 120_000, 0.08),
-  marketParameterEvent({ meanSize: 0.25, sizeVariance: 0.2 }, 150_000, 0.1),
-  marketParameterEvent({ meanSize: -0.2, sizeVariance: -0.15 }, 150_000, 0.1),
-  marketParameterEvent({ cancellationCenter: -0.18, cancellationVariance: 0.12 }, 75_000, 0.04),
-  marketParameterEvent({ cancellationCenter: 0.18, cancellationVariance: 0.12 }, 75_000, 0.04),
-  marketParameterEvent(
-    { excitementHalfLife: { "order-buy": 0.4, "order-sell": 0.4, "market-buy": 0.15, "market-sell": 0.15 } },
-    90_000,
-    0.05,
-  ),
-  marketParameterEvent(
-    { excitementHalfLife: { "order-buy": -0.25, "order-sell": -0.25, "market-buy": -0.1, "market-sell": -0.1 } },
-    90_000,
-    0.05,
-  ),
+  marketParameterEvent({ publicInterest: { "market-buy": 0.45, "market-sell": -0.15 } }, 18_000),
+  marketParameterEvent({ publicInterest: { "market-sell": 0.45, "market-buy": -0.15 } }, 18_000),
+  marketParameterEvent({ publicInterest: rush, spreadHalfRateSize: 0.4 }, 12_000),
+  marketParameterEvent({ meanPrice: 0.3, priceVariance: 0.35, spreadMeanDistance: 0.3 }, 25_000),
+  marketParameterEvent(recovery, 30_000),
 ];
 
 const marketParameterScenarios: MarketParameterScenario[] = [
   marketParameterScenario([
-    scenarioEvent(0, 45_000, {
-      publicInterest: { "market-buy": 0.55, "market-sell": 0.55 },
-      excitationMatrix: diagonalExcitation(0.25),
-    }),
-    scenarioEvent(30_000, 90_000, {
-      publicInterest: { "market-buy": 0.4, "order-buy": 0.4, "market-sell": -0.15, "order-sell": -0.15 },
-    }),
-    scenarioEvent(90_000, 120_000, { spreadHalfRateSize: -0.25, spreadMeanDistance: -0.2 }),
+    scenarioEvent(0, 12_000, { publicInterest: rush, spreadMaxFraction: -0.35 }),
+    scenarioEvent(15_000, 25_000, recovery),
   ]),
   marketParameterScenario([
-    scenarioEvent(0, 60_000, {
-      publicInterest: { "market-buy": 0.4, "market-sell": 0.4, "cancel-buy": 0.45, "cancel-sell": 0.45 },
-    }),
-    scenarioEvent(45_000, 120_000, { spreadMaxFraction: -0.3, spreadMeanDistance: 0.35 }),
-    scenarioEvent(120_000, 180_000, {
-      capitalFlow: -0.05,
-      publicInterest: { "market-sell": 0.25, "order-sell": 0.25 },
-    }),
-  ]),
-  marketParameterScenario([
-    scenarioEvent(0, 180_000, { capitalFlow: 0.08 }),
-    scenarioEvent(60_000, 240_000, {
-      publicInterest: { "market-buy": 0.25, "order-buy": 0.25, "market-sell": 0.25, "order-sell": 0.25 },
-      meanSize: 0.18,
-    }),
-    scenarioEvent(120_000, 180_000, { spreadMaxFraction: 0.2, spreadMeanDistance: -0.25, priceVariance: -0.12 }),
-  ]),
-  marketParameterScenario([
-    scenarioEvent(0, 60_000, {
-      publicInterest: { "cancel-buy": -0.2, "cancel-sell": -0.2 },
-      spreadHalfRateSize: -0.25,
-    }),
-    scenarioEvent(45_000, 120_000, { spreadMaxFraction: 0.25, spreadMeanDistance: -0.3 }),
-    scenarioEvent(90_000, 90_000, {
-      publicInterest: { "market-buy": 0.25, "market-sell": 0.25 },
-      excitationMatrix: diagonalExcitation(0.2),
-    }),
-  ]),
-  marketParameterScenario([
-    scenarioEvent(0, 90_000, { meanPrice: 0.16, priceVariance: 0.22 }),
-    scenarioEvent(45_000, 120_000, { meanSize: -0.18, sizeVariance: 0.25 }),
-    scenarioEvent(120_000, 150_000, { cancellationCenter: 0.2, cancellationVariance: 0.18 }),
+    scenarioEvent(0, 20_000, { publicInterest: { "cancel-buy": 0.3, "cancel-sell": 0.3 }, priceVariance: 0.2 }),
+    scenarioEvent(10_000, 15_000, { publicInterest: rush }),
+    scenarioEvent(30_000, 30_000, recovery),
   ]),
 ];
 
 const marketParameterModes: MarketParameterMode[] = [
   marketParameterMode({}),
   marketParameterMode({
-    publicInterest: {
-      "market-buy": 8,
-      "market-sell": 8,
-      "order-buy": 70,
-      "order-sell": 70,
-      "cancel-buy": 3,
-      "cancel-sell": 3,
-    },
-    excitementHalfLife: {
-      "market-buy": 0.4,
-      "market-sell": 0.4,
-      "order-buy": 2,
-      "order-sell": 2,
-      "cancel-buy": 0.5,
-      "cancel-sell": 0.5,
-    },
-    excitationMatrix: diagonalExcitation(0.25),
-    meanPrice: 0.04,
-    priceVariance: 0.08,
-    meanSize: 110,
-    sizeVariance: 55,
-    cancellationCenter: 0.55,
-    cancellationVariance: 0.3,
-    spreadHalfRateSize: 0.008,
-    spreadMaxFraction: 1,
-    spreadMeanDistance: 0.85,
+    publicInterest: { "market-buy": 0.9, "market-sell": 0.9 },
+    meanPrice: 0.0045,
+    priceVariance: 0.013,
+    spreadHalfRateSize: 0.013,
   }),
   marketParameterMode({
-    publicInterest: {
-      "market-buy": 3,
-      "market-sell": 3,
-      "order-buy": 85,
-      "order-sell": 85,
-      "cancel-buy": 1,
-      "cancel-sell": 1,
-    },
-    excitementHalfLife: {
-      "market-buy": 0,
-      "market-sell": 0,
-      "order-buy": 0.8,
-      "order-sell": 0.8,
-      "cancel-buy": 0,
-      "cancel-sell": 0,
-    },
-    meanPrice: 0.02,
-    priceVariance: 0.04,
-    meanSize: 140,
-    sizeVariance: 35,
-    cancellationCenter: 0.45,
-    cancellationVariance: 0.2,
-    spreadHalfRateSize: 0.006,
-    spreadMaxFraction: 1,
-    spreadMeanDistance: 0.65,
-  }),
-  marketParameterMode({
-    publicInterest: {
-      "market-buy": 14,
-      "market-sell": 14,
-      "order-buy": 35,
-      "order-sell": 35,
-      "cancel-buy": 9,
-      "cancel-sell": 9,
-    },
-    excitementHalfLife: {
-      "market-buy": 0.6,
-      "market-sell": 0.6,
-      "order-buy": 1.5,
-      "order-sell": 1.5,
-      "cancel-buy": 1,
-      "cancel-sell": 1,
-    },
-    excitationMatrix: diagonalExcitation(0.4),
-    meanPrice: 0.18,
-    priceVariance: 0.18,
-    meanSize: 70,
-    sizeVariance: 45,
-    cancellationCenter: 0.75,
-    cancellationVariance: 0.35,
-    spreadHalfRateSize: 0.02,
-    spreadMaxFraction: 0.65,
-    spreadMeanDistance: 1.6,
-  }),
-  marketParameterMode({
-    publicInterest: {
-      "market-buy": 2,
-      "market-sell": 2,
-      "order-buy": 20,
-      "order-sell": 20,
-      "cancel-buy": 0.5,
-      "cancel-sell": 0.5,
-    },
-    excitementHalfLife: {
-      "market-buy": 0,
-      "market-sell": 0,
-      "order-buy": 0.5,
-      "order-sell": 0.5,
-      "cancel-buy": 0,
-      "cancel-sell": 0,
-    },
-    meanPrice: 0.12,
-    priceVariance: 0.08,
-    meanSize: 55,
-    sizeVariance: 20,
-    cancellationCenter: 0.5,
-    cancellationVariance: 0.45,
-    spreadHalfRateSize: 0.018,
-    spreadMaxFraction: 0.45,
-    spreadMeanDistance: 1.3,
+    publicInterest: { "market-buy": 1.3, "market-sell": 1.3 },
+    meanPrice: 0.0055,
+    priceVariance: 0.015,
+    spreadHalfRateSize: 0.019,
   }),
 ];
 
@@ -592,11 +418,9 @@ const marketParameterTriggers: MarketParameterTrigger[] = [
 
 const marketParameterEventInstances = (
   event: MarketParameterEvent,
-  distributions: Pick<Distributions, "sampleBernoulli" | "sampleExponential">,
+  distributions: Pick<Distributions, "sampleExponential">,
 ): MarketParameterEffectInstance[] => {
-  const halfLifeMs = distributions.sampleBernoulli(event.permanentProbability)
-    ? null
-    : distributions.sampleExponential(event.meanHalfLifeMs);
+  const halfLifeMs = distributions.sampleExponential(event.meanHalfLifeMs);
 
   return [createMarketParameterEffectInstance(event.effects, halfLifeMs, 0)];
 };
@@ -615,7 +439,7 @@ const marketParameterScenarioInstances = (
 
 const marketParameterTriggerInstances = (
   trigger: MarketParameterTrigger,
-  distributions: Pick<Distributions, "sampleBernoulli" | "sampleExponential">,
+  distributions: Pick<Distributions, "sampleExponential">,
   elapsedSinceTriggeredMs: number,
 ): MarketParameterEffectInstance[] => {
   switch (trigger.kind) {
@@ -636,8 +460,8 @@ export const createOrchestrator = (
 } => {
   const { distributions } = options;
   const [modelSettings, setModelSettings] = createSignal(defaultMarketModelSettings);
-  const [orderPriceDistribution, setOrderPriceDistribution] = createSignal<OrderPriceDistribution>("normal");
-  const [orderSizeDistribution, setOrderSizeDistribution] = createSignal<OrderSizeDistribution>("normal");
+  const [orderPriceDistribution, setOrderPriceDistribution] = createSignal<OrderPriceDistribution>("lognormal");
+  const [orderSizeDistribution, setOrderSizeDistribution] = createSignal<OrderSizeDistribution>("lognormal");
   const [orderSelectionDistribution, setOrderSelectionDistribution] =
     createSignal<OrderSelectionDistribution>("uniform");
   const [marketParameterEffectInstances, setMarketParameterEffectInstances] = createSignal<
@@ -687,13 +511,11 @@ export const createOrchestrator = (
     orderSizeDistribution: orderSizeDistribution(),
   });
   const restore = (snapshot: SimulationOrchestratorSnapshot): void => {
-    const marketParameterEffectInstances = snapshot.marketParameterEffectInstances ?? [
-      { effects: snapshot.marketParameterEffects, halfLifeMs: null, startsInMs: 0, capitalFlowApplied: true },
-    ];
-
     batch(() => {
       setMarketModelSettings(snapshot.marketModelSettings);
-      setMarketParameterEffectInstances(marketParameterEffectInstances.map(cloneMarketParameterEffectInstance));
+      setMarketParameterEffectInstances(
+        snapshot.marketParameterEffectInstances.map(cloneMarketParameterEffectInstance),
+      );
       setOrderPriceDistribution(snapshot.orderPriceDistribution);
       setOrderSelectionDistribution(snapshot.orderSelectionDistribution);
       setOrderSizeDistribution(snapshot.orderSizeDistribution);
@@ -741,7 +563,7 @@ export const createOrchestrator = (
         decay[target] === 0 ? 0 : Math.max(0, rate + effectMatrix[source][target]),
       );
       const count = rates.reduce((total, rate, target) => total + (rate === 0 ? 0 : rate / decay[target]), 0);
-      return count > 0.8 ? rates.map((rate) => (rate * 0.8) / count) : rates;
+      return count > 0.76 ? rates.map((rate) => (rate * 0.76) / count) : rates;
     });
   });
 
@@ -761,6 +583,7 @@ export const createOrchestrator = (
 
   const applyMarketParameterEvents = (dt: number, capital: SimulationCapitalState): void => {
     const eventTimes = distributions.samplePoissonProcessEventTimes(marketParameterEventRatePerSecond, dt);
+    if (!eventTimes.length && !marketParameterEffectInstances().length) return;
     let nextModeSettings: MarketModelSettings | null = null;
 
     setMarketParameterEffectInstances((current) => {
@@ -813,14 +636,22 @@ export const createOrchestrator = (
     return distributions.sampleUniform(low, high);
   };
 
+  const sampleLogNormal = (mean: number, sd: number): number => {
+    if (mean === 0) return 0;
+    const ratio = 1 + (sd / mean) ** 2;
+    return distributions.sampleLogNormal(mean / Math.sqrt(ratio), Math.sqrt(Math.log(ratio)));
+  };
+
   const sampleOrderDistance = (): number => {
     const parameters = modelSettings();
     const effects = marketParameterEffects();
-    const mean = parameters.meanPrice + effects.meanPrice;
+    const mean = scalePositiveSetting(parameters.meanPrice, effects.meanPrice);
     const standardDeviation = scalePositiveSetting(parameters.priceVariance, effects.priceVariance);
 
     const distance = (() => {
       switch (orderPriceDistribution()) {
+        case "lognormal":
+          return sampleLogNormal(mean, standardDeviation);
         case "uniform":
           return sampleUniformWithStandardDeviation(mean, standardDeviation, -Infinity);
         case "normal":
@@ -837,6 +668,8 @@ export const createOrchestrator = (
     const standardDeviation = scalePositiveSetting(parameters.sizeVariance, effects.sizeVariance);
 
     switch (orderSizeDistribution()) {
+      case "lognormal":
+        return Math.min(25 * mean, sampleLogNormal(mean, standardDeviation));
       case "uniform":
         return sampleUniformWithStandardDeviation(mean, standardDeviation, Number.EPSILON);
       case "normal":

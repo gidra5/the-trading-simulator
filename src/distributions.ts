@@ -325,6 +325,7 @@ export const createDistributions = (rng: () => number) => {
     const intervalSeconds = intervalMs / 1000;
     let time = 0;
 
+    let lastEvent = 0;
     while (time < intervalSeconds) {
       let intensityUpperBound = 0;
 
@@ -362,7 +363,9 @@ export const createDistributions = (rng: () => number) => {
         break;
       }
 
-      handleEventType(eventType, dt * 1000);
+      // Rejected thinning proposals also consume clock time.
+      handleEventType(eventType, (time - lastEvent) * 1000);
+      lastEvent = time;
       const eventExcitation = excitationPerEvent[eventType];
       for (let index = 0; index < dimension; index += 1) {
         excitedRate[index] += eventExcitation[index];

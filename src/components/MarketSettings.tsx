@@ -1,3 +1,4 @@
+import { t } from "../i18n/game";
 import { For, createEffect, createSignal, type Component } from "solid-js";
 import {
   type MarketEventSetting,
@@ -36,27 +37,8 @@ type MarketNumberField = {
   step: string;
 };
 
-const orderPriceDistributions: {
-  value: OrderPriceDistribution;
-  label: string;
-}[] = [
-  { value: "uniform", label: "Uniform" },
-  { value: "normal", label: "Normal" },
-];
-const orderSizeDistributions: {
-  value: OrderSizeDistribution;
-  label: string;
-}[] = [
-  { value: "uniform", label: "Uniform" },
-  { value: "normal", label: "Normal" },
-];
-const orderSelectionDistributions: {
-  value: OrderSelectionDistribution;
-  label: string;
-}[] = [
-  { value: "uniform", label: "Uniform" },
-  { value: "normal", label: "Normal" },
-];
+const orderSelectionDistributions = ["uniform", "normal"] as const;
+const orderDistributions = [...orderSelectionDistributions, "lognormal"] as const;
 const eventSettingTypes = [
   "market-buy",
   "market-sell",
@@ -66,8 +48,8 @@ const eventSettingTypes = [
   "cancel-sell",
 ] as const satisfies readonly MarketEventSetting[];
 const orderBehaviorFields: MarketNumberField[] = [
-  { key: "meanPrice", label: "Price distance mean", min: 0, step: "0.001" },
-  { key: "priceVariance", label: "Price distance std dev", min: 0, step: "0.001" },
+  { key: "meanPrice", label: "Price distance mean", min: 0, step: "0.0001" },
+  { key: "priceVariance", label: "Price distance std dev", min: 0, step: "0.0001" },
   { key: "meanSize", label: "Order size mean", min: 0, step: "1" },
   { key: "sizeVariance", label: "Order size std dev", min: 0, step: "1" },
 ];
@@ -241,18 +223,18 @@ export const MarketSettings: Component<{
         <div class="flex items-center gap-2 text-slate-200">
           <span>Order size</span>
           <div class="flex overflow-hidden rounded border border-slate-700">
-            <For each={orderSizeDistributions}>
+            <For each={orderDistributions}>
               {(distribution) => (
                 <button
                   class="border-l border-slate-700 px-2 py-1 text-slate-300 transition first:border-l-0 hover:bg-slate-800 hover:text-slate-100"
                   classList={{
                     "bg-cyan-500 text-slate-950 hover:bg-cyan-400 hover:text-slate-950":
-                      selectedOrderSizeDistribution() === distribution.value,
+                      selectedOrderSizeDistribution() === distribution,
                   }}
                   type="button"
-                  onClick={() => updateOrderSizeDistribution(distribution.value)}
+                  onClick={() => updateOrderSizeDistribution(distribution)}
                 >
-                  {distribution.label}
+                  {t(`exchange.distribution.${distribution}`)}
                 </button>
               )}
             </For>
@@ -261,18 +243,18 @@ export const MarketSettings: Component<{
         <div class="flex items-center gap-2 text-slate-200">
           <span>Order price</span>
           <div class="flex overflow-hidden rounded border border-slate-700">
-            <For each={orderPriceDistributions}>
+            <For each={orderDistributions}>
               {(distribution) => (
                 <button
                   class="border-l border-slate-700 px-2 py-1 text-slate-300 transition first:border-l-0 hover:bg-slate-800 hover:text-slate-100"
                   classList={{
                     "bg-cyan-500 text-slate-950 hover:bg-cyan-400 hover:text-slate-950":
-                      selectedOrderPriceDistribution() === distribution.value,
+                      selectedOrderPriceDistribution() === distribution,
                   }}
                   type="button"
-                  onClick={() => updateOrderPriceDistribution(distribution.value)}
+                  onClick={() => updateOrderPriceDistribution(distribution)}
                 >
-                  {distribution.label}
+                  {t(`exchange.distribution.${distribution}`)}
                 </button>
               )}
             </For>
@@ -287,12 +269,12 @@ export const MarketSettings: Component<{
                   class="border-l border-slate-700 px-2 py-1 text-slate-300 transition first:border-l-0 hover:bg-slate-800 hover:text-slate-100"
                   classList={{
                     "bg-cyan-500 text-slate-950 hover:bg-cyan-400 hover:text-slate-950":
-                      selectedOrderSelectionDistribution() === distribution.value,
+                      selectedOrderSelectionDistribution() === distribution,
                   }}
                   type="button"
-                  onClick={() => updateOrderSelectionDistribution(distribution.value)}
+                  onClick={() => updateOrderSelectionDistribution(distribution)}
                 >
-                  {distribution.label}
+                  {t(`exchange.distribution.${distribution}`)}
                 </button>
               )}
             </For>

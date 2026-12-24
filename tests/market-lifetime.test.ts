@@ -40,8 +40,10 @@ test("overlapping news cannot cause self-sustaining event storms", () => {
     const { excitementDecay, excitationMatrix } = orchestrator.eventStream;
     const rates = excitationMatrix()[0];
     const decay = excitementDecay();
-    expect(rates[0]).toBe(0);
-    expect(rates[2] / decay[2] + rates[3] / decay[3]).toBeCloseTo(0.8);
+    expect(rates[0]).toBeGreaterThan(0);
+    expect(rates.reduce((sum, rate, target) => sum + rate / decay[target], 0)).toBeCloseTo(0.76);
+    controller.setMarketModelEventSetting("excitementHalfLife", "market-buy", 0);
+    expect(excitationMatrix()[0][0]).toBe(0);
   } finally {
     dispose();
   }
