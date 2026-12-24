@@ -2,8 +2,7 @@ import { online } from "../../partners/online";
 import { railRush } from "../../economy/campaign";
 import { LocalWorks } from "./Directory";
 import { levelOf, type Expansion } from "../../economy/metropolis";
-import { NeighborNote } from "./Neighbors";
-import { batch, createMemo, createEffect, createSignal, on, For, Show } from "solid-js";
+import { lazy, Suspense, batch, createMemo, createEffect, createSignal, on, For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import {
   Trophy,
@@ -30,6 +29,7 @@ import { CityLandmark } from "../../ui-kit/CityLandmark";
 import { Stock } from "./EconomyBody";
 import { formatMoney, signedPercent } from "./format";
 
+const NeighborNote = lazy(() => import("./Neighbors").then(({ NeighborNote }) => ({ default: NeighborNote })));
 const { state, has, canDispatch } = district;
 const { resources } = actor.inventory;
 const desks = ["freight", "works", "wire"] as const;
@@ -392,7 +392,9 @@ export function EconomySidebar(props: {
       </Show>
       <Show when={desksUnlocked() && desk() === "wire"}>
         <Show when={desksUnlocked()}>
-          <NeighborNote onOpen={props.onNeighbors} />
+          <Suspense>
+            <NeighborNote onOpen={props.onNeighbors} />
+          </Suspense>
         </Show>
         <section>
           <div class="kicker">

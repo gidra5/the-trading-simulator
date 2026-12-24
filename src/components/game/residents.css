@@ -107,6 +107,16 @@
 .resident-line .comfort {
   margin: 8px 0;
 }
+.lifestyle {
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--resident);
+  background: #102535;
+}
+.retail-catalog b {
+  color: #ffda99;
+  margin-right: 4px;
+}
 .comfort meter {
   flex: 1;
   min-width: 24px;

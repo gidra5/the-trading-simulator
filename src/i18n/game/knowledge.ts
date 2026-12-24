@@ -1,5 +1,10 @@
 import { mastery } from "./mastery";
 export const knowledge = {
+  "school.trials": "Field trials",
+  "school.trialEffect":
+    "Use a kit for 60 study points and +5 quality on stocked goods in both trades, up to 150. Run one trial every 8 cycles.",
+  "school.runTrial": "Test · {{ branch }}",
+  "school.cooldown": "Next trial in {{ count }} cycles",
   ...mastery,
   "school.title": "Research & publishing",
   "school.points": "{{ count }} study points",

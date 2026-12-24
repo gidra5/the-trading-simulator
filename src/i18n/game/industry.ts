@@ -1,6 +1,13 @@
 import { land } from "./land";
 
 export const industry = {
+  "industry.socket": "Equip {{ item }} ×{{ count }}",
+  "industry.unsocket": "Unequip",
+  "industry.gear.belt": "+{{ amount }} per batch",
+  "industry.gear.lathe": "+{{ amount }} per batch",
+  "industry.gear.dynamo": "Self-powered",
+  "industry.gear.meter": "Half wear",
+  "industry.gear.robot": "Automation & self-repair",
   ...land,
   "hall.view.network": "Logistics",
   "industry.filter": "Show",

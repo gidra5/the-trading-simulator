@@ -2,9 +2,9 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { ArrowRight, Store, Handshake, Wheat, GraduationCap } from "lucide-solid";
 import { blocs } from "../../economy/council";
 import { Checkbox } from "../../ui-kit/Checkbox";
-import { accounts, classes, comfortGoods, families, sectors } from "../../economy/circulation";
+import { accounts, classes, comfortGoods, tierGoods, families, sectors } from "../../economy/circulation";
 import { goods, type Good } from "../../economy/district";
-import { privateProviders, staples } from "../../economy/residents";
+import { lifestyleTier, privateProviders, staples } from "../../economy/residents";
 import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
 import { actor, district } from "../../routes/game/state";
@@ -70,7 +70,18 @@ function Storefront() {
             <b>{t("people.craftRetail", { count: till().crafted })}</b>
           </label>
           <Show when={till().craftRetail}>
-            <small>{comfortGoods.map((item) => t(`bench.${item}`)).join(" · ")}</small>
+            <div class="retail-catalog">
+              <For each={Object.keys(tierGoods) as (keyof typeof tierGoods)[]}>
+                {(tier) => (
+                  <small>
+                    <b>
+                      {t(`people.tier.${tier}`)} · {t(`people.range.${tier}`)}
+                    </b>{" "}
+                    {tierGoods[tier].map((item) => t(`bench.${item}`)).join(" · ")}
+                  </small>
+                )}
+              </For>
+            </div>
           </Show>
         </div>
         <For each={["clinic", "college"] as const}>
@@ -121,7 +132,7 @@ function Households(props: { trace: (id: string) => void }) {
                   {t("people.funds", { earned: formatMoney(h().income), spent: formatMoney(h().spent) })}
                 </div>
                 <div class="comfort">
-                  <span>{t("people.prosperity")}</span>
+                  <b class="lifestyle">{t(`people.tier.${lifestyleTier(h().prosperity)}`)}</b>
                   <meter min={0} max={100} value={h().prosperity} aria-label={t("people.prosperity")} />
                   <b>{h().prosperity}</b>
                 </div>

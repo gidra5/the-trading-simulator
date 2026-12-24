@@ -1,3 +1,14 @@
+## 2026-12-24 · Lazy loading game tabs
+
+The largest web JavaScript chunk fell from **489.73 kB to 323.85 kB (−33.9%)** after splitting Finance, Government, Neighbors, Goods and Company and loading the sidebar neighbor note on demand. The split web build emitted no oversized-chunk warnings.
+
+To reproduce, compare the largest individual file on `852d4c6` and the Milestone 4 revision.
+
+```sh
+source ~/.nvm/nvm.sh
+pnpm build && wc -c dist/assets/*.js
+```
+
 ## 2026-12-24 · Live and historical order-book histograms
 
 On the same shared Linux host with nvm Node 26.3.1, **1,000 live queries fell from 2,070 ms to 291 ms (86% less time)**. Each query now bins the resting orders in one pass instead of searching both price trees for each of 450 rows. The benchmark excludes chart rendering and order placement.

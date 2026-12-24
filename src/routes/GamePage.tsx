@@ -4,17 +4,13 @@ import { WorldSettings } from "../partners/WorldSettings";
 import { FindActions } from "../components/game/FindActions";
 import { ActionReceipt } from "../components/game/ActionReceipt";
 import { Work, TimeCard } from "../components/game/Work";
-import { Government } from "../components/game/Government";
-import { Finance } from "../components/game/Finance";
 import { Title } from "../components/game/Title";
 import { Postcard, Successor } from "../components/game/Family";
 import type { Mode } from "../economy/campaign";
 import { metropolisComplete } from "../economy/metropolis";
-import { Neighbors } from "../components/game/Neighbors";
 import { createRngSeed } from "../rng";
 import { useCitySound } from "./game/sound";
 import { CityNews } from "../components/game/CityNews";
-import { Company } from "../components/game/Company";
 import {
   batch,
   createEffect,
@@ -48,7 +44,6 @@ import { t } from "../i18n/game";
 import { type CareerPath, ProgressionMetric, ProgressionNode } from "../progression/data";
 import { stages } from "../economy/district";
 import { useGameSaves } from "./game/saves";
-import { Goods } from "../components/game/Goods";
 import { Career, Crafting, Life } from "../components/game/Career";
 import { StockBar } from "../components/game/EconomyBody";
 import { formatMoney } from "../components/game/format";
@@ -58,6 +53,13 @@ import { ConfirmHost } from "../ui-kit/ConfirmDialog";
 import { Dialog } from "../ui-kit/Dialog";
 import { createThrottledMemo, promiseYield } from "../utils";
 
+const Government = lazy(() =>
+  import("../components/game/Government").then(({ Government }) => ({ default: Government })),
+);
+const Finance = lazy(() => import("../components/game/Finance").then(({ Finance }) => ({ default: Finance })));
+const Neighbors = lazy(() => import("../components/game/Neighbors").then(({ Neighbors }) => ({ default: Neighbors })));
+const Company = lazy(() => import("../components/game/Company").then(({ Company }) => ({ default: Company })));
+const Goods = lazy(() => import("../components/game/Goods").then(({ Goods }) => ({ default: Goods })));
 const MarketBody = lazy(() => import("../components/game/MarketBody"));
 
 const pollingInterval = 200;
@@ -451,11 +453,15 @@ export default function GamePage() {
                 <Work office={economy.office} career={chooseCareer} />
               </Match>
               <Match when={activeTab() === "government"}>
-                <Government />
+                <Suspense>
+                  <Government />
+                </Suspense>
               </Match>
               <Match when={activeTab() === "invest"}>
                 <div class="city-page operations">
-                  <Finance />
+                  <Suspense>
+                    <Finance />
+                  </Suspense>
                 </div>
               </Match>
               <Match when={activeTab() === "economy" && gates.city()}>
@@ -468,13 +474,19 @@ export default function GamePage() {
                 </Show>
               </Match>
               <Match when={activeTab() === "neighbors"}>
-                <Neighbors inspect={inspectSite} filter={contractFilter()} clear={() => filterContracts(null)} />
+                <Suspense>
+                  <Neighbors inspect={inspectSite} filter={contractFilter()} clear={() => filterContracts(null)} />
+                </Suspense>
               </Match>
               <Match when={activeTab() === "company"}>
-                <Company />
+                <Suspense>
+                  <Company />
+                </Suspense>
               </Match>
               <Match when={activeTab() === "goods"}>
-                <Goods inspect={inspectSite} />
+                <Suspense>
+                  <Goods inspect={inspectSite} />
+                </Suspense>
               </Match>
               <Match when={activeTab() === "skills"}>
                 <Career onLearn={onLearn} />

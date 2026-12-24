@@ -22,6 +22,7 @@
     "test:campaign": "node scripts/play-campaign.mjs",
     "test:world": "node scripts/play-world.mjs",
     "test:first-shift": "node scripts/play-first-shift.mjs",
+    "test:quality": "node scripts/play-quality-patents.mjs dist",
     "test:workshop": "node scripts/play-workshop.mjs",
     "test:logistics": "node scripts/play-logistics.mjs",
     "test:feedback": "node scripts/play-feedback.mjs",

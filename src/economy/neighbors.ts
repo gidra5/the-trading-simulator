@@ -40,6 +40,7 @@ const firm = () => ({
   action: "waiting" as (typeof actions)[number],
   quantity: 0,
   trust: 0,
+  licensed: false,
   deals: 0,
   gifts: 0,
   festival: 0,
@@ -361,7 +362,8 @@ export function validNeighbors(state: Neighbors) {
         actions.includes(f.action) &&
         f.level <= 5 &&
         f.level >= 1 &&
-        f.trust === Math.min(f.gifts, 4) &&
+        typeof f.licensed === "boolean" &&
+        f.trust === Math.min(f.gifts + Number(f.licensed), 4) &&
         count(f.festival) &&
         f.festival <= 24 &&
         [f.cash, f.raw, f.stock, f.made, f.sold, f.quantity, f.level, f.trust, f.deals, f.gifts].every(count) &&

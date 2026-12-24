@@ -2,14 +2,14 @@ import { batch } from "solid-js";
 import { products } from "../economy/auction";
 import { projects, roles } from "../economy/company";
 import { blocs, issues, laws, services } from "../economy/council";
-import { buildings, charters, goods, type Good } from "../economy/district";
+import { buildings, charters, goods, shopGear, type Good } from "../economy/district";
 import { channels, signatures } from "../economy/editions";
 import { items, trades } from "../economy/fabrication";
 import { futures, optionKinds, policies, principals, predictionMarkets, predictionSides } from "../economy/finance";
 import { clothes, houses, improvements } from "../economy/household";
 import { Resource, resourceValues } from "../economy/inventory";
 import { jobs } from "../economy/jobs";
-import { opportunities, techs, tracks } from "../economy/knowledge";
+import { branches, opportunities, techs, tracks } from "../economy/knowledge";
 import { wageBands } from "../economy/logistics";
 import { boroughs } from "../economy/metropolis";
 import { Need } from "../economy/needs";
@@ -217,6 +217,7 @@ function registry(game: Game) {
     {
       build: [cell, one(buildings)],
       maintain: [cell],
+      equip: [cell, nullable(one(shopGear))],
       manage: [cell, one(["pause", "upgrade", "remove"])],
       move: [cell, cell],
       pave: [cell],
@@ -281,6 +282,8 @@ function registry(game: Game) {
       specialize: [path, one(tracks)],
       learn: [tech],
       publish: [tech],
+      licensePatent: [area, tech],
+      fieldTrial: [one(branches)],
       teach: [area],
       selectPerk: [one(opportunities)],
       planResearch: [nullable(tech)],
@@ -481,7 +484,7 @@ type Offer = Parameters<District["respond"]>[0];
 type Invoice = Parameters<District["resolveInvoice"]>[0];
 type Bulletin = Parameters<District["bank"]["disclosures"]["answer"]>[0];
 const contractKey: Check = (v) => typeof v === "string" && v.length <= 80;
-const offerId = (o: Offer) => o.borough + ":" + o.closes;
+const offerId = (o: Offer) => o.borough + ":" + o.closes + ":" + o.bid;
 const bulletinId = (b: Bulletin) => b.borough + ":" + b.release + ":" + b.phase;
 const registries = new WeakMap<Game, ReturnType<typeof registry>>();
 const replaying = new WeakSet<Game>();

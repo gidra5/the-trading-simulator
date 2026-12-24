@@ -1,7 +1,7 @@
 import { ArrowRight, TrainFront, Truck, UsersRound, X } from "lucide-solid";
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { wageBands } from "../../economy/logistics";
-import { goods, plans } from "../../economy/district";
+import { goods, plans, shopGear } from "../../economy/district";
 import { lotNumber as lot } from "./location";
 import { boroughOf, type Borough } from "../../economy/metropolis";
 import { neighborsByBorough } from "../../economy/neighbors";
@@ -221,6 +221,9 @@ export function WorkshopStaff(props: { i: number }) {
   const reason = () => district.production(props.i)!.reason;
   const plot = () => state().plots[props.i];
   const wear = () => plot().wear;
+  const availableGear = createMemo(() =>
+    shopGear.filter((item) => item !== plot().gear && district.fabrication.lot(item).units > 0),
+  );
   const tool = () => actor.inventory.resources().Tools >= 1;
   const available = () => ops.available(boroughOf(props.i));
   const idle = () => shop().shift === "vacant";
@@ -245,6 +248,18 @@ export function WorkshopStaff(props: { i: number }) {
       <strong>
         <UsersRound size={16} /> {t(`industry.${shop().shift}`)}
       </strong>
+      <Show when={plot().gear}>
+        <Button size="sm" onClick={() => district.equip(props.i, null)}>
+          {t("industry.unsocket")}
+        </Button>
+      </Show>
+      <For each={availableGear()}>
+        {(item) => (
+          <Button size="sm" onClick={() => district.equip(props.i, item)}>
+            {t("industry.socket", { item: t(`bench.${item}`), count: district.fabrication.lot(item).units })}
+          </Button>
+        )}
+      </For>
       <Show when={plot().level > 1}>
         <small classList={{ "text-warning": wear() >= 70 }}>
           {t("industry.wear", { wear: wear() })}
@@ -307,7 +322,7 @@ export function WorkshopStaff(props: { i: number }) {
           {t("people.settle", { cost: district.residents.settlement() })}
         </Button>
       </Show>
-      <Show when={shop().shift !== "machine" && ops.canAutomate()}>
+      <Show when={shop().shift !== "machine" && ops.canAutomate(props.i)}>
         <Button
           size="sm"
           disabled={actor.inventory.resources().Engines < 2 || actor.inventory.resources().Money < 150}
@@ -430,7 +445,7 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
         </Field>
         <small>
           {t("industry.store")}{" "}
-          <Show when={!ops.canAutomate() && indices().length >= 4}>{t("industry.automation")}</Show>
+          <Show when={!district.fabrication.canAutomate() && indices().length >= 4}>{t("industry.automation")}</Show>
         </small>
       </div>
       <Show when={!selected().length}>

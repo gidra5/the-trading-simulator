@@ -854,7 +854,7 @@ export default function UiKitPage() {
               plots={Object.fromEntries(
                 buildings.map((kind, k) => [
                   [274, 275, 250, 251, 252, 297, 299, 300, 301, 253, 254, 273, 249, 272, 324][k],
-                  { kind, level: 1, paused: false, paid: 0, wear: 0 },
+                  { kind, level: 1, paused: false, paid: 0, wear: 0, gear: null },
                 ]),
               )}
               isOpen={() => true}

@@ -409,6 +409,15 @@ export function createFabrication(
   };
   const take = (i: Item, units: number) =>
     change({ lots: { ...bench().lots, [i]: { ...lot(i), units: lot(i).units - units } } });
+  const returnItem = (i: Item, units: number) => {
+    const current = lot(i);
+    change({
+      lots: {
+        ...bench().lots,
+        [i]: { ...current, units: current.units + units, grade: current.units ? current.grade : 100 },
+      },
+    });
+  };
   const supplies = () => provisions.filter((i) => lot(i).units > 0);
   const provision = (item: Item) => provisions.find((p) => p === item);
   const machine = (item: Item) => machines.find((p) => p === item);
@@ -570,6 +579,7 @@ export function createFabrication(
     price,
     supplies,
     take,
+    returnItem,
     benefits,
     use,
     sell,

@@ -35,15 +35,12 @@ const outside = [
 ] as const;
 type Outside = (typeof outside)[number];
 type Owner = Sector | Family | Outside;
-export const comfortGoods = [
-  "bread",
-  "preserves",
-  "cake",
-  "soap",
-  "blanket",
-  "weekly",
-  "radio",
-] as const satisfies readonly (keyof typeof recipes)[];
+export const tierGoods = {
+  essentials: ["bread", "soap", "blanket"],
+  comfortable: ["preserves", "cake", "weekly", "packedLunch", "fieldKit"],
+  affluent: ["radio", "camera", "photobook", "atlas"],
+} as const satisfies Record<string, readonly (keyof typeof recipes)[]>;
+export const comfortGoods = Object.values(tierGoods).flat();
 type Transfer = {
   cycle: number;
   from: Owner;

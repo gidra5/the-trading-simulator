@@ -21,6 +21,7 @@ import { neighborPrice, neighborsByBorough, residents } from "../../economy/neig
 import { ProgressionNode } from "../../progression/data";
 import { t } from "../../i18n/game";
 import { actor, district, time } from "../../routes/game/state";
+import { Select } from "../../ui-kit/Select";
 import { Button } from "../../ui-kit/Button";
 import { formatAmount, formatMoney, signedPercent } from "./format";
 import { NeighborPortrait } from "./NeighborPortrait";
@@ -318,6 +319,7 @@ function Directory(props: Visit) {
   );
   const stateSite = () => district.state().network.sites.find((s) => s.firm === picked());
   const selected = () => firm(picked());
+  const license = () => district.academy().licenses[picked()];
   const plan = () => neighborsByBorough[picked()];
   const move = (g: Good) => signedPercent(neighborPrice(neighborhood(), g) - 1);
   const localAreas = () => district.state().metro.open;
@@ -421,6 +423,26 @@ function Directory(props: Visit) {
           </div>
         </div>
       </div>
+      <Show when={selected().active && district.academy().books.length}>
+        <div class="line flex-wrap patent-license">
+          <div>
+            <strong>{t("neighbor.patent")}</strong>
+            <small class="block">{t("neighbor.terms")}</small>
+          </div>
+          <Select
+            aria-label={t("neighbor.patent")}
+            value={license() ?? ""}
+            options={[
+              ...(license() ? [] : [{ value: "", label: t("neighbor.chooseBook") }]),
+              ...district.academy().books.map((value) => ({ value, label: t(`school.tech.${value}`) })),
+            ]}
+            onChange={(event) => {
+              const tech = district.academy().books.find((book) => book === event.currentTarget.value);
+              if (tech) district.licensePatent(picked(), tech);
+            }}
+          />
+        </div>
+      </Show>
       <p>
         {t("neighbor.reaction")}{" "}
         <Show when={district.state().charter}>{(charter) => t(`neighbor.reaction.${charter()}`)}</Show>

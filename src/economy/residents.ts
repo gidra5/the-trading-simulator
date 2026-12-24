@@ -1,6 +1,6 @@
 import { seasonAt } from "./weather";
 import { batch } from "solid-js";
-import { classes, comfortGoods, families, type Circulation, type Sector } from "./circulation";
+import { classes, comfortGoods, tierGoods, families, type Circulation, type Sector } from "./circulation";
 import type { createCouncil } from "./council";
 import { basePrice, goods, plans, type DistrictSnapshot, type Good } from "./district";
 import { recipes } from "./fabrication";
@@ -12,6 +12,13 @@ type Essential = typeof Food | typeof Medicine;
 export const staples = [Food, Medicine] as const;
 const skilledPrice = 2;
 type Comfort = (typeof comfortGoods)[number];
+export const lifestyleTier = (prosperity: number) =>
+  prosperity < 55 ? "essentials" : prosperity < 80 ? "comfortable" : "affluent";
+const catalog: Record<keyof typeof tierGoods, readonly Comfort[]> = {
+  essentials: tierGoods.essentials,
+  comfortable: [...tierGoods.essentials, ...tierGoods.comfortable],
+  affluent: comfortGoods,
+};
 type Purchase = Essential | Comfort | "clinic" | "college";
 type Sale = (item: Purchase, amount: number, buyer: (typeof families)[number]) => void;
 export type Storefront = { offer: (item: Purchase) => number; reserve: Sale };
@@ -311,14 +318,16 @@ export function createResidents(
       h.prosperity = clamp(h.prosperity + (missed ? -9 : needsCare ? 3 : 1), 0, 100);
       if (missed && cycle >= 24) council.relate(bloc, -1);
       if (!h.skilled && purchase("college", 6, Infinity)) h.skilled = true;
-      const start =
-        seasonAt(cycle) === "winter" ? comfortGoods.indexOf("blanket") : (cycle / 4 + i) % comfortGoods.length;
-      if (
-        !missed &&
-        comfortGoods.some((_, j) => purchase(comfortGoods[(start + j) % comfortGoods.length], 6, Infinity))
-      ) {
-        h.prosperity = Math.min(100, h.prosperity + 5);
+      if (missed) continue;
+      const unlocked = catalog[lifestyleTier(h.prosperity)];
+      const start = seasonAt(cycle) === "winter" ? unlocked.indexOf("blanket") : (cycle / 4 + i) % unlocked.length;
+      for (let j = 0; j < unlocked.length; j++) {
+        const item = unlocked[(start + j) % unlocked.length];
+        if (!purchase(item, 6, Infinity)) continue;
+        const luxury = tierGoods.affluent.some((good) => good === item);
+        h.prosperity = Math.min(100, h.prosperity + (luxury ? 8 : 5));
         council.relate(bloc, 1);
+        break;
       }
     }
     c.update({ residents, consumed, shortage, payday: 0 });

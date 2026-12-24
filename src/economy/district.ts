@@ -1,6 +1,6 @@
 import { createResidents, type Storefront } from "./residents";
 import type { Sector } from "./circulation";
-import { createFabrication, newFabrication } from "./fabrication";
+import { createFabrication, items, newFabrication, recipes } from "./fabrication";
 import { createLogistics, newNetwork, warehouseLimit } from "./logistics";
 import { newWork } from "./jobs";
 import { nightLineDemand } from "./story";
@@ -27,6 +27,7 @@ import {
 } from "./metropolis";
 import {
   newAcademy,
+  trials,
   fieldGuides,
   drawPerks,
   research,
@@ -67,7 +68,9 @@ export const buildings = [
 ] as const;
 export type Building = (typeof buildings)[number];
 export type Plan = Building | "road";
-type Facility = { wear: number; kind: Building; level: number; paused: boolean; paid: number };
+export const shopGear = ["belt", "meter", "dynamo", "lathe", "robot"] as const;
+type ShopGear = (typeof shopGear)[number];
+type Facility = { gear: ShopGear | null; wear: number; kind: Building; level: number; paused: boolean; paid: number };
 type Recipe = { unlock: number; cost: number; inputs: Cargo; output: Good | null; units: number };
 export const plans: Record<Building, Recipe> = {
   farm: { unlock: 0, cost: 32, inputs: {}, output: Food, units: 3 },
@@ -115,6 +118,7 @@ type Ledger = {
     | "tuition"
     | "neighbor"
     | "royalties"
+    | "patent"
     | "wages"
     | "bid"
     | "award"
@@ -301,6 +305,7 @@ export const createDistrict = (
     tuition: "employers",
     neighbor: "neighbors",
     royalties: "employers",
+    patent: "neighbors",
     wages: "households",
     bid: "freight",
     award: "freight",
@@ -409,6 +414,18 @@ export const createDistrict = (
       return;
     updateSchool({ points: academy().points - bookCost(), books: [...academy().books, tech] });
   };
+  const licensePatent = (area: Borough, tech: Technology) =>
+    batch(() => {
+      const { neighbors } = state();
+      const firm = neighbors.firms[area];
+      const { books, licenses } = academy();
+      if (!firm.active || !books.includes(tech) || licenses[area] === tech) return;
+      updateSchool({ licenses: { ...licenses, [area]: tech } });
+      if (!firm.licensed) {
+        const partner = { ...firm, licensed: true, trust: Math.min(4, firm.trust + 1) };
+        set((s) => ({ ...s, neighbors: { ...neighbors, firms: { ...neighbors.firms, [area]: partner } } }));
+      }
+    });
   const seminar = (area: Borough) => {
     const { offer, take } = fieldGuides[area];
     const partner = state().neighbors.firms[area];
@@ -649,6 +666,7 @@ export const createDistrict = (
     !roads().has(i) &&
     !shared()?.occupied.has(i) &&
     !state().network.sites.some((s) => s.i === i);
+  const automation = () => learned("automation") || learned("robotics") || hired("engineer");
   const logistics = createLogistics({
     read: state,
     write: (network) => set((s) => ({ ...s, network })),
@@ -662,7 +680,7 @@ export const createDistrict = (
     wage: () => council.wageFactor(),
     rewardRaise: () => council.relate("labor", 1),
     rapid: () => learned("trucking"),
-    automation: () => learned("automation") || hired("engineer"),
+    automation,
     post: log,
     firms: (firms) => set((s) => ({ ...s, neighbors: { ...s.neighbors, firms } })),
   });
@@ -679,9 +697,29 @@ export const createDistrict = (
     log,
     () => engineer() || permits() >= 3,
     capacity,
-    logistics.canAutomate,
+    automation,
     study,
   );
+  const canTrial = (branch: keyof typeof trials) =>
+    science() &&
+    fabrication.unlocked() &&
+    state().cycle >= academy().trialUntil &&
+    trials[branch].kit.every(([item, units]) => fabrication.lot(item).units >= units);
+  const fieldTrial = (branch: keyof typeof trials) =>
+    batch(() => {
+      if (!canTrial(branch)) return;
+      const { kit, trades } = trials[branch];
+      for (const [item, units] of kit) fabrication.take(item, units);
+      const lots = { ...state().fabrication.lots };
+      for (const item of items) {
+        const lot = lots[item];
+        if (lot?.units && trades.includes(recipes[item].trade))
+          lots[item] = { ...lot, grade: Math.min(150, lot.grade + 5) };
+      }
+      set((s) => ({ ...s, fabrication: { ...s.fabrication, lots } }));
+      updateSchool({ trialUntil: state().cycle + 8 });
+      study(60);
+    });
   const residents = createResidents(inventory, state, council, (amount) => log("retail", amount), fabrication.take);
   const roadCost = () => (builder() ? 0 : 3);
   const pave = (i: number) =>
@@ -710,7 +748,7 @@ export const createDistrict = (
       const paid = cost(kind);
       if (!isOpen(i) || state().plots[i] || permits() < plans[kind].unlock || resources().Money < paid) return;
       log("build", -paid);
-      changePlot(i, { kind, paid, level: 1, paused: false, wear: 0 });
+      changePlot(i, { kind, paid, level: 1, paused: false, wear: 0, gear: null });
       if (plans[kind].output) logistics.open(i);
       if (!builder() && !state().deliveries && Object.keys(state().plots).length === 1) {
         const g = plans[kind].output!;
@@ -759,11 +797,21 @@ export const createDistrict = (
       }
     });
   const upgradeCost = (p: Facility) => (builder() ? 0 : buildPrice(p.kind) * p.level * 2);
+  const equip = (i: number, item: ShopGear | null) =>
+    batch(() => {
+      const p = plots()[i];
+      if (!p || !plans[p.kind].output || p.gear === item || (item && fabrication.lot(item).units < 1)) return;
+      if (p.gear === "robot") logistics.removeRobot(i);
+      if (p.gear) fabrication.returnItem(p.gear, 1);
+      if (item) fabrication.take(item, 1);
+      changePlot(i, { ...p, gear: item, wear: item === "robot" ? 0 : p.wear });
+    });
   const manage = (i: number, action: "pause" | "upgrade" | "remove") =>
     batch(() => {
       const p = state().plots[i];
       if (!p) return;
       if (action === "remove") {
+        if (p.gear) fabrication.returnItem(p.gear, 1);
         log("salvage", Math.floor(p.paid * 0.65));
         logistics.relocate(i, null);
         changePlot(i, null);
@@ -799,8 +847,9 @@ export const createDistrict = (
     for (const key of Object.keys(state().network.shops)) {
       const i = +key,
         p = plots()[i];
-      if (p.level === 1) continue;
-      let wear = Math.min(100, p.wear + (completed.has(i) ? (p.level - 1) * 2 : 0));
+      if (p.level === 1 || p.gear === "robot") continue;
+      const gain = (p.level - 1) * (p.gear === "meter" ? 1 : 2);
+      let wear = Math.min(100, p.wear + (completed.has(i) ? gain : 0));
       if (service && wear) {
         wear = Math.max(0, wear - 5);
         serviced = true;
@@ -833,7 +882,10 @@ export const createDistrict = (
       (p.kind === "mill" && land(i) === "grove") ||
       (p.kind === "farm" && land(i) === "loam") ||
       (p.kind === "forge" && land(i) === "ore");
-    const power = powered().has(i);
+    const power = powered().has(i) || p.gear === "dynamo";
+    const gearBonus =
+      Number(p.gear === "belt" || p.gear === "lathe") +
+      Number(p.gear === "lathe" && (p.kind === "forge" || p.kind === "works"));
     const coldChain = (p.kind === "farm" || p.kind === "clinic") && nearby.some((q) => q.kind === "vault");
     const gridBonus =
       (p.kind === "forge" || p.kind === "works") &&
@@ -851,6 +903,7 @@ export const createDistrict = (
     const weather = weatherOutput(state(), seed(), i);
     const amount =
       units * p.level +
+      gearBonus +
       weather +
       Number(regional) +
       Number(freight) +
@@ -877,6 +930,7 @@ export const createDistrict = (
       connected,
       power,
       gridBonus,
+      gearBonus,
       coldChain,
       regional,
       freight,
@@ -1029,6 +1083,22 @@ export const createDistrict = (
       if (rent) log("rent", Math.min(rent, circulation.balance("households")));
       const royalties = academy().books.length * royaltyRate();
       if (royalties) log("royalties", royalties);
+      for (const area of boroughs) {
+        if (!academy().licenses[area]) continue;
+        const { neighbors } = state();
+        const firm = neighbors.firms[area];
+        if (!firm.active || firm.cash < 6) continue;
+        const partner = { ...firm, cash: firm.cash - 6, stock: firm.stock + 1, made: firm.made + 1 };
+        const { offer } = neighbors;
+        // An outstanding invitation cannot promise cash the firm no longer holds.
+        const invitation =
+          offer?.borough === area && offer.bid > partner.cash ? { ...offer, bid: partner.cash } : offer;
+        set((s) => ({
+          ...s,
+          neighbors: { ...neighbors, offer: invitation, firms: { ...neighbors.firms, [area]: partner } },
+        }));
+        log("patent", 6);
+      }
     }
     if (cycle % 10 === 0) {
       let lost = 0;
@@ -1185,6 +1255,9 @@ export const createDistrict = (
     canMaster,
     specialize,
     publish,
+    licensePatent,
+    canTrial,
+    fieldTrial,
     tutor,
     freightRate,
     exportRate,
@@ -1204,6 +1277,7 @@ export const createDistrict = (
     has,
     build,
     manage,
+    equip,
     maintain,
     zone,
     upgradeCost,

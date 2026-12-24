@@ -595,6 +595,13 @@ export function EconomyBody(props: { initial: number | null }) {
                           )}
                         </For>
                         <span>→ {t("city.recipe", { amount: r().amount, item: t(`resource.${r().output}`) })}</span>
+                        <Show when={p().gear}>
+                          {(gear) => (
+                            <b class="met" data-gear={gear()}>
+                              {t(`bench.${gear()}`)} · {t(`industry.gear.${gear()}`, { amount: r().gearBonus })}
+                            </b>
+                          )}
+                        </Show>
                         <Show when={r().connected}>
                           <b class="met">+1 {t("city.connected")}</b>
                         </Show>

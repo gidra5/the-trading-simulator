@@ -1,10 +1,10 @@
+import type { items, trades } from "./fabrication";
 import type { Borough } from "./metropolis";
 import type { CareerPath } from "../progression/data";
 import { createRng } from "../rng";
+export const branches = ["coldStorage", "apprentices", "machining"] as const;
 export const techs = [
-  "coldStorage",
-  "apprentices",
-  "machining",
+  ...branches,
   "library",
   "switchyard",
   "assembly",
@@ -31,6 +31,33 @@ export const techs = [
   "robotics",
 ] as const;
 export type Technology = (typeof techs)[number];
+type Trial = {
+  kit: [item: (typeof items)[number], units: number][];
+  trades: (typeof trades)[number][];
+};
+export const trials: Record<(typeof branches)[number], Trial> = {
+  coldStorage: {
+    kit: [
+      ["solvent", 1],
+      ["glass", 1],
+    ],
+    trades: ["bakery", "laboratory"],
+  },
+  apprentices: {
+    kit: [
+      ["paper", 2],
+      ["ink", 1],
+    ],
+    trades: ["mill", "printingHouse"],
+  },
+  machining: {
+    kit: [
+      ["gear", 1],
+      ["coil", 1],
+    ],
+    trades: ["foundry", "railshop"],
+  },
+};
 export const research: Record<Technology, { points: number; prior: Technology | null }> = {
   coldStorage: { points: 28, prior: null },
   apprentices: { points: 36, prior: null },
@@ -103,6 +130,8 @@ export const newAcademy = () => ({
   books: [] as Technology[],
   perks: [] as Perk[],
   tutorUntil: 0,
+  licenses: {} as Partial<Record<Borough, Technology>>,
+  trialUntil: 0,
 });
 export const drawPerks = (seed: number, chosen: Perk[]) => {
   const available = opportunities.filter((p) => !chosen.includes(p));

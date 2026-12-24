@@ -15,7 +15,7 @@ import { validNeighbors } from "../../economy/neighbors";
 import { opportunities, techs, tracks, program } from "../../economy/knowledge";
 import { boroughs, boroughOf, levelOf } from "../../economy/metropolis";
 import { projects, roles, validCrew } from "../../economy/company";
-import { cycleMs, buildings, charters, goods, stages, type Cargo } from "../../economy/district";
+import { cycleMs, buildings, plans, shopGear, charters, goods, stages, type Cargo } from "../../economy/district";
 import { priceScaleKinds, quotePriceKinds } from "../../market";
 import { compareOrders, type RestingOrder } from "../../market/order";
 import { careerPaths, progressionGraph, type ProgressionNode } from "../../progression/data";
@@ -64,6 +64,7 @@ const ledgerKinds = [
   "retail",
   "tuition",
   "royalties",
+  "patent",
   "wages",
   "bid",
   "award",
@@ -140,6 +141,13 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   ) &&
   Object.values(d.metro.sites).every((c) => c === null || validCargo(c)) &&
   count(d.academy.points) &&
+  count(d.academy.trialUntil) &&
+  d.academy.trialUntil <= d.cycle + 8 &&
+  Object.entries(d.academy.licenses).every(
+    ([area, tech]) =>
+      boroughs.some((b) => b === area && d.neighbors.firms[b].active && d.neighbors.firms[b].licensed) &&
+      d.academy.books.includes(tech),
+  ) &&
   d.academy.tech.every((k) => techs.includes(k)) &&
   new Set(d.academy.tech).size === d.academy.tech.length &&
   new Set(d.academy.books).size === d.academy.books.length &&
@@ -160,6 +168,7 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   Object.values(d.plots).every(
     (p) =>
       buildings.includes(p?.kind) &&
+      (p.gear === null || (shopGear.includes(p.gear) && !!plans[p.kind].output)) &&
       [1, 2, 3].includes(p.level) &&
       count(p.wear) &&
       p.wear <= 100 &&

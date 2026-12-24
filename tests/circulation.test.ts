@@ -207,13 +207,14 @@ test("workshop retail is opt-in, keeps a unit, and records the family's purchase
 
 test("households rotate among ample workshop goods and pay for the grade of each lot", () =>
   city(({ inv, c, d, check }) => {
+    c.update({ residents: c.state().residents.map((h) => ({ ...h, prosperity: 55 })) });
     const lots = { bread: { units: 20, grade: 100, made: 10 }, weekly: { units: 20, grade: 140, made: 10 } };
     d.restore({ ...d.state(), fabrication: { ...d.state().fabrication, lots } });
     d.residents.craftRetail(true);
     const before = inv.resources().Money;
     for (const [cycle, item, amount] of [
       [4, "bread", 6],
-      [12, "weekly", 21],
+      [16, "weekly", 21],
     ] as const) {
       d.advance(cycle * cycleMs);
       expect(c.state().history).toContainEqual({ cycle, from: "wallet", to: "brooks", item, amount: 1 });

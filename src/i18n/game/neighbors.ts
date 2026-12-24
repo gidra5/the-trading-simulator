@@ -1,4 +1,8 @@
 export const neighbors = {
+  "city.ledger.patent": "Patent royalties",
+  "neighbor.patent": "Patent license",
+  "neighbor.terms": "Every 4 cycles the firm pays you $6 and makes 1 extra unit. First license adds 1 trust.",
+  "neighbor.chooseBook": "Choose a handbook",
   "tabs.neighbors": "Neighbors",
   "neighbor.openLetters":
     "Local firms start writing to you after 3 freight deliveries or when you learn Investment or Management.",

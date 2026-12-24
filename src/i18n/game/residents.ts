@@ -1,4 +1,10 @@
 export const residents = {
+  "people.tier.essentials": "Essentials",
+  "people.tier.comfortable": "Comfortable",
+  "people.tier.affluent": "Affluent",
+  "people.range.essentials": "All families",
+  "people.range.comfortable": "55+ prosperity",
+  "people.range.affluent": "80+ prosperity",
   "people.otherFounders": "Other founders · cash and brokerage",
   "people.shared.wallet": "Founder wallets",
   "people.shared.broker": "Founder trading accounts",

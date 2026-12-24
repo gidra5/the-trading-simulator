@@ -282,13 +282,18 @@ export function createLogistics(o: Options) {
       write({ ...network(), recruiting: !network().recruiting });
       if (network().recruiting) fillVacancies();
     });
+  const canAutomate = (i: number) => plots()[i]?.gear === "robot" || o.automation();
+  const removeRobot = (i: number) => {
+    const s = shop(i);
+    if (s.shift === "machine" && !o.automation()) setShop(i, { ...s, shift: "vacant", until: 0 });
+  };
   const automate = (i: number) =>
     batch(() => {
       const s = shop(i);
       if (
         !s ||
         s.shift === "machine" ||
-        !o.automation() ||
+        !canAutomate(i) ||
         inventory.resources().Engines < 2 ||
         inventory.resources().Money < 150
       )
@@ -690,7 +695,8 @@ export function createLogistics(o: Options) {
     line,
     price,
     automate,
-    canAutomate: o.automation,
+    canAutomate,
+    removeRobot,
     reason,
     relocate,
     transit,

@@ -36,7 +36,7 @@ import {
 } from "lucide-solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { district, actor } from "../../routes/game/state";
-import { program, research, techs, thresholds, type Technology } from "../../economy/knowledge";
+import { branches, trials, program, research, techs, thresholds, type Technology } from "../../economy/knowledge";
 import { boroughs } from "../../economy/metropolis";
 import { Collapse } from "../../ui-kit/Collapse";
 import { shiftStudy } from "../../economy/jobs";
@@ -48,7 +48,6 @@ import { formatMoney } from "./format";
 import "./academy.css";
 
 const { academy, learned, offered } = district;
-const roots = ["coldStorage", "apprentices", "machining"] as const;
 const icons = {
   coldStorage: Snowflake,
   apprentices: Handshake,
@@ -120,7 +119,7 @@ function Seminars() {
 
 const planned = () => academy().plan;
 const researchNodes = () =>
-  roots.flatMap((root) =>
+  branches.flatMap((root) =>
     descend(root).map((tech): GraphNode<Technology> => {
       const { points, prior } = research[tech];
       const planIndex = planned().indexOf(tech);
@@ -236,7 +235,7 @@ function ResearchTree() {
   const [selection, select] = createSignal<Technology | null>(null);
   const future = createMemo(() => techs.filter((k) => !ready(k) && !academy().plan.includes(k)).length);
   const [view, setView] = createSignal<"list" | "graph">("list");
-  const inspected = () => selection() ?? planned()[0] ?? roots[0];
+  const inspected = () => selection() ?? planned()[0] ?? branches[0];
   return (
     <>
       <Show when={planned().length}>
@@ -286,7 +285,7 @@ function ResearchTree() {
       </Show>
       <Show when={view() === "list"}>
         <div class="tech-lines syllabus">
-          <For each={roots}>
+          <For each={branches}>
             {(root) => {
               const branch = descend(root);
               return (
@@ -348,6 +347,7 @@ function ResearchTree() {
 }
 
 export function Academy() {
+  const trialLeft = () => academy().trialUntil - district.state().cycle;
   const tutorLeft = () => academy().tutorUntil - district.state().cycle;
   return (
     <div class="academy">
@@ -410,6 +410,35 @@ export function Academy() {
             <p>{t("school.library", { amount: formatMoney(district.royaltyRate()) })}</p>
           </Show>
         </div>
+        <Show when={district.fabrication.unlocked()}>
+          <div class="study-path field-trials">
+            <div class="line flex-wrap">
+              <strong>
+                <FlaskConical size={16} />
+                {t("school.trials")}
+              </strong>
+              <Show when={trialLeft() > 0}>
+                <small class="reward">{t("school.cooldown", { count: trialLeft() })}</small>
+              </Show>
+            </div>
+            <p>{t("school.trialEffect")}</p>
+            <div class="syllabus">
+              <For each={branches}>
+                {(branch) => (
+                  <div class="discipline" data-branch={branch}>
+                    <Button size="sm" disabled={!district.canTrial(branch)} onClick={() => district.fieldTrial(branch)}>
+                      {t("school.runTrial", { branch: t(`school.branch.${branch}`) })}
+                    </Button>
+                    <small>
+                      {trials[branch].kit.map(([item, units]) => t(`bench.${item}`) + " ×" + units).join(" · ")}
+                    </small>
+                    <small class="met">{trials[branch].trades.map((trade) => t(`bench.${trade}`)).join(" · ")}</small>
+                  </div>
+                )}
+              </For>
+            </div>
+          </div>
+        </Show>
         <Seminars />
         <ResearchTree />
       </Show>
