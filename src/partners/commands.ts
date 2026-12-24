@@ -2,7 +2,7 @@ import { batch } from "solid-js";
 import { products } from "../economy/auction";
 import { companyBenefits, profitShares, projects, roles } from "../economy/company";
 import { blocs, civicCharters, issues, laws, services } from "../economy/council";
-import { buildings, charters, goods, shopGear, type Good } from "../economy/district";
+import { buildings, charters, goods, shopGear, stockCaps, type Good } from "../economy/district";
 import { channels, signatures } from "../economy/editions";
 import { items, trades } from "../economy/fabrication";
 import {
@@ -228,6 +228,7 @@ function registry(game: Game) {
     {
       build: [cell, one(buildings)],
       maintain: [cell],
+      setCap: [cell, nullable(one(stockCaps))],
       equip: [cell, nullable(one(shopGear))],
       manage: [cell, one(["pause", "upgrade", "remove"])],
       move: [cell, cell],
@@ -337,6 +338,7 @@ function registry(game: Game) {
       setWage: [cell, one(wageBands)],
       automate: [cell],
       tend: [cell],
+      upgradeLine: [cell],
       connect: [cell, nullable(cell)],
     },
     city,

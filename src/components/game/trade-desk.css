@@ -5,6 +5,14 @@
   align-items: start;
   font-variant-numeric: tabular-nums;
 }
+.desk-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.desk-presets button {
+  padding: 6px;
+}
 .desk-column,
 .desk-column .field,
 .desk-column .field > span,

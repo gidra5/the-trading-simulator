@@ -1,5 +1,5 @@
 import { assert, clamp } from "../../utils";
-import { ProgressionNode } from "../../progression/data";
+import { type CareerPath, ProgressionMetric, ProgressionNode } from "../../progression/data";
 import { createRoutines } from "../../economy/routine";
 import { createJobs } from "../../economy/jobs";
 import { Resource } from "../../economy/inventory";
@@ -75,7 +75,16 @@ export function createGame() {
     },
   });
 
-  const district = createDistrict(actor.inventory, settings.seed, market.midPrice, actor.progression.isComplete);
+  const train = (path: CareerPath) => {
+    const { progression, inventory } = actor;
+    if (progression.metrics().Handwork < 10) progression.addMetric(ProgressionMetric.Handwork, 10);
+    inventory.transferCash("bank", progression.price(path).Money!);
+    progression.advanceFrontier(path);
+  };
+  const district = createDistrict(actor.inventory, settings.seed, market.midPrice, actor.progression.isComplete, {
+    train,
+    brokerage: actor.account.netWorth,
+  });
   const macroBias = createMemo(() => {
     const { sentiment, league, neighbors } = district.state();
     const { circulation } = actor.inventory;
@@ -236,6 +245,7 @@ export function createGame() {
     if (comfort) actor.needs.fulfillNeed(Need.Health, ratio * 5);
   };
   const economy = {
+    train,
     breakMs,
     rest,
     routines: createRoutines(actor, district),

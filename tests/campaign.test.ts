@@ -2,7 +2,7 @@ import { createRoot } from "solid-js";
 import { expect, test } from "vitest";
 import { createDistrict, cycleMs, goods } from "../src/economy/district";
 import { createInventory, Resource } from "../src/economy/inventory";
-import { railRush } from "../src/economy/campaign";
+import { challenges } from "../src/economy/campaign";
 
 const start = () =>
   createRoot(() => {
@@ -12,6 +12,7 @@ const start = () =>
       () => 1,
       () => 1,
       () => false,
+      { train: () => {}, brokerage: () => 0 },
     );
     return { city, inventory };
   });
@@ -39,15 +40,15 @@ test("rail rush pays once on the final qualifying delivery and keeps play open a
     const { city, inventory } = start();
     city.found("rush", "Georgia");
     city.build(274, "mill");
-    if (late) city.advance((railRush.cycles + 1) * cycleMs);
+    if (late) city.advance((challenges.rush.cycles + 1) * cycleMs);
     for (const g of goods) inventory.addResource(g, 1000);
-    for (let i = 0; i < railRush.target + 1; i++) {
+    for (let i = 0; i < challenges.rush.target + 1; i++) {
       city.advance((city.state().cycle + 1) * cycleMs);
       const contract = city.state().contracts.find(city.canDispatch);
       if (contract) city.dispatch(contract);
     }
-    expect(city.state().deliveries).toBeGreaterThanOrEqual(railRush.target);
-    expect(city.state().campaign.finish).toBe(late ? 0 : railRush.target);
+    expect(city.state().deliveries).toBeGreaterThanOrEqual(challenges.rush.target);
+    expect(city.state().campaign.finish).toBe(late ? 0 : challenges.rush.target);
     expect(city.state().ledger.filter((e) => e.kind === "award")).toHaveLength(late ? 0 : 1);
   }
 });

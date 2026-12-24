@@ -1,4 +1,9 @@
 export const tradingDesk = {
+  "desk.presets": "Strategy presets",
+  "desk.preset.dipBuyer": "Dip buyer",
+  "desk.preset.shortageScalper": "Demand scalper",
+  "desk.preset.surplusClear": "Surplus liquidator",
+  "desk.preset.goodsSwap": "Food-for-Timber barter",
   "desk.shared": "Trade now or leave standing orders. All founders draw from the same wholesale stock.",
   "hall.view.desk": "Trade desk",
   "desk.hint": "Trade one good for another, buy with cash or sell. Leave standing orders to act while you work.",

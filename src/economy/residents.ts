@@ -323,7 +323,10 @@ export function createResidents(
       if (!h.skilled && purchase("college", 6, Infinity)) h.skilled = true;
       if (missed) continue;
       const unlocked = catalog[lifestyleTier(h.prosperity)];
-      const start = seasonAt(cycle) === "winter" ? unlocked.indexOf("blanket") : (cycle / 4 + i) % unlocked.length;
+      const start =
+        seasonAt(cycle, read().campaign.mode) === "winter"
+          ? unlocked.indexOf("blanket")
+          : (cycle / 4 + i) % unlocked.length;
       for (let j = 0; j < unlocked.length; j++) {
         const item = unlocked[(start + j) % unlocked.length];
         if (!purchase(item, 6, Infinity)) continue;

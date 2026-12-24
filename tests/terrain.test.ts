@@ -24,6 +24,7 @@ test("roads connect plants to stations and depots, removing a link loses the out
       () => 390,
       () => 1,
       () => false,
+      { train: () => {}, brokerage: () => 0 },
     );
     d.found("builder", "Tom");
     const station = 11 * side + 16;
@@ -55,6 +56,7 @@ test("a blueprint survives saving, quotes one free starter and only spends when 
       () => 17,
       () => 1,
       () => false,
+      { train: () => {}, brokerage: () => 0 },
     );
     d.sketch(274, "farm");
     d.sketch(275, "mill");
@@ -169,6 +171,7 @@ test("roads connect a distant workplace to its station without allocating distan
       () => 1729,
       () => 1,
       () => false,
+      { train: () => {}, brokerage: () => 0 },
     );
     d.found("builder", "June");
     const x = 16 + 96 * 2600;

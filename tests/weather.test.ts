@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { newCampaign } from "../src/economy/campaign";
 import { newAcademy } from "../src/economy/knowledge";
 import { worldId } from "../src/economy/world";
 import { side } from "../src/economy/terrain";
@@ -7,17 +8,17 @@ import type { Building, DistrictSnapshot } from "../src/economy/district";
 
 function field() {
   const plots: DistrictSnapshot["plots"] = {};
-  const city = { cycle: 0, plots, academy: newAcademy() };
+  const city = { cycle: 0, plots, academy: newAcademy(), campaign: newCampaign() };
   const build = (i: number, kind: Building, paused = false) =>
-    (plots[i] = { kind, paused, level: 1, paid: 0, wear: 0, gear: null });
+    (plots[i] = { kind, paused, level: 1, paid: 0, wear: 0, gear: null, cap: null });
   const bonus = (i: number, sky: ReturnType<typeof forecast>["sky"]) => {
     const seed = 821;
     for (let n = 0; n < 192; n += 12)
-      if (forecast(seed, n).sky === sky) {
+      if (forecast(seed, n, "classic").sky === sky) {
         city.cycle = n;
         break;
       }
-    expect(forecast(seed, city.cycle).sky).toBe(sky);
+    expect(forecast(seed, city.cycle, "classic").sky).toBe(sky);
     return weatherOutput(city, seed, i);
   };
   return { build, bonus, city };
@@ -27,8 +28,8 @@ test("every forecast agrees with the next weather front and starts clear", () =>
   for (const seed of [0, 1, 7, 17, 234, 789, 4294967295]) {
     const year = [];
     for (let cycle = 0; cycle < 192; cycle++) {
-      const { remaining, next, sky } = forecast(seed, cycle);
-      expect(forecast(seed, cycle + remaining).sky).toBe(next);
+      const { remaining, next, sky } = forecast(seed, cycle, "classic");
+      expect(forecast(seed, cycle + remaining, "classic").sky).toBe(next);
       if (cycle < 12) expect(sky).toBe("clear");
       year.push(sky);
     }

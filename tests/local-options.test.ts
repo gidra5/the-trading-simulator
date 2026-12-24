@@ -14,6 +14,7 @@ const setup = (wallet: number, investor: boolean) =>
       () => 17,
       () => 1,
       (n) => investor && n === ProgressionNode.Investment,
+      { train: () => {}, brokerage: () => 0 },
     );
     city.found("classic", "Jo");
     const advance = (n: number) => city.advance((city.state().cycle + n) * cycleMs);

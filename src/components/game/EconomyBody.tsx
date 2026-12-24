@@ -356,7 +356,15 @@ export function EconomyBody(props: { initial: number | null }) {
       const hint = t(`plan.land.${land}`);
       if (!district.isOpen(i)) return hint;
       const reserves = (["farm", "mill", "forge"] as const).map((kind) => {
-        const field = landStock(state().network.sources, settings.seed(), i, land, kind, state().cycle);
+        const field = landStock(
+          state().network.sources,
+          settings.seed(),
+          i,
+          land,
+          kind,
+          state().cycle,
+          state().campaign.mode,
+        );
         return t(`land.stock.${kind}`) + " " + field.stock + "/" + field.capacity;
       });
       return (
@@ -396,6 +404,7 @@ export function EconomyBody(props: { initial: number | null }) {
             blueprint={blueprint()}
             borough={area()}
             cycle={state().cycle}
+            mode={state().campaign.mode}
             residents={state().metro.population[area()] + residents(state().neighbors, area())}
             plots={view().plots}
             stages={{ riverside: state().stage, ...state().metro.levels }}
@@ -406,7 +415,9 @@ export function EconomyBody(props: { initial: number | null }) {
             isOpen={isOpen}
             status={(i) => {
               const peer = view().owners.get(i);
-              return peer ? sharedStatus(peer, i) : (production(i)?.status ?? "running");
+              if (peer) return sharedStatus(peer, i);
+              const run = production(i);
+              return run?.reason === "capped" ? "paused" : (run?.status ?? "running");
             }}
             onSelect={place}
             selected={selected()}
@@ -585,7 +596,11 @@ export function EconomyBody(props: { initial: number | null }) {
                     {(r) => (
                       <>
                         <b class={r().status === "running" ? "met" : "text-warning"}>
-                          {r().status === "waiting" ? t("industry.stopped") : t(`city.${r().status}`)}
+                          {r().status === "waiting"
+                            ? t("industry.stopped")
+                            : r().status === "full" && r().reason === "capped"
+                              ? t("industry.capped")
+                              : t(`city.${r().status}`)}
                         </b>
                         <For each={goods.filter((g) => r().cargo[g])}>
                           {(g) => (

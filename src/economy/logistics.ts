@@ -10,10 +10,12 @@ import { adjoining, side, type Terrain } from "./terrain";
 import { Resource, type InventoryState } from "./inventory";
 
 type Site = { i: number; firm: Borough; kind: Building };
-type Line = { from: number; to: number; good: Good };
+type Line = { from: number; to: number; good: Good; express: boolean };
+export const expressCost = 25;
 const travel = ["commute", "return", "freight", "contract", "transfer", "rail"] as const;
 type Trip = {
   path: number[];
+  express: boolean;
   kind: (typeof travel)[number];
   start: number;
   due: number;
@@ -57,11 +59,12 @@ type Options = {
   capacity: () => number;
   wage: () => number;
   rewardRaise: () => void;
+  takeBelt: () => void;
   seed: () => number;
   rapid: () => boolean;
   labor: (area: Borough) => number;
   automation: () => boolean;
-  post: (kind: "wages" | "build" | "neighbor", amount: number) => void;
+  post: (kind: "wages" | "build" | "neighbor", amount: number) => boolean;
   firms: (firms: DistrictSnapshot["neighbors"]["firms"]) => void;
 };
 const railAxis = (value: number, anchor: number) =>
@@ -144,7 +147,14 @@ export function validNetwork(d: DistrictSnapshot) {
         !d.blueprint.some((p) => p.i === s.i),
     ) &&
     new Set(n.lines.map((l) => l.from)).size === n.lines.length &&
-    n.lines.every((l) => index(l.from) && index(l.to) && accepts(d, l.from, l.to) && l.good === product(d, l.from)) &&
+    n.lines.every(
+      (l) =>
+        typeof l.express === "boolean" &&
+        index(l.from) &&
+        index(l.to) &&
+        accepts(d, l.from, l.to) &&
+        l.good === product(d, l.from),
+    ) &&
     Object.entries(n.shops).every(
       ([i, s]) =>
         index(+i) &&
@@ -166,6 +176,7 @@ export function validNetwork(d: DistrictSnapshot) {
     n.trips.every(
       (t) =>
         travel.includes(t.kind) &&
+        typeof t.express === "boolean" &&
         count(t.start) &&
         t.start <= d.cycle &&
         count(t.due) &&
@@ -324,10 +335,18 @@ export function createLogistics(o: Options) {
   const connect = (from: number, to: number | null) => {
     if (to !== null && !accepts(read(), from, to)) return false;
     const rest = lines().filter((l) => l.from !== from);
-    if (to !== null) rest.push({ from, to, good: product(read(), from)! });
+    if (to !== null) rest.push({ from, to, good: product(read(), from)!, express: line(from)?.express ?? false });
     write({ ...network(), lines: rest });
     return true;
   };
+  const upgradeLine = (from: number) =>
+    batch(() => {
+      const current = line(from);
+      if (!current || current.express) return;
+      if (read().fabrication.lots.belt?.units) o.takeBelt();
+      else if (!post("build", -expressCost)) return;
+      write({ ...network(), lines: lines().map((l) => (l === current ? { ...l, express: true } : l)) });
+    });
   // Check both sides of a swap before moving any jobs, cargo or lines.
   type MoveIssue = { reason: "workers"; area: Borough } | { reason: "range" | "inTransit" };
   const relocate = (a: number, b: number | null): MoveIssue | null => {
@@ -413,13 +432,20 @@ export function createLogistics(o: Options) {
     routes.set(key, result);
     return result;
   };
-  const snow = createMemo(() => forecast(o.seed(), read().cycle).sky === "snow");
-  const duration = (route: Journey) =>
-    cartDuration(route, plots(), o.rapid(), snow(), read().council.activeCharter === "transitAct");
+  const snow = createMemo(() => forecast(o.seed(), read().cycle, read().campaign.mode).sky === "snow");
+  const duration = (route: Journey, express: boolean) =>
+    Math.max(
+      1,
+      cartDuration(route, plots(), o.rapid(), snow(), read().council.activeCharter === "transitAct") - Number(express),
+    );
   const transit = (from: number, to: number) => {
     const link = railLink(from, to, hubs());
-    if (!link) return { rail: false, cycles: duration(journey(from, to)) };
-    return { rail: true, cycles: duration(journey(from, link.start)) + link.cycles + duration(journey(link.end, to)) };
+    const express = line(from)?.express ?? false;
+    if (!link) return { rail: false, cycles: duration(journey(from, to), express) };
+    return {
+      rail: true,
+      cycles: duration(journey(from, link.start), express) + link.cycles + duration(journey(link.end, to), express),
+    };
   };
   const wageFloor = () => read().council.code.wages;
   const wage = (band: Band) => Math.round(o.wage() * 100 + Math.max(0, band - wageFloor()) * 20) / 100;
@@ -441,7 +467,7 @@ export function createLogistics(o: Options) {
   const source = (i: number) => {
     const kind = read().plots[i]?.kind;
     if (kind !== "farm" && kind !== "mill" && kind !== "forge") return null;
-    return { i, ...landStock(network().sources, o.seed(), i, o.land(i), kind, read().cycle) };
+    return { i, ...landStock(network().sources, o.seed(), i, o.land(i), kind, read().cycle, read().campaign.mode) };
   };
   const tending = (kind: Crop) => {
     const item = kind === "forge" ? Resource.Tools : Resource.Food;
@@ -470,8 +496,13 @@ export function createLogistics(o: Options) {
     );
     return buy && boardDirective(read().finance, id) === "supply" ? Math.round(quote * 0.85) : quote;
   };
+  const capped = (i: number, output: Good) => {
+    const { cap } = plots()[i];
+    return cap !== null && !line(i) && !shop(i).partner?.outbound && inventory.resources()[output] >= cap;
+  };
   const reason = (i: number, run: Production, s = shop(i), field = source(i)) => {
     if (!s) return "vacant";
+    if (capped(i, run.output)) return "capped";
     if (plots()[i].wear >= 100) return "maintenance";
     if (s.shift !== "working" && s.shift !== "owner" && s.shift !== "machine") return s.shift;
     if (
@@ -508,6 +539,7 @@ export function createLogistics(o: Options) {
       destination: number | null,
       good: Good | null,
       units: number,
+      express: boolean,
     ) => {
       if (good && longHaul(from, to)) {
         destination = to;
@@ -515,8 +547,8 @@ export function createLogistics(o: Options) {
         kind = "transfer";
       }
       const route = journey(from, to);
-      const due = now + (good ? duration(route) : travelTime(route, o.rapid()));
-      n.trips.push({ kind, path: route.path, start: now, due, good, units, destination });
+      const due = now + (good ? duration(route, express) : travelTime(route, o.rapid()));
+      n.trips.push({ kind, express, path: route.path, start: now, due, good, units, destination });
       return due;
     };
     const nearest = (i: number, kind: "homes" | "depot") => {
@@ -540,14 +572,14 @@ export function createLogistics(o: Options) {
       if (i !== null && (t.kind === "transfer" || t.kind === "rail")) {
         const a = t.path.at(-1)!,
           b = station(i);
-        if (a === b) go(a, i, "freight", i, good, units);
+        if (a === b) go(a, i, "freight", i, good, units, t.express);
         else n.trips.push({ ...t, kind: "rail", path: [a, b], start: now, due: now + trainTime(a, b) });
         continue;
       }
       // Finish the current leg at its real stop before forwarding a load
       // to a relocated customer. Long diversions must also use the train.
       if (i !== null && stop !== i) {
-        go(stop, i, t.kind, i, good, units);
+        go(stop, i, t.kind, i, good, units, t.express);
         continue;
       }
       if (i === null || d.plots[i]?.kind === "depot") {
@@ -573,8 +605,8 @@ export function createLogistics(o: Options) {
       const phase = (now + boroughs.indexOf(firm) + o.seed()) % 4;
       const home = nearest(i, "homes");
       if (!n.trips.some((t) => t.destination === i && !t.good)) {
-        if (phase === 0) go(home, i, "commute", i, null, 1);
-        if (phase === 3) go(i, home, "return", i, null, 1);
+        if (phase === 0) go(home, i, "commute", i, null, 1, false);
+        if (phase === 3) go(i, home, "return", i, null, 1, false);
       }
       if (phase !== 1 || !n.trips.some((t) => t.destination === i && !t.good)) workforce[firm] += 2;
     }
@@ -594,19 +626,24 @@ export function createLogistics(o: Options) {
         ? binLimit - (target.input[g] ?? 0) - inbound(i, g)
         : Math.floor(o.capacity() - inventory.resources()[g]) - inbound(null, g);
     };
-    for (const { from, to, good } of lines()) {
+    for (const { from, to, good, express } of lines()) {
       const seller = site(from);
       if (!seller || d.plots[to]?.paused) continue;
       const block = firms[seller.firm];
       const cost = price(seller.firm, true);
-      const qty = Math.min(6, block.stock, room(to, good), Math.floor(inventory.resources().Money / cost));
+      const qty = Math.min(
+        express ? 12 : 6,
+        block.stock,
+        room(to, good),
+        Math.floor(inventory.resources().Money / cost),
+      );
       if (qty <= 0) continue;
       post("neighbor", -qty * cost);
       block.stock -= qty;
       block.sold += qty;
       block.cash += qty * cost;
       n.purchases += qty;
-      go(from, to, "contract", to, good, qty);
+      go(from, to, "contract", to, good, qty, express);
     }
     for (const [key, s] of Object.entries(n.shops)) {
       const i = +key;
@@ -617,27 +654,28 @@ export function createLogistics(o: Options) {
       }
       if (s.shift === "working" && (s.until <= now || paused)) {
         s.shift = "return";
-        s.until = go(i, nearest(i, "homes"), "return", i, null, 1);
+        s.until = go(i, nearest(i, "homes"), "return", i, null, 1, false);
       }
       if (s.shift === "return" && s.until <= now) s.shift = "home";
       if (paused || s.shift === "vacant") continue;
       if (s.shift === "home") {
         s.shift = "commute";
-        s.until = go(nearest(i, "homes"), i, "commute", i, null, 1);
+        s.until = go(nearest(i, "homes"), i, "commute", i, null, 1, false);
       }
       const run = recipe(i, s.shift === "working");
       if (!run) continue;
       const { cargo, output, amount } = run;
       const depot = nearest(i, "depot");
-      for (const g of goods) {
-        if (!cargo[g] || s.partner?.imports[g] || lines().some((l) => l.to === i && l.good === g)) continue;
-        const ready = (s.input[g] ?? 0) + inbound(i, g);
-        if (ready >= cargo[g]! * 2) continue;
-        const units = Math.min(cargo[g]! * 3 - ready, Math.floor(inventory.resources()[g]));
-        if (units <= 0) continue;
-        inventory.removeResource(g, units);
-        go(depot, i, "freight", i, g, units);
-      }
+      if (!capped(i, output))
+        for (const g of goods) {
+          if (!cargo[g] || s.partner?.imports[g] || lines().some((l) => l.to === i && l.good === g)) continue;
+          const ready = (s.input[g] ?? 0) + inbound(i, g);
+          if (ready >= cargo[g]! * 2) continue;
+          const units = Math.min(cargo[g]! * 3 - ready, Math.floor(inventory.resources()[g]));
+          if (units <= 0) continue;
+          inventory.removeResource(g, units);
+          go(depot, i, "freight", i, g, units, false);
+        }
       const field = source(i);
       if (reason(i, run, s, field) === "running") {
         if (field) {
@@ -660,6 +698,7 @@ export function createLogistics(o: Options) {
       if (!s.output || s.partner?.outbound) continue;
       const route = line(i);
       const to = route?.to ?? depot;
+      const express = route?.express ?? false;
       const buyer = site(to);
       if (buyer) {
         const id = buyer.firm;
@@ -667,7 +706,7 @@ export function createLogistics(o: Options) {
         const reserve = d.neighbors.offer?.borough === id ? d.neighbors.offer.bid : 0;
         const cost = price(id, false);
         const qty = Math.min(
-          6,
+          express ? 12 : 6,
           s.output,
           Math.floor((block.cash - reserve) / cost),
           binLimit - block.raw - inbound(to, output),
@@ -675,16 +714,16 @@ export function createLogistics(o: Options) {
         if (qty <= 0) continue;
         block.cash -= qty * cost;
         post("neighbor", qty * cost);
-        go(i, to, "contract", to, output, qty);
+        go(i, to, "contract", to, output, qty, express);
         s.output -= qty;
       } else if (!d.plots[to]?.paused) {
         const limit = longHaul(i, to) || journey(i, to).express || o.rapid() ? 16 : 8;
-        const qty = Math.min(s.output, room(to, output), limit);
+        const qty = Math.min(s.output, room(to, output), binLimit, express ? limit * 2 : limit);
         if (qty <= 0) continue;
         if (s.shift === "owner" && !route) {
           inventory.addResource(output, qty);
           n.hauled += qty;
-        } else go(i, to, "freight", route || d.plots[to]?.kind === "depot" ? to : null, output, qty);
+        } else go(i, to, "freight", route || d.plots[to]?.kind === "depot" ? to : null, output, qty, express);
         s.output -= qty;
       }
     }
@@ -708,6 +747,7 @@ export function createLogistics(o: Options) {
     tending,
     tend,
     connect,
+    upgradeLine,
     line,
     price,
     automate,

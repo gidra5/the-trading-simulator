@@ -140,6 +140,7 @@ test("the district carries local trades into player balances, its ledger and liv
       () => 4,
       () => 1,
       () => false,
+      { train: () => {}, brokerage: () => 0 },
     );
     district.restore({ ...district.state(), deliveries: 3 });
     inventory.addResource(Resource.Food, 45);

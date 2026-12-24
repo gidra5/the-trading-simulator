@@ -4,9 +4,16 @@ import { boroughs, levelOf } from "./metropolis";
 import { techs, type Technology } from "./knowledge";
 import { endings, nightLineEnding } from "./story";
 
-export const modes = ["classic", "rush", "builder"] as const;
+export const modes = ["classic", "rush", "winter", "freeport", "commons", "builder"] as const;
 export type Mode = (typeof modes)[number];
-export const railRush = { cycles: 96, target: 20, prize: 2500 };
+export const challenges = {
+  classic: null,
+  rush: { cycles: 96, target: 20, prize: 2500 },
+  winter: { cycles: 72, target: 2, prize: 2000, snow: 36 },
+  freeport: { cycles: 60, target: 1500, prize: 1500 },
+  commons: { cycles: 120, target: 2, prosperity: 70, prize: 1800 },
+  builder: null,
+} as const;
 type Founder = {
   name: string;
   generation: number;
@@ -53,7 +60,7 @@ export function validCampaign(c: ReturnType<typeof newCampaign>) {
     c.name.length <= 24 &&
     Number.isInteger(c.finish) &&
     c.finish >= 0 &&
-    c.finish <= railRush.cycles &&
+    c.finish <= (challenges[c.mode]?.cycles ?? 0) &&
     (c.inherited === null || techs.includes(c.inherited)) &&
     c.ancestors.length <= 20 &&
     c.ancestors.every(

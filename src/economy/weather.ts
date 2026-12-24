@@ -1,3 +1,4 @@
+import { challenges, type Mode } from "./campaign";
 import type { DistrictSnapshot } from "./district";
 import { createRng } from "../rng";
 import { adjoining } from "./terrain";
@@ -10,26 +11,33 @@ const skies = {
   winter: ["snow", "clear", "snow", "wind"],
 } as const;
 const period = 12;
-export const seasonAt = (cycle: number) => seasons[Math.floor(cycle / (period * 4)) % seasons.length];
+const hardWinter = (cycle: number, mode: Mode) => mode === "winter" && cycle < challenges.winter.snow;
+export const seasonAt = (cycle: number, mode: Mode) =>
+  hardWinter(cycle, mode) ? "winter" : seasons[Math.floor(cycle / (period * 4)) % seasons.length];
 
 // A shared forecast means every borough sees the same storm. Draw once per
 // season from its own stream so checking the forecast never moves the market.
-const front = (seed: number, index: number) => {
+const front = (seed: number, index: number, mode: Mode) => {
+  if (hardWinter(index * period, mode)) return { season: "winter", sky: "snow" } as const;
   const block = Math.floor(index / 4);
-  const season = seasonAt(index * period);
+  const season = seasonAt(index * period, mode);
   const offset = block === 0 ? 0 : Math.floor(createRng(seed + block * 7919).sample() * 4);
   return { season, sky: skies[season][(index + offset) % 4] };
 };
 
-export function forecast(seed: number, cycle: number) {
+export function forecast(seed: number, cycle: number, mode: Mode) {
   const index = Math.floor(cycle / period);
-  return { ...front(seed, index), next: front(seed, index + 1).sky, remaining: period - (cycle % period) };
+  return { ...front(seed, index, mode), next: front(seed, index + 1, mode).sky, remaining: period - (cycle % period) };
 }
 
-export function weatherOutput(city: Pick<DistrictSnapshot, "cycle" | "plots" | "academy">, seed: number, i: number) {
+export function weatherOutput(
+  city: Pick<DistrictSnapshot, "cycle" | "plots" | "academy" | "campaign">,
+  seed: number,
+  i: number,
+) {
   const plot = city.plots[i];
   if (!plot || plot.paused) return 0;
-  const sky = front(seed, Math.floor(city.cycle / period)).sky;
+  const sky = front(seed, Math.floor(city.cycle / period), city.campaign.mode).sky;
   if (sky === "clear") return 0;
   if (sky === "showers") return Number(plot.kind === "farm");
   if (sky === "snow") return Number(plot.kind === "clinic");

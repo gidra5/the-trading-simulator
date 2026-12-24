@@ -40,7 +40,7 @@ export const AccountBody = () => {
       <CityBanner
         scene="office"
         eyebrow={t("exchange.snapshot")}
-        title={t("account.footer.netWorth", { value: formatMoney(district.bank.netWorth() + account.netWorth()) })}
+        title={t("account.footer.netWorth", { value: formatMoney(district.netWorth()) })}
         description={trading() || district.investor() || city().company.name ? t("exchange.net") : t("exchange.next")}
       />
       <Panel

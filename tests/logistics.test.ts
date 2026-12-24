@@ -13,6 +13,7 @@ const start = () =>
       () => 17,
       () => 1,
       () => false,
+      { train: () => {}, brokerage: () => 0 },
     );
     d.found("builder", "Ann");
     const step = (cycles = 1) => d.advance((d.state().cycle + cycles) * cycleMs);

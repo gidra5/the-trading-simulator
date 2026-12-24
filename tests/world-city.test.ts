@@ -14,6 +14,7 @@ function city() {
       () => 1729,
       () => 1,
       () => false,
+      { train: () => {}, brokerage: () => 0 },
     );
     d.found("builder", "Ann");
     return { d, stock: inv.resources, advance: (n: number) => d.advance((d.state().cycle + n) * cycleMs) };
@@ -61,7 +62,8 @@ test("remote industrial sites use the local railhead and sparse saves even near 
   expect(d.state().network.trips.find((t) => t.destination === b && t.kind === "commute")?.path).toEqual([station, b]);
   const raw = JSON.stringify(d.state().plots);
   expect(Object.keys(JSON.parse(raw))).toHaveLength(2);
-  expect(raw.length).toBeLessThan(180);
+  // Two sparse plots now also store their local stock caps.
+  expect(raw.length).toBeLessThan(180 + 2 * ',"cap":null'.length);
   d.move(a, 274);
   expect(d.state().plots[274]?.kind).toBe("mill");
   expect(d.logistics.transit(274, b).rail).toBe(true);

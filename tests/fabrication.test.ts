@@ -13,6 +13,7 @@ const start = () =>
       () => 17,
       () => 1,
       () => false,
+      { train: () => {}, brokerage: () => 0 },
     );
     d.found("builder", "Ellis");
     for (const g of goods) inv.addResource(g, 150);

@@ -2,13 +2,14 @@ import { For, Show, type Component } from "solid-js";
 import { CalendarClock, NotebookText, ShieldAlert } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { ProgressionNode } from "../../progression/data";
-import { actor } from "../../routes/game/state";
+import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Panel } from "../../ui-kit/Panel";
 import { formatNumber } from "../../utils";
 import { digits, formatAmount } from "./format";
 import { exchangeMoney } from "./exchange";
 import type { OrderHistoryEntry } from "./types";
+import { ChallengeProgress } from "./ChallengeProgress";
 import "./exchange.css";
 
 type AccountSidebarProps = {
@@ -25,6 +26,9 @@ export const AccountSidebar: Component<AccountSidebarProps> = (props) => {
 
   return (
     <div class="broker-desk broker-journal grid gap-3 p-3">
+      <Show when={district.state().campaign.mode === "freeport"}>
+        <ChallengeProgress />
+      </Show>
       <Show when={account.recurring()}>
         {(plan) => (
           <Panel

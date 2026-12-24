@@ -22,6 +22,7 @@ import { Button } from "../../ui-kit/Button";
 import { CityBanner } from "../../ui-kit/CityBanner";
 import { Collapse } from "../../ui-kit/Collapse";
 import { formatMoney } from "./format";
+import { ChallengeProgress } from "./ChallengeProgress";
 import "./government.css";
 
 const { council } = district;
@@ -831,6 +832,9 @@ function Chamber(props: { ticket: Bloc }) {
 export function Government() {
   return (
     <div class="city-page operations city-hall">
+      <Show when={district.state().campaign.mode === "commons"}>
+        <ChallengeProgress />
+      </Show>
       <Show when={office().ticket} keyed fallback={<Ballot />}>
         {(ticket) => <Chamber ticket={ticket} />}
       </Show>

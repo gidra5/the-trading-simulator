@@ -140,7 +140,7 @@ function itinerary(
   const { start, end, rail } = connection(seller.district.plots, from, buyer.district.plots, to);
   const streets = new Set(Object.values(players).flatMap((p) => p.district.roads));
   const rapid = seller.district.academy.tech.includes("trucking");
-  const snow = forecast(seller.settings.seed, seller.district.cycle).sky === "snow";
+  const snow = forecast(seller.settings.seed, seller.district.cycle, seller.district.campaign.mode).sky === "snow";
   const plots = { ...seller.district.plots, ...buyer.district.plots };
   const truck = (a: number, b: number, kind: "transfer" | "contract"): Leg => {
     const route = freightJourney(a, b, streets, (i) => landAt(seller.settings.seed, i));
@@ -567,7 +567,7 @@ function dispatch(book: ContractsState, players: Players, o: Listing, cycle: num
     deal: o.id,
     buyer,
     at: to,
-    trip: { kind, path, start: cycle, due: cycle + duration, units, good, destination: to },
+    trip: { kind, path, express: false, start: cycle, due: cycle + duration, units, good, destination: to },
   };
   if (onward.length) load.onward = onward;
   book.loads.push(load);

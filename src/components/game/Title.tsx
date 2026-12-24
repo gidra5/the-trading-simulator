@@ -96,14 +96,16 @@ export function Title(props: {
                 {t("home.back")}
               </Button>
               <h2>{t("home.setup")}</h2>
-              <For each={modes}>
-                {(m) => (
-                  <Button type="button" class="mode-pick" aria-pressed={mode() === m} onClick={() => select(m)}>
-                    <b>{t(`home.mode.${m}`)}</b>
-                    <span>{t(`home.rule.${m}`)}</span>
-                  </Button>
-                )}
-              </For>
+              <div class="scenario-grid">
+                <For each={modes}>
+                  {(m) => (
+                    <Button type="button" class="mode-pick" aria-pressed={mode() === m} onClick={() => select(m)}>
+                      <b>{t(`home.mode.${m}`)}</b>
+                      <span>{t(`home.rule.${m}`)}</span>
+                    </Button>
+                  )}
+                </For>
+              </div>
               <div class="founder-fields">
                 <Field label={t("home.founder")}>
                   <TextInput maxlength={24} value={name()} onInput={(e) => rename(e.currentTarget.value)} />

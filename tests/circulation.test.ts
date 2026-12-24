@@ -22,6 +22,7 @@ function setup() {
     () => 23,
     () => 1,
     (n) => n === ProgressionNode.Entrepreneur,
+    { train: () => {}, brokerage: () => 0 },
   );
   d.found("builder", "Canal & Fifth");
   const check = () => {

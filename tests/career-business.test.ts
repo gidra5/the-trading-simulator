@@ -19,6 +19,7 @@ const career = (license: ProgressionNode, wallet: number) =>
       () => 17,
       () => 1,
       (n) => n === license,
+      { train: () => {}, brokerage: () => 0 },
     );
     city.found("classic", "Jo");
     return {

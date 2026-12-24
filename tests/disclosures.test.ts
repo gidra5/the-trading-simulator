@@ -14,6 +14,7 @@ const setup = (seed: number, wallet = 500) =>
       () => seed,
       () => 1,
       (n) => n === ProgressionNode.Investment,
+      { train: () => {}, brokerage: () => 0 },
     );
     city.found("classic", "Jo");
     city.setWork({ ...city.state().work, deals: { Investment: "partner" } });

@@ -41,7 +41,7 @@ function start() {
   return { game, d, inv, c, check, change, time, step, ops: d.logistics, stock: inv.resources };
 }
 const front = (sky: "heat" | "snow") =>
-  Array.from({ length: 16 }, (_, i) => 12 * i).find((n) => forecast(seed, n).sky === sky)!;
+  Array.from({ length: 16 }, (_, i) => 12 * i).find((n) => forecast(seed, n, "classic").sky === sky)!;
 
 test("cold chains preserve food and medicine and protect gardens in heat", () => {
   const { d, inv, time, change } = start();
@@ -197,11 +197,11 @@ test.each(["farm", "mill", "forge"] as const)(
     const { renewal, interval } = growingSeason(seed, 274, "grass", kind);
     for (const cycle of [0, 60, 186]) {
       const sources = { 274: { [kind]: { cycle, stock: 0, tended: 0 } } };
-      const field = landStock(sources, seed, 274, "grass", kind, cycle);
-      const spring = forecast(seed, cycle + field.next).season === "spring";
+      const field = landStock(sources, seed, 274, "grass", kind, cycle, "classic");
+      const spring = forecast(seed, cycle + field.next, "classic").season === "spring";
       const expected = kind !== "forge" && spring ? Math.round(renewal * 1.25) : renewal;
       expect(field.renewal).toBe(expected);
-      expect(landStock(sources, seed, 274, "grass", kind, cycle + interval).stock).toBe(expected);
+      expect(landStock(sources, seed, 274, "grass", kind, cycle + interval, "classic").stock).toBe(expected);
     }
   },
 );

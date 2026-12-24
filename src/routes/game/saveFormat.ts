@@ -17,7 +17,17 @@ import { validNeighbors } from "../../economy/neighbors";
 import { opportunities, techs, tracks, program } from "../../economy/knowledge";
 import { boroughs, boroughOf, levelOf } from "../../economy/metropolis";
 import { companyBenefits, profitShares, projects, roles, validCrew } from "../../economy/company";
-import { cycleMs, buildings, plans, shopGear, charters, goods, stages, type Cargo } from "../../economy/district";
+import {
+  cycleMs,
+  buildings,
+  plans,
+  shopGear,
+  stockCaps,
+  charters,
+  goods,
+  stages,
+  type Cargo,
+} from "../../economy/district";
 import { priceScaleKinds, quotePriceKinds } from "../../market";
 import { compareOrders, type RestingOrder } from "../../market/order";
 import { careerPaths, progressionGraph, type ProgressionNode } from "../../progression/data";
@@ -135,6 +145,7 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   validNeighbors(d.neighbors) &&
   validAuction(d.auction) &&
   validCampaign(d.campaign) &&
+  d.campaign.finish <= d.cycle &&
   d.metro.open.includes("riverside") &&
   d.metro.bookmarks.length <= 16 &&
   d.metro.bookmarks.every(
@@ -177,6 +188,7 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   Object.values(d.plots).every(
     (p) =>
       buildings.includes(p?.kind) &&
+      (p.cap === null || (stockCaps.includes(p.cap) && !!plans[p.kind].output)) &&
       (p.gear === null || (shopGear.includes(p.gear) && !!plans[p.kind].output)) &&
       [1, 2, 3].includes(p.level) &&
       count(p.wear) &&

@@ -1,3 +1,4 @@
+import type { Mode } from "./campaign";
 import { growingSeason, type Terrain } from "./terrain";
 import { seasonAt } from "./weather";
 import { validCell } from "./world";
@@ -8,14 +9,22 @@ export type Sources = Record<number, Partial<Record<Crop, Stand>>>;
 
 // Growth accrues in staggered harvests. Project forward only for parcels
 // being inspected or worked, including parcels left fallow or demolished.
-export function landStock(sources: Sources, seed: number, i: number, land: Terrain, kind: Crop, cycle: number) {
+export function landStock(
+  sources: Sources,
+  seed: number,
+  i: number,
+  land: Terrain,
+  kind: Crop,
+  cycle: number,
+  mode: Mode,
+) {
   const { interval, renewal: base, offset, capacity } = growingSeason(seed, i, land, kind);
   const previous = sources[i]?.[kind];
   const season = (at: number) => Math.floor((at + offset) / interval);
   const elapsed = previous ? season(cycle) - season(previous.cycle) : 0;
   const extra = previous ? Math.min(elapsed, previous.tended) : 0;
   const next = interval - ((cycle + offset) % interval);
-  const growth = (at: number) => (kind !== "forge" && seasonAt(at) === "spring" ? Math.round(base * 1.25) : base);
+  const growth = (at: number) => (kind !== "forge" && seasonAt(at, mode) === "spring" ? Math.round(base * 1.25) : base);
   const renewal = growth(cycle + next);
   // Each renewal uses the season on its own date, including on fallow land.
   let stock = previous?.stock ?? capacity;

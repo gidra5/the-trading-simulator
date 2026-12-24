@@ -16,8 +16,9 @@ import { exchangeMoney, quotedPrice } from "./exchange";
 import { orderKindValues, orderSideValues, type OrderKind } from "./types";
 import { openOffers } from "../../partners/exchange";
 import { online } from "../../partners/online";
-import { actor, market, simulation, time } from "../../routes/game/state";
+import { actor, district, market, simulation, time } from "../../routes/game/state";
 import { ProgressionNode } from "../../progression/data";
+import { ChallengeProgress } from "./ChallengeProgress";
 import "./exchange.css";
 
 type TicketKind = OrderKind | "recurring" | "ladder";
@@ -243,6 +244,9 @@ export const MarketSidebar: Component = () => {
   });
   return (
     <div class="broker-desk grid gap-3 p-3">
+      <Show when={district.state().campaign.mode === "freeport"}>
+        <ChallengeProgress />
+      </Show>
       <Panel
         title={
           <>

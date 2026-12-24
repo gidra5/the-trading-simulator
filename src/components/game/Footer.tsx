@@ -31,7 +31,7 @@ export function Footer(props: { onLife: () => void; onSettings: () => void; onFe
           });
   const status = () => (online.seat() ? presence() : t("partners.one"));
   const seconds = createMemo(() => Math.floor(time.time() / 1000));
-  const balance = createMemo(() => district.bank.netWorth() + actor.account.netWorth());
+  const balance = createMemo(district.netWorth);
   const clock = () => [Math.floor(seconds() / 60), seconds() % 60].map((n) => String(n).padStart(2, "0")).join(":");
   return (
     <footer>

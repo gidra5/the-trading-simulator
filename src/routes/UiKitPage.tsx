@@ -290,6 +290,7 @@ const sampleTrips: ReturnType<typeof newNetwork>["trips"] = [
     due: 13,
     units: 4,
     good: Resource.Food,
+    express: false,
     destination: 302,
   },
   {
@@ -299,6 +300,7 @@ const sampleTrips: ReturnType<typeof newNetwork>["trips"] = [
     due: 13,
     units: 1,
     good: null,
+    express: false,
     destination: 275,
   },
 ];
@@ -495,7 +497,7 @@ function SceneSamples() {
   const [progress, setProgress] = createSignal(45);
   const [bridge, setBridge] = createSignal(true);
   const [paused, setPaused] = createSignal(false);
-  const conditions = Array.from({ length: 16 }, (_, index) => forecast(117, index * 12));
+  const conditions = Array.from({ length: 16 }, (_, index) => forecast(117, index * 12, "classic"));
   const skies = [...new Set(conditions.map((weather) => weather.sky))];
   const [sky, setSky] = createSignal<(typeof skies)[number]>("showers");
   const weather = () => conditions.find((condition) => condition.sky === sky())!;
@@ -830,6 +832,7 @@ export default function UiKitPage() {
         <Panel title="City map and workshops" bodyClass="overflow-hidden">
           <div class="relative mx-auto max-w-[820px] h-[470px] overflow-hidden">
             <CityMap
+              mode="classic"
               seed={117}
               roads={[276, 277, 278, 279]}
               owners={
@@ -844,7 +847,7 @@ export default function UiKitPage() {
               network={{
                 ...newNetwork(),
                 sites: [{ i: 302, firm: "riverside", kind: "clinic" }],
-                lines: [{ from: 274, to: 302, good: Resource.Food }],
+                lines: [{ from: 274, to: 302, good: Resource.Food, express: false }],
                 shops: { 251: { shift: "vacant", wageBand: 0, until: 0, input: {}, output: 0, batches: 0 } },
                 trips: sampleTrips,
               }}
@@ -855,7 +858,7 @@ export default function UiKitPage() {
               plots={Object.fromEntries(
                 buildings.map((kind, k) => [
                   [274, 275, 250, 251, 252, 297, 299, 300, 301, 253, 254, 273, 249, 272, 324][k],
-                  { kind, level: 1, paused: false, paid: 0, wear: 0, gear: null },
+                  { kind, level: 1, paused: false, paid: 0, wear: 0, gear: null, cap: null },
                 ]),
               )}
               isOpen={() => true}

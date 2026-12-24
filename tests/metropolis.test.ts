@@ -11,6 +11,7 @@ function city() {
       () => 17,
       () => 1,
       () => false,
+      { train: () => {}, brokerage: () => 0 },
     );
     inventory.addResource(Resource.Money, 100000);
     const advance = (cycles: number) => d.advance((d.state().cycle + cycles) * cycleMs);

@@ -14,6 +14,7 @@ const setup = () =>
       () => 17,
       () => 1,
       () => false,
+      { train: () => {}, brokerage: () => 0 },
     );
     city.found("builder", "Ellis");
     for (const g of goods) inventory.addResource(g, 150);

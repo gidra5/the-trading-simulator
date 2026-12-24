@@ -14,6 +14,7 @@ const start = () =>
       () => 17,
       () => 1,
       () => false,
+      { train: () => {}, brokerage: () => 0 },
     );
     d.found("builder", "Kay");
     const step = (n = 1) => d.advance((d.state().cycle + n) * cycleMs);
@@ -33,7 +34,7 @@ test("reserves depend on the land and seed and need no world-sized grid", () => 
   const { network } = start();
   const i = worldId(worldMin, worldMax);
   const sample = (terrain: "grass" | "loam" | "grove", kind: "farm" | "mill") =>
-    landStock(network().sources, 17, i, terrain, kind, 0);
+    landStock(network().sources, 17, i, terrain, kind, 0, "builder");
   expect(sample("grass", "farm")).toEqual(sample("grass", "farm"));
   expect(sample("loam", "farm").capacity).toBeGreaterThan(sample("grass", "farm").capacity);
   expect(sample("grove", "mill").renewal).toBeGreaterThan(sample("grass", "mill").renewal);
@@ -228,8 +229,8 @@ test("tool batches exhaust the local vein and prospecting doubles three seam ren
   d.manage(i, "upgrade");
   const field = harvest(i);
   expect(field.kind).toBe("forge");
-  expect(field.interval).toBeGreaterThan(landStock({}, 17, i, "grove", "mill", 0).interval);
-  expect(landStock({}, 17, i, "ore", "forge", 0).capacity).toBeGreaterThan(field.capacity);
+  expect(field.interval).toBeGreaterThan(landStock({}, 17, i, "grove", "mill", 0, "classic").interval);
+  expect(landStock({}, 17, i, "ore", "forge", 0, "classic").capacity).toBeGreaterThan(field.capacity);
   inventory.addResource(Resource.Commodities, 2000);
   for (let turn = 0; turn < 160 && d.production(i)?.reason !== "depleted"; turn++) {
     if (d.state().plots[i].wear >= 68) d.maintain(i);

@@ -12,6 +12,7 @@ const start = () =>
       () => 17,
       () => 1,
       () => false,
+      { train: () => {}, brokerage: () => 0 },
     );
     return { inventory, port, stock: inventory.resources };
   });
@@ -156,6 +157,7 @@ test("a fresh city can finish Exchange Tower through production and trade alone"
         () => seed,
         () => 1,
         () => false,
+        { train: () => {}, brokerage: () => 0 },
       );
       const { state } = city;
       city.build(274, "farm");

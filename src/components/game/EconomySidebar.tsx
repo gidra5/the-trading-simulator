@@ -1,5 +1,5 @@
 import { online } from "../../partners/online";
-import { railRush } from "../../economy/campaign";
+import { ChallengeProgress } from "./ChallengeProgress";
 import { LocalWorks } from "./Directory";
 import { levelOf, type Expansion } from "../../economy/metropolis";
 import { lazy, Suspense, batch, createMemo, createEffect, createSignal, on, For, Show } from "solid-js";
@@ -11,7 +11,6 @@ import {
   CircleCheck,
   Newspaper,
   Truck,
-  Flag,
   Zap,
   BriefcaseBusiness,
   Check,
@@ -147,21 +146,7 @@ export function EconomySidebar(props: {
           </Show>
         </div>
       </Show>
-      <Show when={state().campaign.mode === "rush"}>
-        <section>
-          <div class="kicker">
-            <Flag size={15} />
-            {t("home.mode.rush")}
-          </div>
-          <b>
-            {state().campaign.finish
-              ? t("home.rushWon", { cycles: state().campaign.finish })
-              : state().cycle > railRush.cycles
-                ? t("home.rushLost")
-                : t("home.rush", { sent: state().deliveries, cycles: railRush.cycles - state().cycle })}
-          </b>
-        </section>
-      </Show>
+      <ChallengeProgress />
       <Show when={!desksUnlocked() || desk() === "freight"}>
         <Show when={district.builder() && !Object.keys(state().plots).length}>
           <CityBanner

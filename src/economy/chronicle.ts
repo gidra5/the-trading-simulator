@@ -1,4 +1,4 @@
-import type { CirculationSnapshot } from "./circulation";
+import { averageProsperity, type CirculationSnapshot } from "./circulation";
 import type { DistrictSnapshot } from "./district";
 import { civicKinds } from "./events";
 import { boroughs, type Borough } from "./metropolis";
@@ -23,7 +23,7 @@ export function sampleCity(d: DistrictSnapshot, c: CirculationSnapshot, index: n
     index,
     printed: c.printed,
     population: Object.values(d.metro.population).reduce((total, n) => total + n, 0),
-    prosperity: c.residents.reduce((total, h) => total + h.prosperity, 0) / c.residents.length,
+    prosperity: averageProsperity(c),
   };
   return { ...d.chronicle, samples: [...d.chronicle.samples.slice(-47), sample] };
 }

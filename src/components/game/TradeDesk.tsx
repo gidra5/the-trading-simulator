@@ -14,7 +14,8 @@ import { TextInput } from "../../ui-kit/TextInput";
 import { formatAmount, formatMoney, formatPriceChange } from "./format";
 import "./trade-desk.css";
 
-const { Money, Food } = Resource;
+const { Money, Food, Commodities } = Resource;
+const presets = ["dipBuyer", "shortageScalper", "surplusClear", "goodsSwap"] as const;
 const { desk } = district.auction;
 const book = () => district.state().auction.book;
 type Order = ReturnType<typeof book>["orders"][number];
@@ -270,6 +271,68 @@ export function TradeDesk(props: { sell: Good | null }) {
       setNote("");
       setRule(initial(null));
     });
+  const preset = (id: (typeof presets)[number]) =>
+    batch(() => {
+      const demand = district.event().good;
+      const strategies = {
+        dipBuyer: {
+          give: Money,
+          take: Commodities,
+          watch: Commodities,
+          signal: "ask",
+          units: 1,
+          reserve: 25,
+          threshold: 0,
+          repeats: 6,
+          interval: 4,
+          lifetime: 60,
+        },
+        shortageScalper: {
+          give: demand,
+          take: Money,
+          watch: demand,
+          signal: "demand",
+          units: 1,
+          reserve: 6,
+          threshold: 0,
+          repeats: 5,
+          interval: 2,
+          lifetime: 48,
+        },
+        surplusClear: {
+          give: Food,
+          take: Money,
+          watch: Food,
+          signal: "above",
+          units: 5,
+          reserve: 24,
+          threshold: 36,
+          repeats: 8,
+          interval: 3,
+          lifetime: 72,
+        },
+        goodsSwap: {
+          give: Food,
+          take: Commodities,
+          watch: Food,
+          signal: "above",
+          units: 2,
+          reserve: 18,
+          threshold: 28,
+          repeats: 5,
+          interval: 4,
+          lifetime: 60,
+        },
+      } as const;
+      const draft = strategies[id];
+      const offer = desk.quote(draft);
+      const limit = draft.take === Money ? offer.received : offer.paid;
+      setNote("");
+      if (id === "dipBuyer") {
+        const threshold = Math.max(1, Math.floor(Math.round(limit * 100) * 0.95)) / 100;
+        setRule({ ...draft, threshold, limit: threshold });
+      } else setRule({ ...draft, limit });
+    });
   const sample = () =>
     batch(() => {
       start();
@@ -342,6 +405,17 @@ export function TradeDesk(props: { sell: Good | null }) {
             />
           </Show>
         </div>
+        <Show when={standing()}>
+          <div class="desk-presets" role="group" aria-label={t("desk.presets")}>
+            <For each={presets}>
+              {(id) => (
+                <Button type="button" size="sm" onClick={() => preset(id)}>
+                  {t(`desk.preset.${id}`)}
+                </Button>
+              )}
+            </For>
+          </div>
+        </Show>
         <div class="desk-pair">
           <div>
             <Field label={t("desk.give")}>

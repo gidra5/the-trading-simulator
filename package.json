@@ -27,6 +27,7 @@
     "test:quality": "node scripts/play-quality-patents.mjs dist",
     "test:workshop": "node scripts/play-workshop.mjs",
     "test:logistics": "node scripts/play-logistics.mjs",
+    "test:scenarios": "node scripts/play-scenarios-logistics.mjs dist",
     "test:feedback": "node scripts/play-feedback.mjs",
     "test:lifetimes": "node scripts/play-lifetimes.mjs",
     "test:metropolis": "node scripts/play-metropolis.mjs",

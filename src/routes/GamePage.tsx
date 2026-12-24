@@ -41,7 +41,7 @@ import { SettingsBody } from "../components/game/SettingsBody";
 import { SettingsSidebar } from "../components/game/SettingsSidebar";
 import { Resource } from "../economy/inventory";
 import { t } from "../i18n/game";
-import { type CareerPath, ProgressionMetric, ProgressionNode } from "../progression/data";
+import { ProgressionNode } from "../progression/data";
 import { stages } from "../economy/district";
 import { useGameSaves } from "./game/saves";
 import { Career, Crafting, Life } from "../components/game/Career";
@@ -143,7 +143,7 @@ export default function GamePage() {
   };
   const saves = useGameSaves();
   useCitySound();
-  const home = () => (gates.city() ? "economy" : "work");
+  const home = () => (gates.city() ? "economy" : district.state().campaign.mode === "commons" ? "government" : "work");
   createEffect(
     on(saves.ready, (ready) => {
       if (ready) setActiveTab(home());
@@ -224,15 +224,10 @@ export default function GamePage() {
       });
       setActiveTab(home());
     });
-  const train = (path: CareerPath) => {
-    actor.progression.addMetric(ProgressionMetric.Handwork, 10);
-    actor.inventory.addResource(Resource.Money, actor.progression.price(path).Money!);
-    actor.progression.advanceFrontier(path);
-  };
   const found = (mode: Mode, seed: number, name: string) => {
     const initialize = () => {
       district.found(mode, name);
-      if (mode === "builder") train(ProgressionNode.Entrepreneur);
+      if (mode === "builder") economy.train(ProgressionNode.Entrepreneur);
     };
     if (saves.warning() && !district.state().campaign.started) {
       batch(() => {
@@ -596,7 +591,7 @@ export default function GamePage() {
           start={(handoff, path) =>
             start(createRngSeed(), () => {
               handoff();
-              if (path) train(path);
+              if (path) economy.train(path);
             })
           }
         />

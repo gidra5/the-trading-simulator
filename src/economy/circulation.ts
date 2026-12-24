@@ -94,6 +94,8 @@ const initial = () => ({
 });
 export type CirculationSnapshot = ReturnType<typeof initial>;
 const sum = (cash: Record<Sector, number>) => sectors.reduce((total, id) => total + cash[id], 0);
+export const averageProsperity = (s: CirculationSnapshot) =>
+  s.residents.reduce((total, h) => total + h.prosperity, 0) / s.residents.length;
 const personal = (s: CirculationSnapshot) => s.residents.reduce((n, h) => n + h.cash, 0);
 const charter = sum(deposits) + personal(initial()) + 4 * 300 + 24;
 const institutions = (d: DistrictSnapshot) =>

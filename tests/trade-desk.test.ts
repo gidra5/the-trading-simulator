@@ -30,6 +30,7 @@ function start() {
       () => 13,
       () => index,
       (node) => licenses.has(node),
+      { train: () => {}, brokerage: () => 0 },
     ),
   );
   const advance = (n = 1) => city.advance((city.state().cycle + n) * cycleMs);

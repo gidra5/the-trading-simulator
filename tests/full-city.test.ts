@@ -63,6 +63,7 @@ function play(seed: number, charter: Charter, expand: boolean) {
       () => seed,
       () => quote,
       () => false,
+      { train: () => {}, brokerage: () => 0 },
     );
     const { state } = d;
     const canSpend = (price: number) => stock().Money >= price + d.payroll() * 3;

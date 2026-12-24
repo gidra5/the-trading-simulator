@@ -1,7 +1,7 @@
 import { ArrowRight, TrainFront, Truck, UsersRound, X } from "lucide-solid";
 import { For, Show, createMemo, createSignal } from "solid-js";
-import { wageBands } from "../../economy/logistics";
-import { goods, plans, shopGear } from "../../economy/district";
+import { expressCost, wageBands } from "../../economy/logistics";
+import { goods, plans, shopGear, stockCaps } from "../../economy/district";
 import { lotNumber as lot } from "./location";
 import { boroughOf, type Borough } from "../../economy/metropolis";
 import { neighborsByBorough } from "../../economy/neighbors";
@@ -70,6 +70,7 @@ export function SupplyLine(props: {
   const output = () =>
     firm() ? neighborsByBorough[firm()!.firm].output : plans[state().plots[origin()]!.kind].output!;
   const route = () => ops.line(origin());
+  const belt = () => district.fabrication.lot("belt").units > 0;
   const targets = createMemo(() => ops.targets(origin()));
   return (
     <div class="supply-line">
@@ -125,6 +126,16 @@ export function SupplyLine(props: {
               <small>
                 {t(`borough.${boroughOf(l().to)}`)} · {transit(origin(), l().to)}
               </small>
+              <Show when={!l().express} fallback={<strong class="met">{t("industry.express")}</strong>}>
+                <Button
+                  size="sm"
+                  title={t("industry.expressHint")}
+                  disabled={!belt() && actor.inventory.resources().Money < expressCost}
+                  onClick={() => ops.upgradeLine(origin())}
+                >
+                  {t("industry.upgradeLine", { cost: belt() ? t("industry.oneBelt") : formatMoney(expressCost) })}
+                </Button>
+              </Show>
               <Button variant="ghost" size="sm" onClick={() => ops.connect(origin(), null)}>
                 {t("industry.unlink")}
               </Button>
@@ -221,6 +232,7 @@ export function WorkshopStaff(props: { i: number }) {
   const reason = () => district.production(props.i)!.reason;
   const plot = () => state().plots[props.i];
   const wear = () => plot().wear;
+  const routed = () => !!ops.line(props.i) || !!shop().partner?.outbound;
   const availableGear = createMemo(() =>
     shopGear.filter((item) => item !== plot().gear && district.fabrication.lot(item).units > 0),
   );
@@ -248,6 +260,20 @@ export function WorkshopStaff(props: { i: number }) {
       <strong>
         <UsersRound size={16} /> {t(`industry.${shop().shift}`)}
       </strong>
+      <Field label={t("industry.cap")}>
+        <Select
+          disabled={routed()}
+          value={String(plot().cap ?? "")}
+          options={[
+            { value: "", label: t("industry.unlimited") },
+            ...stockCaps.map((n) => ({ value: String(n), label: t("industry.stopAt", { count: n }) })),
+          ]}
+          onChange={(e) => district.setCap(props.i, stockCaps.find((n) => String(n) === e.currentTarget.value) ?? null)}
+        />
+      </Field>
+      <Show when={routed()}>
+        <small>{t("industry.capRouted")}</small>
+      </Show>
       <Show when={plot().gear}>
         <Button size="sm" onClick={() => district.equip(props.i, null)}>
           {t("industry.unsocket")}
@@ -367,7 +393,7 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
     const linked = new Set(network().lines.flatMap(({ from, to }) => [from, to]));
     const attention = indices().filter((i) => {
       const run = district.production(i);
-      if (!run || run.status === "paused") return false;
+      if (!run || run.status === "paused" || run.reason === "capped") return false;
       if (run.reason === "inputs")
         return goods.some((g) => {
           const needed = (run.cargo[g] ?? 0) - (ops.shop(i).input[g] ?? 0);
@@ -494,7 +520,10 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
                           >
                             {(r) => (
                               <span
-                                classList={{ met: r().status === "running", "text-warning": r().status !== "running" }}
+                                classList={{
+                                  met: r().status === "running",
+                                  "text-warning": r().status !== "running" && r().reason !== "capped",
+                                }}
                               >
                                 {stop() ? t("city.paused") : t(`industry.${r().reason}`)}
                               </span>

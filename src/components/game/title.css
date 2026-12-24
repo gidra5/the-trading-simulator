@@ -92,6 +92,15 @@
   outline-offset: 4px;
   box-shadow: 0 20px 60px #03142490;
 }
+form.city-program {
+  width: min(708px, 84vw);
+  grid-template-columns: minmax(0, 1fr);
+}
+.scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+  gap: 9px;
+}
 .city-program > button:first-child {
   justify-self: start;
   padding-left: 0;
@@ -127,6 +136,7 @@
   text-align: left;
   font-weight: 400;
   justify-content: stretch;
+  align-content: start;
   background: #102839;
   border-color: #385263;
 }

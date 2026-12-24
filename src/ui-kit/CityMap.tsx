@@ -55,6 +55,7 @@ type CityMapProps = {
   borough: Borough;
   seed: number;
   cycle: number;
+  mode: DistrictSnapshot["campaign"]["mode"];
   progress: number;
   network: DistrictSnapshot["network"];
   focus: { i: number };
@@ -105,7 +106,7 @@ export function CityMap(props: CityMapProps) {
   const open = createMemo(() => props.open);
   const survey = createMemo(() => drawSurvey(camera, land, seed(), open()));
   const overview = createMemo(() => overviewTerrain(camera.origin(), land));
-  const weather = createMemo(() => forecast(props.seed, props.cycle));
+  const weather = createMemo(() => forecast(props.seed, props.cycle, props.mode));
   const plots = createMemo(() => props.plots);
   const owner = (i: number) => props.owners.get(i);
   const ownerLabel = (i: number) => t("sharedMap.owned", { name: owner(i)!.label });
@@ -274,7 +275,7 @@ export function CityMap(props: CityMapProps) {
   }
   function reserve(i: number, plan: Plan | null = plots()[i]?.kind) {
     if (plan !== "farm" && plan !== "mill" && plan !== "forge") return null;
-    return landStock(props.network.sources, seed(), i, land(i), plan, props.cycle);
+    return landStock(props.network.sources, seed(), i, land(i), plan, props.cycle, props.mode);
   }
   function stockLabel(field: ReturnType<typeof landStock>) {
     const amount = field.renewal * (field.tended ? 2 : 1);

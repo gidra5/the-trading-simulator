@@ -91,6 +91,7 @@ test("a contracted worker has a single commute while cargo from another founder 
       due: 4,
       good: null,
       units: 1,
+      express: false,
       destination: 276,
     });
     book.loads.push({
@@ -104,6 +105,7 @@ test("a contracted worker has a single commute while cargo from another founder 
         due: 3,
         good: Resource.Food,
         units: 2,
+        express: false,
         destination: 275,
       },
     });

@@ -15,6 +15,7 @@ function setup(charter: Charter | null = null) {
       () => 6,
       () => 1,
       (node) => licenses.has(node),
+      { train: () => {}, brokerage: () => 0 },
     ),
   );
   city.restore({ ...city.state(), deliveries: 8, stage: 2, charter });
