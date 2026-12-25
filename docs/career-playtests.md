@@ -1,5 +1,35 @@
 # Career playtests
 
+## 2026-12-25 · Milestone 20 · Learning a second trade
+
+A First Avenue founder chooses Paid work or Gathering before the clock runs. We used the [opening replay](../tests/learning-pace.test.ts) to check both routes from seed 42. A lesson needs six successful actions and starts at five minutes of awake game time. Times below include the city, market, work and needs updates in two-second simulation steps.
+
+| Route | At 5 minutes | At 10 minutes | Later |
+|---|---|---|---|
+| Worker | Six paper shifts paid $6.60 and 1 Food. Standing shift unlocked at 300 seconds, still locked at 298. | Automatic duty brought the shift count to 56 and unlocked Self-care. | Clocking out and taking a walk contributed to the next lesson. |
+| Grower | Six harvests left 82 Calm and earned Forestry. | Six more harvests earned Self-care. | Exhaustion interrupted the third lesson. A 12-second break restored enough Calm to finish. Paid work unlocked at 15 minutes with the wallet still empty. |
+
+The [scheduler test](../tests/progression-scheduling.test.ts) delayed practice for the first point by 90 seconds. The first three lessons took 390, 255 and 323 seconds. By lesson ten the time was within one second of the five-minute target. Separate tests held the interval between four and six minutes, blocked passive point farming and restored progress partway through a lesson. The 7 h 45 min full-tree estimate is arithmetic for 93 on-time unlocks. We checked the dependency order from both starts with supplied experience counters. We did not play a whole career to all 94 skills in real time.
+
+### Planning across branches
+
+The [planner walkthrough](../scripts/play-skill-planner.mjs) checked 94 distinct skills in each language. A search for Futures produced nine queue entries, with Wholesale shared between Savings and Spot trading. Moving Standing shift up made it first. Removing Wholesale also removed the blocked paths and kept the independent shift. The focused skill stayed visible when moving between the queue, graph and prerequisites.
+
+The [worker walkthrough](../scripts/play-opening.mjs) reached City by planning Enterprise before Wholesale was available. Two rounds of paper shifts and a one-unit sale led to a Market garden and the first freight dispatch. An early hint promised $55 when the active order paid $61. The hint now refers to the listed reward. The city also distinguishes freight permits from construction skills and offers a route to plan City charters. The [longer journey](../scripts/play-journey-balance.mjs) used that shortcut after delivery two and earned a charter around minute 15. The exported save listed Paid work, Wholesale, Enterprise and City charters in that order. We then qualified the test save for Power network and Community clinics to check later construction prices, workshop margins and landmarks after import.
+
+### Small screens and languages
+
+Chromium touch emulation measured CSS pixels with the production build. These checks cover English, Ukrainian and Russian in the planner, plus the [localized openings](../scripts/play-localized-career.mjs) in Ukrainian and Russian. We used emulated viewports, without physical handsets or a software keyboard.
+
+- At 320 × 568 the planner filters initially extended 12 px below the workspace. Compacting the header left 31 px clear in all three languages.
+- The 44 px paper-shift button cleared the lower edge by 19 px in Ukrainian and 34 px in Russian. At 568 × 320 it cleared the edge by 38 px in both languages.
+- At 320 × 568 the first harvest and sale buttons were both 44 px tall. The lower edges cleared the workspace by 87 and 38 px respectively.
+- Switching languages and resuming kept the founder’s career choices. The [navigation walkthrough](../scripts/play-mobile-navigation.mjs) retained pinned tabs and scroll position across phone and desktop layouts.
+
+### What review changed
+
+Staffing changes no longer earn practice through repeated toggles. A genuine crew booking counts once. Assigning an apprentice to make dressings now checks the textile skill needed for yarn, even when the warehouse has yarn. The starting finance qualification in People’s Charter previously activated rival businesses early enough to let the city reach its target without intervention. In this challenge a founder must now establish trade relations or make deliveries to trigger that early growth.
+
 ## 2026-12-25 · Milestone 19 · Reaching the next action on a phone
 
 We replayed the opening, Merchant Freeport and an established city in Chromium with touch emulation. Measurements use CSS pixels. Device safe areas, font metrics and the on-screen keyboard can change the available space.
