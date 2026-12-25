@@ -39,8 +39,11 @@ test("manual job choices exchange effort for production or accelerated research"
   for (let i = 0; i < 4; i++) office.shift("freight");
   expect(actor.inventory.resources().Commodities).toBe(1);
   expect(actor.needs.needs().Stress).toBe(96);
+  expect(district.academy().points).toBe(0);
+  expect(actor.progression.metrics().FreightShifts).toBe(4);
   office.shift("library");
-  expect(district.academy().points).toBe(11);
+  expect(actor.progression.metrics().LibraryShifts).toBe(1);
+  expect(district.academy().points).toBe(4);
 });
 
 test("a scientist can pass on an illustrated family record and a handbook without buying land", () => {
@@ -52,7 +55,7 @@ test("a scientist can pass on an illustrated family record and a handbook withou
   actor.progression.grant(science);
   office.award(science);
   expect(district.state().work.honors).toEqual([]);
-  for (let i = 0; i < 123; i++) office.shift("library");
+  for (let i = 0; i < 126; i++) office.shift("library");
   district.learn("apprentices");
   district.learn("library");
   for (const id of ["apprentices", "library", "coldStorage", "machining", "sanitation"] as const) {

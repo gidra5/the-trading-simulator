@@ -16,7 +16,8 @@ import {
 import { createMemo, For, Show } from "solid-js";
 import { createJobs, invitations, jobs, jobSkills, shiftStudy } from "../../economy/jobs";
 import { masteryCost } from "../../economy/knowledge";
-import { ProgressionNode, practiceCredit, practiceGoal, type CareerPath } from "../../progression/data";
+import { Resource } from "../../economy/inventory";
+import { ProgressionNode, type CareerPath } from "../../progression/data";
 import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
 import { Hint } from "../../ui-kit/Hint";
@@ -27,6 +28,7 @@ import type { Tab } from "./Header";
 import "./work.css";
 import { formatAmount, formatMoney } from "./format";
 import { housingStatus } from "./Household";
+import { LearningProgress } from "./SkillRequirements";
 import { NightLine } from "./NightLine";
 
 const { state } = district;
@@ -96,29 +98,6 @@ export function FirstTrade(props: { choose: (node: FirstSkill) => void }) {
   );
 }
 
-export function LearningProgress(props: { journey: CareerJourney }) {
-  const next = () => progression.scheduler.nodes()[0];
-  const open = () => (next() ? props.journey.openSkill(next()) : props.journey.open("skills"));
-  return (
-    <Show when={remainingSkills() > 0}>
-      <Button class="practice-strip" onClick={open} variant="ghost">
-        <span class="shift-progress">
-          <Show when={progression.points() < remainingSkills()} fallback={<strong>{t("planner.earned")}</strong>}>
-            <strong>
-              {t("planner.practice")} {progression.practice()}/{practiceGoal}
-            </strong>
-            <progress aria-label={t("planner.practice")} max={practiceGoal} value={progression.practice()} />
-          </Show>
-        </span>
-        <span class="practice-plan">
-          {progression.points() ? t("planner.cost", { value: progression.points() }) : t("opening.plan")}
-          <ArrowRight size={15} aria-hidden="true" />
-        </span>
-      </Button>
-    </Show>
-  );
-}
-
 function reveal(id: string) {
   queueMicrotask(() => {
     const panel = document.getElementById(id);
@@ -184,6 +163,8 @@ function Invitation(props: WorkProps) {
 export function Work(props: WorkProps) {
   const { office, journey } = props;
   const duty = () => state().work.duty;
+  const foodPrice = () => district.quoteTrade(Resource.Food, 1, "sale").price;
+  const food = () => actor.inventory.resources().Food;
 
   return (
     <div class="workplace">
@@ -263,6 +244,20 @@ export function Work(props: WorkProps) {
             </div>
           </Show>
         </Show>
+        <div class="shift-sale">
+          <b>
+            {t("resource.Food")} · {formatAmount(food())}
+          </b>
+          <Button
+            class="cash-sale"
+            size="sm"
+            aria-label={t("ops.sellDirect", { item: t("resource.Food"), price: formatMoney(foodPrice()) })}
+            disabled={food() < 1 || actor.inventory.circulation.balance("wholesale") < foodPrice()}
+            onClick={() => district.trade(Resource.Food, 1, "sale")}
+          >
+            {t("city.sell", { count: 1, price: formatMoney(foodPrice()) })}
+          </Button>
+        </div>
       </div>
       <img class="work-street" src="/first-shift.webp" alt="" draggable={false} />
     </div>
@@ -449,13 +444,9 @@ export function TimeCard(props: WorkProps & { succeed: () => void }) {
               ? t("opening.next", { title: t(`progression.node.title.${planned()}`) })
               : t("opening.unlock", { title: t(`progression.node.title.${alternate()}`) })}
           </Button>
-          <Hint label={t("planner.points")}>
-            {t("opening.how", {
-              goal: practiceGoal,
-              shift: practiceCredit.Handwork,
-              craft: practiceCredit.Crafts,
-              sale: practiceCredit.Sales,
-            })}
+          <Hint label={t("planner.requirements")}>
+            <p>{t("opening.how")}</p>
+            <p>{t("opening.change")}</p>
           </Hint>
         </section>
       </Show>

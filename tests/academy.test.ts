@@ -26,7 +26,7 @@ test("a full research path spends only earned points and survives a save", () =>
   start(Science);
   planResearch("robotics");
   expect(academy().plan).toEqual(["machining", "switchyard", "assembly", "automation", "robotics"]);
-  study(37);
+  study(47);
   expect(academy().tech).toEqual([]);
   study(1);
   expect(academy().tech).toEqual(["machining"]);
@@ -89,7 +89,7 @@ test.each(careerPaths)(
       district.setWork({ ...district.state().work, deals: { [path]: "cash" } });
       specialize(path, track);
       expect(academy().mastery[path]).toBeUndefined();
-      study(masteryCost * 2 - 10);
+      study(masteryCost * 2);
       specialize(path, track);
       specialize(path, track === "specialist" ? "mentor" : "specialist");
       expect(academy().mastery[path]).toBe(track);
@@ -122,6 +122,7 @@ test("a laborer's premium applies to automatic shifts", () => {
   start(Handwork);
   for (let i = 0; i < 50; i++) office.shift("papers");
   office.reply(Handwork, "cash");
+  study(masteryCost);
   specialize(Handwork, "specialist");
   office.clock("papers");
   const before = actor.inventory.resources().Money;
@@ -182,7 +183,7 @@ test("career benefits apply to both previews and the actual simulation", () => {
 test("neighborhood book exchanges transfer knowledge once and update the remaining automatic study plan", () => {
   start(Science);
   actor.progression.grant(ProgressionNode.Teaching);
-  study(258);
+  study(268);
   planResearch("library");
   planResearch("agronomy");
   planResearch("antibiotics");

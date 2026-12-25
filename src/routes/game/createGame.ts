@@ -1,6 +1,12 @@
 import { gateActions } from "../../progression/actions";
 import { assert, clamp } from "../../utils";
-import { ProgressionMetric, ProgressionNode } from "../../progression/data";
+import {
+  lunchOrderSize,
+  progressionGraph,
+  ProgressionMetric,
+  ProgressionNode,
+  seedKitPrice,
+} from "../../progression/data";
 import { createRoutines } from "../../economy/routine";
 import { equipped } from "../../economy/household";
 import { createJobs } from "../../economy/jobs";
@@ -15,7 +21,6 @@ import { createSimulationTimeState, type SimulationTimeSnapshot } from "../../si
 import { createSettings, type SettingsSnapshot } from "../../settings/settings";
 import { createDistrict, type DistrictSnapshot } from "../../economy/district";
 import { createActor, type ActorSnapshot } from "../../economy/actor";
-import { progressionGraph } from "../../progression/data";
 import { createOrchestrator, type SimulationOrchestratorSnapshot } from "../../simulation/orchestrator";
 import { createRng, type RngSnapshot } from "../../rng";
 import { createDistributions } from "../../distributions";
@@ -181,6 +186,11 @@ export function createGame() {
   );
   const office = createJobs(actor, district, clickValue);
   const craftCost = () => (wellness() ? 2 : 3) - Number(skill(ProgressionNode.Stewardship));
+  const handProducts: Partial<Record<Good, ProgressionMetric>> = {
+    Commodities: ProgressionMetric.Timber,
+    Tools: ProgressionMetric.Tools,
+    Medicine: ProgressionMetric.Medicine,
+  };
   const makeResource = (resource: Good) =>
     batch(() => {
       const { circulation, resources, removeResource, addResource } = actor.inventory;
@@ -194,7 +204,7 @@ export function createGame() {
         actor.needs.needs().Stress < craftCost()
       )
         return;
-      district.study(district.learned("apprentices") ? 2 : 1);
+      if (district.learned("apprentices")) district.study(2);
       const quality =
         (pay() / 100) *
         (district.state().work.deals.Engineering === "partner" ? 1.5 : 1) *
@@ -215,6 +225,30 @@ export function createGame() {
       actor.needs.consumeNeed(Need.Stress, craftCost());
       addResource(resource, units);
       actor.progression.addMetric(ProgressionMetric.Crafts, 1);
+      const product = handProducts[resource];
+      if (product) actor.progression.addMetric(product, 1);
+    });
+  // Planning a second livelihood never authorizes spending supplies.
+  const canApprentice = () => {
+    const { Money, Food } = actor.inventory.resources();
+    const { SeedKits, LunchOrders } = actor.progression.metrics();
+    if (actor.progression.origin() === ProgressionNode.Handwork)
+      return !skill(ProgressionNode.Crafting) && !SeedKits && Money >= seedKitPrice;
+    return (
+      skill(ProgressionNode.Crafting) && !skill(ProgressionNode.Handwork) && !LunchOrders && Food >= lunchOrderSize
+    );
+  };
+  const apprentice = () =>
+    batch(() => {
+      if (!canApprentice()) return;
+      const { inventory, progression } = actor;
+      if (skill(ProgressionNode.Handwork)) {
+        if (inventory.transferCash("wholesale", -seedKitPrice)) progression.addMetric(ProgressionMetric.SeedKits, 1);
+      } else {
+        inventory.removeResource(Resource.Food, lunchOrderSize);
+        inventory.circulation.note("wallet", "table", Resource.Food, lunchOrderSize);
+        progression.addMetric(ProgressionMetric.LunchOrders, 1);
+      }
     });
   const eatFood = (): void => {
     const amount = 1;
@@ -222,6 +256,7 @@ export function createGame() {
 
     batch(() => {
       actor.inventory.removeResource(Resource.Food, 1);
+      actor.progression.addMetric(ProgressionMetric.Meals, 1);
       actor.needs.fulfillNeed(Need.Food, wellness() ? 40 : 25);
       actor.needs.fulfillNeed(Need.Health, wellness() ? 3 : 1);
       actor.needs.fulfillNeed(Need.Stress, wellness() ? 6 : 2);
@@ -270,6 +305,8 @@ export function createGame() {
     clickValue,
     pay,
     eatFood,
+    canApprentice,
+    apprentice,
     useMedicine,
     makeResource,
     craftCost,

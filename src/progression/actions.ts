@@ -1,6 +1,6 @@
 import { batch, createComputed, createMemo, untrack } from "solid-js";
 import type { Game } from "../routes/game/createGame";
-import { goods, type Plan } from "../economy/district";
+import type { Plan } from "../economy/district";
 import { recipes, type trades } from "../economy/fabrication";
 import { futures } from "../economy/finance";
 import { jobSkills } from "../economy/jobs";
@@ -52,10 +52,10 @@ export function gateActions({ actor, district: d, economy: e, requireSkill: bloc
     if (learned > 0) p.addMetric(M.Studies, learned);
   });
   const first = () => p.origin();
-  function guard<T extends object>(owner: T, rules: Rules<T>, practice: Partial<Record<keyof T, M>> = {}) {
+  function guard<T extends object>(owner: T, rules: Rules<T>, milestones: Partial<Record<keyof T, M>> = {}) {
     for (const key of Object.keys(rules) as (keyof T)[]) {
       const rule = rules[key] as N | ((...args: unknown[]) => N | null);
-      const metric = practice[key];
+      const metric = milestones[key];
       const fn = owner[key] as (...args: unknown[]) => unknown;
       Reflect.set(owner, key, (...args: unknown[]) =>
         batch(() => {
@@ -77,17 +77,21 @@ export function gateActions({ actor, district: d, economy: e, requireSkill: bloc
               cash !== inventory.circulation.state() ||
               needs !== actor.needs.needs()
             ) {
-              // Empty project loads and declined offers can change the district
-              // without delivering anything.
-              if ((key === "supply" || key === "respond") && !goods.some((g) => inventory.resources()[g] < stock[g]))
-                return result;
-              if (metric === M.Builds) {
-                // The starter waiver can be reused. Only the first free shop earns practice.
-                const firstBuild = !p.metrics().Builds;
+              if (metric === M.Sales) {
+                if (ready(N.Wholesale)) {
+                  p.addMetric(M.Sales, 1);
+                  p.addMetric(M.Turnover, Math.abs(inventory.resources().Money - stock.Money));
+                } else p.addMetric(M.FoodSales, 1);
+              } else if (metric === M.Builds) {
+                // A demolished starter shop can be rebuilt for free. Count that waiver only once.
                 const sites = key === "construct" ? before.blueprint : [{ i: args[0] as number }];
                 const plots = d.state().plots;
-                const built = sites.filter(({ i }) => plots[i] && (plots[i].paid || firstBuild));
-                p.addMetric(metric, built.length);
+                for (const { i } of sites) {
+                  const plot = plots[i];
+                  if (!plot || (!plot.paid && p.metrics().Builds)) continue;
+                  p.addMetric(M.Builds, 1);
+                  p.addMetric(M.Construction, plot.paid);
+                }
               } else if (key === "closeFuture") {
                 // Opening and immediately closing at the same mark returns all margin.
                 const closed = d.state().finance.lastFuture!;
@@ -103,26 +107,21 @@ export function gateActions({ actor, district: d, economy: e, requireSkill: bloc
   }
   guard(office, { shift: (job) => jobSkills[job], clock: N.Duty, award: N.Honors, reply: N.Negotiation });
   guard(office.story, { accept: N.Story, aid: N.Story, signOff: N.Story });
-  guard(
-    office.household,
-    {
-      move: N.Housing,
-      enable: N.Housing,
-      refill: N.Housing,
-      drink: N.Housing,
-      tailor: N.Tailoring,
-      improve: N.Renovation,
-    },
-    { move: M.Actions, refill: M.Actions, tailor: M.Actions, improve: M.Actions },
-  );
-  guard(e.routines, { run: (id) => (id === "read" ? N.Reading : N.PersonalDevelopment) }, { run: M.Actions });
+  guard(office.household, {
+    move: N.Housing,
+    enable: N.Housing,
+    refill: N.Housing,
+    drink: N.Housing,
+    tailor: N.Tailoring,
+    improve: N.Renovation,
+  });
+  guard(e.routines, { run: (id) => (id === "read" ? N.Reading : N.PersonalDevelopment) });
   guard(e, { makeResource: (g) => handSkills[g], eatFood: first, useMedicine: first });
   const blueprint = (kind: Plan) => (ready(N.Blueprints) ? buildingSkills[kind] : N.Blueprints);
   guard(
     d,
     {
-      trade: (g, n, side) =>
-        g === "Food" && n === 1 && side === "sale" && ready(N.Crafting) ? N.Crafting : N.Wholesale,
+      trade: (g, n, side) => (g === "Food" && n === 1 && side === "sale" ? first() : N.Wholesale),
       build: (_, kind) => buildingSkills[kind],
       maintain: N.Entrepreneur,
       setCap: N.Warehousing,
@@ -174,45 +173,27 @@ export function gateActions({ actor, district: d, economy: e, requireSkill: bloc
       build: M.Builds,
       construct: M.Builds,
       dispatch: M.Shipments,
-      maintain: M.Actions,
-      deliverTender: M.Actions,
-      invest: M.Actions,
-      fundWonder: M.Actions,
-      bidFor: M.Actions,
-      supply: M.Actions,
-      publish: M.Actions,
-      fieldTrial: M.Actions,
-      teach: M.Actions,
-      respond: M.Actions,
-      answerEvent: M.Actions,
+      publish: M.Books,
     },
   );
   guard(d.crew, { assign: N.Management }, { assign: M.Assignments });
-  guard(
-    d.logistics,
-    {
-      recruit: N.Staffing,
-      employ: N.Staffing,
-      setWage: N.Staffing,
-      automate: N.Automation,
-      tend: N.Automation,
-      upgradeLine: N.Automation,
-      connect: N.Rail,
-    },
-    { upgradeLine: M.Actions },
-  );
-  guard(
-    d.residents,
-    {
-      lobby: N.Outreach,
-      post: N.Retail,
-      relief: N.Labor,
-      bargain: N.Labor,
-      settleStrike: N.Labor,
-      craftRetail: N.Retail,
-    },
-    { lobby: M.Actions, relief: M.Actions, bargain: M.Actions },
-  );
+  guard(d.logistics, {
+    recruit: N.Staffing,
+    employ: N.Staffing,
+    setWage: N.Staffing,
+    automate: N.Automation,
+    tend: N.Automation,
+    upgradeLine: N.Automation,
+    connect: N.Rail,
+  });
+  guard(d.residents, {
+    lobby: N.Outreach,
+    post: N.Retail,
+    relief: N.Labor,
+    bargain: N.Labor,
+    settleStrike: N.Labor,
+    craftRetail: N.Retail,
+  });
   // An apprentice can exhaust today's stock and start making components
   // tomorrow. Check the entire recipe, including parts already in stock.
   const missingTrade = (item: keyof typeof recipes): N | undefined => {
@@ -236,9 +217,9 @@ export function gateActions({ actor, district: d, economy: e, requireSkill: bloc
       install: N.Tooling,
       use: N.Engineering,
     },
-    { craft: M.Batches, sell: M.Actions, deliver: M.Actions, tune: M.Actions, install: M.Actions },
+    { craft: M.Batches },
   );
-  guard(f.editions, { launch: N.Editions, markdown: N.Editions, archive: N.Editions }, { launch: M.Actions });
+  guard(f.editions, { launch: N.Editions, markdown: N.Editions, archive: N.Editions });
   guard(
     d.council,
     {
@@ -287,7 +268,7 @@ export function gateActions({ actor, district: d, economy: e, requireSkill: bloc
       buyBond: M.Banking,
       save: M.Banking,
       back: M.Banking,
-      shares: M.Banking,
+      shares: M.StockDeals,
       buyOption: M.Banking,
       closeFuture: M.Banking,
       predict: M.Banking,
@@ -300,11 +281,13 @@ export function gateActions({ actor, district: d, economy: e, requireSkill: bloc
     settleBank();
     if (open) p.addMetric(M.Banking, open - d.state().finance.futures.length);
   };
-  guard(bank.disclosures, { open: N.Directors, answer: N.Directors }, { answer: M.Actions });
-  guard(auction, { list: N.Auctions, close: N.Auctions, swap: N.Barter }, { list: M.Actions, swap: M.Actions });
-  guard(
-    auction.desk,
-    { spot: N.Barter, place: N.TradeDesk, first: N.TradeDesk, toggle: N.TradeDesk, cancel: N.TradeDesk },
-    { spot: M.Actions },
-  );
+  guard(bank.disclosures, { open: N.Directors, answer: N.Directors });
+  guard(auction, { list: N.Auctions, close: N.Auctions, swap: N.Barter });
+  guard(auction.desk, {
+    spot: N.Barter,
+    place: N.TradeDesk,
+    first: N.TradeDesk,
+    toggle: N.TradeDesk,
+    cancel: N.TradeDesk,
+  });
 }

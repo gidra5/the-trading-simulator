@@ -59,8 +59,6 @@ export const operations = {
   "ops.track.list": "List",
   "ops.careerGraph": "Career paths",
   "ops.track.licenses": "Skills",
-  "ops.chooseLicense":
-    "Each new specialty costs more. Handwork stays at $2. Queue a license to buy it automatically at the going rate.",
   "ops.licenseCount": "{{ n }} of {{ total }} licensed",
   "ops.licensed": "Licensed",
   "ops.visit": "Open {{ place }}",
@@ -72,7 +70,7 @@ export const operations = {
   "ops.visit.Investment": "Investments",
   "ops.visit.Science": "Institute",
   "ops.visit.PersonalDevelopment": "After hours",
-  "ops.enroll": "Learn {{ title }} · {{ price }}",
+  "ops.enroll": "Learn {{ title }}",
   "ops.planLicense": "Queue {{ title }}",
   "ops.track.skills": "Training",
   "ops.track.school": "Institute",

@@ -1,15 +1,4 @@
 export default {
-  "progression.metric.Assignments": "Доручення команді {{ value }} / {{ total }}",
-  "progression.metric.Banking": "Банківські операції {{ value }} / {{ total }}",
-  "progression.metric.Council": "Дії в раді {{ value }} / {{ total }}",
-
-  "progression.metric.Actions": "Практичні дії {{ value }} / {{ total }}",
-  "progression.metric.Crafts": "Ручні партії {{ value }} / {{ total }}",
-  "progression.metric.Sales": "Гуртові угоди {{ value }} / {{ total }}",
-  "progression.metric.Builds": "Зведені будівлі {{ value }} / {{ total }}",
-  "progression.metric.Shipments": "Доставки {{ value }} / {{ total }}",
-  "progression.metric.Studies": "Вивчені технології {{ value }} / {{ total }}",
-  "progression.metric.Batches": "Партії майстерні {{ value }} / {{ total }}",
   "progression.node.title.Handwork": "Наймана праця",
   "progression.node.description.Handwork": "Рознось газети за платню та отримуй їжу кожну четверту зміну.",
   "progression.node.title.Freight": "Вантажні зміни",

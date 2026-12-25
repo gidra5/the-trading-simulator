@@ -81,11 +81,11 @@ test("townhouse requires all four payments, fills a 32-water tank and rewards on
   for (const need of Object.values(Need)) actor.needs.consumeNeed(need, 20);
   shifts(1);
   expect(actor.needs.needs()).toEqual({ Stress: 81, Food: 80, Sleep: 81, Health: 81 });
-  expect(d.academy().points).toBe(2);
+  expect(d.academy().points).toBe(1);
   home.enable(false);
   shifts(1);
   expect(home.read()).toMatchObject({ shifts: 1, water: 31 });
-  expect(d.academy().points).toBe(3);
+  expect(d.academy().points).toBe(1);
   check();
 });
 
@@ -110,9 +110,9 @@ test("the library grants extra study only on each fourth supplied shift", () => 
   const { d, shifts } = improved("study");
   const points = d.academy().points;
   shifts(3);
-  expect(d.academy().points).toBe(points + 3);
+  expect(d.academy().points).toBe(points);
   shifts(1);
-  expect(d.academy().points).toBe(points + 7);
+  expect(d.academy().points).toBe(points + 3);
 });
 
 test("sunroom recovery stacks with the apartment", () => {

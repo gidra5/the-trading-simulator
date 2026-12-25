@@ -5,11 +5,10 @@ import { Resource } from "../src/economy/inventory";
 import { Need } from "../src/economy/needs";
 import type { Instruction } from "../src/economy/tradeDesk";
 import { applyCommand, recordCommands, type Command } from "../src/partners/commands";
-import { practiceGoal, ProgressionMetric, ProgressionNode } from "../src/progression/data";
+import { lunchOrderSize, ProgressionNode, seedKitPrice } from "../src/progression/data";
 import { createGame, type Game } from "../src/routes/game/createGame";
 
-const { Government, Management, Engineering, Entrepreneur, Investment, Trading, PersonalDevelopment, Science } =
-  ProgressionNode;
+const { Government, Management, Engineering, Entrepreneur, Investment, Trading } = ProgressionNode;
 const { Food, Money, Medicine, Commodities } = Resource;
 
 const roots = new Set<VoidFunction>();
@@ -30,7 +29,6 @@ function fresh() {
 
 function licensed(...paths: ProgressionNode[]) {
   const game = fresh();
-  game.actor.progression.addMetric(ProgressionMetric.Handwork, 32);
   game.actor.inventory.addResource(Money, 10_000);
   for (const path of paths) game.actor.progression.grant(path);
   return game;
@@ -205,13 +203,57 @@ test("queue edits replay in order and finishing a scheduled license after reconc
   sync();
   expect(server.actor.progression.scheduler.nodes()).toEqual([ProgressionNode.Crafting]);
   batch(() => {
-    for (let i = 0; i < practiceGoal; i++) client.economy.office.shift("papers");
+    for (let i = 0; i < 180; i++) client.economy.office.shift("papers");
   });
+  const cash = client.actor.inventory.resources().Money;
+  expect(cash).toBeGreaterThanOrEqual(seedKitPrice);
+  expect(progression.isComplete(ProgressionNode.Crafting)).toBe(false);
+  expect(queue.nodes()).toEqual([ProgressionNode.Crafting]);
+  client.economy.apprentice();
+  expect(client.actor.inventory.resources().Money).toBeCloseTo(cash - seedKitPrice);
+  expect(progression.metrics()).toMatchObject({ SeedKits: 1, LunchOrders: 0, Crafts: 0, Handwork: 180 });
+  expect(sent.at(-1)).toEqual({ group: "economy", method: "apprentice", args: [] });
   expect(progression.isComplete(ProgressionNode.Crafting)).toBe(true);
   expect(queue.nodes()).toEqual([]);
   expect(sent.filter((command) => command.group === "scheduler")).toEqual([]);
   sync();
   expect(server.actor.progression.isComplete(ProgressionNode.Crafting)).toBe(true);
+});
+
+test("the server prices a lunch order from its own inventory and accepts it only once before learning Handwork", () => {
+  const game = fresh();
+  const { progression, inventory } = game.actor;
+  progression.advanceFrontier(ProgressionNode.Crafting);
+  const command = { group: "economy", method: "apprentice", args: [] };
+  inventory.addResource(Food, lunchOrderSize - 1);
+  expect(applyCommand(game, command)).toBe(false);
+  inventory.addResource(Food, lunchOrderSize + 1);
+  expect(applyCommand(game, { ...command, args: [1] })).toBe(false);
+  expect(applyCommand(game, command)).toBe(true);
+  expect(applyCommand(game, command)).toBe(false);
+  expect(inventory.resources().Food).toBe(lunchOrderSize);
+  expect(progression.metrics()).toMatchObject({ SeedKits: 0, LunchOrders: 1, FoodSales: 0, Meals: 0 });
+  expect(progression.getStatus(ProgressionNode.Handwork)).toBe("available");
+  progression.advanceFrontier(ProgressionNode.Handwork);
+  expect(applyCommand(game, command)).toBe(false);
+});
+
+test("only a reply to an earned invitation completes the letter requirement on the client and server", () => {
+  const client = licensed(ProgressionNode.Negotiation);
+  const { progression } = client.actor;
+  progression.scheduler.toggle(Management);
+  const { sync, server } = mirror(client);
+  const reply = { group: "office", method: "reply", args: [ProgressionNode.Handwork, "cash"] };
+  expect(applyCommand(server, reply)).toBe(false);
+  for (let i = 0; i < 80; i++) client.economy.office.shift("freight");
+  sync();
+  expect(progression.metrics()).toMatchObject({ FreightShifts: 80, Letters: 0 });
+  expect(progression.isComplete(Management)).toBe(false);
+  client.economy.office.reply(ProgressionNode.Handwork, "cash");
+  sync();
+  expect(applyCommand(server, reply)).toBe(false);
+  expect(server.actor.progression.metrics().Letters).toBe(1);
+  expect(server.actor.progression.isComplete(Management)).toBe(true);
 });
 
 test("a clinic visit resolves the chair's own health and stress once on both sides", () => {
@@ -268,6 +310,7 @@ test("server refuses locked actions, forged money, unsupported methods and malfo
     ["office", "tick"],
     ["office", "shift", "papers"],
     ["economy", "makeResource", "Food"],
+    ["economy", "apprentice"],
     ["office", "shift", "freight"],
     ["office", "shift", "papers", 1000],
     ["office", "shift", () => 1],

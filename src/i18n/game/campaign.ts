@@ -51,11 +51,11 @@ export const campaign = {
   "home.guide.grow": "Change the neighborhood",
   "home.guide.keys": "Take your time",
   "home.help.build":
-    "On First Avenue, deliver papers for wages and food or grow your own food and sell the surplus. Your first skill is free. Buy the other later with a learning point.",
+    "On First Avenue, deliver papers for wages and food or grow food and sell the surplus. To learn the other trade, buy seeds or deliver food for lunches in Career.",
   "home.help.career":
-    "Work shifts, craft or sell goods to earn practice. Each full bar gives one learning point. In Career, queue a skill to include its prerequisites. Some skills also need experience in a related field.",
+    "Open a skill in Career to see its checklist. Paid shifts unlock new jobs, handmade batches unlock recipes, and some skills need both. Queue a skill to learn its prerequisites in order.",
   "home.help.work":
-    "Learn Wholesale and make a deal. Learn Enterprise to open the city, then start with a free garden or sawmill. Build roads and plan entire blocks as you learn new skills.",
+    "Sell spare food one unit at a time to unlock Wholesale. Trade goods to unlock Enterprise and open the city. Start with a free garden or sawmill.",
   "home.help.grow":
     "Use negotiation to answer career invitations. Build a company, run for office, publish books or trade on the exchange. Collect a professional honor to pass your trade to the next generation.",
   "home.help.keys":

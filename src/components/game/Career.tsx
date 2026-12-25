@@ -46,7 +46,7 @@ import { routines } from "../../economy/routine";
 import { Need } from "../../economy/needs";
 import { Resource } from "../../economy/inventory";
 import { masteryCost, tracks as specialties } from "../../economy/knowledge";
-import { careerPaths, handSkills, practiceGoal, ProgressionNode } from "../../progression/data";
+import { careerPaths, handSkills, ProgressionNode } from "../../progression/data";
 import { Button } from "../../ui-kit/Button";
 import { Hint } from "../../ui-kit/Hint";
 import { ProgressionGraph, type GraphNode } from "../../ui-kit/ProgressionGraph";
@@ -54,7 +54,7 @@ import { Select } from "../../ui-kit/Select";
 import { TextInput } from "../../ui-kit/TextInput";
 import { Radio } from "../../ui-kit/Radio";
 import { ProgressionScheduleQueue } from "../ProgressionScheduleQueue";
-import { PointHelp, RequirementSummary, SkillLinks, SkillRequirements } from "./SkillRequirements";
+import { milestones, RequirementSummary, SkillLinks, SkillRequirements } from "./SkillRequirements";
 import { Academy } from "./Academy";
 import { BuildLedger } from "./BuildLedger";
 import type { CareerJourney } from "./careerJourney";
@@ -85,35 +85,8 @@ const nodes = Object.values(ProgressionNode);
 const branches = [...new Set(nodes.map((key) => graph[key].branch))];
 type Branch = (typeof branches)[number];
 const members = (branch: Branch) => nodes.filter((node) => graph[node].branch === branch);
-const cost = (node: ProgressionNode) => t("planner.cost", { value: graph[node].points });
 
 type Learn = (node: ProgressionNode) => void;
-
-function PointMeter() {
-  const remainingSkills = () => nodes.length - progression.completed().size;
-  return (
-    <Show when={remainingSkills() > 0}>
-      <div class="point-meter">
-        <div class="point-bank">
-          <span>{t("planner.points")}</span>
-          <strong>
-            {progression.points()}
-            <PointHelp />
-          </strong>
-        </div>
-        <div>
-          <span>{t("planner.practice")}</span>
-          <Show when={progression.points() < remainingSkills()} fallback={<b>{t("planner.earned")}</b>}>
-            <b>
-              {progression.practice()} / {practiceGoal}
-            </b>
-            <progress aria-label={t("planner.practice")} max={practiceGoal} value={progression.practice()} />
-          </Show>
-        </div>
-      </div>
-    </Show>
-  );
-}
 
 function Queue(props: { inspect: Learn; visit: Learn }) {
   const [expanded, setExpanded] = createSignal(false);
@@ -163,10 +136,10 @@ function Purchase(props: { node: ProgressionNode; learn: Learn; details: boolean
           size="sm"
           variant="secondary"
           disabled={progression.getStatus(node) !== "available"}
-          aria-label={t("ops.enroll", { title: title(node), price: cost(node) })}
+          aria-label={t("ops.enroll", { title: title(node) })}
           onClick={() => props.learn(node)}
         >
-          {t("city.learn")} · {cost(node)}
+          {t("city.learn")}
         </Button>
       </Show>
       <Button
@@ -429,7 +402,12 @@ function trainingNode(node: ProgressionNode, visible: Set<ProgressionNode>): Gra
     title: title(node),
     group: title(graph[node].branch),
     requires: graph[node].requirements.filter((key) => visible.has(key)),
-    cost: status === "complete" ? "" : cost(node),
+    cost:
+      status === "complete"
+        ? ""
+        : (milestones(node)
+            .find((goal) => !goal.met())
+            ?.count() ?? ""),
     status: order ? "planned" : status,
     badge: order ? `#${order}` : undefined,
   };
@@ -638,11 +616,16 @@ export function Career(props: { onLearn: Learn; journey: CareerJourney }) {
   };
   return (
     <div ref={page} class="city-page operations career">
-      <PointMeter />
       <Queue inspect={inspect} visit={visit} />
       <div class="course-picker">
         <Radio options={choices()} value={view()} onChange={setView} />
-        <small>{t("ops.mastery", { n: progression.completed().size, total: nodes.length })}</small>
+        <small class="inline-flex items-center gap-1">
+          {t("ops.mastery", { n: progression.completed().size, total: nodes.length })}
+          <Hint label={t("planner.requirements")}>
+            <p>{t("opening.how")}</p>
+            <p>{t("planner.hint")}</p>
+          </Hint>
+        </small>
         <Show when={view() === "licenses" && pendingMastery().length}>
           <Button
             size="sm"

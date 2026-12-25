@@ -7,14 +7,13 @@ export const openingEn = {
   "opening.pick.Crafting": "Start crafting",
   "opening.offer.Crafting": "Grow food for yourself and sell your surplus. Take breaks to restore calm.",
   "opening.change":
-    "Your first skill is free. Practice to earn a learning point, then spend it on the other path or a new skill.",
+    "The first trade is free. To learn the other, buy seeds with your wages or supply food for lunches in Career.",
   "opening.back": "Choose a path",
   "opening.plan": "Plan skills",
   "opening.unlock": "Plan {{ title }}",
   "opening.how":
-    "Earn a learning point every {{ goal }} units of practice. Get +{{ shift }} per paid shift, +{{ craft }} per handmade batch and +{{ sale }} per food sale.",
+    "Work shifts to unlock jobs. Make goods by hand to unlock recipes. Sell spare food to open Wholesale. Each skill lists the actions that count.",
   "opening.next": "Next · {{ title }}",
-  "opening.ready": "Learning point earned. Open Career to spend it.",
   "opening.learned": "Skill learned · {{ title }}",
   "opening.sale": "Grow food for meals in After hours. Sell spare food one unit at a time for cash.",
   "opening.batch": "−{{ cost }} Calm / batch",
@@ -30,14 +29,13 @@ export const openingUk = {
   "opening.pick.Crafting": "Зайнятися ремеслом",
   "opening.offer.Crafting": "Вирощуй їжу для себе й продавай надлишок. Роби перерви, щоб відновити спокій.",
   "opening.change":
-    "Перша навичка безкоштовна. Здобудь очко навчання за практику й витрать його на другий шлях або нову навичку.",
+    "Перший фах безкоштовний. Щоб опанувати другий, у вкладці «Кар’єра» купи насіння за зарплату або передай їжу для обідів.",
   "opening.back": "Вибрати шлях",
   "opening.plan": "План навчання",
   "opening.unlock": "Запланувати «{{ title }}»",
   "opening.how":
-    "За кожні {{ goal }} одиниць практики отримуєш очко навчання. За зміну — +{{ shift }}, за партію ручної роботи — +{{ craft }}, за продаж їжі — +{{ sale }}.",
+    "Бери зміни, щоб відкривати нову роботу. Майструй вручну, щоб відкривати рецепти. Продавай надлишок їжі для доступу до опту. У кожної навички є список потрібних дій.",
   "opening.next": "Далі · {{ title }}",
-  "opening.ready": "Отримано очко навчання. Витрать його у вкладці «Кар’єра».",
   "opening.learned": "Нову навичку опановано · {{ title }}",
   "opening.sale": "Вирощуй їжу, щоб поїсти у вкладці «Дозвілля». Продавай надлишок по одній одиниці.",
   "opening.batch": "−{{ cost }} спокою за партію",
@@ -54,14 +52,13 @@ export const openingRu = {
   "opening.offer.Crafting":
     "Выращивай еду для себя и продавай излишки. Делай перерывы, чтобы восстановить спокойствие.",
   "opening.change":
-    "Первый навык бесплатный. Получи очко обучения за практику и потрать его на второй путь или новый навык.",
+    "Первая профессия бесплатна. Чтобы освоить вторую, во вкладке «Карьера» купи семена на зарплату или передай еду для обедов.",
   "opening.back": "Выбрать путь",
   "opening.plan": "План обучения",
   "opening.unlock": "Запланировать «{{ title }}»",
   "opening.how":
-    "За каждые {{ goal }} единиц практики получаешь очко обучения. За смену — +{{ shift }}, за партию ручной работы — +{{ craft }}, за продажу еды — +{{ sale }}.",
+    "Бери смены, чтобы открывать новую работу. Мастери вручную, чтобы открывать рецепты. Продавай излишки еды для доступа к опту. У каждого навыка есть список нужных действий.",
   "opening.next": "Далее · {{ title }}",
-  "opening.ready": "Получено очко обучения. Потрать его во вкладке «Карьера».",
   "opening.learned": "Новый навык освоен · {{ title }}",
   "opening.sale": "Выращивай еду, чтобы поесть во вкладке «Досуг». Продавай излишки по одной единице.",
   "opening.batch": "−{{ cost }} спокойствия за партию",

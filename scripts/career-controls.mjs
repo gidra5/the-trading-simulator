@@ -4,11 +4,12 @@ export function controls(page) {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const click = (name) => button(name).click();
   const tab = (name) => page.getByRole("radio", { name, exact: true }).click();
-  const cash = async () =>
-    Math.round(Number((await page.locator(".stockbar .money").innerText()).replace(/[$,]/g, "")) * 100);
+  // The stockbar always shows two decimal places. Read cents regardless of locale.
+  const cash = async () => Number((await page.locator(".stockbar .money").innerText()).replace(/[^0-9-]/g, ""));
   const meter = async (name) =>
     Number(await page.getByRole("meter", { name, exact: true }).getAttribute("aria-valuenow"));
-  const practice = () => page.locator(".shift-progress progress").evaluate(({ value, max }) => ({ value, max }));
+  const milestone = (metric) =>
+    page.locator(`.shift-progress progress[data-metric="${metric}"]`).evaluate(({ value, max }) => ({ value, max }));
   const skip = async (seconds) => {
     await click("Simulation speed");
     await page.getByLabel("Skip interval").fill(seconds + "s");
@@ -16,19 +17,23 @@ export function controls(page) {
     // The speed popover may still be fading out when the simulation modal opens.
     await page.locator("dialog[aria-modal=true]").waitFor({ state: "hidden" });
   };
-  const shifts = async (job, count) => {
-    await tab("Work");
-    const shift = page.locator(`[data-job="${job}"]`).getByRole("button", { name: /Take a shift/ });
+  const repeat = async (action, count) => {
     // Click through the real button in a single browser task for long runs.
-    // Keep the first shift a Playwright click to check visibility and hit testing.
-    if (count) await shift.click();
+    // Keep the first action a Playwright click to check visibility and hit testing.
+    if (count) await action.click();
     if (count > 1)
-      await shift.evaluate((button, n) => {
+      await action.evaluate((button, n) => {
         for (let i = 1; i < n; i++) {
-          if (!button.isConnected || button.disabled) throw new Error("Shift unavailable after " + i + " clicks");
+          if (!button.isConnected || button.disabled)
+            throw new Error(button.innerText + " unavailable after " + i + " clicks");
           button.click();
         }
       }, count);
+  };
+  const shifts = async (job, count) => {
+    await tab("Work");
+    const shift = page.locator(`[data-job="${job}"]`).getByRole("button", { name: /Take a shift/ });
+    await repeat(shift, count);
   };
   // Batch quality varies. Use the actual stock counters to decide when
   // to gather more materials, instead of assuming a fixed yield.
@@ -53,5 +58,5 @@ export function controls(page) {
       await click(item === "Engines" ? "Build an engine" : "Craft up to five batches of " + item);
     }
   };
-  return { page, button, click, tab, cash, meter, practice, skip, shifts, make };
+  return { page, button, click, tab, cash, meter, milestone, skip, repeat, shifts, make };
 }

@@ -186,6 +186,7 @@ function registry(game: Game) {
   );
   register("routines", economy.routines, { run: [one(routines)] });
   register("economy", economy, {
+    apprentice: [],
     eatFood: { checks: [], execute: () => inventory.resources().Food >= 1 && economy.eatFood() },
     useMedicine: { checks: [], execute: () => inventory.resources().Medicine >= 1 && economy.useMedicine() },
     makeResource: [good],
@@ -266,7 +267,7 @@ function registry(game: Game) {
     {
       trade: [good, (n) => integer(1, d.capacity())(n), one(["sale", "purchase"])],
     },
-    () => exchange() || skill(ProgressionNode.Crafting),
+    skills,
   );
   register(
     "district",

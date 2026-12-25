@@ -126,15 +126,6 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
     ),
   );
   createEffect(
-    on(
-      actor.progression.points,
-      (points, previous) => {
-        if (previous !== undefined && points > previous && !gameSaves.busy()) announce(t("opening.ready"));
-      },
-      { defer: true },
-    ),
-  );
-  createEffect(
     on(district.state, (s, prev) => {
       if (!prev || gameSaves.busy() || prev.legacy !== s.legacy || prev.cycle > s.cycle) return announce("");
       const challenge = challenges[s.campaign.mode];

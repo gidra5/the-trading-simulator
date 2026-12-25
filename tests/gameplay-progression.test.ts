@@ -4,13 +4,7 @@ import { createGame } from "../src/routes/game/createGame";
 import { createAccount } from "../src/economy/account";
 import { createInventory, Resource } from "../src/economy/inventory";
 import { createMarketState, type MarketState } from "../src/market";
-import {
-  progressionGraph,
-  ProgressionMetric,
-  ProgressionNode,
-  practiceCredit,
-  practiceGoal,
-} from "../src/progression/data";
+import { progressionGraph, ProgressionNode, seedKitPrice } from "../src/progression/data";
 import { createProgression } from "../src/progression/interface";
 import { createSimulationTimeState } from "../src/simulation/time";
 
@@ -152,19 +146,19 @@ test("a short pays borrowing charges in cash and returns the original number of 
   expectFunded(game);
 });
 
-test("the first livelihood is free and the other costs a learning point, preserving city cash", () => {
-  const { actor } = createRoot(() => createGame());
+test("a worker explicitly buys a seed kit to start crafting", () => {
+  const { actor, economy } = createRoot(() => createGame());
   const { inventory, progression } = actor;
   inventory.addResource(Resource.Money, 10);
   progression.advanceFrontier(ProgressionNode.Handwork);
   progression.advanceFrontier(ProgressionNode.Crafting);
   expect(progression.isComplete(ProgressionNode.Handwork)).toBe(true);
   expect(progression.isComplete(ProgressionNode.Crafting)).toBe(false);
-  for (let i = 0; i < practiceGoal; i++) progression.addMetric(ProgressionMetric.Handwork, 1);
-  expect(progression.points()).toBe(1);
+  inventory.addResource(Resource.Money, seedKitPrice);
+  economy.apprentice();
+  expect(progression.metrics().SeedKits).toBe(1);
   progression.advanceFrontier(ProgressionNode.Crafting);
   expect(progression.isComplete(ProgressionNode.Crafting)).toBe(true);
-  expect(progression.points()).toBe(0);
   expect(inventory.resources().Money).toBe(10);
 });
 
@@ -216,7 +210,7 @@ test("a standing order requires Limit orders but no advanced training", () => {
 
 test("a planned advanced ticket learns both branches from fills without granting more orders for rejected clicks", () => {
   const { account, market, progression, inventory } = createTestAccount();
-  const fills = practiceGoal / practiceCredit.Trades;
+  const fills = progressionGraph.TradingAdvanced.milestones.Trades!;
   inventory.addResource(Resource.Money, fills * 4);
   account.addMoney(fills * 4);
   addSellLiquidity(market, fills * 3);
@@ -226,12 +220,14 @@ test("a planned advanced ticket learns both branches from fills without granting
     ProgressionNode.Journaling,
     ProgressionNode.TradingAdvanced,
   ]);
-  for (const lesson of progression.scheduler.nodes()) {
-    expect(account.placeLimitOrder("buy", 0.5, 1, "postOnly")).toBeNull();
-    expect(progression.practice()).toBe(0);
-    for (let fill = 0; fill < fills; fill++) expect(account.placeMarketOrder("buy", 1)?.fulfilled).toBe(1);
-    expect(progression.isComplete(lesson)).toBe(true);
-    expect(progression.points()).toBe(0);
+  for (let i = 1; i <= fills; i++) {
+    if (!progression.isComplete(ProgressionNode.LimitOrders))
+      expect(account.placeLimitOrder("buy", 0.5, 1, "postOnly")).toBeNull();
+    expect(progression.metrics().Trades).toBe(i - 1);
+    expect(account.placeMarketOrder("buy", 1)?.fulfilled).toBe(1);
+    expect(progression.isComplete(ProgressionNode.LimitOrders)).toBe(i >= 6);
+    expect(progression.isComplete(ProgressionNode.Journaling)).toBe(i >= 6);
+    expect(progression.isComplete(ProgressionNode.TradingAdvanced)).toBe(i === fills);
   }
   expect(progression.scheduler.nodes()).toEqual([]);
   expect(account.placeLimitOrder("buy", 0.5, 1, "postOnly")).not.toBeNull();

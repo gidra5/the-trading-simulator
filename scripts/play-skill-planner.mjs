@@ -29,33 +29,34 @@ async function verify(lang) {
   const home = lang === "en" ? campaign : await dictionary(lang, "campaign");
   const names = lang === "en" ? skills : await dictionary(lang, "skills");
   const planner = { en: plannerEn, uk: plannerUk, ru: plannerRu }[lang];
-  const { click, practice } = controls(page);
+  const { click, milestone, repeat } = controls(page);
   const card = (node) => page.locator(`article[data-node=${node}]`);
+  const strip = page.locator(".practice-strip");
+  const openTarget = async (node) => {
+    assert.ok((await strip.textContent()).includes(names["progression.node.title." + node]));
+    await strip.tap();
+    assert.equal(await card(node).locator(".skill-details").getAttribute("aria-expanded"), "true");
+  };
   const queue = (node) => card(node).locator(".license-actions button").last().tap();
   const skill = (node) => page.locator(`[data-skill=${node}]`);
   const order = () => page.locator(".queue-item").evaluateAll((rows) => rows.map((row) => row.dataset.skill));
   const summary = async (node) => {
     const line = card(node).locator(".requirement-summary");
     assert.ok(await line.isVisible(), lang + " missing requirements on collapsed " + node);
-    const text = await line.textContent();
-    assert.ok(text.includes("0/" + planner["planner.cost"].replace("{{ value }}", "1")), text);
-    return text;
+    return line.textContent();
   };
-  const checkMissingPoint = async (scope) => {
-    assert.ok(await scope.locator(".point-goal:not(.met)").isVisible());
-    const needed = scope.locator(".practice-needed");
-    assert.ok(await needed.isVisible());
-    assert.ok((await needed.textContent()).includes(planner["planner.needPractice"].replace("{{ count }}", "174")));
+  const checkGoal = async (scope, metric, value, total) => {
+    const goal = scope.locator(`.course-goal[data-metric=${metric}]`);
+    assert.ok(await goal.isVisible(), lang + " missing goal " + metric);
+    assert.ok((await goal.textContent()).includes(planner["planner.task." + metric]));
+    assert.equal(await goal.locator("b").innerText(), value + "/" + total);
+    assert.equal(await goal.evaluate((el) => el.classList.contains("met")), value === total);
   };
   const prerequisites = [names["progression.node.title.Options"], names["progression.node.title.TradingAdvanced"]];
   const checkFutures = async () => {
     const requirements = card("Futures").locator(".skill-requirements");
-    await checkMissingPoint(requirements);
-    const trades = requirements.locator(".course-goal[data-metric=Trades]:not(.met)");
-    assert.ok(await trades.isVisible());
-    const text = await trades.textContent();
-    assert.match(text, /0\s*\/\s*6/);
-    assert.ok(text.includes(planner["planner.task.Trades"]), text);
+    await checkGoal(requirements, "Trades", 0, 24);
+    await checkGoal(requirements, "StockDeals", 0, 4);
     for (const name of prerequisites)
       assert.ok(await requirements.locator(".skill-links").getByRole("button", { name, exact: true }).isVisible());
   };
@@ -88,12 +89,12 @@ async function verify(lang) {
     await page.goto("http://127.0.0.1:4367/game");
     await click(home["home.start"]);
     await page.locator("[data-trade=Handwork]").tap();
-    // Complete the Standing shift milestone without earning a learning point.
+    // A few shifts should affect wage skills alone, with no universal balance.
     const papers = page.locator("[data-job=papers] .job-actions button");
     for (let i = 0; i < 6; i++) await papers.tap();
-    const { value, max } = await practice();
-    assert.equal(value, 6);
-    await page.locator(".practice-strip").first().tap();
+    assert.deepEqual(await milestone("Handwork"), { value: 6, max: 120 });
+    await openTarget("Freight");
+    await checkGoal(card("Freight"), "Handwork", 6, 120);
     const search = page.locator(".catalogue-controls input");
     await inspect("opening", ".career");
     const workspace = await page.locator(".workspace").boundingBox();
@@ -103,29 +104,29 @@ async function verify(lang) {
     await search.fill(names["progression.node.title.Duty"]);
     const duty = card("Duty");
     const missing = await summary("Duty");
-    assert.ok(!missing.includes(planner["planner.task.Handwork"]), missing);
+    assert.ok(missing.includes(planner["planner.task.Handwork"]), missing);
+    assert.match(missing, /6\s*\/\s*180/);
     assert.ok(!missing.includes(names["progression.node.title.Handwork"]), missing);
     await duty.locator(".skill-details").tap();
     const requirements = duty.locator(".skill-requirements");
-    await checkMissingPoint(requirements);
-    const shifts = requirements.locator(".course-goal[data-metric=Handwork].met");
-    assert.ok(await shifts.isVisible());
-    assert.match(await shifts.textContent(), /6\s*\/\s*6/);
-    assert.ok((await shifts.textContent()).includes(planner["planner.task.Handwork"]));
+    await checkGoal(requirements, "Handwork", 6, 180);
+    assert.equal(await requirements.locator(".course-goal").count(), 1);
     assert.ok(await duty.locator(".license-actions button").first().isDisabled());
-    await inspect("missing-point", ".skill-requirements");
+    await inspect("missing-shifts", ".skill-requirements");
     await search.fill(names["progression.node.title.Futures"]);
     assert.equal(await card("Futures").count(), 1);
     const blocked = await summary("Futures");
     for (const name of prerequisites) assert.ok(blocked.includes(name), blocked);
     assert.ok(blocked.includes(planner["planner.task.Trades"]), blocked);
-    assert.match(blocked, /0\s*\/\s*6/);
+    assert.match(blocked, /0\s*\/\s*24/);
+    assert.ok(blocked.includes(planner["planner.task.StockDeals"]), blocked);
+    assert.match(blocked, /0\s*\/\s*4/);
     assert.equal(await card("Futures").locator(".license-actions button").count(), 1);
     await inspect("search", ".catalogue-controls");
     const details = card("Futures").locator(".skill-details");
     await details.tap();
     await checkFutures();
-    const pathDescription = await card("Futures").textContent();
+    const pathDescription = await card("Futures").locator(".requirement-heading small").innerText();
     assert.equal(await card("Futures").locator("p").first().innerText(), names["progression.node.description.Futures"]);
     assert.ok(await card("Futures").locator(".license-actions button").first().isDisabled());
     await inspect("details", ".skill-details");
@@ -136,10 +137,8 @@ async function verify(lang) {
     const plan = await order();
     assert.equal(plan.at(-1), "Futures");
     assert.equal(new Set(plan).size, plan.length);
-    assert.ok(
-      pathDescription.includes(planner["planner.pathCost"].replace("{{ count }}", plan.length)),
-      pathDescription,
-    );
+    assert.equal(plan.length, 9);
+    assert.ok(pathDescription.includes(String(plan.length)), pathDescription);
     for (const [before, after] of [
       ["Wholesale", "Investment"],
       ["Wholesale", "Trading"],
@@ -159,7 +158,7 @@ async function verify(lang) {
     assert.deepEqual(await order(), ["Duty", ...plan]);
     const next = page.locator(".agenda-next");
     assert.ok((await next.textContent()).includes(names["progression.node.title.Duty"]));
-    await checkMissingPoint(next);
+    await checkGoal(next, "Handwork", 6, 180);
     await skill("Futures").locator(".queue-skill").tap();
     await inspect("tree", ".tree-controls");
     await checkFutures();
@@ -221,17 +220,39 @@ async function verify(lang) {
     await search.fill(names["progression.node.title.Duty"]);
     await duty.locator(".skill-details").tap();
     await duty.locator(".next-step").tap();
-    await papers.evaluate((button, n) => {
-      for (let i = 0; i < n; i++) button.click();
-    }, max - value);
-    await page.locator(".practice-strip").tap();
+    await repeat(papers, 120 - 6 - 1);
+    assert.deepEqual(await milestone("Handwork"), { value: 119, max: 120 });
+    await papers.tap();
+    // With no queue, a completed milestone should stay ready until collected.
+    assert.equal(await strip.locator("progress").count(), 0);
+    await openTarget("Freight");
+    assert.equal(await card("Freight").getAttribute("data-status"), "available");
+    await checkGoal(card("Freight"), "Handwork", 120, 120);
+    await card("Freight").locator(".license-actions button").first().tap();
     await search.fill(names["progression.node.title.Duty"]);
+    await duty.locator(".skill-details").tap();
+    await duty.locator(".next-step").tap();
+    await repeat(papers, 180 - 120 - 1);
+    assert.deepEqual(await milestone("Handwork"), { value: 179, max: 180 });
+    await papers.tap();
+    await openTarget("Duty");
     assert.equal(await duty.getAttribute("data-status"), "available");
     assert.equal(await duty.locator(".requirement-summary").count(), 0);
-    await duty.locator(".skill-details").tap();
-    assert.ok(await requirements.locator(".point-goal.met").isVisible());
-    assert.equal(await requirements.locator(".practice-needed").count(), 0);
-    assert.ok(await duty.locator(".license-actions button").first().isEnabled());
+    await checkGoal(requirements, "Handwork", 180, 180);
+    const learn = duty.locator(".license-actions button").first();
+    assert.ok(await learn.isEnabled());
+    await learn.tap();
+    assert.equal(await duty.getAttribute("data-status"), "complete");
+    // Taking a skill leaves the same shifts available for its sibling.
+    await search.fill(names["progression.node.title.Library"]);
+    await card("Library").locator(".skill-details").tap();
+    await checkGoal(card("Library"), "Handwork", 180, 300);
+    await search.fill(names["progression.node.title.Forestry"]);
+    await card("Forestry").locator(".skill-details").tap();
+    await checkGoal(card("Forestry"), "Crafts", 0, 40);
+    await search.fill(names["progression.node.title.Science"]);
+    await card("Science").locator(".skill-details").tap();
+    await checkGoal(card("Science"), "Readings", 0, 6);
     console.log(
       lang,
       { count, queued: plan.length, spare },

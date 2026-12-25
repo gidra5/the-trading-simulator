@@ -232,59 +232,11 @@
     }
   }
 }
-.point-meter,
 .training-agenda {
   background: linear-gradient(120deg, #203e51, #142d3e);
   border: 1px solid #416176;
   border-radius: 7px;
   padding: 14px;
-}
-.point-meter {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 18px;
-  font-variant-numeric: tabular-nums;
-}
-.point-meter > div {
-  display: grid;
-  grid-template-rows: 1fr auto auto;
-  align-items: end;
-  gap: 3px;
-  font-size: 13px;
-  color: #c1d8dd;
-}
-.point-meter .point-bank {
-  border-right: 1px solid #497080;
-  color: #ffda8b;
-}
-.point-bank strong {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font:
-    bold 23px/1.1 Georgia,
-    serif;
-}
-.point-meter b {
-  color: #eef4ed;
-  font-size: 16px;
-}
-.point-meter progress {
-  width: 100%;
-  height: 7px;
-  display: block;
-  accent-color: #84d9b8;
-}
-.practice-values {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  column-gap: 12px;
-}
-.practice-values dd {
-  margin: 0;
-  color: #ffdb9c;
-  text-align: end;
-  font-variant-numeric: tabular-nums;
 }
 .training-agenda,
 .agenda-next,
@@ -460,6 +412,11 @@
   gap: 5px;
   min-height: 44px;
 }
+@container (max-width: 325px) {
+  .career-license.compact .license-actions button[aria-pressed="false"] svg {
+    display: none;
+  }
+}
 .career-license.compact .requirement-summary {
   grid-column: 2/-1;
 }
@@ -536,20 +493,6 @@
   }
 }
 @container (max-width: 525px) {
-  .point-meter {
-    gap: 6px;
-    padding: 8px;
-  }
-  .point-meter > div {
-    font-size: 12px;
-    line-height: 1.25;
-  }
-  .point-meter b {
-    font-size: 14px;
-  }
-  .point-meter .point-bank {
-    padding-right: 4px;
-  }
   .training-agenda {
     padding-inline: 8px;
   }
@@ -758,11 +701,13 @@
   align-items: center;
   gap: 5px;
 }
+.shift-sale .cash-sale,
 .crafting .hand-item .cash-sale {
   color: #adf7d8;
   background: #204a48;
   border-color: #3e7d72;
 }
+.shift-sale .cash-sale:enabled:hover,
 .crafting .cash-sale:enabled:hover {
   background: #236658;
 }

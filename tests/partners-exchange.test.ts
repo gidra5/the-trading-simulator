@@ -16,7 +16,7 @@ import {
   validOpeningBook,
 } from "../src/partners/exchange";
 import { openWorld, joinWorld, removeFounder, simulateWorld, viewWorld } from "../src/partners/world";
-import { practiceGoal, practiceCredit, ProgressionNode } from "../src/progression/data";
+import { ProgressionNode } from "../src/progression/data";
 import { createGame, type Game, type GameSnapshot } from "../src/routes/game/createGame";
 
 const roots = new Set<VoidFunction>();
@@ -263,7 +263,8 @@ test("one shared price tape settles partial and complete fills with an offline f
   expect(applyBroker(seller, "placeLimitOrder", ["sell", price, 3, "gtc"])).toBe(true);
   seller.actor.progression.scheduler.toggle(ProgressionNode.PriceAlerts);
   const sellerStore = { ...seller.snapshot(), ...compactExchange(seller) };
-  sellerStore.actor.progression.practice = practiceGoal - practiceCredit.Trades;
+  sellerStore.actor.progression.metrics.Trades = 7;
+  const previous = { ...sellerStore.actor.progression.metrics };
   const original = sellerStore.actor.account;
   const order = original.activeOrders[0];
   const before = seller.actor.inventory.circulation.balance("exchange");
@@ -278,11 +279,11 @@ test("one shared price tape settles partial and complete fills with an offline f
   expect(sellerStore.actor.account.activeOrders).toEqual([{ ...order, size: 2 }]);
   expect(sellerStore.actor.account.portfolio.Stock).toBe(2);
   expect(sellerStore.actor.account.orderHistory.entries[0]).toMatchObject({ kind: "partial-fill", price, size: 1 });
+  expect(sellerStore.actor.progression.metrics).toEqual({ ...previous, Trades: 8 });
   expect(applyBroker(buyer, "placeMarketOrder", ["buy", 2])).toBe(true);
   expect(sellerStore.actor.account.activeOrders).toEqual([]);
   expect(sellerStore.actor.account.portfolio.Stock).toBe(0);
-  expect(sellerStore.actor.progression.points).toBe(1);
-  expect(sellerStore.actor.progression.practice).toBe(practiceCredit.Trades);
+  expect(sellerStore.actor.progression.metrics).toEqual({ ...previous, Trades: 9 });
   expect(sellerStore.actor.progression.scheduler.nodes).toEqual([ProgressionNode.PriceAlerts]);
   expect(sellerStore.actor.account.portfolio.Money).toBeCloseTo(original.portfolio.Money + price * 3 * 0.9999, 8);
   expect(buyer.actor.account.portfolio().Stock).toBe(3);
@@ -297,6 +298,8 @@ test("one shared price tape settles partial and complete fills with an offline f
     seller.restore(sellerStore);
     bindBroker(seller, [buyerStore]);
   });
+  expect(seller.actor.progression.isComplete(ProgressionNode.PriceAlerts)).toBe(true);
+  expect(seller.actor.progression.scheduler.nodes()).toEqual([]);
   const revision = buyer.market.revision();
   advanceExchange(seller, 6000, false);
   expect(seller.time.time()).toBeCloseTo(buyer.time.time(), 7);

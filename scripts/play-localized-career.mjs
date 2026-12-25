@@ -28,7 +28,7 @@ async function check(locale, other) {
     reducedMotion: "reduce",
   });
   page.on("pageerror", (e) => errors.push(e.message));
-  const { click, tab, practice } = controls(page);
+  const { click, tab, milestone, repeat, cash } = controls(page);
   const inspect = async (name, selector) => {
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
@@ -59,13 +59,7 @@ async function check(locale, other) {
       if (issues.length) errors.push({ id, issues });
     }
   };
-  const shifts = (job, count) =>
-    page
-      .locator(`[data-job="${job}"] button`)
-      .last()
-      .evaluate((button, n) => {
-        for (let i = 0; i < n; i++) button.click();
-      }, count);
+  const shifts = (job, count) => repeat(page.locator(`[data-job="${job}"] .job-actions button`).last(), count);
   try {
     await page.goto("http://127.0.0.1:4360/game");
     await click(home["home.start"]);
@@ -100,8 +94,8 @@ async function check(locale, other) {
     await page.screenshot({ path: output + "/" + lang + "-first-shift.png", animations: "disabled" });
     const box = await papers.boundingBox();
     for (let i = 0; i < 6; i++) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    const { max, value } = await practice();
-    assert.equal(value, 6);
+    const { max, value } = await milestone("Handwork");
+    assert.deepEqual({ value, max }, { value: 6, max: 120 });
     assert.ok((await page.locator(".shift-progress strong").innerText()).includes(`6/${max}`));
     assert.equal(await page.locator("[data-job]").count(), 1);
     assert.equal(await page.locator("[data-job=papers] [aria-pressed]").count(), 0);
@@ -112,6 +106,8 @@ async function check(locale, other) {
     await page.locator('[data-node="Crafting"] .skill-details').click();
     const craft = page.locator('[data-node="Crafting"] .license-actions button');
     assert.ok(await craft.first().isDisabled());
+    const kit = page.locator('article[data-node="Crafting"] .apprentice');
+    assert.ok(await kit.isDisabled());
     await craft.last().tap();
     await inspect("queue", ".training-agenda");
     await tab(work["tabs.work"]);
@@ -120,10 +116,18 @@ async function check(locale, other) {
     assert.equal(await craft.last().getAttribute("aria-pressed"), "true");
     assert.equal(await page.locator('[data-node="Crafting"] .skill-details').getAttribute("aria-expanded"), "true");
     await tab(work["tabs.work"]);
-    await shifts("papers", max - value);
-    assert.equal((await practice()).value, 0);
+    await shifts("papers", 180 - value);
+    assert.deepEqual(await milestone("SeedKits"), { value: 160, max: 160 });
+    const money = await cash();
+    assert.ok(money >= 16000, "queued skills cannot purchase the seed kit automatically");
+    await page.locator(".practice-strip").tap();
+    assert.ok(await kit.isEnabled());
+    await kit.tap();
+    assert.equal(await cash(), money - 16000);
+    assert.equal(await page.locator(".training-agenda").count(), 0);
     await tab((await dictionary(lang, "fabrication"))["tabs.crafting"]);
     await page.locator(".hand-item .cash-sale").waitFor();
+    assert.deepEqual(await milestone("Crafts"), { value: 0, max: 40 });
 
     await click(home["home.menu"]);
     await click(home["home.new"]);
@@ -138,10 +142,10 @@ async function check(locale, other) {
     await fits(harvest, "first craft");
     await fits(page.locator(".cash-sale"), "first sale");
     for (let i = 0; i < 6; i++) await harvest.tap();
-    assert.deepEqual(await practice(), { value: 18, max });
-    assert.ok((await page.locator(".shift-progress strong").innerText()).includes(`18/${max}`));
+    assert.deepEqual(await milestone("Crafts"), { value: 6, max: 40 });
+    assert.ok((await page.locator(".shift-progress strong").innerText()).includes("6/40"));
     await page.locator(".cash-sale").tap();
-    assert.equal((await practice()).value, 20);
+    assert.equal((await milestone("Crafts")).value, 6);
     await inspect("craft", ".hand-item");
     await tab(city["tabs.life"]);
     await page.getByRole("button", { name: ops["ops.action.Food"], exact: true }).tap();
@@ -155,8 +159,8 @@ async function check(locale, other) {
     await click(common["header.pause"]);
     await tab(work["tabs.work"]);
     await inspect("office", ".job-board");
-    await shifts("library", 22);
-    await page.locator("#career-letter select").selectOption("Handwork");
+    await shifts("library", 30);
+    await page.locator("#career-sender").filter({ hasText: work["mail.from.Handwork"] }).waitFor();
     await inspect("letter", "#career-letter");
     await click(work["mail.partner"]);
     await inspect("focus", "#career-focus");

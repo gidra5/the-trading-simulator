@@ -8,7 +8,6 @@ export const knowledge = {
   ...mastery,
   "school.title": "Research & publishing",
   "school.points": "{{ count }} study points",
-  "school.hint": "Library shift +{{ library }} pts · Other shifts +{{ base }} · Tutor +3 per cycle for 20 cycles.",
   "school.path": "Publishing desk",
   "school.branch.coldStorage": "Public health",
   "school.branch.apprentices": "Arts & letters",
@@ -31,7 +30,7 @@ export const knowledge = {
   "school.automatic": "Spend available points now and finish each subject as you earn more.",
   "school.unlocks": "Leads to",
   "school.first":
-    "Start with Apprenticeships to double study income. Then research the Printing press to publish your own books.",
+    "Research Apprenticeships to earn study points from ordinary shifts and crafting. Then study the Printing press to publish books.",
   "school.press":
     "Research the Printing press, then spend {{ cost }} points to publish your first handbook on any subject you know.",
   "school.distance": "Library shifts to go · {{ count }}",
@@ -73,7 +72,8 @@ export const knowledge = {
   "school.tech.sanitation": "Sanitation",
   "school.tech.dividends": "Investment trusts",
   "school.benefit.coldStorage": "Preserve all food and medicine. Each Cold Vault holds 140 per item.",
-  "school.benefit.apprentices": "Double the study points from work and crafting.",
+  "school.benefit.apprentices":
+    "Gain 2 study points per ordinary shift or handmade batch. Double the base study points from library shifts.",
   "school.benefit.machining": "Produce one more tool per shop.",
   "school.benefit.library": "Write books and earn royalties.",
   "school.benefit.switchyard": "Export three more units per depot and connect suppliers at any distance by rail.",

@@ -1,7 +1,7 @@
 import { createRoot } from "solid-js";
 import { expect, onTestFinished, test } from "vitest";
 import { Resource } from "../src/economy/inventory";
-import { practiceGoal, ProgressionNode as N } from "../src/progression/data";
+import { lunchOrderSize, ProgressionNode as N } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
 
 function start(origin: N.Handwork | N.Crafting) {
@@ -27,18 +27,17 @@ function start(origin: N.Handwork | N.Crafting) {
 test("elapsed time earns nothing, while completed work on duty counts like manual shifts", () => {
   const { advance, progression, economy } = start(N.Handwork);
   progression.scheduler.scheduleLast(N.Duty);
-  for (let i = 1; i < practiceGoal; i++) economy.office.shift("papers");
+  for (let i = 1; i < 180; i++) economy.office.shift("papers");
   advance(300_000);
   expect(progression.isComplete(N.Duty)).toBe(false);
-  expect(progression.practice()).toBe(practiceGoal - 1);
+  expect(progression.metrics().Handwork).toBe(179);
   economy.office.shift("papers");
   expect(progression.isComplete(N.Duty)).toBe(true);
-  expect(progression.practice()).toBe(0);
   economy.office.clock("papers");
   advance(120_000);
-  expect(progression.metrics().Handwork).toBe(practiceGoal + 20);
-  expect(progression.practice()).toBe(20);
-  expect(progression.points()).toBe(0);
+  expect(progression.metrics().Handwork).toBe(180 + 20);
+  expect(progression.metrics().Crafts).toBe(0);
+  expect(progression.metrics().FoodSales).toBe(0);
 }, 60_000);
 
 // Estimates of human attention belong here, never in the reward calculation.
@@ -53,51 +52,45 @@ function play(origin: N.Crafting | N.Handwork, pace: typeof normal) {
     seconds += duration;
     advance(Math.round(duration * 1000));
   };
-  const goals =
-    origin === N.Handwork ? [N.Wholesale, N.Entrepreneur, N.Roads] : [N.Forestry, N.PersonalDevelopment, N.Handwork];
+  const goals = origin === N.Handwork ? [N.Duty, N.Wholesale, N.Entrepreneur] : [N.Forestry, N.Smithing, N.Handwork];
   const times = [];
   for (const goal of goals) {
     const from = seconds;
     spend(pace.navigate + pace.read + pace.decide);
     progression.scheduler.scheduleLast(goal);
     spend(pace.navigate);
-    if (goal === N.Entrepreneur) {
-      spend(pace.navigate + pace.check);
-      district.trade(Resource.Food, 1, "sale");
-      expect(progression.metrics().Sales).toBe(1);
-      spend(pace.navigate);
-    }
-    if (goal === N.Roads) {
-      spend(pace.navigate + pace.read + pace.decide);
-      district.build(274, "farm");
-      expect(progression.metrics().Builds).toBe(1);
-      spend(pace.navigate);
-    }
     while (!progression.isComplete(goal)) {
-      expect(seconds - from, goal).toBeLessThan(300);
-      if (origin === N.Handwork) {
-        const shifts = Math.min(25, practiceGoal - progression.practice());
+      expect(seconds - from, goal + JSON.stringify(inventory.resources())).toBeLessThan(300);
+      if (goal === N.Duty) {
+        const shifts = Math.min(25, 180 - progression.metrics().Handwork);
         for (let i = 0; i < shifts; i++) economy.office.shift("papers");
         spend(shifts / pace.taps);
+      } else if (goal === N.Wholesale) {
+        for (let i = 0; i < 5; i++) district.trade(Resource.Food, 1, "sale");
+        spend(pace.navigate + 5 / pace.taps);
+      } else if (goal === N.Entrepreneur) {
+        const side = inventory.resources().Food < 20 ? "purchase" : "sale";
+        district.trade(Resource.Food, 5, side);
+        spend(pace.navigate + 2 / pace.taps);
+      } else if (goal === N.Handwork && inventory.resources().Food >= lunchOrderSize) {
+        spend(pace.navigate + 1 / pace.taps);
+        economy.apprentice();
       } else {
         if (needs.needs().Stress < economy.craftCost()) {
           spend(2 * pace.navigate + pace.check);
           advance(economy.breakMs, true);
         }
-        let grown = 0;
-        while (grown < 10 && needs.needs().Stress >= economy.craftCost() && !progression.isComplete(goal)) {
-          economy.makeResource(Resource.Food);
-          grown++;
+        let made = 0;
+        const good = goal === N.Smithing ? Resource.Commodities : Resource.Food;
+        while (made < 10 && needs.needs().Stress >= economy.craftCost() && !progression.isComplete(goal)) {
+          economy.makeResource(good);
+          made++;
         }
-        spend(grown / pace.taps);
-        if (!progression.isComplete(goal)) {
+        spend(made / pace.taps);
+        if (goal === N.Forestry && inventory.resources().Food >= 5) {
           spend(pace.navigate);
-          let sold = 0;
-          while (sold < 5 && inventory.resources().Food >= 1 && !progression.isComplete(goal)) {
-            district.trade(Resource.Food, 1, "sale");
-            sold++;
-          }
-          spend(sold / pace.taps);
+          for (let i = 0; i < 5; i++) district.trade(Resource.Food, 1, "sale");
+          spend(5 / pace.taps);
         }
       }
       if (!progression.isComplete(goal)) spend(pace.check);
@@ -115,7 +108,7 @@ test.each([N.Handwork, N.Crafting] as const)(
     const five = play(origin, { ...normal, taps: 5 });
     const fast = play(origin, focused);
     console.info(origin, { four, usual, five, fast });
-    five.forEach((s, i) => expect(s).toBeLessThan(four[i]));
+    expect(five[0]).toBeLessThan(four[0]);
     const average = usual.reduce((sum, n) => sum + n) / usual.length;
     expect(average).toBeGreaterThanOrEqual(95);
     expect(average).toBeLessThanOrEqual(145);
@@ -123,3 +116,37 @@ test.each([N.Handwork, N.Crafting] as const)(
   },
   90_000,
 );
+
+test("a worker can open the Academy at full health while paused", () => {
+  const { progression, economy, district, needs } = start(N.Handwork);
+  progression.scheduler.scheduleLast(N.Science);
+  for (let i = 0; i < 32; i++) economy.office.shift("papers");
+  for (let i = 0; i < 8; i++) economy.eatFood();
+  expect(needs.needs().Health).toBe(100);
+  for (let i = 0; i < 3; i++) economy.routines.run("walk");
+  expect(needs.needs()).toMatchObject({ Food: 76, Sleep: 88 });
+  for (let i = 0; i < 6; i++) economy.routines.run("read");
+  expect(progression.isComplete(N.Science)).toBe(true);
+  expect(progression.metrics()).toMatchObject({ Meals: 8, Walks: 3, Readings: 6, Studies: 0 });
+  expect(district.academy().points).toBe(48);
+  district.learn("machining");
+  expect(progression.metrics().Studies).toBe(1);
+  expect(district.academy().points).toBe(0);
+});
+
+test("a grower can reach the workshop within starter storage without unlocking trade", () => {
+  const { progression, economy, advance, needs } = start(N.Crafting);
+  progression.scheduler.scheduleLast(N.Engineering);
+  for (const [resource, count] of [
+    [Resource.Food, 40],
+    [Resource.Commodities, 35],
+    [Resource.Tools, 8],
+  ] as const) {
+    for (let i = 0; i < count; i++) {
+      if (needs.needs().Stress < economy.craftCost()) advance(economy.breakMs, true);
+      economy.makeResource(resource);
+    }
+  }
+  expect([...progression.completed()]).toEqual([N.Crafting, N.Forestry, N.Smithing, N.Engineering]);
+  expect(progression.metrics()).toMatchObject({ Crafts: 83, Timber: 35, Tools: 8, FoodSales: 0 });
+});

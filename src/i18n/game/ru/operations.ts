@@ -56,8 +56,6 @@ export default {
   "ops.track.list": "Список",
   "ops.careerGraph": "Карьерные пути",
   "ops.track.licenses": "Навыки",
-  "ops.chooseLicense":
-    "Каждая новая специальность дороже. Ручной труд всегда стоит $2. Поставь лицензию в очередь для автоматической покупки по текущей цене.",
   "ops.licenseCount": "Лицензии · {{ n }} из {{ total }}",
   "ops.licensed": "Лицензия получена",
   "ops.visit": "Открыть «{{ place }}»",
@@ -69,7 +67,7 @@ export default {
   "ops.visit.Investment": "Инвестиции",
   "ops.visit.Science": "Институт",
   "ops.visit.PersonalDevelopment": "Досуг",
-  "ops.enroll": "Освоить «{{ title }}» · {{ price }}",
+  "ops.enroll": "Освоить «{{ title }}»",
   "ops.planLicense": "В очередь · {{ title }}",
   "ops.track.skills": "Обучение",
   "ops.track.school": "Институт",

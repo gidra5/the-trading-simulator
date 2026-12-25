@@ -200,7 +200,8 @@ export const exchange = {
   "exchange.depositFirst": "Deposit cash first",
   "exchange.flat": "No shares to sell",
   "exchange.training": "Exchange skills",
-  "exchange.work": "Add a skill to queue its prerequisites first. Each skill costs one learning point.",
+  "exchange.work":
+    "Queue a skill to include its prerequisites. Exchange trades and local share deals count separately.",
   "exchange.broker":
     "Your stockbroker license links wholesale prices to the index. A higher index makes your output more valuable and supplies more expensive.",
   "exchange.partial": "Only {{ amount }} shares available. The remainder will be canceled.",

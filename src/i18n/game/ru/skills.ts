@@ -1,15 +1,4 @@
 export default {
-  "progression.metric.Assignments": "Поручения команде {{ value }} / {{ total }}",
-  "progression.metric.Banking": "Банковские операции {{ value }} / {{ total }}",
-  "progression.metric.Council": "Действия в совете {{ value }} / {{ total }}",
-
-  "progression.metric.Actions": "Практические действия {{ value }} / {{ total }}",
-  "progression.metric.Crafts": "Ручные партии {{ value }} / {{ total }}",
-  "progression.metric.Sales": "Оптовые сделки {{ value }} / {{ total }}",
-  "progression.metric.Builds": "Построенные здания {{ value }} / {{ total }}",
-  "progression.metric.Shipments": "Доставки {{ value }} / {{ total }}",
-  "progression.metric.Studies": "Изученные технологии {{ value }} / {{ total }}",
-  "progression.metric.Batches": "Партии мастерской {{ value }} / {{ total }}",
   "progression.node.title.Handwork": "Работа по найму",
   "progression.node.description.Handwork": "Разноси газеты за плату и получай еду каждую четвёртую смену.",
   "progression.node.title.Freight": "Грузовые смены",

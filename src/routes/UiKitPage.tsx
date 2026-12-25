@@ -1066,8 +1066,8 @@ export default function UiKitPage() {
                 </Button>
                 <div class="flex items-center gap-1">
                   Hint
-                  <Hint label="Learning points">
-                    Fill the practice bar with successful actions to earn a learning point.
+                  <Hint label="Skill requirements">
+                    Queue a skill to add its prerequisites. Each skill tracks its own actions.
                   </Hint>
                 </div>
                 <Button onClick={() => setIsDialogOpen(true)}>Open Dialog</Button>

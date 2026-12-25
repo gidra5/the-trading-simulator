@@ -1,15 +1,4 @@
 export default {
-  "progression.metric.Assignments": "Crew assignments {{ value }} / {{ total }}",
-  "progression.metric.Banking": "Bank transactions {{ value }} / {{ total }}",
-  "progression.metric.Council": "Civic actions {{ value }} / {{ total }}",
-
-  "progression.metric.Actions": "Practice actions {{ value }} / {{ total }}",
-  "progression.metric.Crafts": "Handmade batches {{ value }} / {{ total }}",
-  "progression.metric.Sales": "Wholesale deals {{ value }} / {{ total }}",
-  "progression.metric.Builds": "Buildings built {{ value }} / {{ total }}",
-  "progression.metric.Shipments": "Deliveries {{ value }} / {{ total }}",
-  "progression.metric.Studies": "Technologies learned {{ value }} / {{ total }}",
-  "progression.metric.Batches": "Workshop batches {{ value }} / {{ total }}",
   "progression.node.title.Handwork": "Paid work",
   "progression.node.description.Handwork": "Deliver papers for wages and get food every fourth shift.",
   "progression.node.title.Freight": "Freight shifts",

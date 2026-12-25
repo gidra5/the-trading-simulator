@@ -141,6 +141,18 @@
 .job-actions button[aria-pressed="true"] {
   color: #81ecc1;
 }
+.shift-sale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--paper);
+  font-size: 14px;
+}
+.shift-sale .cash-sale {
+  min-height: 44px;
+}
 .shift-progress {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -150,6 +162,11 @@
   font-size: 13px;
   text-align: start;
   font-variant-numeric: tabular-nums;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.shift-progress strong span {
   white-space: nowrap;
 }
 .shift-progress progress {
@@ -611,7 +628,12 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  flex-shrink: 0;
+  max-width: 44%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: start;
+}
+.shift-progress + .practice-plan {
   padding-left: 10px;
   border-left: 1px solid #557181;
 }
@@ -629,7 +651,7 @@
   .practice-strip .shift-progress {
     font-size: inherit;
   }
-  .practice-plan {
+  .shift-progress + .practice-plan {
     padding-left: 7px;
   }
 }

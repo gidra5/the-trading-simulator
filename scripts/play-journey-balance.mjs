@@ -23,7 +23,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (e) => {
   if (e.type() === "error") errors.push(e.text());
 });
-const { click, tab, shifts, skip, practice } = controls(page);
+const { click, tab, shifts, skip, milestone } = controls(page);
 const photo = (name) => page.screenshot({ path: output + "/" + name + ".png", animations: "disabled" });
 async function checkHint(pattern, selector = ".freight-title") {
   await page.locator(selector + " .hint-trigger").click();
@@ -84,24 +84,20 @@ try {
   await skip(36);
   await click("Deliver");
   await checkHint(/second order.*Tool shop/);
-  await skip(36);
-  await page.locator(".manifest.ready button").first().click();
-  // A second delivery gives a permit. The Charter still needs a learning point.
+  // Queue Charters before the second delivery. Extra paper shifts
+  // cannot substitute for delivering the next order.
   assert.equal(await page.locator(".specialty").count(), 0);
-  await click("Plan City charters");
-  await page.locator(".skill-required button").first().click();
-  const charter = page.locator("article[data-node=Charters]");
-  await charter.locator(".license-actions button").last().click();
-  await tab("Work");
-  const { value, max } = await practice();
-  assert.equal(value, 2 + 30 + 2 * 45, "a sale, a building and two deliveries");
-  await shifts("papers", max - value - 1);
-  assert.equal((await practice()).value, max - 1);
+  await tab("Career");
+  await page.locator(".catalogue-controls select").first().selectOption("Entrepreneur");
+  await page.locator("article[data-node=Charters] .license-actions button").last().click();
+  assert.match(await page.locator(".agenda-next [data-metric=Shipments]").innerText(), /1\s*\/\s*2/);
+  await shifts("papers", 12);
+  assert.deepEqual(await milestone("Shipments"), { value: 1, max: 2 });
   await checkScreens();
   await photo("work-onboarding");
-  await shifts("papers", 1);
-  assert.equal((await practice()).value, 0);
   await tab("City");
+  await skip(36);
+  await page.locator(".manifest.ready button").first().click();
   await checkHint(/Choose your City Charter/);
   await page.locator(".specialty").filter({ hasText: "Manufacturer" }).click();
   await checkHint(/2\/4 deliveries.*Ordinances/);

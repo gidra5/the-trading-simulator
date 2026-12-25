@@ -1,4 +1,4 @@
-import { practiceGoal, practiceCredit, ProgressionNode } from "../src/progression/data";
+import { ProgressionNode } from "../src/progression/data";
 import { trainSeat } from "./trainSeat";
 import { createRoot } from "solid-js";
 import { afterEach, expect, test } from "vitest";
@@ -152,9 +152,10 @@ test("a named employee commutes, earns real wages only on completed batches and 
   expect(red({ kind: "accept", id: 1, at: null })).toBe(false);
   players.blue.actor.progression = structuredClone(novice);
   trainSeat(players.blue, ProgressionNode.Neighbors);
-  players.blue.actor.progression.practice = practiceGoal - 1;
-  players.blue.actor.progression.scheduler.nodes = [ProgressionNode.Crafting];
-  const previous = players.blue.actor.progression.metrics.Handwork;
+  players.blue.actor.progression.metrics.Handwork = 179;
+  players.blue.actor.progression.scheduler.nodes = [ProgressionNode.Duty, ProgressionNode.Crafting];
+  const previous = { ...players.blue.actor.progression.metrics };
+  const study = players.blue.district.academy.points;
   players.blue.district.work.duty = "papers";
   expect(blue({ kind: "accept", id: 1, at: null })).toBe(true);
   expect(players.blue.district.work.duty).toBe(null);
@@ -162,16 +163,23 @@ test("a named employee commutes, earns real wages only on completed batches and 
   step();
   expect(players.red.district.network.trips.some((t) => t.kind === "commute")).toBe(true);
   expect(wallet(players.blue).Money).toBe(100000);
+  expect(players.blue.actor.progression.metrics).toEqual(previous);
   step();
   expect(wallet(players.red).Money).toBeCloseTo(99998.25);
   expect(wallet(players.blue).Money).toBeCloseTo(100001.75);
-  expect(players.blue.actor.progression.metrics.Handwork).toBe(previous + 1);
-  expect(players.blue.actor.progression).toMatchObject({ points: 1, practice: 0 });
-  simulate("blue", ({ actor }) => expect(actor.progression.isComplete(ProgressionNode.Crafting)).toBe(true));
+  expect(players.blue.actor.progression.metrics).toEqual({ ...previous, Handwork: 180, FreightShifts: 1 });
+  expect(players.blue.district.academy.points).toBe(study);
+  simulate("blue", ({ actor }) => {
+    expect(actor.progression.isComplete(ProgressionNode.Duty)).toBe(true);
+    expect(actor.progression.isComplete(ProgressionNode.Crafting)).toBe(false);
+    expect(actor.progression.scheduler.nodes()).toEqual([ProgressionNode.Crafting]);
+  });
   expect(players.blue.district.work.shifts.freight).toBe(1);
   expect(players.blue.district.work.income).toBeCloseTo(1.75);
   expect(book.offers[0].sent).toBe(1);
+  players.blue.district.academy.tech.push("apprentices");
   step(3);
+  expect(players.blue.district.academy.points).toBe(study + 6);
   expect(book.history[0]).toMatchObject({ outcome: "complete", paid: 700, sent: 4 });
   const fees = players.blue.actor.inventory.circulation.stand.revenue;
   expect(fees).toBe(6);
@@ -314,6 +322,29 @@ test("malformed messages, unowned cells, stale offers and arbitrary goods cannot
   expect(players).toEqual(before);
 });
 
+test("the Exchange Hall awards study to contributors and counts only research actually completed", () => {
+  const { red, blue, players, novice } = room();
+  players.red.actor.progression = structuredClone(novice);
+  players.blue.actor.progression = structuredClone(novice);
+  trainSeat(players.red, ProgressionNode.Venture, ProgressionNode.ResearchPlan);
+  trainSeat(players.blue, ProgressionNode.Venture);
+  const academy = players.red.district.academy;
+  academy.points = 21;
+  academy.plan = ["apprentices", "library"];
+  const pledge = { kind: "pledge", amount: 40 } as const;
+  expect(red({ kind: "venture", project: "exchangeHall", pledge: 60 })).toBe(true);
+  expect(blue(pledge)).toBe(true);
+  expect(red(pledge)).toBe(true);
+  expect(academy.points).toBe(21);
+  expect(blue({ kind: "pledge", amount: 60 })).toBe(true);
+  expect(academy).toMatchObject({ points: 0, tech: ["apprentices"], plan: ["library"] });
+  expect(players.red.actor.progression.metrics.Studies).toBe(1);
+  expect(players.blue.district.academy.points).toBe(15);
+  expect(players.blue.actor.progression.metrics.Studies).toBe(0);
+  expect(blue(pledge)).toBe(false);
+  expect(players.blue.district.academy.points).toBe(15);
+});
+
 test("a paid handbook transfers the actual course price, credits its publisher and advances a study plan", () => {
   const { players, blue, red, book, wallet, novice } = room();
   const author = players.red.district.academy;
@@ -321,9 +352,9 @@ test("a paid handbook transfers the actual course price, credits its publisher a
   author.tech = ["apprentices", "library", "machining", "switchyard"];
   author.books = ["switchyard"];
   players.blue.actor.progression = novice;
-  trainSeat(players.blue, ProgressionNode.Neighbors, ProgressionNode.Science);
+  trainSeat(players.blue, ProgressionNode.Neighbors, ProgressionNode.ResearchPlan);
   players.blue.actor.progression.metrics.Studies = 1;
-  players.blue.actor.progression.practice = practiceGoal - 1;
+  const previous = { ...players.blue.actor.progression.metrics };
   reader.tech = ["machining"];
   reader.plan = ["switchyard", "assembly", "automation"];
   reader.points = 250;
@@ -334,8 +365,7 @@ test("a paid handbook transfers the actual course price, credits its publisher a
   expect(wallet(players.blue).Money).toBe(99860);
   expect(reader.tech).toEqual(["machining", "switchyard", "assembly"]);
   expect(reader.plan).toEqual(["automation"]);
-  expect(players.blue.actor.progression.metrics.Studies).toBe(3);
-  expect(players.blue.actor.progression).toMatchObject({ points: 1, practice: 2 * practiceCredit.Studies - 1 });
+  expect(players.blue.actor.progression.metrics).toEqual({ ...previous, Studies: 3 });
   expect(reader.points).toBe(10);
   expect(reader.books).toEqual([]);
   expect(author.books).toEqual(["switchyard"]);

@@ -2,7 +2,7 @@ import { studyGain } from "../economy/campaign";
 import { createInventory } from "../economy/inventory";
 import { goods, plans, type DistrictSnapshot, type Good } from "../economy/district";
 import { program, research, techs, type Technology } from "../economy/knowledge";
-import { progressionGraph, ProgressionMetric as M, ProgressionNode } from "../progression/data";
+import { ProgressionMetric as M, ProgressionNode } from "../progression/data";
 import { recordActivity } from "../progression/interface";
 import { forecast } from "../economy/weather";
 import {
@@ -202,9 +202,23 @@ function pay(seller: GameSnapshot, buyer: GameSnapshot, o: Listing, units: numbe
   o.sent += units;
   o.paid += cents;
 }
-function credit(player: GameSnapshot, metric: M, units: number) {
+function credit(player: GameSnapshot, metric: M) {
   const p = player.actor.progression;
-  Object.assign(p, recordActivity(p, Object.keys(progressionGraph).length - p.completed.length, metric, units));
+  p.metrics = recordActivity(p.metrics, metric, 1);
+}
+function followPlan(player: GameSnapshot) {
+  const { academy } = player.district;
+  if (!player.actor.progression.completed.includes(ProgressionNode.ResearchPlan)) return;
+  while (academy.plan.length && academy.points >= research[academy.plan[0]].points) {
+    const next = academy.plan.shift()!;
+    academy.points -= research[next].points;
+    academy.tech.push(next);
+    credit(player, M.Studies);
+  }
+}
+function study(player: GameSnapshot, amount: number) {
+  player.district.academy.points += studyGain(player.district, amount);
+  followPlan(player);
 }
 function payroll(employer: GameSnapshot, worker: GameSnapshot, o: Listing) {
   const binding = shopAt(employer, o.at)?.partner;
@@ -214,8 +228,9 @@ function payroll(employer: GameSnapshot, worker: GameSnapshot, o: Listing) {
   stock(worker).Money += earned;
   worker.district.work.income += earned;
   worker.district.work.shifts.freight++;
-  credit(worker, M.Handwork, 1);
-  worker.district.academy.points += studyGain(worker.district, 1);
+  credit(worker, M.Handwork);
+  credit(worker, M.FreightShifts);
+  if (worker.district.academy.tech.includes("apprentices")) study(worker, 2);
   entry(employer, "wages", -earned);
   entry(worker, "order", earned);
   o.paid += binding.earned;
@@ -345,9 +360,7 @@ function contribute(
   v.funded += amount;
   if (v.funded === targets[v.project]) {
     v.until = cycle + 24;
-    if (v.project === "exchangeHall")
-      for (const s of seats)
-        if (v.pledges[s]) players[s]!.district.academy.points += studyGain(players[s]!.district, 15);
+    if (v.project === "exchangeHall") for (const s of seats) if (v.pledges[s]) study(players[s]!, 15);
     record(book, {
       id: book.next++,
       side: "venture",
@@ -416,16 +429,11 @@ export function deal(book: ContractsState, players: Players, seat: Seat, action:
     stock(seller).Money += fee;
     entry(actor, "tuition", -fee);
     entry(seller, "royalties", fee);
-    const known = a.tech.length;
     a.tech.push(tech);
+    credit(actor, M.Studies);
     const goal = a.plan.at(-1);
     a.plan = goal ? program(goal, a.tech) : [];
-    while (a.plan.length && a.points >= research[a.plan[0]].points) {
-      const next = a.plan.shift()!;
-      a.points -= research[next].points;
-      a.tech.push(next);
-    }
-    credit(actor, M.Studies, a.tech.length - known);
+    followPlan(actor);
     record(book, {
       id: book.next++,
       side: "book",

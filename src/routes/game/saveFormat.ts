@@ -31,7 +31,7 @@ import {
 } from "../../economy/district";
 import { priceScaleKinds, quotePriceKinds } from "../../market";
 import { compareOrders, type RestingOrder } from "../../market/order";
-import { careerPaths, practiceGoal, progressionGraph, ProgressionNode } from "../../progression/data";
+import { careerPaths, progressionGraph, ProgressionNode } from "../../progression/data";
 import { marketRegimes, simulationEventTypes } from "../../simulation/types";
 import { encodings, type Store } from "../../storage/interface";
 import type { GameSnapshot } from "./state";
@@ -226,17 +226,9 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   d.ledger.every((entry) => ledgerKinds.includes(entry?.kind) && count(entry.cycle) && Number.isFinite(entry.amount));
 
 function validProgression(p: GameSnapshot["actor"]["progression"]) {
-  const { completed, scheduler, metrics, practice, points } = p;
-  const remaining = Object.keys(progressionGraph).length - completed.length;
-  if (
-    !count(points) ||
-    !count(practice) ||
-    practice >= practiceGoal ||
-    points > remaining ||
-    !Object.values(metrics).every((n) => n >= 0)
-  )
-    return false;
-  if (!completed.length) return !scheduler.nodes.length && !points && !practice;
+  const { completed, scheduler, metrics } = p;
+  if (!Object.values(metrics).every((n) => n >= 0)) return false;
+  if (!completed.length) return !scheduler.nodes.length && Object.values(metrics).every((n) => n === 0);
   if (completed[0] !== ProgressionNode.Handwork && completed[0] !== ProgressionNode.Crafting) return false;
   const seen = new Set<ProgressionNode>();
   for (const n of [...completed, ...scheduler.nodes]) {

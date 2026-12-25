@@ -1,8 +1,8 @@
 import { createRoot } from "solid-js";
 import { expect, test } from "vitest";
 import {
-  practiceGoal,
-  practiceCredit,
+  seedKitPrice,
+  lunchOrderSize,
   progressionGraph as graph,
   ProgressionMetric as M,
   ProgressionNode as N,
@@ -27,7 +27,7 @@ test.each([N.Handwork, N.Crafting])("%s is an exclusive first choice, not a perm
   const other = root === N.Handwork ? N.Crafting : N.Handwork;
   shift();
   craft();
-  expect(p.metrics().Actions).toBe(0);
+  expect(Object.values(p.metrics()).every((n) => n === 0)).toBe(true);
   expect(inventory.resources().Food).toBe(0);
   expect(district.waiting()).toBe(true);
   p.scheduler.toggle(N.Futures);
@@ -41,33 +41,40 @@ test.each([N.Handwork, N.Crafting])("%s is an exclusive first choice, not a perm
     shift();
     craft();
   });
-  expect(p.metrics().Actions).toBe(6);
+  expect(district.academy().points).toBe(0);
   expect(p.metrics().Crafts).toBe(root === N.Handwork ? 0 : 6);
   expect(p.metrics().Handwork).toBe(root === N.Handwork ? 6 : 0);
   expect(inventory.resources().Food).toBeGreaterThanOrEqual(1);
   p.scheduler.toggle(other);
-  const metric = root === N.Handwork ? M.Handwork : M.Crafts;
-  p.addMetric(metric, practiceGoal / practiceCredit[metric] - 7);
+  const resource = root === N.Handwork ? Resource.Money : Resource.Food;
+  const price = root === N.Handwork ? seedKitPrice : lunchOrderSize;
+  economy.apprentice();
   expect(p.isComplete(other)).toBe(false);
-  p.addMetric(metric, 1);
+  inventory.addResource(resource, price);
+  const balance = inventory.resources()[resource];
+  expect(p.isComplete(other)).toBe(false);
+  expect(economy.canApprentice()).toBe(true);
+  economy.apprentice();
+  economy.apprentice();
+  expect(economy.canApprentice()).toBe(false);
   expect(p.isComplete(other)).toBe(true);
-  expect(p.points()).toBe(0);
+  expect(inventory.resources()[resource]).toBeCloseTo(balance - price);
   expect(p.origin()).toBe(root);
 });
-test("banked points and partial credit survive spending and passive exposure never trains", () => {
-  const p = fresh();
-  p.advanceFrontier(N.Crafting);
-  p.addMetric(M.LeveragedTime, 3600000);
-  expect(p.metrics().Actions).toBe(0);
-  expect(p.practice()).toBe(0);
-  expect(p.points()).toBe(0);
-  p.addMetric(M.Crafts, (2 * practiceGoal) / practiceCredit.Crafts + 1);
-  expect(p.points()).toBe(2);
-  expect(p.practice()).toBe(practiceCredit.Crafts);
-  p.advanceFrontier(N.Handwork);
-  p.advanceFrontier(N.Forestry);
-  expect(p.points()).toBe(0);
-  expect(p.practice()).toBe(practiceCredit.Crafts);
+test("large totals in one discipline never buy unrelated skills", () => {
+  for (const [origin, metric, available] of [
+    [N.Handwork, M.Handwork, [N.Freight, N.Duty, N.Library]],
+    [N.Crafting, M.Crafts, [N.Forestry, N.Apothecary, N.BatchCraft]],
+  ] as const) {
+    const p = fresh();
+    p.advanceFrontier(origin);
+    p.addMetric(metric, 10_000);
+    p.addMetric(M.LeveragedTime, 3600000);
+    expect(p.frontier().filter((n) => p.getStatus(n) === "available")).toEqual(available);
+    for (const n of available) p.advanceFrontier(n);
+    expect(p.metrics()[metric]).toBe(10_000);
+    expect(p.frontier().some((n) => p.getStatus(n) === "available")).toBe(false);
+  }
 });
 test("every goal expands to a topologically sorted plan, all branches are attainable", () => {
   for (const root of [N.Handwork, N.Crafting]) {
@@ -79,6 +86,7 @@ test("every goal expands to a topologically sorted plan, all branches are attain
     expect(new Set(plan).size).toBe(Object.keys(graph).length - 1);
     const seen = new Set([root]);
     for (const node of plan) {
+      expect(Object.keys(graph[node].milestones).length, node).toBeGreaterThan(0);
       for (const required of graph[node].requirements) expect(seen.has(required), node).toBe(true);
       seen.add(node);
     }
@@ -88,8 +96,6 @@ test("every goal expands to a topologically sorted plan, all branches are attain
     }
     expect(p.scheduler.nodes()).toEqual([]);
     expect(p.frontier()).toEqual([]);
-    expect(p.points()).toBe(0);
-    expect(p.practice()).toBe(0);
   }
 });
 test("a shared prerequisite appears once and removal also removes dependent skills", () => {
@@ -121,14 +127,12 @@ test("a missing milestone holds the queue until it is met or reordered", () => {
   p.advanceFrontier(N.Crafting);
   p.scheduler.toggle(N.BatchCraft);
   p.scheduler.toggle(N.Forestry);
-  p.addMetric(M.Crafts, 4);
-  p.addMetric(M.Sales, (practiceGoal - p.practice()) / practiceCredit.Sales);
-  expect(p.points()).toBe(1);
+  p.addMetric(M.Crafts, 40);
+  p.addMetric(M.Sales, 1000);
   expect(p.isComplete(N.Forestry)).toBe(false);
   p.scheduler.move(N.Forestry, -1);
   expect(p.isComplete(N.Forestry)).toBe(true);
-  expect(p.points()).toBe(0);
-  p.addMetric(M.Crafts, practiceGoal / practiceCredit.Crafts);
+  p.addMetric(M.Crafts, 70);
   expect(p.isComplete(N.BatchCraft)).toBe(true);
 });
 test("a saved plan resumes mid-lesson and rejects duplicates and missing parents", () => {
@@ -137,13 +141,13 @@ test("a saved plan resumes mid-lesson and rejects duplicates and missing parents
   const shape = g.snapshot();
   p.advanceFrontier(N.Handwork);
   p.scheduler.scheduleFirst(N.Futures);
-  for (let i = 0; i < 10; i++) p.addMetric(M.Handwork, 1);
+  p.addMetric(M.FoodSales, 10);
   const file = { ...structuredClone(g.snapshot()), format: "capital-city/5" as const };
   expect(validSave(file, shape)).toBe(true);
   g.resetProgress();
   g.restore(file);
   expect(p.snapshot()).toEqual(file.actor.progression);
-  p.addMetric(M.Handwork, practiceGoal - p.practice());
+  p.addMetric(M.FoodSales, 20);
   expect(p.isComplete(N.Wholesale)).toBe(true);
   const queue = file.actor.progression.scheduler.nodes;
   queue.push(N.Futures);
@@ -152,32 +156,34 @@ test("a saved plan resumes mid-lesson and rejects duplicates and missing parents
   queue.shift();
   expect(validSave(file, shape)).toBe(false);
 });
-test("a save must contain a practice remainder and cannot fund more skills than remain", () => {
+test("saves reject missing or negative milestone counters", () => {
   const g = game();
   const shape = g.snapshot();
   g.actor.progression.advanceFrontier(N.Handwork);
   const file = { ...structuredClone(g.snapshot()), format: "capital-city/5" as const };
-  const p = file.actor.progression;
-  p.practice = practiceGoal;
+  const metrics = file.actor.progression.metrics;
+  metrics.FoodSales = -1;
   expect(validSave(file, shape)).toBe(false);
-  p.practice--;
+  metrics.FoodSales = 1;
   expect(validSave(file, shape)).toBe(true);
-  p.points = Object.keys(graph).length;
+  Reflect.deleteProperty(metrics, "Turnover");
   expect(validSave(file, shape)).toBe(false);
 });
 
-test("a blocked head spends banked points as soon as its last objective is met", () => {
+test("jobs do not substitute for sales, and both deal count and turnover matter", () => {
   const p = fresh();
   p.advanceFrontier(N.Handwork);
   p.scheduler.toggle(N.Entrepreneur);
   p.scheduler.toggle(N.Duty);
-  for (let i = 0; i < practiceGoal * 3; i++) p.addMetric(M.Handwork, 1);
+  p.addMetric(M.Handwork, 1000);
+  expect(p.scheduler.nodes()).toEqual([N.Wholesale, N.Entrepreneur, N.Duty]);
+  p.addMetric(M.FoodSales, 30);
+  p.addMetric(M.Sales, 8);
+  p.addMetric(M.Turnover, 99.99);
   expect(p.scheduler.nodes()).toEqual([N.Entrepreneur, N.Duty]);
-  expect(p.points()).toBe(2);
-  p.addMetric(M.Sales, 1);
+  p.addMetric(M.Turnover, 0.01);
   expect(p.scheduler.nodes()).toEqual([]);
-  expect(p.points()).toBe(0);
-  expect(p.practice()).toBe(practiceCredit.Sales);
+  expect(p.metrics().Turnover).toBe(100);
 });
 test("a city permit cannot bypass either the skill or the cross-branch requirement", () => {
   const g = game();
@@ -203,7 +209,7 @@ test("a city permit cannot bypass either the skill or the cross-branch requireme
   expect(applyCommand(g, { group: "district", method: "build", args: [275, "clinic"] })).toBe(true);
   expect(p.metrics().Builds).toBe(before + 1);
 });
-test("reversible staffing and setup preferences never substitute for practice", () => {
+test("reversible staffing and setup preferences never count as assignments", () => {
   const g = game();
   const {
     district: d,
@@ -218,11 +224,11 @@ test("reversible staffing and setup preferences never substitute for practice", 
     d.logistics.recruit();
     d.hire("engineer");
   }
-  expect(p.practice()).toBe(0);
+  expect(p.metrics().Assignments).toBe(0);
   d.crew.assign("engineer");
-  expect(p.practice()).toBe(practiceCredit.Assignments);
+  expect(p.metrics().Assignments).toBe(1);
   d.crew.assign("engineer");
-  expect(p.practice()).toBe(practiceCredit.Assignments);
+  expect(p.metrics().Assignments).toBe(1);
 });
 test("an apprentice must know how to make every intermediate component", () => {
   const g = game();

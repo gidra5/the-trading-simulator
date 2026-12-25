@@ -157,7 +157,7 @@ export function bindBroker(game: Game, peers: GameSnapshot[]) {
           },
           () => {
             peer.actor.account = maker.snapshot();
-            // The maker earns practice for each fill. Keep the queue on their
+            // Count each maker fill as a trade. Keep the queue on their
             // own seat so it runs when that founder next takes a turn.
             peer.actor.progression = { ...progression.snapshot(), scheduler: peer.actor.progression.scheduler };
             reserve();

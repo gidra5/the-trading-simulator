@@ -69,7 +69,7 @@ async function interactions() {
   });
   page.setDefaultTimeout(16000);
   page.on("pageerror", (err) => errors.push(err.message));
-  const { click, tab, practice, skip } = controls(page);
+  const { click, tab, milestone, skip } = controls(page);
   const clock = page.locator(".game-shell > footer time");
   const sheet = page.locator(".hint-sheet");
   const check = async (target, match, exit) => {
@@ -123,16 +123,16 @@ async function interactions() {
     time,
   );
   await click("Pause");
-  assert.deepEqual(await practice(), { value: 0, max: 180 }, "time alone must not grant practice");
+  assert.deepEqual(await milestone("Handwork"), { value: 0, max: 120 }, "time alone must not count as a shift");
   await page.locator("[data-job=papers] .job-actions button").tap();
-  assert.equal((await practice()).value, 1, "a successful shift should count immediately");
+  assert.equal((await milestone("Handwork")).value, 1, "a successful shift should count immediately");
   await page.locator(".time-card").getByText("Alex Ellis · 1 shift").waitFor();
   await click("All");
   await check(".tab-sheet", /pins/, "keyboard");
   await page.keyboard.press("Escape");
   await page.locator(".tab-sheet").waitFor({ state: "hidden" });
   await tab("Career");
-  await check(".point-bank", /180.*Paid shift.*\+1.*Handmade batch.*\+3.*Queue a skill/s, "close");
+  await check(".course-picker", /Work shifts.*Make goods by hand.*Queue a skill/s, "close");
   const row = page.locator("article[data-node=Freight]");
   const toggle = row.locator(".skill-details");
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
@@ -156,9 +156,9 @@ async function interactions() {
   await page.screenshot({ path: output + "/desktop-work.png" });
   // A two-minute skip can add city history. Check the empty chronicle first.
   await skip(120);
-  assert.equal((await practice()).value, 1, "fast-forward without work must not grant practice");
+  assert.equal((await milestone("Handwork")).value, 1, "fast-forward without work must not count as a shift");
   await page.goto(url.replace("/game", "/ui-kit"));
-  await check("body", /successful actions/, "keyboard");
+  await check("body", /Each skill tracks its own actions/, "keyboard");
   console.log("Explicit tap, keyboard, outside dismissal, nested modal, focus, reading pause and inline skills passed");
   await page.close();
 }
