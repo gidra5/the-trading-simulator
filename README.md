@@ -27,14 +27,15 @@ Each timed scenario shows remaining cycles and the gross prize. Tap **?** beside
 
 ### Plan your skills
 
-Open **Career** after choosing your first path. Search for a skill or filter by branch. Tap a skill name for details or to open it in the tree. **Queue** adds the skill and any missing prerequisites. **Queue +3** means three new entries in total. **Learn** appears when you qualify. Move an urgent goal up the queue or remove a prerequisite to drop the skills that depend on it. If the first goal needs experience, the queue waits and you keep the points you earned.
+Your first skill is free. Every **180 practice** earns one learning point (LP) immediately. Extra practice carries over. Each new skill costs 1 LP, including the other starting path. You can earn points while the solo clock is paused. Waiting alone earns nothing.
 
-- Take six successful actions and spend about five in-game minutes awake to earn a learning point. Both bars must fill. Each new skill costs one point, including the other starting path. The next interval adjusts between four and six minutes based on your last unlock.
-- As a worker, deliver papers six times and queue **Standing shift**. Clock in and each paid shift gives practice while you attend to other things.
-- As a grower, harvest food and queue **Forestry** to gather timber, or spend your first point on **Paid work**. Rest when you run low on Calm.
+Tap the practice bar to open **Career**. The **?** beside Learning points lists how much each activity earns. Search or filter by branch, then tap a skill for its requirements. **Learn** appears when you qualify. **Queue** adds a goal and its missing prerequisites. **Queue +3** means three new entries in total. They unlock in order. If a milestone blocks the first skill, your points stay banked. Move another goal ahead or remove a prerequisite to drop its dependent skills.
+
+- As a worker, queue **Standing shift**. Each paid shift gives +1 practice. Six shifts meet the job requirement. If you only deliver papers, shift 180 earns your first point. Clock in to keep earning from automatic shifts.
+- As a grower, queue **Forestry** for timber or **Paid work** for wages. Each handmade batch gives +3 and each food sale gives +2. Take a break when Calm runs low. For example, 50 harvests and 15 sales earn one point.
 - A long-term goal can span several branches. **Futures** needs both **Options** and **Advanced orders**. Plan it on day one and work toward the banking and trading milestones as those skills open.
 
-Learning points unlock skills. Study points fund technologies and professional specializations. See the [complete skill catalog](docs/game-design.md#complete-skill-catalog) for all 94 skills in 10 branches.
+The [opening playtests](docs/career-playtests.md) target roughly two minutes per skill including reading and planning. Faster play earns skills sooner. Study points fund technologies and professional specializations separately. See the [practice rewards](docs/game-design.md#experience-counters) and the [complete skill catalog](docs/game-design.md#complete-skill-catalog) for all 94 skills in 10 branches.
 
 **Save compatibility.** This release uses `capital-city/5`. Start a fresh city or import a version 5 file. Earlier saves cannot resume in this build.
 
@@ -44,7 +45,7 @@ In the [browser game](https://vmi3395973.contaboserver.net/game), open **Setting
 
 Share your private code with up to three people you trust. Guests enter it under **Join world** and start with $0. The footer shows who is online. Click it to manage invitations, rotate the code, remove a participant or return to solo.
 
-- Each founder chooses a starting path and plans their own skills in **Career**. Learn **Enterprise** to build. A founder owns the lots they develop. Everyone can use the roads and inspect neighboring businesses.
+- Each founder has their own practice bar, points and skill queue. Paid partner shifts and Exchange fills count toward the founder who earned them. Learn **Enterprise** to build. A founder owns the lots they develop. Everyone can use the roads and inspect neighboring businesses.
 - Learning **Trade relations** opens Neighbors. Use **Post an offer** to bid on a job, buy stock or sell a product. With **Factory staffing** you can also hire another founder for a vacant workshop. For a live supply line, pick a workshop at either end. Price and capacity matter. Payment happens when goods leave, so a paid load still arrives if you end the contract.
 - Contract trucks can take streets built by any founder. For journeys beyond 192 blocks, either trading partner can study **Rail signals**. The **In transit** list shows the current leg and time remaining until the goods reach the buyer.
 - After learning Research and Publishing, open **Career → Institute** to research and publish a handbook. Other founders with Research, Trade relations and the prerequisite can buy it from **Neighbors**. Each study point saved pays the author $1.

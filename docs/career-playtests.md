@@ -1,5 +1,33 @@
 # Career playtests
 
+## 2026-12-25 · Milestone 23 · Learning from completed work
+
+The [opening simulation](../tests/learning-pace.test.ts) plays six purchases with the actual game rules on First Avenue, seed 42. Each path starts after the free choice. The city runs during decisions, navigation and tapping. The model estimates player attention. We have no measurements from human players.
+
+| Path | Next skill | 4 taps/s | 4.5 taps/s | 5 taps/s | Focused at 5 taps/s |
+|---|---|---:|---:|---:|---:|
+| Paid work | Wholesale | 125 s | 120 s | 116 s | 50 s |
+| Paid work | Enterprise | 137 s | 132 s | 128 s | 53 s |
+| Paid work | Road building | 144 s | 139 s | 136 s | 49 s |
+| Gathering | Forestry | 124 s | 122 s | 121 s | 37 s |
+| Gathering | Self-care | 160 s | 158 s | 157 s | 40 s |
+| Gathering | Paid work | 115 s | 113 s | 111 s | 37 s |
+
+Each cell measures seconds since the previous unlock, rounded to the nearest second. The first six purchases average about **131 seconds** at 4.5 taps per second. The focused run averages **44 seconds**. The slowest purchase is Self-care because the grower needs frequent trips to recover Calm before learning the cheaper crafting rate. The same six skills can take longer with other plans, especially if a queued objective lacks materials.
+
+**Assumptions.** Allow 20 seconds to read the next skill, 12 to choose it, 3 to switch views or controls and 6 to check results between bursts. The focused profile uses 3, 2, 1 and 1 seconds respectively. All estimates live in the test. The game checks completed actions and prerequisites, with no delay for reading, clicking or time since the last unlock.
+
+- The worker delivers papers in groups of up to 25. At 4.5 taps per second the first 180 shifts take 40 seconds of tapping. The player spends another 38 seconds on the skill choice and two tab changes, plus 42 seconds on seven checks. They sell one Food while learning Enterprise and choose a site for a free garden while learning Road building.
+- The grower harvests up to ten times, then sells up to five single units of Food. They take a break when Calm is too low to craft. A solo break advances the world 12 seconds. The wall-time estimate charges the trip to After hours and back plus a check. It excludes device-dependent fast-forward time.
+
+**Reward checks.** A point costs 180 practice. Every completed shift gives 1, each handcraft gives 3 and each filled goods order gives 2. A new building gives 30, dispatching a shipment gives 45 and completing a technology gives 60. See the [full rate table](../src/progression/data.ts). The [queue tests](../tests/progression-scheduling.test.ts) check carryover, a blocked goal, multi-point rewards and every skill from either opening. Five minutes with no productive activity leaves a worker at 179/180. One paid shift then unlocks Standing shift. On duty the next 120 seconds produce 20 completed shifts and 20 practice.
+
+**Player controls.** In build `ac6791e`, the [standalone walkthrough](../scripts/play-first-shift.mjs) reached Paid work with 47 harvests and 20 sales, kept the extra practice unit and learned Standing shift after another 179 shifts. [The city run](../scripts/play-journey-balance.mjs) reached the charter through a sale, a free building, two shipments and 58 more shifts. Neither route needed a clock tick to spend a point.
+
+At 320 × 568 the Work screen fits in the same 388 px as Milestone 22. Its word count fell from 16 to 14. Career went from 112 words and 1,129 px to 108 words and 1,114 px. Neither view overflowed horizontally. English, Ukrainian and Russian each exposed all 94 skills in the planner, with nine unique entries in the Futures plan.
+
+**Scope.** These figures cover the opening. The remaining branches have different dependencies and resource costs. The tests verify their reachability and accounting, without estimating a time for every later skill.
+
 ## 2026-12-25 · Milestone 22 · Keeping the next action in view
 
 We repeated the [phone walkthrough](../scripts/play-hints.mjs) in Chromium at 320 × 568 CSS pixels with English text and touch emulation. The baseline was milestone 21. Counts include words and numbers in the workspace's rendered text, including content below the fold and native select options reported by Chromium. A count is a measure of how much text the screen contains, not the number of words visible at once.
