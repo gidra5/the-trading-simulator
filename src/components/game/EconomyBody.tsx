@@ -34,6 +34,7 @@ import { t } from "../../i18n/game";
 import { actor, district, settings, time } from "../../routes/game/state";
 import { Popover } from "../../ui-kit/Popover";
 import { Button } from "../../ui-kit/Button";
+import { Hint } from "../../ui-kit/Hint";
 import { Workshop } from "../../ui-kit/Workshop";
 import { formatMoney } from "./format";
 import "./sharedMap.css";
@@ -395,47 +396,61 @@ export function EconomyBody(props: { initial: number | null }) {
     clear();
     setPreview(previous === kind ? null : kind);
   };
-  const hint = () => {
+  const constructionLabel = () => {
+    const kind = preview();
+    if (kind) return kind === "road" ? t("map.road") : t(`building.${kind}`);
+    const i = selected();
+    if (i !== null)
+      return t("city.lot", {
+        number: lotNumber(i),
+        name: road() ? t("map.road") : t(`map.${district.land(i)}`),
+      });
+    return t(editing() ? "plan.title" : "city.build");
+  };
+  const constructionHelp = () => {
+    const kind = preview();
+    if (kind) return t(`plan.${kind}`) + " " + t(editing() ? "plan.tap" : "plan.pick");
+    const i = selected();
+    if (i !== null) {
+      if (road()) return t(district.links().has(i) ? "plan.connected" : "plan.road");
+      return t(`plan.land.${district.land(i)}`);
+    }
+    if (editing()) return t("plan.edit");
+    return t(district.permits() ? "plan.local" : "plan.first");
+  };
+  const siteStatus = () => {
     const kind = preview();
     const i = selected();
     if (i !== null && !state().metro.open.includes(boroughOf(i)))
       return t("borough.locked", { name: t(`borough.${boroughOf(i)}`) });
-    if (kind === "road") return t("plan.road");
     if (kind) {
+      if (kind === "road") return;
       const { inputs, output, units } = plans[kind];
-      let description = t(`plan.${kind}`);
-      if (output) {
-        const cost = baseValue(inputs);
-        const amount = formatMoney(units * basePrice[output] - cost);
-        description += " " + t(cost ? "plan.net" : "plan.base", { amount }) + ".";
-      }
-      return description + " " + t(editing() ? "plan.tap" : "plan.pick");
+      if (!output) return;
+      const cost = baseValue(inputs);
+      const amount = formatMoney(units * basePrice[output] - cost);
+      return t(cost ? "plan.net" : "plan.base", { amount });
     }
-    if (i !== null) {
-      if (road()) return t(district.links().has(i) ? "plan.connected" : "plan.road");
-      const land = district.land(i);
-      const hint = t(`plan.land.${land}`);
-      if (!district.isOpen(i)) return hint;
-      const reserves = (["farm", "mill", "forge"] as const).map((kind) => {
-        const field = landStock(
-          state().network.sources,
-          settings.seed(),
-          i,
-          land,
-          kind,
-          state().cycle,
-          state().campaign.mode,
-        );
-        return t(`land.stock.${kind}`) + " " + field.stock + "/" + field.capacity;
-      });
-      return (
-        <>
-          {hint} {zoneLabel(i)} · <span style={{ display: "inline-block" }}>{reserves.join(" · ")}</span>
-        </>
+    if (i === null || road()) return;
+    const land = district.land(i);
+    if (!district.isOpen(i)) return t(`plan.land.${land}`);
+    const reserves = (["farm", "mill", "forge"] as const).map((kind) => {
+      const field = landStock(
+        state().network.sources,
+        settings.seed(),
+        i,
+        land,
+        kind,
+        state().cycle,
+        state().campaign.mode,
       );
-    }
-    if (editing()) return t("plan.edit");
-    return t(district.permits() ? "plan.local" : "plan.first");
+      return t(`land.stock.${kind}`) + " " + field.stock + "/" + field.capacity;
+    });
+    return (
+      <>
+        {zoneLabel(i)} · <span style={{ display: "inline-block" }}>{reserves.join(" · ")}</span>
+      </>
+    );
   };
   const planPrice = (kind: Plan) => {
     if (kind === "road") return district.roadCost();
@@ -518,12 +533,8 @@ export function EconomyBody(props: { initial: number | null }) {
                 <div class="line layout-line">
                   <strong>
                     <Hammer size={17} />
-                    {selected() !== null
-                      ? t("city.lot", {
-                          number: lotNumber(selected()!),
-                          name: road() ? t("map.road") : t(`map.${district.land(selected()!)}`),
-                        })
-                      : t(editing() ? "plan.title" : "city.build")}
+                    {constructionLabel()}
+                    <Hint label={constructionLabel()}>{constructionHelp()}</Hint>
                   </strong>
                   <div class="layout-options">
                     <Show when={road()}>
@@ -643,7 +654,7 @@ export function EconomyBody(props: { initial: number | null }) {
                     </span>
                   </Button>
                 </div>
-                <small aria-live="polite">{hint()}</small>
+                <Show when={siteStatus()}>{(status) => <small aria-live="polite">{status()}</small>}</Show>
               </>
             }
           >
@@ -652,13 +663,14 @@ export function EconomyBody(props: { initial: number | null }) {
                 <div class="line">
                   <strong>
                     {t(`building.${p().kind}`)} · {t("city.level", { level: p().level })}
+                    <Hint label={t(`building.${p().kind}`)}>{t(`plan.${p().kind}`)}</Hint>
                   </strong>
                   <Button size="sm" variant="icon" aria-label={t("city.close")} onClick={clear}>
                     <X size={18} />
                   </Button>
                 </div>
                 <div class="stock">
-                  <Show when={run()} fallback={<small>{t(`plan.${p().kind}`)}</small>}>
+                  <Show when={run()}>
                     {(r) => (
                       <>
                         <b class={r().status === "running" ? "met" : "text-warning"}>

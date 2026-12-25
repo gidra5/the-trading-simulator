@@ -26,7 +26,7 @@ async function inspect(name, selector) {
     if (viewport === phone && selector === ".challenge-progress") {
       await page.getByRole("button", { name: "Show challenge progress" }).click();
       assert.equal(await page.evaluate(() => document.activeElement.id), "challenge-heading");
-      const step = await panel.locator(".challenge-step").boundingBox();
+      const step = await panel.locator(".hint-trigger").boundingBox();
       assert.ok(step.y > 0 && step.y + step.height <= phone.height);
     } else await panel.evaluate((node) => node.scrollIntoView({ block: "center" }));
     const overflow = await page.evaluate(() =>
@@ -63,7 +63,14 @@ async function start(scenario) {
   await actions.click("Pause");
   const card = page.locator(".challenge-progress");
   await card.getByText(scenario, { exact: true }).waitFor();
-  const hint = (pattern) => card.locator(".challenge-step").filter({ hasText: pattern }).waitFor();
+  const hint = async (pattern) => {
+    assert.equal(await card.locator(".challenge-step").count(), 0);
+    await card.locator(".hint-trigger").click();
+    const sheet = page.locator(".hint-sheet");
+    await sheet.locator(".challenge-step").filter({ hasText: pattern }).waitFor();
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "hidden" });
+  };
   return { ...actions, card, hint };
 }
 

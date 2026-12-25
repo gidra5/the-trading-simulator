@@ -35,9 +35,6 @@
 .ward-guide span {
   overflow-wrap: anywhere;
 }
-.city-hall .city-banner h1 {
-  font-size: clamp(25px, 3.8cqw, 39px);
-}
 .ward-header,
 .ward-pledge,
 .ward-estimate,
@@ -75,40 +72,33 @@
 .ward-groups h3 svg {
   color: var(--bloc);
 }
-.ward-tickets blockquote {
-  margin: 15px 0 8px;
-  font:
-    italic 17px/1.45 Georgia,
-    "Liberation Serif",
-    serif;
-  text-wrap: pretty;
+.ward-promise {
   flex-grow: 1;
-}
-.ward-tickets article > div {
-  padding: 14px 0;
-  margin-top: 16px;
+  padding: 10px 0;
+  margin-top: 10px;
   border-top: 1px solid #48616e;
 }
-.ward-tickets article > div b {
+.ward-promise b {
   color: var(--bloc);
   font-size: 13px;
 }
-.ward-tickets article > div p {
+.ward-promise p {
   margin-top: 3px;
   line-height: 1.45;
   min-height: 4.35em;
 }
-.ward-tickets button {
+.ward-tickets .ward-join {
+  flex: 1;
   background: var(--bloc);
   color: #122835;
   font-size: 14px;
   border: none;
   padding: 9px;
 }
-.ward-tickets button:hover {
+.ward-tickets .ward-join:hover {
   filter: brightness(1.1);
 }
-.ward-tickets button:focus-visible {
+.ward-tickets .ward-join:focus-visible {
   outline-color: var(--bloc);
 }
 .ward-guide svg,
@@ -289,11 +279,8 @@
   .ward-ledger {
     grid-template-columns: minmax(0, 1fr);
   }
-  .ward-tickets article > div p {
+  .ward-promise p {
     min-height: auto;
-  }
-  .ward-tickets blockquote {
-    margin-top: 9px;
   }
   .ward-ledger .line {
     justify-content: start;
@@ -465,9 +452,6 @@
 .ward-transfers {
   grid-column: 1 / -1;
   background: #101e2b77;
-}
-.ward-transfers p {
-  max-width: 90ch;
 }
 .ward-accounts {
   margin-top: 10px;

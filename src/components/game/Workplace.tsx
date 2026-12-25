@@ -9,6 +9,7 @@ import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
+import { Hint } from "../../ui-kit/Hint";
 import { Field } from "../../ui-kit/Field";
 import { Select } from "../../ui-kit/Select";
 import { formatMoney } from "./format";
@@ -110,7 +111,7 @@ export function SupplyLine(props: {
           when={route()}
           fallback={
             <Show when={!firm() && !ops.shop(origin())?.partner?.outbound}>
-              <small title={t("industry.store")}>
+              <small>
                 <Truck size={15} />
                 {t("industry.storage")}
               </small>
@@ -129,7 +130,6 @@ export function SupplyLine(props: {
               <Show when={!l().express} fallback={<strong class="met">{t("industry.express")}</strong>}>
                 <Button
                   size="sm"
-                  title={t("industry.expressHint")}
                   disabled={!belt() && actor.inventory.resources().Money < expressCost}
                   onClick={() => ops.upgradeLine(origin())}
                 >
@@ -154,6 +154,11 @@ export function SupplyLine(props: {
           <Button size="sm" onClick={() => props.pick(true)}>
             {t(firm() ? "industry.sign" : "industry.link")}
           </Button>
+          <Hint label={t(firm() ? "industry.sign" : "industry.link")}>
+            <p>{t("industry.store")}</p>
+            <p>{t(ops.railway() ? "industry.railRoute" : "industry.route")}</p>
+            <p>{t("industry.expressHint")}</p>
+          </Hint>
         </Show>
       </Show>
     </div>
@@ -169,6 +174,7 @@ export function FirmSite(props: { i: number; close: () => void }) {
       <div class="line">
         <strong>
           {label(props.i)} · {t("industry.lot", { number: lot(props.i) })}
+          <Hint label={label(props.i)}>{t("industry.sales")}</Hint>
         </strong>
         <Button size="sm" variant="icon" aria-label={t("city.close")} onClick={props.close}>
           <X size={18} />
@@ -185,7 +191,6 @@ export function FirmSite(props: { i: number; close: () => void }) {
           })}
         </span>
       </div>
-      <small>{t("industry.sales")}</small>
     </>
   );
 }
@@ -207,15 +212,10 @@ export function LandReserve(props: { i: number }) {
             when={field().tended}
             fallback={
               <Show when={field().stock < field().capacity}>
-                <Button
-                  size="sm"
-                  title={t("land.help")}
-                  disabled={!ops.tending(field().kind).available}
-                  onClick={() => ops.tend(props.i)}
-                >
+                <Button size="sm" disabled={!ops.tending(field().kind).available} onClick={() => ops.tend(props.i)}>
                   {t(`land.tend.${field().kind}`)}
                 </Button>
-                <small>{t("land.help")}</small>
+                <Hint label={t(`land.stock.${field().kind}`)}>{t("land.help")}</Hint>
               </Show>
             }
           >
@@ -416,6 +416,14 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
         <h2>
           <Truck size={20} />
           {t("industry.all")}
+          <Hint label={t("industry.all")}>
+            <p>{t("industry.help")}</p>
+            <p>{t("industry.store")}</p>
+            <p>{t("industry.capRouted")}</p>
+            <Show when={!district.fabrication.canAutomate()}>
+              <p>{t("industry.automation")}</p>
+            </Show>
+          </Hint>
         </h2>
         <Button size="sm" onClick={ops.recruit}>
           {t(network().recruiting ? "industry.manual" : "industry.recruit")}
@@ -469,10 +477,6 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
             onChange={(event) => setFilter(event.currentTarget.value as Filter)}
           />
         </Field>
-        <small>
-          {t("industry.store")}{" "}
-          <Show when={!district.fabrication.canAutomate() && indices().length >= 4}>{t("industry.automation")}</Show>
-        </small>
       </div>
       <Show when={!selected().length}>
         <small>{t(filter() === "attention" ? "industry.clear" : "industry.emptyRoutes")}</small>

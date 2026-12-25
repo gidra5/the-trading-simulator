@@ -35,7 +35,6 @@ function ReleaseDesk(props: EditionProps) {
     <Collapse class="edition-release" title={t("editions.title", { serial: editions.brand().serial + 1 })}>
       <div class="bench-recipe">
         <Showcase />
-        <small>{t("editions.hint")}</small>
         <div class="edition-options">
           <Select
             aria-label={t("editions.pick")}
@@ -96,11 +95,16 @@ function ReleaseDesk(props: EditionProps) {
 function Showcase() {
   const sold = () => editions.brand().soldOut;
   return (
-    <div class="edition-showcase">
-      <div class="bench-row">
-        <strong>{t("editions.showcase")}</strong>
-        <b>{t("editions.progress", { count: sold().length, total: signatures.length })}</b>
-      </div>
+    <Collapse
+      class="edition-showcase"
+      title={
+        <span class="bench-row">
+          <strong>{t("editions.showcase")}</strong>
+          <b>{t("editions.progress", { count: sold().length, total: signatures.length })}</b>
+        </span>
+      }
+    >
+      <p>{t("editions.hint")}</p>
       <ul>
         <For each={signatures}>
           {(id) => (
@@ -116,7 +120,7 @@ function Showcase() {
       <small classList={{ met: sold().length >= houseTarget }}>
         {sold().length >= houseTarget ? t("editions.house") : t("editions.goal", { count: houseTarget })}
       </small>
-    </div>
+    </Collapse>
   );
 }
 

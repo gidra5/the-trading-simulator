@@ -23,7 +23,6 @@ export const ProgressionScheduleQueue: Component<ProgressionScheduleQueueProps> 
   };
   return (
     <div class="skill-queue">
-      <small>{t("planner.running")}</small>
       <div class="queue-list">
         <For each={props.nodes}>
           {(node, index) => {

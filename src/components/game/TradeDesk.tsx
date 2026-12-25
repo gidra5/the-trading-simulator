@@ -4,8 +4,10 @@ import { cycleMs, goods, type Good } from "../../economy/district";
 import { Resource } from "../../economy/inventory";
 import { type Instruction, orderLimit, signals } from "../../economy/tradeDesk";
 import { t } from "../../i18n/game";
+import { online } from "../../partners/online";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
+import { Hint } from "../../ui-kit/Hint";
 import { Field } from "../../ui-kit/Field";
 import { PriceTrace } from "../../ui-kit/PriceTrace";
 import { Radio } from "../../ui-kit/Radio";
@@ -127,6 +129,7 @@ function OrderQueue(props: { edit: (o: Order) => void; sample: () => void }) {
         <h2>
           <ClipboardList size={19} />
           {t("desk.queue")}
+          <Hint label={t("desk.queue")}>{t("desk.help")}</Hint>
         </h2>
         <b>
           {book().orders.length} / {orderLimit}
@@ -136,14 +139,12 @@ function OrderQueue(props: { edit: (o: Order) => void; sample: () => void }) {
         when={book().orders.length}
         fallback={
           <div class="desk-empty">
-            <p>{t("desk.empty")}</p>
             <Button size="sm" onClick={props.sample}>
               {t("desk.sample")}
             </Button>
           </div>
         }
       >
-        <small>{t("desk.help")}</small>
         <For each={book().orders}>
           {(r, index) => {
             const state = createMemo(() => desk.state(r));
@@ -392,7 +393,20 @@ export function TradeDesk(props: { sell: Good | null }) {
     <div class="trade-desk">
       <form class="desk-column" ref={ticket} onSubmit={submit}>
         <div class="article-title">
-          <h2>{editing() === null ? t("desk.new") : t("desk.editing", { id: editing()! })}</h2>
+          <h2>
+            {editing() === null ? t("desk.new") : t("desk.editing", { id: editing()! })}
+            <Hint label={t("hall.view.desk")}>
+              <p>{t(online.seat() ? "desk.shared" : "desk.hint")}</p>
+              <p>
+                {t(barter() ? "desk.barter" : selling() ? "desk.sale" : "desk.purchase", {
+                  seconds: (district.auction.swapCycles() * cycleMs) / 1000,
+                })}
+              </p>
+              <Show when={standing() && (rule().signal === "freshLow" || rule().signal === "freshHigh")}>
+                <p>{t("desk.breakout")}</p>
+              </Show>
+            </Hint>
+          </h2>
           <Show
             when={editing() === null}
             fallback={
@@ -467,11 +481,7 @@ export function TradeDesk(props: { sell: Good | null }) {
             {quantities(rule().give, quote().paid)} <ArrowRight size={17} /> {quantities(rule().take, quote().received)}
           </strong>
         </div>
-        <small>
-          {t(barter() ? "desk.barter" : selling() ? "desk.sale" : "desk.purchase", {
-            seconds: (district.auction.swapCycles() * cycleMs) / 1000,
-          })}
-        </small>
+
         <Show when={standing()}>
           <div class="desk-pair-settings">
             {numeric(
@@ -521,9 +531,6 @@ export function TradeDesk(props: { sell: Good | null }) {
             </Show>
             <Show when={rule().signal === "demand"}>
               <small class="met">{t("desk.premium", { item: asset(district.event().good) })}</small>
-            </Show>
-            <Show when={rule().signal === "freshLow" || rule().signal === "freshHigh"}>
-              <small class="desk-breakout">{t("desk.breakout")}</small>
             </Show>
           </div>
           <div class="desk-time">

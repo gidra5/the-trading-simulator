@@ -1,3 +1,4 @@
+import { Hint } from "../../ui-kit/Hint";
 import { online } from "../../partners/online";
 import { ArrowRight, CornerDownLeft, Search, X } from "lucide-solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
@@ -26,7 +27,7 @@ export function FindActions(props: {
   }));
   // Use only enabled controls already revealed on the current page. Focus
   // lets the player review price and terms before committing to an action.
-  for (const control of props.workspace.querySelectorAll<HTMLButtonElement>("button:enabled")) {
+  for (const control of props.workspace.querySelectorAll<HTMLButtonElement>("button:enabled:not(.hint-trigger)")) {
     if (!control.getClientRects().length || control.closest("[inert], [aria-hidden=true]")) continue;
     const name = control.getAttribute("aria-label") || control.innerText.trim().replace(/\s+/g, " ") || control.title;
     if (!name) continue;
@@ -65,15 +66,20 @@ export function FindActions(props: {
   return (
     <Dialog open={true} onOpenChange={props.close} class="find-actions">
       <div class="line">
-        <h2>
-          <Search size={20} />
-          {t("find.title")}
-        </h2>
+        <div class="flex items-center gap-1">
+          <h2>
+            <Search size={20} />
+            {t("find.title")}
+          </h2>
+          <Hint label={t("find.title")}>
+            <p>{t(online.seat() ? "partners.search" : "find.guide")}</p>
+            <p>{t("find.keys")}</p>
+          </Hint>
+        </div>
         <Button variant="icon" aria-label={t("city.cancel")} onClick={props.close}>
           <X size={19} />
         </Button>
       </div>
-      <p>{t(online.seat() ? "partners.search" : "find.guide")}</p>
       <TextInput
         autofocus
         autocomplete="off"
@@ -106,7 +112,6 @@ export function FindActions(props: {
           )}
         </For>
       </div>
-      <small>{t("find.keys")}</small>
     </Dialog>
   );
 }

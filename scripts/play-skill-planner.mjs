@@ -43,7 +43,7 @@ async function verify(lang) {
           !(el instanceof HTMLElement) ||
           !el.clientWidth ||
           el.closest("[aria-hidden=true]") ||
-          el.matches(".city-banner,select,input,.progression-graph-subtitle") ||
+          el.matches("select,input") ||
           ["auto", "scroll"].includes(getComputedStyle(el).overflowX)
         )
           continue;
@@ -71,6 +71,12 @@ async function verify(lang) {
     assert.equal(await card("Futures").count(), 1);
     assert.ok(await card("Futures").locator(".license-actions button").first().isDisabled());
     await inspect("search", ".catalogue-controls");
+    const details = card("Futures").locator(".skill-details");
+    await details.tap();
+    assert.equal(await card("Futures").locator("p").first().innerText(), names["progression.node.description.Futures"]);
+    await inspect("details", ".skill-details");
+    await details.tap();
+    assert.equal(await details.getAttribute("aria-expanded"), "false");
     await queue("Futures");
     await page.locator(".agenda-toggle").tap();
     const plan = await order();

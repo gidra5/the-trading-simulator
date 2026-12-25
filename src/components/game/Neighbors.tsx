@@ -24,6 +24,7 @@ import { t } from "../../i18n/game";
 import { actor, district, time } from "../../routes/game/state";
 import { Select } from "../../ui-kit/Select";
 import { Button } from "../../ui-kit/Button";
+import { Hint } from "../../ui-kit/Hint";
 import { formatAmount, formatMoney, signedPercent } from "./format";
 import { NeighborPortrait } from "./NeighborPortrait";
 import { BoardSeat } from "./BoardSeat";
@@ -378,9 +379,16 @@ function Directory(props: Visit) {
     <section class="neighbor-directory">
       <header>
         <h2>{t("neighbor.directory")}</h2>
-        <Show when={localAreas().length === 1}>
-          <small>{t("neighbor.meet")}</small>
-        </Show>
+        <Hint label={t("neighbor.directory")}>
+          <Show when={localAreas().length === 1}>
+            <p>{t("neighbor.meet")}</p>
+          </Show>
+          <p>{t("neighbor.scale")}</p>
+          <p>
+            {t("neighbor.reaction")}{" "}
+            <Show when={district.state().charter}>{(charter) => t(`neighbor.reaction.${charter()}`)}</Show>
+          </p>
+        </Hint>
       </header>
       <div class="neighbor-picker">
         <For each={localAreas()}>
@@ -399,7 +407,7 @@ function Directory(props: Visit) {
       <div class="neighbor-stats">
         <span>{t("neighbor.regulars", { count: residents(neighborhood(), picked()) })}</span>
         <span>{t("neighbor.requests", { count: selected().gifts })}</span>
-        <Show when={selected().trust} fallback={<small>{t("neighbor.scale")}</small>}>
+        <Show when={selected().trust}>
           <b>{t("neighbor.premium", { percent: selected().trust * 3, item: item(plan().request) })}</b>
         </Show>
         <Show when={selected().festival}>
@@ -478,8 +486,9 @@ function Directory(props: Visit) {
       <Show when={selected().active && district.academy().books.length}>
         <div class="line flex-wrap patent-license">
           <div>
-            <strong>{t("neighbor.patent")}</strong>
-            <small class="block">{t("neighbor.terms")}</small>
+            <strong>
+              {t("neighbor.patent")} <Hint label={t("neighbor.patent")}>{t("neighbor.terms")}</Hint>
+            </strong>
           </div>
           <Show
             when={actor.progression.isComplete(ProgressionNode.Patents)}
@@ -500,10 +509,6 @@ function Directory(props: Visit) {
           </Show>
         </div>
       </Show>
-      <p>
-        {t("neighbor.reaction")}{" "}
-        <Show when={district.state().charter}>{(charter) => t(`neighbor.reaction.${charter()}`)}</Show>
-      </p>
     </section>
   );
 }

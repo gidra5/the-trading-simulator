@@ -4,6 +4,32 @@
   flex-direction: column;
   background: #102433;
 }
+.work-street {
+  display: block;
+  width: 100%;
+  flex: 1 1 0;
+  min-height: 0;
+  height: 0;
+  object-fit: cover;
+  mask-image: linear-gradient(transparent, #000 32%);
+}
+@media (max-width: 800px), (max-height: 540px) {
+  .work-street {
+    display: none;
+  }
+}
+.first-question {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.first-question .hint-trigger {
+  background: #102433cc;
+  color: #ffda92;
+}
+.job-board h3 .hint-trigger {
+  margin-left: auto;
+}
 .morning {
   position: relative;
   isolation: isolate;
@@ -33,17 +59,9 @@
     bold clamp(36px, 4.4vw, 85px)/1.07 Georgia,
     serif;
   color: #fff4d5;
-  margin: 10px 0 15px;
+  margin: 0;
   letter-spacing: -0.04em;
   text-shadow: 0 3px 4px #07162555;
-}
-.morning p {
-  font-size: clamp(14px, 1.08vw, 19px);
-  max-width: 38ch;
-  color: #fff2d6;
-}
-.morning .kicker {
-  letter-spacing: 2.5px;
 }
 .job-board {
   padding: clamp(19px, 2.1vw, 36px) clamp(22px, 3vw, 60px);
@@ -83,6 +101,9 @@
   outline: 1px dashed #daae6c9c;
   outline-offset: 3px;
 }
+.job-description {
+  min-width: 0;
+}
 .job-board h3 {
   font-weight: 710;
   font-size: 17px;
@@ -99,7 +120,6 @@
   color: #88e8bc;
   font-size: 12px;
 }
-.job-board p,
 .work-record p {
   font-size: 14px;
   color: #bfd0d7;
@@ -209,11 +229,6 @@
   align-items: center;
   gap: 7px;
 }
-.work-record .career-focus p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
-}
 .career-focus button {
   white-space: normal;
   padding-inline: 8px;
@@ -271,11 +286,11 @@
 @media (max-width: 1200px) {
   .job-board article {
     flex-wrap: wrap;
-    gap: 13px;
+    gap: 8px 13px;
   }
   .job-description {
     flex: 1;
-    min-width: 190px;
+    min-width: min(100%, 172px);
   }
   .job-actions {
     flex-wrap: wrap;
@@ -313,12 +328,6 @@
     max-width: 550px;
     margin: auto;
   }
-  .morning p {
-    font-size: 14px;
-  }
-  .job-board p {
-    font-size: 13px;
-  }
   .job-actions {
     justify-content: flex-end;
   }
@@ -353,14 +362,6 @@
   .morning:after {
     background: linear-gradient(90deg, #061629ec, #0b2337aa 50%, #03162940);
   }
-  .morning .kicker {
-    font-size: 10px;
-    letter-spacing: 1.6px;
-  }
-  .morning p {
-    font-size: 13px;
-    line-height: 1.38;
-  }
   .job-board {
     padding: 10px 12px;
     gap: 8px;
@@ -381,11 +382,6 @@
   }
 }
 @media (min-width: 560px) and (max-width: 960px) and (max-height: 480px) {
-  .workplace {
-    display: grid;
-    grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
-    align-content: start;
-  }
   .morning {
     grid-row: 1 / span 2;
     align-self: start;
@@ -395,7 +391,6 @@
     font-size: 22px;
   }
   .job-board {
-    grid-column: 2;
     padding: 7px 10px;
     gap: 4px;
   }
@@ -411,9 +406,6 @@
   .job-board article {
     padding-block: 4px;
     gap: 4px 11px;
-  }
-  .job-board p {
-    line-height: 1.28;
   }
   .field-stamp {
     display: none;
@@ -438,13 +430,6 @@
 .work-invite h3 {
   color: #ffce80;
 }
-.work-invite p {
-  color: #fff3da;
-  font:
-    17px/1.45 Georgia,
-    serif;
-  max-width: 77ch;
-}
 .work-invite > div {
   display: flex;
   align-items: center;
@@ -464,7 +449,7 @@
   padding: 14px 16px;
   gap: 8px;
   background: color-mix(in srgb, currentColor 4%, transparent);
-  border-inline-start: 3px solid var(--primary, #f8bc58);
+  border-radius: 8px;
 }
 .settling-clock {
   font-variant-numeric: tabular-nums;
@@ -474,6 +459,8 @@
 }
 
 .workspace[data-view="opening"] > main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-column: 1 / -1;
   min-height: 100%;
 }
@@ -492,9 +479,6 @@
 .first-trade h1 {
   max-width: 16ch;
   text-wrap: balance;
-}
-.first-trade .morning p {
-  max-width: 43ch;
 }
 .first-offers {
   width: min(88%, 1120px);
@@ -534,27 +518,13 @@
     bold clamp(22px, 2vw, 33px)/1.12 Georgia,
     serif;
 }
-.first-offer small,
-.first-offers p {
+.first-offer small {
   font-size: clamp(14px, 1.1vw, 17px);
   line-height: 1.45;
   font-weight: 400;
   color: #d3e2e8;
-}
-.first-offer small {
   display: block;
   margin-top: 6px;
-}
-.first-offers p {
-  grid-column: 1/-1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-.first-offers p svg {
-  color: var(--key);
-  flex-shrink: 0;
 }
 @media (max-width: 868px) {
   .first-offers .first-offer {
@@ -582,9 +552,6 @@
   .first-offer b {
     font-size: 20px;
   }
-  .first-offers p {
-    align-items: flex-start;
-  }
 }
 @media (max-width: 410px), (max-height: 640px) {
   .first-trade .morning {
@@ -607,13 +574,9 @@
   .first-offer b {
     font-size: 18px;
   }
-  .first-offer small,
-  .first-offers p,
-  .first-trade .morning p {
+  .first-offer small {
     font-size: 13px;
     line-height: 1.35;
-  }
-  .first-offer small {
     margin-top: 4px;
   }
 }
@@ -697,27 +660,9 @@
   }
 }
 @media (max-width: 800px) and (max-height: 730px), (max-width: 960px) and (max-height: 480px) {
-  .workplace .morning {
-    min-height: 130px;
-    padding-block: 10px;
-  }
   .city-page.operations.crafting {
     padding: 9px 12px;
     gap: 8px;
-  }
-  .crafting .city-banner > div {
-    padding: 12px 14px;
-    min-height: 96px;
-    gap: 5px;
-  }
-  .crafting .city-banner > div > span {
-    display: none;
-  }
-  .crafting .city-banner > div > h1 {
-    font-size: 23px;
-  }
-  .crafting .city-banner > div > p {
-    width: 100%;
   }
   .crafting .hand-workshop {
     gap: 6px;

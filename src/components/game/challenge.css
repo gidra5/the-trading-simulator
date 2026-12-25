@@ -51,10 +51,6 @@
   font-size: 13px;
   font-weight: 650;
 }
-.challenge-step {
-  font-size: 13px;
-  color: #d3e2ea;
-}
 .challenge-actions:empty {
   display: none;
 }

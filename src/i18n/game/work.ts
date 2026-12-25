@@ -5,7 +5,7 @@ export const work = {
   ...household,
   ...story,
   "mail.received": "A letter from {{ name }} is waiting in Career.",
-  "mail.choose": "Choose a partnership for this lifetime or take the check.",
+  "mail.duration": "For life",
   "mail.cash": "Take {{ amount }}",
   "mail.partner": "Become a partner",
   "mail.paid": "Check cashed · {{ amount }}",

@@ -50,9 +50,6 @@
   border-radius: 5px;
 }
 .home-list > div {
-  grid-template-rows: auto 1fr auto;
-}
-.home-projects > div {
   grid-template-rows: 1fr auto;
 }
 .home-list > div > button {
@@ -62,6 +59,8 @@
 }
 .home-list strong,
 .home-stock strong {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   color: #ffd084;
 }
 .home-stock strong b {
@@ -83,14 +82,11 @@
 .home-tailor {
   justify-content: space-between;
 }
-.home-intro p {
-  flex: 1 1 270px;
-}
 .household small {
   color: #aecbd8;
   font-size: 13px;
 }
-.household-details button {
+.household-details button:not(.hint-trigger) {
   padding: 6px 10px;
 }
 .home-tailor {
@@ -102,9 +98,6 @@
 }
 .move-home {
   background: #142c3c;
-}
-.move-home p {
-  margin-bottom: 8px;
 }
 .time-card .home-notice {
   display: block;

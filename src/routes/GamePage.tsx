@@ -1,3 +1,4 @@
+import { HintHost, hintOpen } from "../ui-kit/Hint";
 import type { ContractFilter } from "../partners/Contracts";
 import { online } from "../partners/online";
 import { WorldSettings } from "../partners/WorldSettings";
@@ -483,6 +484,7 @@ export default function GamePage() {
         !online.seat() &&
         !online.starting() &&
         !blocked() &&
+        !hintOpen() &&
         !document.hidden &&
         gates.skills() &&
         !district.waiting() &&
@@ -818,6 +820,7 @@ export default function GamePage() {
         <p>{t("partners.lost")}</p>
         <Button onClick={online.disconnect}>{t("partners.solo")}</Button>
       </Dialog>
+      <HintHost />
       <ConfirmHost />
     </Show>
   );

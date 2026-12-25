@@ -1,6 +1,6 @@
 export default {
   "mail.received": "У вкладці «Кар’єра» чекає лист. Відправник — {{ name }}.",
-  "mail.choose": "Обери партнерство на все життя або забери чек.",
+  "mail.duration": "На все життя",
   "mail.cash": "Взяти {{ amount }}",
   "mail.partner": "Стати партнером",
   "mail.paid": "Чек переведено в готівку · {{ amount }}",

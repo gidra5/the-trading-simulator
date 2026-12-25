@@ -9,6 +9,7 @@ import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
+import { Hint } from "../../ui-kit/Hint";
 import { Metric } from "../../ui-kit/Metric";
 import { Panel } from "../../ui-kit/Panel";
 import { Field } from "../../ui-kit/Field";
@@ -34,6 +35,10 @@ function Storefront() {
         <span>
           <Store size={17} />
           {t("people.shop")}
+          <Hint label={t("people.shop")}>
+            <p>{t("people.intro")}</p>
+            <p>{t("people.terms")}</p>
+          </Hint>
         </span>
       }
       actions={<b class="reward">{t("people.sold", { count: till().sales, cash: formatMoney(till().revenue) })}</b>}
@@ -62,7 +67,6 @@ function Storefront() {
           />
         </Field>
       </div>
-      <p>{t("people.terms")}</p>
       <div class="retail-extras">
         <div>
           <label class="flex cursor-pointer items-center gap-2">
@@ -164,11 +168,20 @@ function Union(props: { inspect: (i: number) => void }) {
         <span>
           <Handshake size={18} />
           {t("people.union")}
+          <Hint label={t("people.union")}>
+            <p>{t("people.termsWork")}</p>
+            <p>{t("people.lobbyHint")}</p>
+            <p>
+              <strong>{t("people.deal")}</strong> {t("people.benefits")}
+            </p>
+            <p>
+              <strong>{t("people.help")}</strong> {t("people.helpHint")}
+            </p>
+          </Hint>
         </span>
       }
       actions={<b class="reward">{t("people.voice", { amount: c.state().influence, count: c.state().walkouts })}</b>}
     >
-      <p>{t("people.termsWork")}</p>
       <Show when={c.strike() !== null}>
         <p class="text-warning">{t("people.strike")}</p>
         <div class="line flex-wrap">
@@ -180,7 +193,6 @@ function Union(props: { inspect: (i: number) => void }) {
           </Button>
         </div>
       </Show>
-      <p>{t("people.lobbyHint")}</p>
       <div class="line flex-wrap">
         <For each={blocs}>
           {(b) => (
@@ -198,14 +210,12 @@ function Union(props: { inspect: (i: number) => void }) {
               ? t("people.dealActive", { cycles: c.state().bargaining - cycle() })
               : t("people.deal")}
           </Button>
-          <small>{t("people.benefits")}</small>
         </div>
         <div>
           <Button size="sm" disabled={remaining() > 0 || resources().Food < families.length} onClick={street.relief}>
             <Wheat size={16} />
             {remaining() > 0 ? t("people.helpDone", { cycles: remaining() }) : t("people.help")}
           </Button>
-          <small>{t("people.helpHint")}</small>
         </div>
       </div>
     </Panel>
@@ -231,7 +241,15 @@ function Holdings() {
           tone={Math.abs(totals().issued - totals().held) < 0.00001 ? "success" : "warning"}
         />
       </div>
-      <Panel title={t("people.holdings")}>
+      <Panel
+        title={t("people.holdings")}
+        actions={
+          <Hint label={t("people.holdings")}>
+            <p>{t("people.audit")}</p>
+            <p>{t("people.overview")}</p>
+          </Hint>
+        }
+      >
         <div class="cash-holders">
           <For each={sectors}>
             {(id) => (
@@ -272,9 +290,6 @@ function Holdings() {
             )}
           </For>
         </div>
-        <small>
-          {t("people.audit")} {t("people.overview")}
-        </small>
       </Panel>
       <Panel title={t("people.inventory")}>
         <div class="city-supplies">

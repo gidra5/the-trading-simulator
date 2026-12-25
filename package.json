@@ -22,6 +22,7 @@
     "test:localized-exchange": "node scripts/play-localized-exchange.mjs dist",
     "test:mobile": "node scripts/play-mobile-navigation.mjs dist",
     "test:skill-planner": "node scripts/play-skill-planner.mjs dist",
+    "test:hints": "node scripts/play-hints.mjs dist",
     "test:career-journey": "node scripts/play-career-journey.mjs",
     "test:careers": "node scripts/play-careers.mjs",
     "test:regimes": "node scripts/play-market-regimes.mjs",

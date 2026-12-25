@@ -6,6 +6,7 @@ import { actor, economy } from "../../routes/game/state";
 import { t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
 import { Collapse } from "../../ui-kit/Collapse";
+import { Hint } from "../../ui-kit/Hint";
 import "./household.css";
 
 const home = economy.office.household;
@@ -36,8 +37,12 @@ function Housing() {
               <strong>
                 <Icon size={20} />
                 {t(`house.house.${house}`)}
+                <Hint label={t(`house.house.${house}`)}>
+                  <p>{t(`house.effect.${house}`)}</p>
+                  <p>{t(h().house ? "house.moveHint" : "house.lede")}</p>
+                  <p>{t("house.rule")}</p>
+                </Hint>
               </strong>
-              <p>{t(`house.effect.${house}`)}</p>
               <Button size="sm" disabled={!home.canMove(house)} onClick={() => home.move(house)}>
                 {t(`house.move.${house}`)}
               </Button>
@@ -57,12 +62,12 @@ function Pantry() {
         <strong>
           <Droplets size={18} />
           {t("house.water")}{" "}
+          <Hint label={t("house.water")}>{t(h().improvement === "well" ? "house.wellUses" : "house.waterUses")}</Hint>
           <b>
             {h().water} / {home.capacity()}
           </b>
         </strong>
         <progress aria-label={t("house.water")} value={h().water} max={home.capacity()} />
-        <p>{t(h().improvement === "well" ? "house.wellUses" : "house.waterUses")}</p>
         <div class="home-actions">
           <Button size="sm" disabled={!h().water || healthy()} onClick={home.drink}>
             {t("house.drink")}
@@ -81,13 +86,12 @@ function Pantry() {
         <div>
           <strong>
             <Shirt size={18} />
-            {t("house.wear")}{" "}
+            {t("house.wear")} <Hint label={t("house.wear")}>{t("house.replace", { count: home.fullWear() })}</Hint>
             <b>
               {h().wear} / {home.fullWear()}
             </b>
           </strong>
           <progress aria-label={t("house.wear")} value={h().wear} max={home.fullWear()} />
-          <p>{t("house.replace", { count: home.fullWear() })}</p>
           <For each={clothes}>
             {(id) => {
               const current = () => h().outfit === id;
@@ -171,22 +175,19 @@ export function Household() {
         }
       >
         <div class="household-details">
-          <Show
-            when={h().house}
-            fallback={
-              <>
-                <p>{t("house.lede")}</p>
-                <p>{t("house.rule")}</p>
-                <Housing />
-              </>
-            }
-          >
+          <Show when={h().house} fallback={<Housing />}>
             {(house) => (
               <>
                 <div class="home-intro">
-                  <p>
-                    {t(`house.effect.${house()}`)} {t(`house.bonus.${h().outfit}`)}
-                  </p>
+                  <strong>
+                    {t(`house.outfit.${h().outfit}`)}
+                    <Hint label={t(`house.house.${house()}`)}>
+                      <p>
+                        {t(`house.effect.${house()}`)} {t(`house.bonus.${h().outfit}`)}
+                      </p>
+                      <p>{t("house.rule")}</p>
+                    </Hint>
+                  </strong>
                   <Button size="sm" aria-pressed={h().enabled} onClick={() => home.enable(!h().enabled)}>
                     {t(h().enabled ? "house.pause" : "house.resume")}
                   </Button>
@@ -197,7 +198,6 @@ export function Household() {
                 </Show>
                 <Show when={house() !== houses.at(-1)}>
                   <Collapse class="move-home" title={t("house.next")}>
-                    <p>{t("house.moveHint")}</p>
                     <Housing />
                   </Collapse>
                 </Show>

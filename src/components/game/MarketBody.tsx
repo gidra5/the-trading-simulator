@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Show, untrack, type Component } from "solid-js";
 import { ArrowDown, Landmark, Radio } from "lucide-solid";
+import { Hint } from "../../ui-kit/Hint";
 import { t } from "../../i18n/game";
 import { Changes } from "../../ui-kit/Changes";
 import { Popover } from "../../ui-kit/Popover";
@@ -112,11 +113,6 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
       (course) => !progression.isComplete(course),
     );
   const destination = () => (!account.portfolio().Stock && account.netWorth() <= 0 ? "transfer" : "order");
-  const guide = () => {
-    if (account.portfolio().Stock) return t("exchange.hold");
-    if (destination() === "transfer") return t("exchange.start");
-    return t("exchange.watch");
-  };
   const chartHistogram = createMemo(() => {
     if (!settings.isHistogramEnabled()) return null;
 
@@ -159,7 +155,7 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
             </div>
           )}
         </For>
-        <div title={t("exchange.profitHint")}>
+        <div>
           <div class="font-body-primary-xs-rg text-text-secondary">{t("exchange.profit")}</div>
           <span
             class={
@@ -171,13 +167,7 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
             {exchangeMoney(account.profit())}
           </span>
         </div>
-        <Button
-          size="sm"
-          active={following()}
-          aria-pressed={following()}
-          title={t("exchange.followHint")}
-          onClick={() => setFollowing(!following())}
-        >
+        <Button size="sm" active={following()} aria-pressed={following()} onClick={() => setFollowing(!following())}>
           <Radio size={14} aria-hidden="true" />
           {following() ? t("exchange.following") : t("exchange.live")}
         </Button>
@@ -266,7 +256,6 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
             onOpenChange={setRegimeHelp}
             align="start"
             placement="top"
-            openOnHover
             trigger={
               <Button
                 size="sm"
@@ -274,7 +263,7 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
                 data-regime={economy.regime()}
                 aria-expanded={regimeHelp()}
                 aria-description={t(`exchange.regime.help.${economy.regime()}`)}
-                onClick={() => setRegimeHelp(true)}
+                onClick={() => setRegimeHelp((open) => !open)}
               >
                 {t(`exchange.regime.${economy.regime()}`)}
               </Button>
@@ -282,12 +271,26 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
           >
             {t(`exchange.regime.help.${economy.regime()}`)}
           </Popover>
-          <strong title={t("exchange.macro.help")}>
-            {t("exchange.macro", { value: signedPercent(economy.macroDrivers().bias) })}
-          </strong>
-          <For each={economy.macroDrivers().drivers} fallback={<span>{t("exchange.macro.neutral")}</span>}>
+          <strong>{t("exchange.macro", { value: signedPercent(economy.macroDrivers().bias) })}</strong>
+          <Hint label={t("exchange.board")}>
+            <p>{t(account.portfolio().Stock ? "exchange.hold" : "exchange.watch")}</p>
+            <p>{t("exchange.followHint")}</p>
+            <p>{t("exchange.profitHint")}</p>
+            <Show when={district.state().charter === "broker"}>
+              <p>{t("exchange.broker")}</p>
+            </Show>
+            <p>{t("exchange.macro.help")}</p>
+            <For each={economy.macroDrivers().drivers}>
+              {({ id }) => (
+                <p>
+                  <b>{t(`exchange.macro.${id}`)}</b> · {t(`exchange.macro.help.${id}`)}
+                </p>
+              )}
+            </For>
+          </Hint>
+          <For each={economy.macroDrivers().drivers}>
             {({ id, value }) => (
-              <span title={t(`exchange.macro.help.${id}`)}>
+              <span>
                 <Changes
                   entries={[
                     { label: t(`exchange.macro.${id}`) + " " + signedPercent(value) + "%", positive: value > 0 },
@@ -307,19 +310,6 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
             </p>
           )}
         </Show>
-        <Show
-          when={progression.metrics().Trades < 3}
-          fallback={
-            <Show
-              when={district.state().charter === "broker"}
-              fallback={nextCourse() ? t("exchange.work") : t("exchange.followHint")}
-            >
-              {t("exchange.broker")}
-            </Show>
-          }
-        >
-          <strong class="text-accent-primary">{t("exchange.guide")}</strong> · {guide()}
-        </Show>
         <Show keyed when={progression.metrics().Trades > 0 && nextCourse()}>
           {(course) => {
             const goal = progression.graph[course].milestones.Trades!;
@@ -329,7 +319,6 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
                 <span>
                   {t("progression.metric.Trades", { value: Math.min(progression.metrics().Trades, goal), total: goal })}
                 </span>
-                <span>{t("exchange.training")}</span>
               </p>
             );
           }}

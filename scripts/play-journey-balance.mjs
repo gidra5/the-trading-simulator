@@ -25,7 +25,14 @@ page.on("console", (e) => {
 });
 const { click, tab, shifts, skip } = controls(page);
 const photo = (name) => page.screenshot({ path: output + "/" + name + ".png", animations: "disabled" });
-const step = page.locator(".journey-step");
+async function checkHint(pattern, selector = ".freight-title") {
+  await page.locator(selector + " .hint-trigger").click();
+  const sheet = page.locator(".hint-sheet");
+  if (pattern) assert.match(await sheet.innerText(), pattern);
+  else assert.equal(await sheet.locator(".journey-step").count(), 0);
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "hidden" });
+}
 const plan = (name) => page.locator(".blueprints .plan").filter({ hasText: name });
 
 async function inspect() {
@@ -66,17 +73,17 @@ try {
   await page.goto("http://127.0.0.1:4318/game");
   await startCity(page);
   await click("Pause");
-  await step.getByText(/Build your first business/).waitFor();
+  await checkHint(/Build your first business/);
   await plan("Market garden").click();
   await page
     .locator(".construction-bar")
     .getByText(/\$9.00 base per cycle/)
     .waitFor();
   await click("Lot 275 · Vacant lot");
-  await step.getByText(/first freight order.*Pharmacy/).waitFor();
+  await checkHint(/first freight order.*Pharmacy/);
   await skip(36);
   await click("Deliver");
-  await step.getByText(/second order.*Tool shop/).waitFor();
+  await checkHint(/second order.*Tool shop/);
   await skip(36);
   await page.locator(".manifest.ready button").first().click();
   // A second delivery gives a permit. The Charter still needs a lesson.
@@ -90,9 +97,9 @@ try {
   await photo("work-onboarding");
   await tab("City");
   for (const seconds of [120, 108]) await skip(seconds);
-  await step.getByText(/Choose your City Charter/).waitFor();
+  await checkHint(/Choose your City Charter/);
   await page.locator(".specialty").filter({ hasText: "Manufacturer" }).click();
-  await step.getByText(/2\/4 deliveries.*Ordinances/).waitFor();
+  await checkHint(/2\/4 deliveries.*Ordinances/);
   await checkScreens();
   await page.locator(".city-news [role=status] > div").waitFor({ state: "hidden" });
   await photo("city-milestone");
@@ -111,14 +118,11 @@ try {
   inventory.resources.Money = 1200;
   save.district.deliveries = 6;
   await load(save);
-  await step.getByText(/Exchange Tower.*0\/3/).waitFor();
+  await checkHint(/Exchange Tower.*0\/3/);
   assert.equal(await plan("Substation").locator("b").innerText(), "$140.00");
   assert.equal(await plan("Windmill").locator("b").innerText(), "$270.00");
   await plan("Substation").click();
-  await page
-    .locator(".construction-bar")
-    .getByText(/two lots per relay/)
-    .waitFor();
+  await checkHint(/two lots per relay/, ".construction-bar .layout-line");
   await plan("Pharmacy").click();
   await page
     .locator(".construction-bar")
@@ -143,13 +147,13 @@ try {
   save.district.stage = 3;
   save.district.deliveries = 24;
   await load(save);
-  await step.getByText(/1\/4 borough landmarks/).waitFor();
+  await checkHint(/1\/4 borough landmarks/);
   await click("Settings");
   save.district.metro.open = ["riverside", "foundry", "uptown", "heights"];
   save.district.metro.levels = { foundry: 3, uptown: 3, heights: 3 };
   await load(save);
   await plan("Windmill").waitFor();
-  assert.equal(await step.count(), 0);
+  await checkHint(null);
   await inspect();
   console.log(
     "Shifts, freight, charter, landmarks, blueprints and batch margins passed. No errors or overflow at 1440px and 390px.",

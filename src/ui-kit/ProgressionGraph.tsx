@@ -3,13 +3,11 @@ import { t } from "../i18n/game";
 import { clamp } from "../utils";
 import "./progression-graph.css";
 
-const statuses = ["complete", "available", "accessible", "inaccessible", "planned"] as const;
 export type GraphNode<Id extends string = string> = {
   id: Id;
   title: string;
-  subtitle: string;
   cost: string;
-  status: (typeof statuses)[number];
+  status: "complete" | "available" | "accessible" | "inaccessible" | "planned";
   requires: readonly Id[];
   group: string;
   badge?: string;
@@ -17,9 +15,9 @@ export type GraphNode<Id extends string = string> = {
 };
 
 const nodeWidth = 212;
-const nodeHeight = 94;
+const nodeHeight = 72;
 const colGap = 54;
-const rowGap = 16;
+const rowGap = 12;
 const pad = 18;
 
 function layout<Id extends string>(nodes: readonly GraphNode<Id>[]) {
@@ -138,9 +136,6 @@ export function ProgressionGraph<Id extends string>(props: {
   );
   return (
     <div class="progression-graph" role="region" aria-label={props.label}>
-      <div class="progression-graph-legend">
-        <For each={statuses}>{(status) => <span data-status={status}>{t(`progression.status.${status}`)}</span>}</For>
-      </div>
       <div ref={viewport} class="progression-graph-scroll">
         <div class="progression-graph-canvas" style={{ width: `${graph().width}px`, height: `${graph().height}px` }}>
           <For each={graph().labels}>
@@ -173,7 +168,6 @@ export function ProgressionGraph<Id extends string>(props: {
                 aria-label={[node().title, t(`progression.status.${node().status}`), node().cost]
                   .filter(Boolean)
                   .join(" · ")}
-                title={node().subtitle}
                 style={{
                   left: `${node().x}px`,
                   top: `${node().y}px`,
@@ -186,7 +180,6 @@ export function ProgressionGraph<Id extends string>(props: {
                   <b>{node().title}</b>
                   <Show when={node().badge}>{(badge) => <span class="progression-graph-badge">{badge()}</span>}</Show>
                 </span>
-                <span class="progression-graph-subtitle">{node().subtitle}</span>
                 <span class="progression-graph-node-foot">
                   <span>{t(`progression.status.${node().status}`)}</span>
                   <Show

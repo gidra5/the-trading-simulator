@@ -6,6 +6,7 @@ import { Resource } from "../../economy/inventory";
 import { actor, district, time } from "../../routes/game/state";
 import { t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
+import { Hint } from "../../ui-kit/Hint";
 import { Checkbox } from "../../ui-kit/Checkbox";
 import { Field } from "../../ui-kit/Field";
 import { Select } from "../../ui-kit/Select";
@@ -131,23 +132,32 @@ function Catalog() {
   return (
     <>
       <div class="article-title">
-        <h2>{t("hall.next")}</h2>
+        <h2>
+          {t("hall.next")}
+          <Hint label={t("hall.next")}>
+            <p>{t("hall.terms", { seconds: saleDuration })}</p>
+            <p>
+              <strong>{t("hall.ad", { price: adCost() })}</strong> {t("hall.adHint")}
+            </p>
+            <p>
+              <strong>{t("hall.reserve")}</strong> {t("hall.reserveHint")}
+            </p>
+          </Hint>
+        </h2>
         <small>{t("hall.featuredTime", { seconds: remaining(auction.nextShow()) })}</small>
       </div>
-      <p>{t("hall.terms", { seconds: saleDuration })}</p>
       <label class="listing-option paper-ad" classList={{ advertised: promoted() }}>
         <Checkbox checked={promoted()} onChange={(e) => advertise(e.currentTarget.checked)} />
         <span>{t("hall.ad", { price: adCost() })}</span>
-        <small classList={{ "text-warning": promoted() && actor.inventory.resources().Money < auction.paperRate() }}>
-          {promoted() && actor.inventory.resources().Money < auction.paperRate()
-            ? t("ops.shortfall", { amount: formatMoney(auction.paperRate() - actor.inventory.resources().Money) })
-            : t("hall.adHint")}
-        </small>
+        <Show when={promoted() && actor.inventory.resources().Money < auction.paperRate()}>
+          <small class="text-warning">
+            {t("ops.shortfall", { amount: formatMoney(auction.paperRate() - actor.inventory.resources().Money) })}
+          </small>
+        </Show>
       </label>
       <label class="listing-option" classList={{ advertised: reserve() }}>
         <Checkbox checked={reserve()} onChange={(e) => setReserve(e.currentTarget.checked)} />
         <span>{t("hall.reserve")}</span>
-        <small>{t("hall.reserveHint")}</small>
       </label>
       <div class="auction-lots">
         <For each={products}>
@@ -289,9 +299,14 @@ function Barter() {
   return (
     <div class="barter-counter">
       <div class="article-title">
-        <h2>{t("hall.exchange")}</h2>
+        <h2>
+          {t("hall.exchange")}{" "}
+          <Hint label={t("hall.exchange")}>
+            {t("hall.exchangeHelp", { seconds: (auction.swapCycles() * cycleMs) / 1000 })}
+          </Hint>
+        </h2>
       </div>
-      <p>{t("hall.exchangeHelp", { seconds: (auction.swapCycles() * cycleMs) / 1000 })}</p>
+
       <div class="barter-goods">
         <Field label={t("hall.give")}>
           <Select options={names()} value={give()} onChange={(e) => setGive(e.currentTarget.value as Good)} />

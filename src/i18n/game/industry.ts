@@ -111,9 +111,9 @@ export const industry = {
     "Library shifts earn study points. Fill the ten spaces on your card, then choose where to spend your first $5.",
   "guide.choose":
     "Read the offers at your own pace. Your first license opens one part of the city. You can earn the others later.",
-  "guide.grace": "Settling in · {{ seconds }}s before daily needs start",
+  "guide.grace": "Needs start in {{ seconds }}s",
   "guide.wait": "No time pressure",
-  "guide.shift": "Clocked in · daily needs covered",
+  "guide.shift": "Needs covered",
   "guide.break": "Open After hours to eat, rest or unwind. Well-rested work pays more.",
   "guide.Entrepreneur":
     "Open City, choose a garden or a sawmill and place it on open ground. Your first order can wait.",

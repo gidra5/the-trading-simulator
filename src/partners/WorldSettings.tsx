@@ -1,4 +1,5 @@
-import { Check, Copy, DoorOpen, Globe2, KeyRound, Lock, RefreshCw, UsersRound } from "lucide-solid";
+import { Hint } from "../ui-kit/Hint";
+import { Check, Copy, DoorOpen, Globe2, KeyRound, Lock, RefreshCw } from "lucide-solid";
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { partnersUrl } from "../config";
 import { t } from "../i18n/game";
@@ -67,7 +68,6 @@ function DirectLobby(props: { active: boolean }) {
       when={online.p2p().reply}
       fallback={
         <>
-          <p class="text-text-secondary">{t("partners.directAbout")}</p>
           <div class="grid gap-4 md:grid-cols-2">
             <div class="grid min-w-0 content-start gap-2">
               <strong>{t("partners.host")}</strong>
@@ -89,7 +89,6 @@ function DirectLobby(props: { active: boolean }) {
               >
                 {t(props.active ? "partners.hostThis" : "partners.hostFresh")}
               </Button>
-              <small class="text-text-secondary">{t(props.active ? "partners.clone" : "partners.blank")}</small>
               <Show when={online.p2p().saved}>
                 <Button disabled={busy()} onClick={online.resumeP2p}>
                   {t("partners.resumeHost")}
@@ -223,7 +222,15 @@ export function WorldSettings() {
     <Panel
       title={t("partners.title")}
       bodyClass="grid gap-3"
-      actions={<UsersRound size={17} class="text-accent-primary" />}
+      actions={
+        <Hint label={t("partners.title")}>
+          <p>{t(direct() ? "partners.directAbout" : "partners.about")}</p>
+          <Show when={!online.room()}>
+            <p>{t(active() ? "partners.clone" : "partners.blank")}</p>
+          </Show>
+          <p>{t(direct() ? "partners.directHelp" : "partners.help")}</p>
+        </Hint>
+      }
     >
       <Show
         when={online.room()}
@@ -251,7 +258,6 @@ export function WorldSettings() {
                   </>
                 }
               >
-                <p class="text-text-secondary">{t("partners.about")}</p>
                 <div class="grid gap-3 md:grid-cols-2">
                   <div class="grid content-start gap-2">
                     <Field label={t("partners.name")}>
@@ -294,7 +300,6 @@ export function WorldSettings() {
                     </Button>
                   </form>
                 </div>
-                <small>{t(active() ? "partners.clone" : "partners.blank")}</small>
                 <Show when={online.worlds().length}>
                   <strong>{t("partners.resume")}</strong>
                   <div class="flex flex-wrap gap-2">
@@ -323,7 +328,6 @@ export function WorldSettings() {
                 {t("partners.solo")}
               </Button>
             </div>
-            <p>{t(direct() ? "partners.directHelp" : "partners.help")}</p>
             <Show when={direct() && online.isHost()}>
               <Invite />
             </Show>

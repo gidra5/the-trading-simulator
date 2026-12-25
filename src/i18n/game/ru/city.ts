@@ -106,6 +106,9 @@ export default {
   "firm.benefits": "Льготы сотрудникам",
   "firm.benefit.healthPlan": "Медицинская страховка",
   "firm.benefit.trainingStipend": "Стипендия на обучение",
+  "firm.fee.healthPlan": "$2 за специалиста или активную бригаду за цикл",
+  "firm.fee.trainingStipend": "$2 за цикл",
+  "firm.bidRisk": "При опоздании потеряешь залог и товары.",
   "firm.benefitHint.healthPlan":
     "$2 за каждого специалиста и каждую активную наёмную бригаду за цикл. +1 к доверию рабочих каждые 12 циклов и −1 к износу за партию в улучшенных мастерских.",
   "firm.benefitHint.trainingStipend":

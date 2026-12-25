@@ -23,6 +23,7 @@ import { t } from "../i18n/game";
 import { actor, district } from "../routes/game/state";
 import { Button } from "../ui-kit/Button";
 import { Field } from "../ui-kit/Field";
+import { Hint } from "../ui-kit/Hint";
 import { Radio } from "../ui-kit/Radio";
 import { Select } from "../ui-kit/Select";
 import { TextInput } from "../ui-kit/TextInput";
@@ -737,8 +738,8 @@ export function Contracts(props: Inspect & { filter: ContractFilter | null; clea
           <h2>
             <ClipboardList size={23} />
             {t("deals.title")}
+            <Hint label={t("deals.title")}>{t("deals.subtitle")}</Hint>
           </h2>
-          <small>{t("deals.subtitle")}</small>
         </div>
         <Button size="sm" variant={editing() ? "ghost" : "primary"} onClick={() => edit(!editing())}>
           <Show when={editing()} fallback={<Plus size={16} />}>

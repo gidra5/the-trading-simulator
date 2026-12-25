@@ -19,6 +19,7 @@ import { masteryCost } from "../../economy/knowledge";
 import { ProgressionNode, practiceGoal, type CareerPath } from "../../progression/data";
 import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
+import { Hint } from "../../ui-kit/Hint";
 import { Button } from "../../ui-kit/Button";
 import { Select } from "../../ui-kit/Select";
 import type { CareerJourney } from "./careerJourney";
@@ -46,9 +47,21 @@ export function FirstTrade(props: { choose: (node: FirstSkill) => void }) {
       <div class="morning">
         <img src="/first-shift.webp" alt="" draggable={false} />
         <div>
-          <div class="kicker">{t("work.street")}</div>
-          <h1>{t("opening.title")}</h1>
-          <p>{t("opening.intro")}</p>
+          <div class="first-question">
+            <h1>{t("opening.title")}</h1>
+            <Hint label={t("opening.title")}>
+              <For each={firstTrades}>
+                {(node) => (
+                  <p>
+                    <strong>{t(`opening.pick.${node}`)}</strong>
+                    <br />
+                    {t(`opening.offer.${node}`)}
+                  </p>
+                )}
+              </For>
+              <p>{t("opening.change")}</p>
+            </Hint>
+          </div>
         </div>
       </div>
       <div class="first-offers">
@@ -68,17 +81,15 @@ export function FirstTrade(props: { choose: (node: FirstSkill) => void }) {
                 </span>
                 <span>
                   <b>{t(`opening.pick.${node}`)}</b>
-                  <small id={`offer-${node}`}>{t(`opening.offer.${node}`)}</small>
+                  <small id={`offer-${node}`}>
+                    {t(node === ProgressionNode.Handwork ? "work.job.papers" : "economy.needs.make.Food")}
+                  </small>
                 </span>
                 <ArrowRight size={20} aria-hidden="true" />
               </Button>
             );
           }}
         </For>
-        <p>
-          <BookOpen size={18} aria-hidden="true" />
-          {t("opening.change")}
-        </p>
       </div>
     </div>
   );
@@ -131,6 +142,7 @@ function Invitation(props: WorkProps) {
           <h3 id="career-sender">
             <Mail size={18} />
             {t(`mail.from.${id}`)}
+            <Hint label={t(`mail.from.${id}`)}>{t(`mail.story.${id}`)}</Hint>
           </h3>
           <Show when={journey.pending().length > 1}>
             <Select
@@ -140,8 +152,6 @@ function Invitation(props: WorkProps) {
               onChange={(event) => journey.pick(event.currentTarget.value as CareerPath)}
             />
           </Show>
-          <p>{t(`mail.story.${id}`)}</p>
-          <small>{t("mail.choose")}</small>
           <div>
             <Button
               size="sm"
@@ -152,7 +162,9 @@ function Invitation(props: WorkProps) {
             >
               {t("mail.partner")}
             </Button>
-            <b>{t(`mail.effect.${id}`)}</b>
+            <b>
+              {t("mail.duration")} · {t(`mail.effect.${id}`)}
+            </b>
             <Button
               size="sm"
               variant="secondary"
@@ -176,19 +188,10 @@ function Invitation(props: WorkProps) {
 
 export function Work(props: WorkProps) {
   const { office, journey } = props;
-  const shifts = office.progress;
   const duty = () => state().work.duty;
   const stamp = () => state().work.income;
   return (
     <div class="workplace">
-      <div class="morning">
-        <img src="/first-shift.webp" alt="" draggable={false} />
-        <div>
-          <div class="kicker">{t("work.street")}</div>
-          <h1>{t(shifts() >= 10 ? "work.day" : "work.title")}</h1>
-          <p>{t(shifts() >= 10 ? "work.later" : "work.intro")}</p>
-        </div>
-      </div>
       <Show when={!online.seat() && trained(ProgressionNode.Story) && office.story.visible()}>
         <NightLine guide={office.story} plan={journey.openSkill} />
       </Show>
@@ -224,8 +227,10 @@ export function Work(props: WorkProps) {
                             {t("work.offer")}
                           </span>
                         </Show>
+                        <Hint label={t(`work.job.${job}`)}>
+                          {t(`work.hint.${job}`, { points: studyGain(district.state(), shiftStudy(job, district)) })}
+                        </Hint>
                       </h3>
-                      <p>{t(`work.hint.${job}`, { points: studyGain(district.state(), shiftStudy(job, district)) })}</p>
                     </div>
                     <div class="job-actions">
                       <Show when={trained(ProgressionNode.Duty)}>
@@ -256,15 +261,14 @@ export function Work(props: WorkProps) {
           <Show when={trained(ProgressionNode.Duty)}>
             <div class="work-status">
               <BriefcaseBusiness size={19} />
-              <div>
-                <b>{duty() ? t("work.clocked", { job: t(`work.job.${duty()!}`) }) : t("work.auto")}</b>
-                <p>{t(duty() ? "work.time" : "work.note")}</p>
-              </div>
+              <b>{duty() ? t("work.clocked", { job: t(`work.job.${duty()!}`) }) : t("work.auto")}</b>
+              <Hint label={t("work.auto")}>{t("work.time")}</Hint>
               <span class="wages-total">{formatMoney(stamp())}</span>
             </div>
           </Show>
         </Show>
       </div>
+      <img class="work-street" src="/first-shift.webp" alt="" draggable={false} />
     </div>
   );
 }
@@ -289,6 +293,7 @@ function CareerFocus(props: WorkProps) {
       <div class="kicker">
         <BriefcaseBusiness size={16} />
         {t("work.focus")}
+        <Show when={journey.step(focus()).next}>{(next) => <Hint label={title(focus())}>{next().hint}</Hint>}</Show>
       </div>
       <Show when={licenses().length > 1} fallback={<h3>{title(focus())}</h3>}>
         <Select
@@ -313,8 +318,7 @@ function CareerFocus(props: WorkProps) {
                     {step().deal === "partner" ? (
                       <span>
                         {t("work.partner", { name: sender() })}
-                        <br />
-                        {t(`mail.effect.${path}`)}
+                        <Hint label={sender()}>{t(`mail.effect.${path}`)}</Hint>
                       </span>
                     ) : (
                       t("mail.paid", { amount: formatMoney(invitations[path].check) })
@@ -357,17 +361,12 @@ function CareerFocus(props: WorkProps) {
               </Show>
               <Show when={step().next}>
                 {(next) => (
-                  <>
-                    <p>{next().hint}</p>
-                    <Show
-                      when={next().tab === "school" ? journey.view() !== "school" : journey.active() !== next().tab}
-                    >
-                      <Button size="sm" onClick={() => journey.open(next().tab)}>
-                        {t("work.visit", { place: destination(next().tab) })}
-                        <ArrowRight size={15} />
-                      </Button>
-                    </Show>
-                  </>
+                  <Show when={next().tab === "school" ? journey.view() !== "school" : journey.active() !== next().tab}>
+                    <Button size="sm" onClick={() => journey.open(next().tab)}>
+                      {t("work.visit", { place: destination(next().tab) })}
+                      <ArrowRight size={15} />
+                    </Button>
+                  </Show>
                 )}
               </Show>
               <Show when={training() && !onTraining()}>
@@ -425,27 +424,30 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
   const duty = () => state().work.duty;
   return (
     <div class="work-record">
-      <Show when={learning()}>
+      <Show when={learning() && !props.inCareer}>
         <section class="orientation">
-          <div class="kicker">
-            <BookOpen size={16} aria-hidden="true" />
-            {t("planner.points")} · {progression.points()}
+          <div class="line">
+            <div class="kicker">
+              <BookOpen size={16} aria-hidden="true" />
+              {t("planner.points")} · {progression.points()}
+            </div>
+            <Hint label={t("planner.points")}>{t("opening.how", { goal: practiceGoal })}</Hint>
           </div>
-          <Show when={planned()} fallback={<p>{t("opening.how", { goal: practiceGoal })}</p>}>
-            {(node) => <p>{t("opening.next", { title: t(`progression.node.title.${node()}`) })}</p>}
-          </Show>
-          <Show when={!props.inCareer}>
-            <Button
-              size="sm"
-              onClick={() => (planned() ? props.journey.openSkill(planned()) : props.journey.open("skills"))}
-            >
-              {t("opening.plan")}
-            </Button>
-          </Show>
-          <Show when={!trained(alternate()) && !planned()}>
-            <Button size="sm" variant="ghost" onClick={() => props.journey.openSkill(alternate())}>
-              {t("opening.unlock", { title: t(`progression.node.title.${alternate()}`) })}
-            </Button>
+          <Show
+            when={planned()}
+            fallback={
+              <Show when={!trained(alternate())}>
+                <Button size="sm" onClick={() => props.journey.openSkill(alternate())}>
+                  {t("opening.unlock", { title: t(`progression.node.title.${alternate()}`) })}
+                </Button>
+              </Show>
+            }
+          >
+            {(node) => (
+              <Button size="sm" onClick={() => props.journey.openSkill(node())}>
+                {t("opening.next", { title: t(`progression.node.title.${node()}`) })}
+              </Button>
+            )}
           </Show>
         </section>
       </Show>
@@ -486,8 +488,19 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
           <div class="kicker">
             <BadgeCheck size={18} />
             {t("work.stamps")}
+            <Hint label={t("work.stamps")}>
+              <p>{t(online.seat() ? "deals.career" : district.builder() ? "work.practice" : "work.mission")}</p>
+              <For each={completed()}>
+                {(id) => (
+                  <p>
+                    <strong>{title(id)}</strong>
+                    <br />
+                    {t(`work.honor.${id}`)}
+                  </p>
+                )}
+              </For>
+            </Hint>
           </div>
-          <p>{t(online.seat() ? "deals.career" : district.builder() ? "work.practice" : "work.mission")}</p>
           <Show when={!online.seat() && !district.builder() && state().work.honors.length}>
             <Button variant="primary" onClick={props.succeed}>
               {t("work.retire", { grant: formatMoney(50 * district.nextLegacy()) })}
@@ -517,7 +530,6 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
                     </Show>
                   </div>
                   <Show when={!done()}>
-                    <small>{t(`work.honor.${id}`)}</small>
                     <Show
                       when={value() === goal}
                       fallback={<progress value={value()} max={goal} aria-label={t(`work.honor.${id}`)} />}

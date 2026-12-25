@@ -1,3 +1,4 @@
+import { Hint } from "../../ui-kit/Hint";
 import { ArrowLeft, ArrowRight, BookOpen, Dices, Map, Play, UsersRound } from "lucide-solid";
 import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { challenges, modes, type Mode } from "../../economy/campaign";
@@ -109,13 +110,30 @@ export function Title(props: {
                 <ArrowLeft size={16} />
                 {t("home.back")}
               </Button>
-              <h2>{t("home.setup")}</h2>
+              <div class="line">
+                <h2>{t("home.setup")}</h2>
+                <Hint label={t("home.setup")}>
+                  <For each={modes}>
+                    {(m) => (
+                      <p>
+                        <strong>{t(`home.mode.${m}`)}</strong>
+                        <br />
+                        {rule(m)}
+                      </p>
+                    )}
+                  </For>
+                  <p>
+                    <strong>{t("home.seed")}</strong>
+                    <br />
+                    {t("home.seedHint")}
+                  </p>
+                </Hint>
+              </div>
               <div class="scenario-grid">
                 <For each={modes}>
                   {(m) => (
                     <Button type="button" class="mode-pick" aria-pressed={mode() === m} onClick={() => select(m)}>
                       <b>{t(`home.mode.${m}`)}</b>
-                      <span>{rule(m)}</span>
                       <Show when={challenges[m]}>
                         {(goal) => (
                           <span class="mode-deadline">
@@ -155,7 +173,11 @@ export function Title(props: {
                   <Dices size={17} />
                 </Button>
               </div>
-              <small>{t("home.seedHint")}</small>
+              <Show when={challenges[mode()]}>
+                <p class="selected-objective" aria-live="polite">
+                  {rule(mode())}
+                </p>
+              </Show>
               <div class="scenario-best" aria-live="polite">
                 <Show when={challenges[mode()] && bestFinish(mode(), Number(chosen()))}>
                   {(cycle) => t("home.best", { cycle: cycle() })}

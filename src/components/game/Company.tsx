@@ -17,7 +17,7 @@ import { actor, district, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Checkbox } from "../../ui-kit/Checkbox";
 import { Radio } from "../../ui-kit/Radio";
-import { CityBanner } from "../../ui-kit/CityBanner";
+import { Hint } from "../../ui-kit/Hint";
 import { Field } from "../../ui-kit/Field";
 import { TextInput } from "../../ui-kit/TextInput";
 import { Stock } from "./EconomyBody";
@@ -156,8 +156,10 @@ function Registration() {
       <div class="emboss">
         <Landmark size={32} aria-hidden="true" />
       </div>
-      <h2>{t("ops.registerTitle")}</h2>
-      <p>{t("ops.registerHint")}</p>
+      <h2>
+        {t("ops.registerTitle")}
+        <Hint label={t("ops.registerTitle")}>{t("crew.intro")}</Hint>
+      </h2>
       <div class="register-actions">
         <Field label={t("firm.name")}>
           <TextInput
@@ -188,23 +190,27 @@ function Benefits() {
       <div class="staff-directory">
         <For each={companyBenefits}>
           {(benefit) => (
-            <label class="staff-file benefit" classList={{ onShift: company().benefits.includes(benefit) }}>
-              <Checkbox
-                checked={company().benefits.includes(benefit)}
-                aria-label={t(`firm.benefit.${benefit}`)}
-                onChange={() => district.toggleBenefit(benefit)}
-              />
-              <div class="staff-details">
-                <h3>{t(`firm.benefit.${benefit}`)}</h3>
-                <p>{t(`firm.benefitHint.${benefit}`)}</p>
-              </div>
-            </label>
+            <div class="staff-file benefit" classList={{ onShift: company().benefits.includes(benefit) }}>
+              <label>
+                <Checkbox
+                  checked={company().benefits.includes(benefit)}
+                  aria-label={t(`firm.benefit.${benefit}`)}
+                  onChange={() => district.toggleBenefit(benefit)}
+                />
+                <div class="staff-details">
+                  <h3>{t(`firm.benefit.${benefit}`)}</h3>
+                  <small>{t(`firm.fee.${benefit}`)}</small>
+                </div>
+              </label>
+              <Hint label={t(`firm.benefit.${benefit}`)}>{t(`firm.benefitHint.${benefit}`)}</Hint>
+            </div>
           )}
         </For>
         <div class="staff-file sharing" classList={{ onShift: company().profitShare > 0 }}>
           <div class="staff-details">
-            <h3>{t("firm.sharing")}</h3>
-            <p>{t("firm.sharingHint")}</p>
+            <h3>
+              {t("firm.sharing")} <Hint label={t("firm.sharing")}>{t("firm.sharingHint")}</Hint>
+            </h3>
           </div>
           <Radio
             options={profitShares.map((rate) => ({ value: String(rate), label: t(`firm.share.${rate}`) }))}
@@ -223,7 +229,9 @@ function Staff() {
   return (
     <div class="payroll">
       <div class="article-title">
-        <h2>{t("firm.team")}</h2>
+        <h2>
+          {t("firm.team")} <Hint label={t("firm.team")}>{t("firm.payHint")}</Hint>
+        </h2>
         <b classList={{ reward: true, "text-warning": resources().Money < payroll() }}>
           {t("firm.pay", { amount: formatMoney(payroll()) })}
         </b>
@@ -236,8 +244,12 @@ function Staff() {
               <div class="staff-file" classList={{ onShift: hired(role) }}>
                 <StaffPortrait role={role} />
                 <div class="staff-details">
-                  <h3>{t(`firm.role.${role}`)}</h3>
-                  <p>{role === "dispatcher" && district.perk("union") ? t("ops.union") : t(`firm.task.${role}`)}</p>
+                  <h3>
+                    {t(`firm.role.${role}`)}
+                    <Hint label={t(`firm.role.${role}`)}>
+                      {role === "dispatcher" && district.perk("union") ? t("ops.union") : t(`firm.task.${role}`)}
+                    </Hint>
+                  </h3>
                 </div>
                 <div class="staff-control">
                   <Show when={hired(role)}>
@@ -256,7 +268,6 @@ function Staff() {
         </For>
       </div>
       <div class="staff-foot">
-        <small>{t("firm.payHint")}</small>
         <Show when={payroll()}>
           <b classList={{ met: runway() >= 4, "text-warning": runway() < 4 }}>
             {runway() > 0 ? t("ops.budget", { count: runway() }) : t("ops.budgetRisk")}
@@ -276,10 +287,16 @@ function ContractCrew() {
   return (
     <div class="crew-hall">
       <div class="article-title">
-        <h2>{t("crew.title")}</h2>
+        <h2>
+          {t("crew.title")}
+          <Hint label={t("crew.title")}>
+            <p>{t("crew.info")}</p>
+            <p>{t("crew.again")}</p>
+          </Hint>
+        </h2>
         <b class="reward">{t("crew.places", { active: crew.active(), capacity: crew.capacity() })}</b>
       </div>
-      <p>{t("crew.info")}</p>
+
       <div class="staff-directory">
         <For each={["dispatcher", "agent", "engineer"] as const}>
           {(role) => {
@@ -343,7 +360,6 @@ function ContractCrew() {
             : t("crew.unlock", { count: crew.completed(), next: next() })}
         </span>
       </div>
-      <small>{t("crew.again")}</small>
     </div>
   );
 }
@@ -387,12 +403,14 @@ function Projects() {
   return (
     <div class="city-works">
       <div class="article-title">
-        <h2>{t("firm.bids")}</h2>
+        <h2>
+          {t("firm.bids")} <Hint label={t("firm.bids")}>{t("firm.bidHint")}</Hint>
+        </h2>
         <Show when={company().failed}>
           <small>{t("firm.expired", { count: company().failed })}</small>
         </Show>
       </div>
-      <p>{t("firm.bidHint")}</p>
+      <small class="text-warning">{t("firm.bidRisk")}</small>
       <Show
         when={company().project}
         fallback={
@@ -405,7 +423,9 @@ function Projects() {
                     <article class="project-offer">
                       <Blueprint project={id} />
                       <div class="project-body">
-                        <h3>{t(`firm.job.${id}`)}</h3>
+                        <h3>
+                          {t(`firm.job.${id}`)} <Hint label={t(`firm.job.${id}`)}>{t(`firm.reward.${id}`)}</Hint>
+                        </h3>
                         <div class="project-timing">
                           <small>
                             {t("firm.won", { count: company().wins[id] })} · {(offer().cycles * cycleMs) / 1000}s
@@ -413,7 +433,7 @@ function Projects() {
                           <b class="reward">{formatMoney(offer().payment)}</b>
                         </div>
                         <Stock cargo={offer().cargo} />
-                        <p>{t(`firm.reward.${id}`)}</p>
+
                         <Button
                           size="sm"
                           disabled={resources().Money < offer().deposit}
@@ -447,26 +467,13 @@ export function Company() {
   });
   return (
     <div class="city-page operations company-page">
-      <CityBanner
-        scene="office"
-        eyebrow={t("ops.office")}
-        title={company().name || t("firm.start")}
-        description={
-          district.management()
-            ? company().name
-              ? t("crew.caption")
-              : t("crew.intro")
-            : company().name
-              ? t("ops.officeHint")
-              : t("firm.hint")
-        }
-      />
       <Show when={company().name} fallback={<Registration />}>
-        <Show when={choices().length > 1}>
-          <div class="course-picker">
+        <div class="course-picker">
+          <h2 class="min-w-0 break-words">{company().name}</h2>
+          <Show when={choices().length > 1}>
             <Radio options={choices()} value={view()} onChange={setView} />
-          </div>
-        </Show>
+          </Show>
+        </div>
         <Switch
           fallback={
             <>

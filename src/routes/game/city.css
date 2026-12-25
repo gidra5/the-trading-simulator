@@ -298,10 +298,6 @@ button:focus-visible {
 .fair-link span {
   margin-left: auto;
 }
-.city-side > .city-banner {
-  margin: 12px 12px 0;
-  flex-shrink: 0;
-}
 .city-side .works-heading {
   position: relative;
   isolation: isolate;
@@ -525,13 +521,6 @@ button:focus-visible {
   font-size: 12px;
   color: var(--light);
   font-weight: 450;
-}
-.city-side .journey-step {
-  padding: 0;
-  margin: 12px;
-  border-left: 3px solid var(--key);
-  background: var(--panel);
-  font-size: 14px;
 }
 .city-side .ordinances {
   scroll-margin-top: 70px;

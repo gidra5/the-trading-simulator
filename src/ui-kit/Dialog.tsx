@@ -12,12 +12,13 @@ type DialogProps = {
 const mountDialog = (dialog: HTMLDialogElement) => {
   onMount(() => {
     const title = dialog.querySelector("h1, h2, h3, [role=heading]") ?? dialog.querySelector("span");
-    const description = dialog.querySelector("p") ?? title?.nextElementSibling;
+    const description =
+      dialog.querySelector("[data-dialog-description]") ?? dialog.querySelector("p") ?? title?.nextElementSibling;
     if (title) {
       title.id ||= createUniqueId();
       dialog.setAttribute("aria-labelledby", title.id);
     }
-    if (description?.matches("p, span")) {
+    if (description?.matches("[data-dialog-description], p, span")) {
       description.id ||= createUniqueId();
       dialog.setAttribute("aria-describedby", description.id);
     }

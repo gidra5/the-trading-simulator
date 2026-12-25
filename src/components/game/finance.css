@@ -54,8 +54,23 @@
   padding: clamp(18px, 2.4cqw, 28px);
   border-radius: 6px;
 }
+.bank-certificate:only-child {
+  grid-column: 1 / -1;
+}
+.bank-instruments h3 {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+.bank-certificate h3 {
+  justify-content: center;
+}
+.bank-certificate h3 .hint-trigger {
+  color: #174552;
+}
 .bank-certificate {
-  gap: 18px;
+  gap: 12px;
   color: #153945;
   background: radial-gradient(ellipse at 38% 36%, #fff5d5 15%, #f0d7a8);
   border: 4px double #c79759;
@@ -282,9 +297,6 @@
     bold 21px/1.2 Georgia,
     serif;
   color: var(--key);
-}
-.disclosure-desk .bank-issuer p {
-  flex: 1 1 26ch;
 }
 .disclosure-desk > button {
   justify-self: start;

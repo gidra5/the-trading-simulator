@@ -21,10 +21,9 @@ import {
 import { cycleMs, goods, type Good } from "../../economy/district";
 import { Resource } from "../../economy/inventory";
 import { t } from "../../i18n/game";
-import { online } from "../../partners/online";
 import { actor, district, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
-import { CityBanner } from "../../ui-kit/CityBanner";
+import { Hint } from "../../ui-kit/Hint";
 import { TextInput } from "../../ui-kit/TextInput";
 import { Field } from "../../ui-kit/Field";
 import { Radio } from "../../ui-kit/Radio";
@@ -249,6 +248,12 @@ function Wholesale(props: { inspectBid: (good: Good) => void }) {
           <b>
             <Flame size={16} aria-hidden="true" />
             {t(`city.news.${district.event().name}`)}
+            <Hint label={t("city.goods")}>
+              <p>{t("city.demand")}</p>
+              <Show when={trained(N.Exports) && district.depots()}>
+                <p>{t("ops.route", { count: routeSize() })}</p>
+              </Show>
+            </Hint>
           </b>
           <small>{t("city.premium", { item: t(`resource.${district.event().good}`), seconds: seconds() })}</small>
         </div>
@@ -269,9 +274,7 @@ function Wholesale(props: { inspectBid: (good: Good) => void }) {
           />
         </Field>
       </div>
-      <Show when={trained(N.Exports) && district.depots()}>
-        <small>{t("ops.route", { count: routeSize() })}</small>
-      </Show>
+
       <div class="price-board">
         <For each={goods}>
           {(g) => (
@@ -358,34 +361,6 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
   const outstanding = () => district.state().auction.book.orders.length;
   return (
     <div ref={page} class="city-page operations wholesale">
-      <CityBanner
-        scene="market"
-        eyebrow={t("ops.market")}
-        title={t(
-          people()
-            ? "hall.view.people"
-            : desk()
-              ? "hall.view.desk"
-              : network()
-                ? "hall.view.network"
-                : hall()
-                  ? "hall.view.hall"
-                  : "city.goods",
-        )}
-        description={t(
-          people()
-            ? "people.intro"
-            : desk()
-              ? online.seat()
-                ? "desk.shared"
-                : "desk.hint"
-              : network()
-                ? "industry.overview"
-                : hall()
-                  ? "hall.hint"
-                  : "city.demand",
-        )}
-      />
       <Show when={options().length > 1}>
         <div class="course-picker">
           <Radio

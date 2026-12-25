@@ -99,6 +99,9 @@ export const city = {
   "firm.benefits": "Employee benefits",
   "firm.benefit.healthPlan": "Health plan",
   "firm.benefit.trainingStipend": "Training stipend",
+  "firm.fee.healthPlan": "$2 per specialist or active crew each cycle",
+  "firm.fee.trainingStipend": "$2 per cycle",
+  "firm.bidRisk": "Miss the deadline and lose the deposit and goods.",
   "firm.benefitHint.healthPlan":
     "$2 per specialist and active hired crew each cycle. Gain 1 worker trust every 12 cycles and reduce wear by 1 per upgraded workshop batch.",
   "firm.benefitHint.trainingStipend":

@@ -1,3 +1,4 @@
+import { Hint, HintHost } from "../ui-kit/Hint";
 import { Changes } from "../ui-kit/Changes";
 import { boroughOf, boroughs, newMetropolis } from "../economy/metropolis";
 import { CityPoster, Skyline } from "../ui-kit/CityPoster";
@@ -321,7 +322,6 @@ function InteractionSamples() {
     {
       id: "survey",
       title: "Survey",
-      subtitle: "Map the district.",
       group: "Public works",
       requires: [],
       status: "complete",
@@ -330,7 +330,6 @@ function InteractionSamples() {
     {
       id: "roads",
       title: "Roads",
-      subtitle: "Connect nearby workshops.",
       group: "Public works",
       requires: ["survey"],
       status: "available",
@@ -339,7 +338,6 @@ function InteractionSamples() {
     {
       id: "station",
       title: "Station",
-      subtitle: "Open a commuter line.",
       group: "Public works",
       requires: ["survey"],
       status: "accessible",
@@ -349,7 +347,6 @@ function InteractionSamples() {
     {
       id: "terminal",
       title: "Rail terminal",
-      subtitle: "Link rail and road freight.",
       group: "Public works",
       requires: ["roads", "station"],
       status: "planned",
@@ -359,7 +356,6 @@ function InteractionSamples() {
     {
       id: "ports",
       title: "River port",
-      subtitle: "Ship cargo to other cities.",
       group: "Public works",
       requires: ["terminal"],
       status: "inaccessible",
@@ -1068,6 +1064,12 @@ export default function UiKitPage() {
                 <Button aria-label="Small settings" size="sm" variant="icon">
                   <Settings aria-hidden="true" class="h-4 w-4" strokeWidth={1.8} />
                 </Button>
+                <div class="flex items-center gap-1">
+                  Hint
+                  <Hint label="Learning points">
+                    Complete six successful actions and spend about five in-game minutes awake to earn a point.
+                  </Hint>
+                </div>
                 <Button onClick={() => setIsDialogOpen(true)}>Open Dialog</Button>
                 <Popover
                   open={popoverOpen()}
@@ -1160,6 +1162,7 @@ export default function UiKitPage() {
             </div>
           </Panel>
 
+          <HintHost />
           <Dialog open={isDialogOpen()} onOpenChange={setIsDialogOpen}>
             <div class="grid gap-4">
               <div class="grid gap-1">

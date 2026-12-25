@@ -105,7 +105,6 @@
   border-radius: 6px;
   background: #172e3e;
 }
-.desk-breakout,
 .desk-conditions .field:first-child {
   grid-column: 1/-1;
 }

@@ -1,3 +1,4 @@
+import { Hint } from "../../ui-kit/Hint";
 import { Flag, RotateCcw } from "lucide-solid";
 import { createMemo, Show } from "solid-js";
 import { t } from "../../i18n/game";
@@ -17,15 +18,13 @@ export function ChallengeProgress() {
           class={`challenge-progress challenge-${run().outcome ?? (run().urgent ? "urgent" : "active")}`}
           bodyClass="challenge-body"
         >
-          <div
-            class="challenge-heading"
-            id="challenge-heading"
-            tabIndex={-1}
-            aria-describedby="challenge-status challenge-step"
-          >
+          <div class="challenge-heading" id="challenge-heading" tabIndex={-1} aria-describedby="challenge-status">
             <div class="kicker">
               <Flag size={14} aria-hidden="true" />
               {t(`home.mode.${run().mode}`)}
+              <Hint label={t(`home.mode.${run().mode}`)}>
+                <p class="challenge-step">{run().step}</p>
+              </Hint>
             </div>
             <span>
               {t(run().outcome ? "home.cycle" : "home.deadline", { cycle: run().cycle, deadline: run().deadline })}
@@ -34,9 +33,6 @@ export function ChallengeProgress() {
           <b>{run().outcome ? t("home.live", { progress: run().progress }) : run().progress}</b>
           <div class="challenge-status" id="challenge-status">
             {run().status}
-          </div>
-          <div class="challenge-step" id="challenge-step">
-            {run().step}
           </div>
           <div class="challenge-actions">
             <Show when={bestFinish(run().mode, game.settings.seed())}>

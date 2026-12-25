@@ -95,6 +95,7 @@ async function check(locale, other) {
     ]) {
       await page.setViewportSize({ width, height });
       await fits(papers, "first shift");
+      assert.ok(await page.locator(".settling-clock").evaluate((el) => el.scrollWidth <= el.clientWidth));
     }
     await page.screenshot({ path: output + "/" + lang + "-first-shift.png", animations: "disabled" });
     const box = await papers.boundingBox();

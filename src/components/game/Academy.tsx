@@ -41,6 +41,7 @@ import { district, actor } from "../../routes/game/state";
 import { branches, trials, program, research, techs, thresholds, type Technology } from "../../economy/knowledge";
 import { boroughs } from "../../economy/metropolis";
 import { Collapse } from "../../ui-kit/Collapse";
+import { Hint } from "../../ui-kit/Hint";
 import { shiftStudy } from "../../economy/jobs";
 import { t } from "../../i18n/game";
 import { ProgressionGraph, type GraphNode } from "../../ui-kit/ProgressionGraph";
@@ -142,7 +143,6 @@ const researchNodes = () =>
         status,
         badge: planIndex >= 0 ? `#${planIndex + 1}` : undefined,
         requires: prior ? [prior] : [],
-        subtitle: t(`school.benefit.${tech}`),
         cost: t("school.pts", { points }),
         progress: ready(tech) && points > academy().points ? academy().points / points : undefined,
       };
@@ -156,8 +156,8 @@ function SubjectDetails(props: { tech: Technology; expanded: boolean }) {
   const price = () => total(program(tech, academy().tech));
   return (
     <>
-      <p>{t(`school.benefit.${tech}`)}</p>
       <Show when={props.expanded}>
+        <p>{t(`school.benefit.${tech}`)}</p>
         <div class="research-path">
           <small>{line(program(tech, []))}</small>
           <Show when={!learned(tech)}>
@@ -170,7 +170,6 @@ function SubjectDetails(props: { tech: Technology; expanded: boolean }) {
             </small>
           </Show>
           <Show when={skilled(ProgressionNode.ResearchPlan) && !learned(tech) && !queued()}>
-            <p>{t("school.automatic")}</p>
             <Button size="sm" onClick={() => district.planResearch(tech)}>
               <ListEnd size={16} />
               {t(planned().length ? "school.replace" : "school.plan", { points: price() })}
@@ -259,7 +258,6 @@ function ResearchTree() {
         </div>
       </Show>
       <div class="line flex-wrap">
-        <small>{t("school.tree")}</small>
         <Radio
           options={(["list", "graph"] as const).map((value) => ({ value, label: t(`ops.track.${value}`) }))}
           value={view()}
@@ -389,7 +387,7 @@ export function Academy(props: { inspect: (node: ProgressionNode) => void }) {
               <Award size={15} />
               {t(`school.perk.${p}`)}
             </strong>
-            <small>{t(`school.effect.${p}`)}</small>
+            <Hint label={t(`school.perk.${p}`)}>{t(`school.effect.${p}`)}</Hint>
           </div>
         )}
       </For>
@@ -397,6 +395,17 @@ export function Academy(props: { inspect: (node: ProgressionNode) => void }) {
         <h2>
           <GraduationCap size={21} />
           {t("school.title")}
+          <Hint label={t("school.title")}>
+            <p>{t("ops.study")}</p>
+            <p>
+              {t("planner.read", { count: studyGain(district.state(), 8) })}
+              <Show when={skilled(ProgressionNode.Library)}> · {t("planner.library", { count: libraryRate() })}</Show>
+              <Show when={skilled(ProgressionNode.Teaching)}> · {t("planner.tutor")}</Show>
+            </p>
+            <p>
+              {t("school.tree")} {t("school.automatic")}
+            </p>
+          </Hint>
           <small>{t("school.catalog", { current: academy().tech.length, total: techs.length })}</small>
         </h2>
         <div class="line flex-wrap">
@@ -411,30 +420,25 @@ export function Academy(props: { inspect: (node: ProgressionNode) => void }) {
             </Button>
           </Show>
         </div>
-        <p>
-          {t("planner.read", { count: studyGain(district.state(), 8) })}
-          <Show when={skilled(ProgressionNode.Library)}> · {t("planner.library", { count: libraryRate() })}</Show>
-          <Show when={skilled(ProgressionNode.Teaching)}> · {t("planner.tutor")}</Show>
-        </p>
-        <div class="study-path">
+        <div class="study-path line flex-wrap">
           <strong>
             <BookOpen size={16} />
             {t("school.path")}
+            <Hint label={t("school.path")}>
+              <Show
+                when={learned("library")}
+                fallback={
+                  <p>{learned("apprentices") ? t("school.press", { cost: district.bookCost() }) : t("school.first")}</p>
+                }
+              >
+                <p>{t("school.library", { amount: formatMoney(district.royaltyRate()) })}</p>
+              </Show>
+            </Hint>
           </strong>
-          <Show
-            when={learned("library")}
-            fallback={
-              <p>{learned("apprentices") ? t("school.press", { cost: district.bookCost() }) : t("school.first")}</p>
-            }
-          >
-            <p>{t("school.library", { amount: formatMoney(district.royaltyRate()) })}</p>
+          <Show when={!skilled(ProgressionNode.Publishing)}>{prerequisite(ProgressionNode.Publishing)}</Show>
+          <Show when={skilled(ProgressionNode.Publishing) && !skilled(ProgressionNode.Patents)}>
+            {prerequisite(ProgressionNode.Patents)}
           </Show>
-          <div class="line flex-wrap">
-            <Show when={!skilled(ProgressionNode.Publishing)}>{prerequisite(ProgressionNode.Publishing)}</Show>
-            <Show when={skilled(ProgressionNode.Publishing) && !skilled(ProgressionNode.Patents)}>
-              {prerequisite(ProgressionNode.Patents)}
-            </Show>
-          </div>
         </div>
         <Show when={district.fabrication.unlocked()}>
           <div class="study-path field-trials">
@@ -442,12 +446,12 @@ export function Academy(props: { inspect: (node: ProgressionNode) => void }) {
               <strong>
                 <FlaskConical size={16} />
                 {t("school.trials")}
+                <Hint label={t("school.trials")}>{t("school.trialEffect")}</Hint>
               </strong>
               <Show when={trialLeft() > 0}>
                 <small class="reward">{t("school.cooldown", { count: trialLeft() })}</small>
               </Show>
             </div>
-            <p>{t("school.trialEffect")}</p>
             <Show when={skilled(ProgressionNode.Trials)} fallback={prerequisite(ProgressionNode.Trials)}>
               <div class="syllabus">
                 <For each={branches}>
@@ -475,10 +479,7 @@ export function Academy(props: { inspect: (node: ProgressionNode) => void }) {
           <Seminars />
         </Show>
         <Show when={!skilled(ProgressionNode.ResearchPlan)}>
-          <div class="line flex-wrap">
-            <small>{t("school.automatic")}</small>
-            {prerequisite(ProgressionNode.ResearchPlan)}
-          </div>
+          <div class="line flex-wrap">{prerequisite(ProgressionNode.ResearchPlan)}</div>
         </Show>
         <ResearchTree />
       </Show>

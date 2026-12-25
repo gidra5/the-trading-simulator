@@ -1,3 +1,4 @@
+import { Hint } from "../../ui-kit/Hint";
 import {
   BookMarked,
   BookmarkPlus,
@@ -69,7 +70,10 @@ export function Directory(props: { jump: (i: number) => void; founders: MapFound
       </Button>
       <Dialog open={open()} onOpenChange={setOpen} class="directory">
         <div class="line">
-          <h2>{t("borough.directory")}</h2>
+          <div class="flex items-center gap-1">
+            <h2>{t("borough.directory")}</h2>
+            <Hint label={t("borough.directory")}>{t("borough.guide")}</Hint>
+          </div>
           <Button variant="icon" aria-label={t("city.close")} onClick={() => setOpen(false)}>
             <X size={20} />
           </Button>
@@ -78,7 +82,6 @@ export function Directory(props: { jump: (i: number) => void; founders: MapFound
           <strong>{t("borough.progress", { done: boroughs.filter((b) => levelOf(state(), b) === 3).length })}</strong>
           <b>{formatMoney(actor.inventory.resources().Money)}</b>
         </div>
-        <p>{t("borough.guide")}</p>
         <form
           class="map-lookup"
           onSubmit={(event) => {

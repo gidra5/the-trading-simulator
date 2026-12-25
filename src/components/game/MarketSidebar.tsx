@@ -1,5 +1,6 @@
 import { batch, createEffect, createMemo, createSignal, For, Show, type Component } from "solid-js";
 import { ArrowUp, Bell, CalendarClock, GraduationCap, Landmark, Ticket, Wallet, X } from "lucide-solid";
+import { Hint } from "../../ui-kit/Hint";
 import { t } from "../../i18n/game";
 import { limitModes } from "../../economy/account";
 import type { OrderSide } from "../../market";
@@ -59,13 +60,16 @@ function PriceAlerts() {
           options={alertDirections.map((value) => ({ value, label: t(`exchange.alert.direction.${value}`) }))}
           onChange={setDirection}
         />
-        <div class="flex items-end gap-2">
-          <Field label={t("exchange.alert.price")} class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-end gap-2">
+          <Field label={t("exchange.alert.price")} class="min-w-0 flex-1 basis-24">
             <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
           </Field>
-          <Button size="sm" class="h-9" title={t(`exchange.alert.quoteHint.${direction()}`)} onClick={quote}>
-            {t("exchange.alert.quote")}
-          </Button>
+          <div class="flex items-center gap-1">
+            <Button size="sm" class="h-9" onClick={quote}>
+              {t("exchange.alert.quote")}
+            </Button>
+            <Hint label={t("exchange.alert.quote")}>{t(`exchange.alert.quoteHint.${direction()}`)}</Hint>
+          </div>
         </div>
         <Button
           size="sm"
@@ -138,6 +142,10 @@ function Schedule() {
       <strong>
         <CalendarClock size={17} aria-hidden="true" />
         {t("exchange.auto.title")}
+        <Hint label={t("exchange.auto.title")}>
+          <p>{t(`exchange.auto.explain.${side()}`, { interval: account.recurringInterval / 1000 })}</p>
+          <p>{t("exchange.auto.conflict")}</p>
+        </Hint>
       </strong>
       <Show when={account.recurring()}>
         {(plan) => (
@@ -196,7 +204,6 @@ function Schedule() {
             setBudget(String(value === "buy" ? suggestedCash(account.withdrawable()) : account.portfolio().Stock));
           }}
         />
-        <p>{t(`exchange.auto.explain.${side()}`, { interval: account.recurringInterval / 1000 })}</p>
         <div class="flex items-end gap-2">
           <Field label={t(`exchange.auto.limit.${side()}`)} class="min-w-0 flex-1">
             <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
@@ -218,7 +225,6 @@ function Schedule() {
           {t(`exchange.auto.start.${side()}`)}
         </Button>
       </Show>
-      <p>{t("exchange.auto.conflict")}</p>
     </div>
   );
 }
@@ -350,9 +356,15 @@ export const MarketSidebar: Component = () => {
             {t("market.transfer.title")}
           </span>
         }
+        actions={
+          <Hint label={t("market.transfer.title")}>
+            <p>{t("exchange.start")}</p>
+            <p>{t("exchange.transferHint")}</p>
+          </Hint>
+        }
       >
         <div class="grid gap-2">
-          <div class="grid grid-cols-2 gap-2" title={t("exchange.transferHint")}>
+          <div class="grid grid-cols-2 gap-2">
             <Button
               class="flex-col gap-0! px-1!"
               size="sm"
@@ -463,17 +475,19 @@ export const MarketSidebar: Component = () => {
               </Show>
             </div>
             <Show when={kind() === "ladder"}>
-              <p class="font-body-primary-xs-rg text-text-secondary">{t("exchange.ladder.hint")}</p>
-              <div class="grid grid-cols-3 gap-1">
-                <Field label={t("exchange.ladder.low")}>
-                  <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
-                </Field>
-                <Field label={t("exchange.ladder.high")}>
-                  <TextInput inputMode="decimal" value={high()} onInput={(e) => setHigh(e.currentTarget.value)} />
-                </Field>
-                <Field label={t("exchange.ladder.steps")}>
-                  <TextInput inputMode="numeric" value={steps()} onInput={(e) => setSteps(e.currentTarget.value)} />
-                </Field>
+              <div class="flex items-end gap-1">
+                <div class="grid grid-cols-3 gap-1 min-w-0 flex-1">
+                  <Field label={t("exchange.ladder.low")}>
+                    <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
+                  </Field>
+                  <Field label={t("exchange.ladder.high")}>
+                    <TextInput inputMode="decimal" value={high()} onInput={(e) => setHigh(e.currentTarget.value)} />
+                  </Field>
+                  <Field label={t("exchange.ladder.steps")}>
+                    <TextInput inputMode="numeric" value={steps()} onInput={(e) => setSteps(e.currentTarget.value)} />
+                  </Field>
+                </div>
+                <Hint label={t("exchange.ticket.ladder")}>{t("exchange.ladder.hint")}</Hint>
               </div>
             </Show>
             <Show when={kind() === "limit"}>
@@ -485,7 +499,6 @@ export const MarketSidebar: Component = () => {
                   options={limitModes.map((value) => ({ value, label: t(`exchange.mode.${value}`) }))}
                 />
               </Show>
-              <p class="font-body-primary-xs-rg text-text-secondary">{t(`exchange.limit.${mode()}`)}</p>
               <div class="flex items-end gap-2">
                 <Field class="min-w-0 flex-1" label={t("market.order.limitPrice")}>
                   <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
@@ -493,6 +506,7 @@ export const MarketSidebar: Component = () => {
                 <Button class="h-9" size="sm" onClick={useQuote}>
                   {t("exchange.atQuote")}
                 </Button>
+                <Hint label={t(`exchange.mode.${mode()}`)}>{t(`exchange.limit.${mode()}`)}</Hint>
               </div>
             </Show>
             <div class="flex items-end gap-2">
@@ -589,8 +603,10 @@ export const MarketSidebar: Component = () => {
             </>
           }
         >
-          <p>{online.seat() ? t("exchange.shared.permit", { count: openOffers }) : t("exchange.permitText")}</p>
           <div class="flex gap-2">
+            <Hint label={t("exchange.permit")}>
+              {online.seat() ? t("exchange.shared.permit", { count: openOffers }) : t("exchange.permitText")}
+            </Hint>
             <For each={[false, true]}>
               {(bundle) => (
                 <Show when={account.offer(bundle)}>
@@ -615,7 +631,14 @@ export const MarketSidebar: Component = () => {
         </Collapse>
       </Show>
       <Show when={advanced() && account.portfolio().Stock !== 0 && !account.activeOrders().length}>
-        <Panel title={t("exchange.plan")}>
+        <Panel
+          title={t("exchange.plan")}
+          actions={
+            <Show when={!account.exitPlan()}>
+              <Hint label={t("exchange.plan")}>{t(`exchange.planHint.${exitMode()}`)}</Hint>
+            </Show>
+          }
+        >
           <div class="grid gap-2 font-body-primary-xs-rg">
             <Show
               when={account.exitPlan()}
@@ -630,7 +653,6 @@ export const MarketSidebar: Component = () => {
                       label: t(`exchange.exitMode.${value}`),
                     }))}
                   />
-                  <p class="text-text-secondary">{t(`exchange.planHint.${exitMode()}`)}</p>
                   <Show when={account.recurringActive()}>
                     <p class="text-warning">{t("exchange.auto.conflict")}</p>
                   </Show>
@@ -717,7 +739,6 @@ export const MarketSidebar: Component = () => {
             </>
           }
         >
-          <p>{t("exchange.work")}</p>
           <For each={remaining()}>
             {(node) => {
               const title = () => t(`progression.node.title.${node}`);
@@ -727,7 +748,13 @@ export const MarketSidebar: Component = () => {
               return (
                 <div class="grid gap-1 py-2 border-t border-border">
                   <div class="flex flex-wrap gap-1 justify-between items-center">
-                    <strong>{title()}</strong>
+                    <span class="inline-flex items-center gap-1">
+                      <strong>{title()}</strong>
+                      <Hint label={title()}>
+                        <p>{t(`progression.node.description.${node}`)}</p>
+                        <p>{t("exchange.work")}</p>
+                      </Hint>
+                    </span>
                     <Button
                       size="sm"
                       disabled={!!queued()}
@@ -741,7 +768,6 @@ export const MarketSidebar: Component = () => {
                           : t("ops.queue")}
                     </Button>
                   </div>
-                  <span>{t(`progression.node.description.${node}`)}</span>
                   <Show when={required().length}>
                     <small class="text-text-secondary">
                       {t("planner.require")} ·{" "}
@@ -760,7 +786,12 @@ export const MarketSidebar: Component = () => {
         <Collapse class="broker-permit" title={t("exchange.reserves")}>
           <div class="grid gap-2 font-body-primary-xs-rg">
             <div class="flex justify-between gap-2">
-              <span>{t("exchange.reserves.cash")}</span>
+              <span class="inline-flex items-center gap-1">
+                {t("exchange.reserves.cash")}
+                <Hint label={t("exchange.reserves")}>
+                  {t(online.seat() ? "exchange.shared.hint" : "exchange.reserves.hint")}
+                </Hint>
+              </span>
               <b class="font-mono-primary-xs-rg">{exchangeMoney(account.exchangeBalances().Money)}</b>
             </div>
             <div class="flex justify-between gap-2">
@@ -773,7 +804,6 @@ export const MarketSidebar: Component = () => {
                 )}
               </b>
             </div>
-            <p class="text-text-secondary">{t(online.seat() ? "exchange.shared.hint" : "exchange.reserves.hint")}</p>
           </div>
         </Collapse>
       </Show>

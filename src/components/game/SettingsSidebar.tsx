@@ -1,3 +1,4 @@
+import { Hint } from "../../ui-kit/Hint";
 import { online } from "../../partners/online";
 import { For, Show } from "solid-js";
 import { gameSaves } from "../../routes/game/saves";
@@ -21,8 +22,11 @@ export const SettingsSidebar: Component = () => (
       </div>
     </Panel>
     <Show when={!online.seat()}>
-      <Panel title={t("time.rewind")} bodyClass="grid gap-3">
-        <small>{t("time.rewindHint")}</small>
+      <Panel
+        title={t("time.rewind")}
+        actions={<Hint label={t("time.rewind")}>{t("time.rewindHint")}</Hint>}
+        bodyClass="grid gap-3"
+      >
         <For each={gameSaves.history()} fallback={<small>{t("time.wait")}</small>}>
           {(frame) => (
             <Button disabled={gameSaves.busy()} onClick={() => void gameSaves.rewind(frame)}>

@@ -2,7 +2,7 @@ import { For, Show, type Component } from "solid-js";
 import { CalendarClock, NotebookText, ShieldAlert } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { ProgressionNode } from "../../progression/data";
-import { actor } from "../../routes/game/state";
+import { actor, requireSkill } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Panel } from "../../ui-kit/Panel";
 import { formatNumber } from "../../utils";
@@ -76,9 +76,9 @@ export const AccountSidebar: Component<AccountSidebarProps> = (props) => {
               </>
             }
           >
-            <p class="font-body-primary-sm-rg text-text-secondary">
-              {actor.progression.isComplete(ProgressionNode.Trading) ? t("exchange.journal") : t("exchange.next")}
-            </p>
+            <Button size="sm" onClick={() => requireSkill(ProgressionNode.Journaling)}>
+              {t("opening.unlock", { title: t("progression.node.title.Journaling") })}
+            </Button>
           </Panel>
         }
       >

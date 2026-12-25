@@ -1,0 +1,78 @@
+button.hint-trigger {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  vertical-align: middle;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  color: #a4c5d5;
+  border-radius: 50%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button.hint-trigger:is(:hover, :focus-visible) {
+  color: #ffcd78;
+  background: #d3ecff14;
+}
+button.hint-trigger svg {
+  flex: none;
+  color: inherit;
+}
+@media (pointer: coarse) {
+  button.hint-trigger {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+[data-dialog-content].hint-sheet {
+  width: min(100%, 26rem);
+  max-height: min(85dvh, 38rem);
+  padding: 0;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  color: #fdf2d9;
+  background: #172f40;
+  border-color: #476475;
+  box-shadow: 0 16px 55px #0007;
+}
+.hint-sheet header {
+  display: flex;
+  position: sticky;
+  top: 0;
+  align-items: center;
+  justify-content: space-between;
+  background: #1d384b;
+  padding: 7px 10px 7px 20px;
+  border-bottom: 1px solid #405b6a;
+}
+.hint-sheet h2 {
+  margin: 0;
+  font:
+    bold 20px/1.2 Georgia,
+    serif;
+}
+.hint-sheet header button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.hint-copy {
+  padding: 16px 20px 20px;
+  color: #deebf1;
+  font:
+    400 15px/1.55 system-ui,
+    sans-serif;
+}
+.hint-copy :is(b, strong) {
+  color: #ffdb9c;
+}
+.hint-copy > :first-child {
+  margin-top: 0;
+}
+.hint-copy > :last-child {
+  margin-bottom: 0;
+}

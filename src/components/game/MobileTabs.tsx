@@ -1,3 +1,4 @@
+import { Hint } from "../../ui-kit/Hint";
 import {
   BadgeCheck,
   BriefcaseBusiness,
@@ -121,12 +122,14 @@ export function MobileTabs(props: {
       </Button>
       <Dialog class="tab-sheet" open={open()} onOpenChange={showMenu}>
         <div class="line">
-          <h2>{t("nav.title")}</h2>
+          <div class="flex items-center gap-1">
+            <h2>{t("nav.title")}</h2>
+            <Hint label={t("nav.title")}>{t("nav.hint")}</Hint>
+          </div>
           <Button variant="icon" aria-label={t("city.cancel")} onClick={() => showMenu(false)}>
             <X size={20} />
           </Button>
         </div>
-        <p>{t("nav.hint")}</p>
         <div class="tab-choices">
           <For each={available()}>
             {(tab) => {

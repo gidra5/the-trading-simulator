@@ -14,11 +14,11 @@ import {
 } from "../../economy/finance";
 import { neighborsByBorough } from "../../economy/neighbors";
 import { actor, district } from "../../routes/game/state";
+import { Hint } from "../../ui-kit/Hint";
 import { t } from "../../i18n/game";
 import { ProgressionNode } from "../../progression/data";
 import { Button } from "../../ui-kit/Button";
 import { Checkbox } from "../../ui-kit/Checkbox";
-import { CityBanner } from "../../ui-kit/CityBanner";
 import { Collapse } from "../../ui-kit/Collapse";
 import { formatNumber } from "../../utils";
 import { digits, formatMoney } from "./format";
@@ -41,6 +41,7 @@ function DisclosureDesk() {
           <h2>
             <MailOpen size={19} />
             {t("bulletin.title")}
+            <Hint label={t("bulletin.title")}>{t("bulletin.intro")}</Hint>
           </h2>
           <Show when={finance().bulletin}>
             {(file) => <small>{t("bulletin.standing", { score: file().standing })}</small>}
@@ -114,12 +115,9 @@ function DisclosureDesk() {
         </Show>
         <Show when={office.ready()}>
           <Show when={office.candidates().length} fallback={<p>{t("bulletin.empty")}</p>}>
-            <div class="bank-issuer">
-              <p>{t("bulletin.intro")}</p>
-              <Button size="sm" onClick={office.open}>
-                {t("bulletin.open")}
-              </Button>
-            </div>
+            <Button size="sm" onClick={office.open}>
+              {t("bulletin.open")}
+            </Button>
           </Show>
         </Show>
       </section>
@@ -134,8 +132,9 @@ function OptionDesk() {
       <h2>
         <Ticket size={21} />
         {t("bank.options")}
+        <Hint label={t("bank.options")}>{t("bank.optionTerms", { cycles: optionCycles })}</Hint>
       </h2>
-      <p>{t("bank.optionTerms", { cycles: optionCycles })}</p>
+
       <div class="bank-positions">
         <For each={positions()}>
           {(option) => {
@@ -223,8 +222,13 @@ function FuturesDesk() {
       <h2>
         <TrendingUp size={21} />
         {t("bank.futures")}
+        <Hint label={t("bank.futures")}>
+          {t("bank.futureTerms", { amount: formatMoney(futures.margin), cycles: futures.cycles })}
+        </Hint>
       </h2>
-      <p>{t("bank.futureTerms", { amount: formatMoney(futures.margin), cycles: futures.cycles })}</p>
+      <small class="text-text-secondary">
+        {t("bank.expiry", { left: futures.cycles, due: state().cycle + futures.cycles })}
+      </small>
       <div class="bank-positions">
         <For each={positions()}>
           {(future) => {
@@ -311,6 +315,7 @@ function FuturesDesk() {
 function InvestmentDesk() {
   const [stake, choose] = createSignal<(typeof principals)[number]>(principals[0]);
   const active = () => finance().venture?.sold === null;
+  const payout = (won: boolean) => formatMoney(bank.proceeds(active() ? finance().venture!.stake : stake(), won));
   const transactions = createMemo(() =>
     state()
       .ledger.filter((e) => ["bond", "maturity", "equity", "dividend"].includes(e.kind))
@@ -318,7 +323,15 @@ function InvestmentDesk() {
   );
   return (
     <>
-      <CityBanner scene="school" eyebrow={t("bank.branch")} title={t("bank.title")} description={t("bank.intro")} />
+      <header class="line gap-2">
+        <h2>{t("bank.title")}</h2>
+        <Hint label={t("bank.title")}>
+          <p>{t("bank.intro")}</p>
+          <p>
+            <b>{t("bank.gain")}</b> · {t("bank.gainHint")}
+          </p>
+        </Hint>
+      </header>
       <div class="bank-balances">
         <div>
           <small>{t("bank.onDeposit")}</small>
@@ -328,7 +341,7 @@ function InvestmentDesk() {
           <small>{t("bank.valued")}</small>
           <b>{formatMoney(bank.stockValue())}</b>
         </div>
-        <div title={t("bank.gainHint")}>
+        <div>
           <small>{t("bank.gain")}</small>
           <b class={bank.profit() < 0 ? "text-warning" : "met"}>{formatMoney(bank.profit())}</b>
         </div>
@@ -369,10 +382,18 @@ function InvestmentDesk() {
           </div>
           <div>
             <small>{t("bank.fixed")}</small>
-            <h3>{t("bank.passbook")}</h3>
+            <h3>
+              {t("bank.passbook")}
+              <Hint label={t("bank.passbook")}>
+                <p>{t("bank.fixedTerms", { amount: formatMoney(bank.redemption(stake())) })}</p>
+                <Show when={finance().renewSavings}>
+                  <p>{t("bank.stopRenew")}</p>
+                </Show>
+              </Hint>
+            </h3>
           </div>
           <Show when={!finance().savings}>
-            <p>{t("bank.fixedTerms", { amount: formatMoney(bank.redemption(stake())) })}</p>
+            <p>{t("bank.redeem", { amount: formatMoney(bank.redemption(stake())), left: 12 })}</p>
           </Show>
           <Show when={finance().savings}>
             <div class="bank-running">
@@ -390,9 +411,6 @@ function InvestmentDesk() {
                   <Checkbox checked={finance().renewSavings} onChange={(e) => bank.renew(e.currentTarget.checked)} />
                   <span>{t("bank.renew", { amount: formatMoney(finance().savings) })}</span>
                 </label>
-              </Show>
-              <Show when={finance().renewSavings}>
-                <span>{t("bank.stopRenew")}</span>
               </Show>
               <Show when={finance().savings + stake() <= 50}>
                 <span>{t("bank.topUp", { amount: formatMoney(bank.redemption(finance().savings + stake())) })}</span>
@@ -417,13 +435,24 @@ function InvestmentDesk() {
         <Show when={trained(ProgressionNode.Venture)}>
           <article class="bank-notes">
             <small>{t("bank.risk")}</small>
-            <h3>{t("bank.note")}</h3>
-            <p>
-              {t("bank.rules", {
-                win: formatMoney(bank.proceeds(active() ? finance().venture!.stake : stake(), true)),
-                loss: formatMoney(bank.proceeds(active() ? finance().venture!.stake : stake(), false)),
-              })}
-            </p>
+            <h3>
+              {t("bank.note")}
+              <Hint label={t("bank.note")}>{t("bank.rules", { win: payout(true), loss: payout(false) })}</Hint>
+            </h3>
+            <div
+              class="line flex-wrap"
+              aria-label={t("bank.rules", { win: payout(true), loss: payout(false) })}
+              role="group"
+            >
+              <b class="met inline-flex items-center gap-1">
+                <TrendingUp size={16} aria-hidden="true" />
+                {payout(true)}
+              </b>
+              <b class="text-warning inline-flex items-center gap-1">
+                <TrendingDown size={16} aria-hidden="true" />
+                {payout(false)}
+              </b>
+            </div>
             <Show when={finance().venture}>
               {(note) => {
                 const units = () => note().sold ?? state().neighbors.firms[note().borough].sold - note().baseline;
@@ -551,8 +580,11 @@ function PredictionDesk() {
       <h2>
         <Ticket size={21} />
         {t("prediction.title")}
+        <Hint label={t("prediction.title")}>{t("prediction.hint", { cycles: predictionCycles })}</Hint>
       </h2>
-      <p>{t("prediction.hint", { cycles: predictionCycles })}</p>
+      <small class="text-text-secondary">
+        {t("bank.expiry", { left: predictionCycles, due: state().cycle + predictionCycles })}
+      </small>
       <div class="bank-positions">
         <For each={contracts()}>
           {(p) => (
@@ -622,15 +654,22 @@ function Markets() {
       <div class="tech-lines">
         <Show when={district.company().name && trained(ProgressionNode.Credit)}>
           <article>
-            <strong>{t("bank.company")}</strong>
-            <p>{t("bank.hint", { amount: formatMoney(bank.loanTotal()) })}</p>
+            <div class="line">
+              <strong>{t("bank.company")}</strong>
+              <Hint label={t("bank.company")}>{t("bank.hint", { amount: formatMoney(bank.loanTotal()) })}</Hint>
+            </div>
+            <Show when={!finance().debt}>
+              <p>{t("hint.loan", { amount: formatMoney(bank.loanTotal()) })}</p>
+            </Show>
             <Button size="sm" disabled={finance().debt > 0} onClick={bank.borrow}>
               {finance().debt ? t("bank.due", { amount: formatMoney(finance().debt) }) : t("bank.loan")}
             </Button>
           </article>
         </Show>
         <article>
-          <p>{t("bank.bond", { amount: formatMoney(finance().bondPayout || bank.bondTerms()) })}</p>
+          <Show when={!finance().bondDue}>
+            <p>{t("bank.maturity", { amount: formatMoney(bank.bondTerms()), cycles: 40 })}</p>
+          </Show>
           <Button size="sm" disabled={!!finance().bondDue || money() < 500} onClick={bank.buyBond}>
             {finance().bondDue
               ? t("bank.maturity", {
@@ -645,8 +684,8 @@ function Markets() {
         <h2>
           <TrendingUp size={21} />
           {t("bank.shares")}
+          <Hint label={t("bank.shares")}>{t("bank.sharesHint")}</Hint>
         </h2>
-        <p>{t("bank.sharesHint")}</p>
         <For each={state().metro.open}>
           {(b) => (
             <Show when={state().neighbors.firms[b].active}>
@@ -719,6 +758,7 @@ function Markets() {
         <h2>
           <Banknote size={21} />
           {t("bank.public")}
+          <Hint label={t("bank.public")}>{t("bank.private")}</Hint>
         </h2>
         <Show
           when={!finance().listed}
@@ -726,7 +766,9 @@ function Markets() {
             <strong class="met">{t("bank.listed", { amount: formatMoney(finance().shareholderPayments) })}</strong>
           }
         >
-          <p>{t("bank.private")}</p>
+          <Show when={confirm() || !!finance().debt || state().stage < 3}>
+            <p>{t("bank.private")}</p>
+          </Show>
           <div class="actions">
             <Button
               size="sm"
@@ -748,8 +790,8 @@ function Markets() {
         <h2>
           <Scale size={21} />
           {t("bank.ballot")}
+          <Hint label={t("bank.ballot")}>{t("bank.vote")}</Hint>
         </h2>
-        <p>{t("bank.vote")}</p>
         <div class="opportunities">
           <For each={policies}>
             {(policy) => (

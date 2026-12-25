@@ -12,6 +12,7 @@ import {
   services,
 } from "../../economy/council";
 import { ProgressionNode } from "../../progression/data";
+import { Hint } from "../../ui-kit/Hint";
 import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
 import { actor, district, settings } from "../../routes/game/state";
@@ -19,7 +20,6 @@ import { Need } from "../../economy/needs";
 import { Select } from "../../ui-kit/Select";
 import { Panel } from "../../ui-kit/Panel";
 import { Button } from "../../ui-kit/Button";
-import { CityBanner } from "../../ui-kit/CityBanner";
 import { Collapse } from "../../ui-kit/Collapse";
 import { formatMoney } from "./format";
 import { ChallengeProgress } from "./ChallengeProgress";
@@ -44,14 +44,12 @@ function Ballot() {
   const won = () => office().votes > 50;
   return (
     <>
-      <CityBanner
-        scene="hall"
-        eyebrow={t("council.cover", { term: council.term() })}
-        title={
-          returns() ? t(won() ? "council.victory" : "council.defeat", { votes: office().votes }) : t("council.title")
-        }
-        description={returns() ? t(won() ? "council.won" : "council.lost") : t("council.intro")}
-      />
+      <Show when={returns()}>
+        <div class="ward-header">
+          <h1>{t(won() ? "council.victory" : "council.defeat", { votes: office().votes })}</h1>
+          <strong>{record()}</strong>
+        </div>
+      </Show>
       <Show when={online.seat()}>
         <p class="ward-guide">
           <Gavel size={17} />
@@ -74,9 +72,14 @@ function Ballot() {
       </Show>
       <div class="article-title">
         <h2>{t("council.pick")}</h2>
-        <Show when={returns()}>
-          <strong>{record()}</strong>
-        </Show>
+        <Hint label={t("council.cover", { term: council.term() })}>
+          <p>{returns() ? t(won() ? "council.won" : "council.lost") : t("council.intro")}</p>
+          <p>{t("council.guide")}</p>
+          <Show when={office().laborMarket && !office().laborMarket?.last}>
+            <p>{t("council.pacts.available")}</p>
+          </Show>
+          <p>{t("council.goal")}</p>
+        </Hint>
       </div>
       <div class="ward-tickets">
         <For each={blocs}>
@@ -88,32 +91,28 @@ function Ballot() {
                   <Icon size={22} />
                   {bloc(b)}
                 </h3>
-                <blockquote>{t(`council.story.${b}`)}</blockquote>
-                <small>{t(`council.speaker.${b}`)}</small>
-                <div>
+                <div class="ward-promise">
                   <b>{name(pledges[b])}</b>
                   <p>{effect(pledges[b], council.promise(b))}</p>
                 </div>
-                <Button onClick={() => council.stand(b)}>{t("council.join", { bloc: bloc(b) })}</Button>
+                <div class="flex items-center gap-2">
+                  <Button class="ward-join" onClick={() => council.stand(b)}>
+                    {t("council.join", { bloc: bloc(b) })}
+                  </Button>
+                  <Hint label={bloc(b)}>
+                    <p>{t(`council.story.${b}`)}</p>
+                    <b>{t(`council.speaker.${b}`)}</b>
+                  </Hint>
+                </div>
               </article>
             );
           }}
         </For>
       </div>
-      <p class="ward-guide">
-        <Landmark size={20} />
-        {t("council.guide")}
-      </p>
       <Show when={returns()}>
-        <p>
-          {t(
-            district.state().work.honors.includes(ProgressionNode.Government)
-              ? "council.mastered"
-              : office().wins >= 3
-                ? "council.reward"
-                : "council.goal",
-          )}
-        </p>
+        <Show when={office().wins >= 3 && !district.state().work.honors.includes(ProgressionNode.Government)}>
+          <p>{t("council.reward")}</p>
+        </Show>
         <Statutes />
       </Show>
     </>
@@ -192,16 +191,7 @@ function Constituencies() {
 function PactResult() {
   const result = () => office().laborMarket?.last;
   return (
-    <Show
-      when={result()}
-      keyed
-      fallback={
-        <p class="ward-guide">
-          <Handshake size={18} />
-          {t("council.pacts.available")}
-        </p>
-      }
-    >
+    <Show when={result()} keyed>
       {(r) => (
         <div class="ward-pledge" classList={{ "ward-kept": r.kept }}>
           <b>
@@ -369,13 +359,15 @@ function Currency() {
     <Show when={council.incumbent()}>
       <Collapse class="ward-laws" title={t("council.press.title")}>
         <div class="ward-fiscal">
-          <p>{t("council.press.guide")}</p>
-          <strong>
-            {t("council.press.total", {
-              amount: formatMoney(council.printed()),
-              inflation: inflation(council.printed()),
-            })}
-          </strong>
+          <div class="line">
+            <strong>
+              {t("council.press.total", {
+                amount: formatMoney(council.printed()),
+                inflation: inflation(council.printed()),
+              })}
+            </strong>
+            <Hint label={t("council.press.title")}>{t("council.press.guide")}</Hint>
+          </div>
           <Show when={council.canPrint()} fallback={<small>{t("council.press.issued")}</small>}>
             <For each={issues}>
               {(amount) => (
@@ -414,13 +406,20 @@ function PublicServices() {
   return (
     <Show when={office().wins}>
       <Collapse class="ward-laws" title={t("council.access.title")}>
-        <p>{t("council.access.hint")}</p>
-        <p>{t("council.access.private")}</p>
         <div class="ward-programs">
           <For each={services}>
             {(service) => (
-              <Panel title={t(`council.access.${service}`)} bodyClass="ward-fiscal">
-                <small>{t(`council.access.benefit.${service}`)}</small>
+              <Panel
+                title={t(`council.access.${service}`)}
+                bodyClass="ward-fiscal"
+                actions={
+                  <Hint label={t(`council.access.${service}`)}>
+                    <p>{t(`council.access.benefit.${service}`)}</p>
+                    <p>{t("council.access.hint")}</p>
+                    <p>{t("council.access.private")}</p>
+                  </Hint>
+                }
+              >
                 <Show
                   when={council.serviceOpen(service)}
                   fallback={
@@ -514,11 +513,11 @@ function Coalition() {
       {(id) => (
         <div class="ward-deliberation">
           <BadgeCheck size={22} />
-          <div>
+          <div class="flex items-center gap-2">
             <h3>
               {t(`council.charter.${id}`)} · {t("council.inForce")}
             </h3>
-            <p>{t(`council.charterEffect.${id}`)}</p>
+            <Hint label={t(`council.charter.${id}`)}>{t(`council.charterEffect.${id}`)}</Hint>
           </div>
         </div>
       )}
@@ -534,6 +533,10 @@ function CityAccounts() {
       <h3>
         <Landmark size={18} />
         {t("council.budget")}
+        <Hint label={t("council.budget")}>
+          <p>{t(observing() ? "council.shared.budget" : "council.ledger")}</p>
+          <p>{t("council.transfers.help")}</p>
+        </Hint>
       </h3>
       <div class="ward-numbers">
         <div>
@@ -558,7 +561,6 @@ function CityAccounts() {
             })}
           </strong>
         </p>
-        <p>{t(observing() ? "council.shared.budget" : "council.ledger")}</p>
       </div>
       <Show when={!observing()}>
         <div class="line flex-wrap">
@@ -574,9 +576,10 @@ function CityAccounts() {
       <div class="ward-credit">
         <h3>
           {t("council.rating")} <b>{t(`council.rating.${council.creditRating()}`)}</b>
+          <Hint label={t("council.rating")}>{t("council.inflation", { rate: inflation(council.printed()) })}</Hint>
         </h3>
         <strong>{t("council.face", { amount: formatMoney(council.bondCost()) })}</strong>
-        <small>{t("council.inflation", { rate: inflation(council.printed()) })}</small>
+        <small>{t("hint.inflation", { rate: inflation(council.printed()) })}</small>
       </div>
       <Show when={office().wins}>
         <div class="ward-grant col-span-full">
@@ -584,8 +587,8 @@ function CityAccounts() {
             <h3>
               <HardHat size={17} />
               {t("council.publicJobs")}
+              <Hint label={t("council.publicJobs")}>{t("council.jobsHint")}</Hint>
             </h3>
-            <p>{t("council.jobsHint")}</p>
           </div>
           <Select
             aria-label={t("council.publicJobs")}
@@ -606,7 +609,6 @@ function CityAccounts() {
         <small class="text-warning">{t("council.clinicPause")}</small>
       </Show>
       <Collapse title={t("council.transfers")} class="ward-transfers">
-        <p>{t("council.transfers.help")}</p>
         <div class="ward-accounts">
           <For each={payees}>
             {(id) => (
@@ -678,9 +680,14 @@ function Hearing(props: { pact: number }) {
     <>
       <div class="article-title">
         <h2>{t(`council.docket.${hearing()}`)}</h2>
-        <b>{t("council.reading", { n: hearing() + 1 })}</b>
+        <span class="inline-flex items-center gap-2">
+          <b>{t("council.reading", { n: hearing() + 1 })}</b>
+          <Hint label={t(`council.docket.${hearing()}`)}>
+            <p>{t("council.rule")}</p>
+            <p>{t("council.guide")}</p>
+          </Hint>
+        </span>
       </div>
-      <p>{t("council.rule")}</p>
       <Show when={trained(ProgressionNode.Legislation)}>
         <div class="ward-bills">
           <For each={council.choices()}>
@@ -697,7 +704,7 @@ function Hearing(props: { pact: number }) {
           <Handshake size={17} />
           {t("council.forum")}
         </Button>
-        <small>{t("council.forumHint")}</small>
+        <Hint label={t("council.forum")}>{t("council.forumHint")}</Hint>
       </div>
       <CityAccounts />
       <Show when={trained(ProgressionNode.Outreach)}>
@@ -819,13 +826,16 @@ function Chamber(props: { ticket: Bloc }) {
             <Hearing pact={poll().pact} />
           </Match>
           <Match when={office().hearing === 3}>
-            <CityBanner
-              scene="hall"
-              eyebrow={record()}
-              title={t("council.election")}
-              description={t("council.electionText")}
-            />
-            <p>{t("council.turnout")}</p>
+            <div class="article-title">
+              <h2>{t("council.election")}</h2>
+              <span class="inline-flex items-center gap-2">
+                <b>{record()}</b>
+                <Hint label={t("council.election")}>
+                  <p>{t("council.electionText")}</p>
+                  <p>{t("council.turnout")}</p>
+                </Hint>
+              </span>
+            </div>
             <Button class="ward-count" variant="primary" onClick={council.election}>
               <Vote size={18} />
               {t("council.count")}

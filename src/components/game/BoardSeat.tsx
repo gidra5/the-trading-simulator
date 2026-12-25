@@ -1,7 +1,8 @@
 import { BadgeCheck } from "lucide-solid";
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { directives } from "../../economy/finance";
 import type { Borough } from "../../economy/metropolis";
+import { Hint } from "../../ui-kit/Hint";
 import { t } from "../../i18n/game";
 import { district } from "../../routes/game/state";
 import { Select } from "../../ui-kit/Select";
@@ -22,7 +23,15 @@ export function BoardSeat(props: { borough: Borough }) {
             district.bank.setDirective(props.borough, e.currentTarget.value as (typeof directives)[number])
           }
         />
-        <small class="flex-1 basis-48">{t(`bank.policyHint.${current()}`)}</small>
+        <Hint label={t("bank.directive", { firm: t(`neighbor.${props.borough}.firm`) })}>
+          <For each={directives}>
+            {(id) => (
+              <p>
+                <b>{t(`bank.directive.${id}`)}</b> · {t(`bank.policyHint.${id}`)}
+              </p>
+            )}
+          </For>
+        </Hint>
       </div>
     </Show>
   );

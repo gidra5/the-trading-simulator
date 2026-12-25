@@ -1,10 +1,10 @@
 import { Building2, ChartCandlestick, Landmark } from "lucide-solid";
 import { themeColors } from "../../ui-kit/theme";
 import { createMemo, For, Show } from "solid-js";
+import { Hint } from "../../ui-kit/Hint";
 import { t } from "../../i18n/game";
 import { ProgressionNode } from "../../progression/data";
 import { actor, district } from "../../routes/game/state";
-import { CityBanner } from "../../ui-kit/CityBanner";
 import { Metric } from "../../ui-kit/Metric";
 import { Panel } from "../../ui-kit/Panel";
 import { formatNumber } from "../../utils";
@@ -36,12 +36,12 @@ export const AccountBody = () => {
   const stakes = () => city().metro.open.filter((b) => finance().holdings[b] > 0);
   return (
     <div class="account-folio">
-      <CityBanner
-        scene="office"
-        eyebrow={t("exchange.snapshot")}
-        title={t("account.footer.netWorth", { value: formatMoney(district.netWorth()) })}
-        description={trading() || district.investor() || city().company.name ? t("exchange.net") : t("exchange.next")}
-      />
+      <header class="account-worth">
+        <h1>{t("account.footer.netWorth", { value: formatMoney(district.netWorth()) })}</h1>
+        <Hint label={t("exchange.snapshot")}>
+          {trading() || district.investor() || city().company.name ? t("exchange.net") : t("exchange.next")}
+        </Hint>
+      </header>
       <Panel
         class="account-statement"
         title={
@@ -72,7 +72,7 @@ export const AccountBody = () => {
               {t("exchange.tradeLicense")}
             </>
           }
-          actions={<span class="account-seal">{t("exchange.symbol")}</span>}
+          actions={<Hint label={t("exchange.profit")}>{t("exchange.profitHint")}</Hint>}
         >
           <div class="account-figures">
             <Metric
@@ -112,13 +112,20 @@ export const AccountBody = () => {
               />
             </Show>
           </div>
-          <p class="account-legend">
-            {progression.metrics().Trades ? t("exchange.profitHint") : t("exchange.noTrades")}
-          </p>
         </Panel>
       </Show>
       <Show when={progression.isComplete(ProgressionNode.Journaling)}>
-        <Panel class="account-statement" title={t("exchange.analytics")}>
+        <Panel
+          class="account-statement"
+          title={t("exchange.analytics")}
+          actions={
+            <Show when={fills().length}>
+              <Hint label={t("exchange.analytics")}>
+                {t("exchange.curve")} · {t("exchange.activity")}
+              </Hint>
+            </Show>
+          }
+        >
           <div class="account-figures">
             <Metric label={t("exchange.realized")} value={exchangeMoney(account.realized())} />
             <Metric label={t("exchange.unrealized")} value={exchangeMoney(account.unrealized())} />
@@ -148,9 +155,6 @@ export const AccountBody = () => {
                 stroke={account.realized() + account.unrealized() < 0 ? themeColors.danger : themeColors.success}
               />
             </svg>
-            <p class="account-legend">
-              {t("exchange.curve")} · {t("exchange.activity")}
-            </p>
           </Show>
         </Panel>
       </Show>

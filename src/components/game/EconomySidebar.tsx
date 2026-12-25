@@ -32,8 +32,7 @@ import { ProgressionNode } from "../../progression/data";
 import { t } from "../../i18n/game";
 import { actor, district, requireSkill, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
-import { Panel } from "../../ui-kit/Panel";
-import { CityBanner } from "../../ui-kit/CityBanner";
+import { Hint } from "../../ui-kit/Hint";
 import { CityLandmark } from "../../ui-kit/CityLandmark";
 import { Select } from "../../ui-kit/Select";
 import { Stock } from "./EconomyBody";
@@ -273,53 +272,6 @@ export function EconomySidebar(props: {
       </Show>
       <ChallengeProgress />
       <Show when={!desksUnlocked() || desk() === "freight"}>
-        <Show when={nextStep()}>
-          {(step) => (
-            <Panel class="journey-step" bodyClass="grid gap-1">
-              <div class="kicker">
-                <Award size={15} />
-                {t("journey.next")}
-              </div>
-              <div aria-live="polite">
-                {t(`journey.step.${step()}`, {
-                  deliveries: state().deliveries,
-                  stage: state().stage,
-                  landmarks: completedLandmarks(state()),
-                })}
-              </div>
-            </Panel>
-          )}
-        </Show>
-        <Show when={district.builder() && !Object.keys(state().plots).length}>
-          <CityBanner
-            scene="office"
-            eyebrow={t("city.start")}
-            title={t("home.mode.builder")}
-            description={t("home.free")}
-          />
-        </Show>
-        <Show when={!district.permits()}>
-          <CityBanner
-            scene="market"
-            eyebrow={t("city.start")}
-            title={t("city.intro")}
-            description={t(shipments() ? "city.firstReady" : state().contracts.length ? "city.wait" : "city.welcome")}
-          />
-        </Show>
-        <Show when={state().campaign.mode === "classic" && state().deliveries === 1}>
-          <section class="first-staff">
-            <div class="kicker">
-              <Truck size={15} />
-              {t("city.nextOrder")}
-            </div>
-            <Show
-              when={firstStaff() !== "vacant" || actor.progression.isComplete(ProgressionNode.Staffing)}
-              fallback={<PlanSkill skill={ProgressionNode.Staffing} />}
-            >
-              <p>{t(`city.mentor.${firstStaff()}`)}</p>
-            </Show>
-          </section>
-        </Show>
         <Show when={district.permits() >= 2 && !state().charter}>
           <section>
             <h2>
@@ -342,76 +294,84 @@ export function EconomySidebar(props: {
             </Show>
           </section>
         </Show>
-        <Show
-          when={state().contracts.length}
-          fallback={
-            <section>
-              <h2>
-                <Truck size={20} />
-                {t("city.orders")}
-              </h2>
-              <div class="manifest">
-                <strong>{t("city.town.orchard")}</strong>
-                <b class="reward">{formatMoney(55)}</b>
-                <p>{t("city.first")}</p>
-              </div>
-            </section>
-          }
-        >
-          <section>
-            <div class="line">
-              <h2>
-                <Truck size={19} />
-                {t("city.orders")}
-              </h2>
-              <small>{t("city.delivered", { count: state().deliveries })}</small>
+        <section>
+          <div class="line flex-wrap">
+            <h2 class="freight-title">
+              <Truck size={19} />
+              {t("city.orders")}
+              <Hint label={t("city.orders")}>
+                <Show when={nextStep()}>
+                  {(step) => (
+                    <p class="journey-step">
+                      {t(`journey.step.${step()}`, {
+                        deliveries: state().deliveries,
+                        stage: state().stage,
+                        landmarks: completedLandmarks(state()),
+                      })}
+                    </p>
+                  )}
+                </Show>
+                <Show when={district.builder() && !Object.keys(state().plots).length}>
+                  <p>{t("home.free")}</p>
+                </Show>
+                <Show when={!district.permits()}>
+                  <p>{t(shipments() ? "city.firstReady" : state().contracts.length ? "city.wait" : "city.welcome")}</p>
+                </Show>
+                <Show when={state().campaign.mode === "classic" && state().deliveries === 1}>
+                  <p>{t(`city.mentor.${firstStaff()}`)}</p>
+                </Show>
+                <p>{t("city.ordersHint")}</p>
+              </Hint>
+            </h2>
+            <small>{t("city.delivered", { count: state().deliveries })}</small>
+          </div>
+          <Show when={!state().contracts.length}>
+            <small>{t("city.first")}</small>
+          </Show>
+          <Show
+            when={
+              state().campaign.mode === "classic" &&
+              state().deliveries === 1 &&
+              firstStaff() === "vacant" &&
+              !actor.progression.isComplete(ProgressionNode.Staffing)
+            }
+          >
+            <PlanSkill skill={ProgressionNode.Staffing} />
+          </Show>
+          <Show when={(state().deliveries > 1 || state().campaign.mode === "rush") && bonus()}>
+            <div class="reward line">
+              <Zap size={15} />
+              {t("city.bonus", { bonus: bonus(), seconds: until(state().lastDispatch + 7) })}
             </div>
-            <Show when={state().deliveries > 1 || state().campaign.mode === "rush"}>
-              <Show
-                when={bonus()}
-                fallback={
-                  <Show when={state().deliveries > 0}>
-                    <p>{t("city.ordersHint")}</p>
+          </Show>
+          <For each={state().contracts}>
+            {(c) => (
+              <div class="manifest" classList={{ ready: canDispatch(c) }}>
+                <strong title={t("city.reputation", { count: state().relationships[c.town] })}>
+                  {t(`city.town.${c.town}`)}
+                  <Show when={state().relationships[c.town]}>
+                    <span class="trust-bonus">+{Math.min(10, state().relationships[c.town]) * 5}%</span>
                   </Show>
-                }
-              >
-                <div class="reward line">
-                  <Zap size={15} />
-                  {t("city.bonus", { bonus: bonus(), seconds: until(state().lastDispatch + 7) })}
-                </div>
-              </Show>
-            </Show>
-            <For each={state().contracts}>
-              {(c) => (
-                <div class="manifest" classList={{ ready: canDispatch(c) }}>
-                  <strong title={t("city.reputation", { count: state().relationships[c.town] })}>
-                    {t(`city.town.${c.town}`)}
-                    <Show when={state().relationships[c.town]}>
-                      <span class="trust-bonus">+{Math.min(10, state().relationships[c.town]) * 5}%</span>
-                    </Show>
-                  </strong>
-                  <b class="reward">
-                    {formatMoney(Math.round(c.reward * (1 + bonus() / 100) * district.freightRate()))}
-                  </b>
-                  <Stock cargo={c.cargo} />
-                  <small classList={{ "text-warning": !!c.due && until(c.due) < 18 }}>
-                    {c.due ? t("city.time", { seconds: until(c.due) }) : t("city.untimed")}
-                  </small>
-                  <Button
-                    size="sm"
-                    disabled={!canDispatch(c)}
-                    variant={canDispatch(c) ? "primary" : "secondary"}
-                    onClick={() => district.dispatch(c)}
-                  >
-                    {until(state().trucks[c.town])
-                      ? t("city.returning", { seconds: until(state().trucks[c.town]) })
-                      : t("city.ship")}
-                  </Button>
-                </div>
-              )}
-            </For>
-          </section>
-        </Show>
+                </strong>
+                <b class="reward">{formatMoney(Math.round(c.reward * (1 + bonus() / 100) * district.freightRate()))}</b>
+                <Stock cargo={c.cargo} />
+                <small classList={{ "text-warning": !!c.due && until(c.due) < 18 }}>
+                  {c.due ? t("city.time", { seconds: until(c.due) }) : t("city.untimed")}
+                </small>
+                <Button
+                  size="sm"
+                  disabled={!canDispatch(c)}
+                  variant={canDispatch(c) ? "primary" : "secondary"}
+                  onClick={() => district.dispatch(c)}
+                >
+                  {until(state().trucks[c.town])
+                    ? t("city.returning", { seconds: until(state().trucks[c.town]) })
+                    : t("city.ship")}
+                </Button>
+              </div>
+            )}
+          </For>
+        </section>
       </Show>
       <Show when={desksUnlocked() && desk() === "works"}>
         <header class="works-heading">
@@ -457,7 +417,15 @@ export function EconomySidebar(props: {
             >
               {(s) => (
                 <>
-                  <h2>{t(`city.${stageIds[state().stage]}`)}</h2>
+                  <h2>
+                    {t(`city.${stageIds[state().stage]}`)}
+                    <Hint label={t("borough.landmark.riverside")}>
+                      <p>{t("city.goalHint")}</p>
+                      <Show when={district.permits() >= 4}>
+                        <p>{t("borough.hint")}</p>
+                      </Show>
+                    </Hint>
+                  </h2>
                   <p classList={{ met: state().deliveries >= s().deliveries }}>
                     {state().deliveries}/{s().deliveries} {t("city.shipments")}
                   </p>
@@ -465,10 +433,6 @@ export function EconomySidebar(props: {
                   <Button disabled={!towerReady()} variant="primary" onClick={district.invest}>
                     {t("city.invest", { price: formatMoney(s().cash) })}
                   </Button>
-                  <small>{t("city.goalHint")}</small>
-                  <Show when={district.permits() >= 4}>
-                    <small>{t("borough.hint")}</small>
-                  </Show>
                 </>
               )}
             </Show>
@@ -484,14 +448,13 @@ export function EconomySidebar(props: {
               <h2>
                 <Trophy size={18} />
                 {t("fair.title", { round: fair().round + 1 })}
+                <Hint label={t("fair.title", { round: fair().round + 1 })}>{t("fair.rules")}</Hint>
               </h2>
               <Show when={fair().deadline}>
                 <b class="reward">{t("city.time", { seconds: until(fair().deadline) })}</b>
               </Show>
             </div>
-            <Show when={!fair().deadline}>
-              <p>{t("fair.rules")}</p>
-            </Show>
+
             <For each={["delivered", "produced", "exports"] as const}>
               {(key) => (
                 <div class="line" classList={{ met: !!fair().deadline && fair()[key] >= district.fairTargets()[key] }}>
@@ -578,8 +541,12 @@ export function EconomySidebar(props: {
             {t("city.premium", { item: t(`resource.${district.event().good}`), seconds: until(district.untilTide()) })}
           </div>
           <Show when={actor.progression.isComplete(ProgressionNode.Trading)}>
-            <strong>{t("city.sentiment", { value: signedPercent(state().sentiment) })}</strong>
-            <small>{t("city.influence")}</small>
+            <strong class="flex items-center gap-1">
+              {t("city.sentiment", { value: signedPercent(state().sentiment) })}
+              <Hint label={t("city.sentiment", { value: signedPercent(state().sentiment) })}>
+                {t("city.influence")}
+              </Hint>
+            </strong>
           </Show>
         </section>
         <Show when={desksUnlocked() && state().ledger.length}>

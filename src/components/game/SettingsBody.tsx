@@ -1,3 +1,4 @@
+import { Hint } from "../../ui-kit/Hint";
 import { LanguagePicker } from "./LanguagePicker";
 import { Chronicle } from "./Chronicle";
 import { WorldSettings } from "../../partners/WorldSettings";
@@ -62,9 +63,9 @@ export const SettingsBody: Component = () => {
         <Show when={!online.seat()}>
           <Panel title={t("saves.title")} bodyClass="grid gap-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="grid gap-1">
+              <div class="flex items-center gap-1">
                 <strong>{t("saves.checkpoint")}</strong>
-                <p class={help}>{t("saves.checkpointHint")}</p>
+                <Hint label={t("saves.checkpoint")}>{t("saves.checkpointHint")}</Hint>
               </div>
               <div class="flex flex-wrap gap-2">
                 <Button
@@ -124,8 +125,11 @@ export const SettingsBody: Component = () => {
           style={{ "grid-template-columns": "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))" }}
         >
           <Show when={!online.seat()}>
-            <Panel title={t("saves.files")} bodyClass="grid gap-3">
-              <p class={help}>{t("saves.fileHelp")}</p>
+            <Panel
+              title={t("saves.files")}
+              actions={<Hint label={t("saves.files")}>{t("saves.fileHelp")}</Hint>}
+              bodyClass="grid gap-3"
+            >
               <div class="flex flex-wrap gap-2">
                 <Button disabled={gameSaves.busy()} onClick={gameSaves.exportFile}>
                   <Download aria-hidden="true" class="h-4 w-4" />
