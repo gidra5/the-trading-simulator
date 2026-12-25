@@ -1,5 +1,17 @@
 # Career playtests
 
+## 2026-12-25 · Milestone 24 · Finding the missing skill requirement
+
+The [planner walkthrough](../scripts/play-skill-planner.mjs) starts with six paper shifts. At 320 × 568, the player searches for Standing shift and Futures in English, Ukrainian and Russian. On the first path, we deliberately meet the activity goal before the LP requirement. The [city walkthrough](../scripts/start-city.mjs) reverses the order.
+
+| Skill | What the player sees | What the next step does |
+|---|---|---|
+| Standing shift | Six of six shifts checked off, 0/1 LP and 174 more practice needed | Opens Work. After 174 more shifts the point is checked off and Learn is enabled. |
+| Futures | Options and Advanced orders missing, 0/6 trades and 0/1 LP. The full route costs 9 LP. | Points to Wholesale, the first unlearned prerequisite. The same nine unique entries appear in the queue. |
+| Enterprise | The LP is banked. Up next lists a single remaining action, buying or selling goods, at 0/1. | Opens Goods. Selling one Food completes the queued skill and unlocks City immediately. |
+
+The full checklist appears on demand. The collapsed list retains missing requirements. This costs vertical space. At 320 × 568 the English Career page with one paid shift went from 1,114 to 1,346 px tall, with the first queue button at the same position, 395 px below the workspace top. Work remains 388 px tall. Descriptions, reward rates and follow-on skills stay out of collapsed rows.
+
 ## 2026-12-25 · Milestone 23 · Learning from completed work
 
 The [opening simulation](../tests/learning-pace.test.ts) plays six purchases with the actual game rules on First Avenue, seed 42. Each path starts after the free choice. The city runs during decisions, navigation and tapping. The model estimates player attention. We have no measurements from human players.

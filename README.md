@@ -29,7 +29,9 @@ Each timed scenario shows remaining cycles and the gross prize. Tap **?** beside
 
 Your first skill is free. Every **180 practice** earns one learning point (LP) immediately. Extra practice carries over. Each new skill costs 1 LP, including the other starting path. You can earn points while the solo clock is paused. Waiting alone earns nothing.
 
-Tap the practice bar to open **Career**. The **?** beside Learning points lists how much each activity earns. Search or filter by branch, then tap a skill for its requirements. **Learn** appears when you qualify. **Queue** adds a goal and its missing prerequisites. **Queue +3** means three new entries in total. They unlock in order. If a milestone blocks the first skill, your points stay banked. Move another goal ahead or remove a prerequisite to drop its dependent skills.
+Tap the practice bar to open **Career**. Each locked skill lists what you still need. Tap its name to see the checklist. A green check means that part is done. If you see **6/6 shifts** and **0/1 LP**, you still need a learning point. The checklist shows how much practice remains. Tap **?** for the rewards or use **Next step** to reach the activity.
+
+**Queue** adds a goal and its missing prerequisites. **Queue +3** means three new entries. **Full path** counts the LP for every unlearned skill on the route, including any you already queued. If the first skill is blocked, **Up next** shows what to do. Your points stay banked until you qualify or spend them elsewhere. You can move another goal ahead or remove a prerequisite to drop its dependent skills.
 
 - As a worker, queue **Standing shift**. Each paid shift gives +1 practice. Six shifts meet the job requirement. If you only deliver papers, shift 180 earns your first point. Clock in to keep earning from automatic shifts.
 - As a grower, queue **Forestry** for timber or **Paid work** for wages. Each handmade batch gives +3 and each food sale gives +2. Take a break when Calm runs low. For example, 50 harvests and 15 sales earn one point.
