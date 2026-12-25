@@ -76,10 +76,12 @@ async function start(scenario) {
 
 try {
   const rush = await start("Rail Rush");
-  await rush.hint("free Market garden");
+  assert.equal(await rush.cash(), 3600);
+  await rush.hint("Market garden ($32.00) or Sawmill ($36.00)");
   await inspect("opening", ".challenge-progress");
   await page.locator('[data-cell="274"]').click();
   await page.locator(".plan").filter({ hasText: "Market garden" }).click();
+  assert.equal(await rush.cash(), 400);
   await rush.hint("6 Food");
   await page.close();
 

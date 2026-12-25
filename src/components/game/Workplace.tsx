@@ -50,12 +50,17 @@ export function HiringHall(props: { area: Borough; inspect: (i: number) => void 
       <div class="hiring-hall">
         <Show when={vacancies().length}>
           <Button size="sm" variant="ghost" title={t("industry.help")} onClick={() => props.inspect(vacancies()[0])}>
-            <UsersRound size={16} /> {t("industry.needs", { count: vacancies().length })}
+            <UsersRound size={16} />
+            {vacancies().length === 1 && !trained(N.Staffing)
+              ? label(vacancies()[0]) + " · " + t("industry.vacant")
+              : t("industry.needs", { count: vacancies().length })}
           </Button>
         </Show>
-        <Button size="sm" onClick={ops.recruit}>
-          {t(network().recruiting ? "industry.manual" : "industry.recruit")}
-        </Button>
+        <Show when={trained(N.Staffing)}>
+          <Button size="sm" onClick={ops.recruit}>
+            {t(network().recruiting ? "industry.manual" : "industry.recruit")}
+          </Button>
+        </Show>
       </div>
     </Show>
   );
@@ -268,6 +273,48 @@ export function WorkshopStaff(props: { i: number }) {
       <strong>
         <UsersRound size={16} /> {t(`industry.${shop().shift}`)}
       </strong>
+      <Show when={!shop().partner?.hire && shop().shift !== "owner" && shop().shift !== "machine"}>
+        <Show when={actor.progression.getStatus(N.LocalHiring) === "available"}>
+          <Button size="sm" variant="primary" onClick={() => actor.progression.advanceFrontier(N.LocalHiring)}>
+            {t("ops.enroll", { title: t("progression.node.title.LocalHiring") })}
+          </Button>
+        </Show>
+        <Show when={trained(N.LocalHiring)}>
+          <Button
+            size="sm"
+            variant={idle() ? "primary" : "ghost"}
+            disabled={idle() && !available()}
+            onClick={() => ops.employ(props.i)}
+          >
+            {idle() ? t("industry.hire", { amount: formatMoney(ops.wage(shop().wageBand)) }) : t("industry.release")}
+          </Button>
+        </Show>
+        <Show when={!idle() && trained(N.Staffing)}>
+          <Select
+            aria-label={t("land.pay")}
+            value={String(Math.max(shop().wageBand, floor()))}
+            options={offers()}
+            onChange={(e) => ops.setWage(props.i, Number(e.currentTarget.value) as (typeof wageBands)[number])}
+          />
+          <small>{t(shop().wageBand > floor() || floor() === 2 ? "land.protected" : "land.minimum")}</small>
+        </Show>
+        <Show when={idle()}>
+          <small>{t("industry.pool", { count: available() })}</small>
+          <Show when={!available()}>
+            <small class="text-warning">{t("industry.moreWorkers")}</small>
+          </Show>
+        </Show>
+      </Show>
+      <Show when={shop().batches}>
+        <small>
+          {shop().batches === 1 ? t("industry.oneBatch") : t("industry.batches", { count: shop().batches })}
+        </small>
+      </Show>
+      <Show when={reason() === "full"}>
+        <small class="text-warning">
+          {t("industry.makeRoom", { item: t(`resource.${plans[plot().kind].output!}`) })}
+        </small>
+      </Show>
       <Show when={trained(N.Warehousing)}>
         <Field label={t("industry.cap")}>
           <Select
@@ -330,30 +377,6 @@ export function WorkshopStaff(props: { i: number }) {
         <Button size="sm" onClick={() => window.dispatchEvent(new Event("open-neighbors"))}>
           {t("deals.title")}
         </Button>
-      </Show>
-      <Show
-        when={trained(N.Staffing) && !shop().partner?.hire && shop().shift !== "owner" && shop().shift !== "machine"}
-      >
-        <Button
-          size="sm"
-          variant={idle() ? "primary" : "ghost"}
-          disabled={idle() && !available()}
-          onClick={() => ops.employ(props.i)}
-        >
-          {idle() ? t("industry.hire", { amount: formatMoney(ops.wage(shop().wageBand)) }) : t("industry.release")}
-        </Button>
-        <Show when={!idle()}>
-          <Select
-            aria-label={t("land.pay")}
-            value={String(Math.max(shop().wageBand, floor()))}
-            options={offers()}
-            onChange={(e) => ops.setWage(props.i, Number(e.currentTarget.value) as (typeof wageBands)[number])}
-          />
-          <small>{t(shop().wageBand > floor() || floor() === 2 ? "land.protected" : "land.minimum")}</small>
-        </Show>
-        <Show when={idle()}>
-          <small>{t("industry.pool", { count: available() })}</small>
-        </Show>
       </Show>
       <Show when={trained(N.Labor) && actor.inventory.circulation.strike() === props.i}>
         <Button

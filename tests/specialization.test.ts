@@ -86,19 +86,18 @@ function becomeContractor() {
   district.specialize(Entrepreneur, "specialist");
 }
 
-test("contractor previews match the blueprint total after the free first building", () => {
+test("contractor previews match the blueprint total from the first building", () => {
   start();
   inventory.addResource(Resource.Money, 200);
   progression.grant(Entrepreneur);
   becomeContractor();
-  district.sketch(274, "farm");
-  expect(district.pricePlan()).toBe(0);
   let total = 0;
   for (const [i, kind] of [
+    [274, "farm"],
     [275, "mill"],
     [276, "farm"],
   ] as const) {
-    const preview = district.buildPrice(kind, "riverside");
+    const preview = district.cost(kind, "riverside");
     expect(preview).toBe(Math.ceil(plans[kind].cost * 0.8));
     total += preview;
     district.sketch(i, kind);
@@ -123,9 +122,10 @@ test("a contractor's discount carries through to upgrades and salvage uses the a
   const before = cash();
   district.manage(274, "upgrade");
   expect(cash()).toBe(before - discounted);
-  expect(plot().paid).toBe(discounted);
+  const invested = plans.farm.cost + discounted;
+  expect(plot().paid).toBe(invested);
   reconcile();
   district.manage(274, "remove");
-  expect(cash()).toBe(before - discounted + Math.floor(discounted * 0.65));
+  expect(cash()).toBe(before - discounted + Math.floor(invested * 0.65));
   reconcile();
 });

@@ -4,6 +4,7 @@ import { challenges, validCampaign, type Mode } from "../src/economy/campaign";
 import { accounts, validCirculation } from "../src/economy/circulation";
 import { cycleMs, stages } from "../src/economy/district";
 import { Resource } from "../src/economy/inventory";
+import { expressCost } from "../src/economy/logistics";
 import { forecast } from "../src/economy/weather";
 import { applyCommand } from "../src/partners/commands";
 import { ProgressionNode } from "../src/progression/data";
@@ -171,6 +172,7 @@ test.each(["belt", "cash"])("express line paid in %s doubles the cart load and s
   const { game, d, state, inv, ops, step, save, valid, check } = setup("freeport");
   game.economy.train(ProgressionNode.Rail);
   game.economy.train(ProgressionNode.Automation);
+  if (payment === "cash") inv.transferCash("bank", expressCost);
   d.build(274, "farm");
   d.restore({ ...state(), deliveries: 1 });
   d.build(282, "clinic");
@@ -190,7 +192,7 @@ test.each(["belt", "cash"])("express line paid in %s doubles the cart load and s
   const cash = inv.resources().Money;
   expect(applyCommand(game, { group: "logistics", method: "upgradeLine", args: [274] })).toBe(true);
   ops.upgradeLine(274);
-  expect(inv.resources().Money).toBe(cash - (payment === "cash" ? 35 : 0));
+  expect(inv.resources().Money).toBe(cash - (payment === "cash" ? expressCost : 0));
   expect(d.fabrication.lot("belt").units).toBe(0);
   expect(ops.transit(274, 282).cycles).toBe(duration - 1);
   const bad = save();

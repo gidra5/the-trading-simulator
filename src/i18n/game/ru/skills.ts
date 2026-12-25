@@ -59,6 +59,12 @@ export default {
   "progression.node.title.Entrepreneur": "Предпринимательство",
   "progression.node.description.Entrepreneur":
     "Открой район, строй фермы и лесопилки, обслуживай их и отправляй грузы.",
+  "progression.node.title.LocalHiring": "Местный наём",
+  "progression.node.description.LocalHiring":
+    "Выбери предприятие без работников и найми местного жителя. Плати только за готовые партии.",
+  "progression.node.title.Housebuilding": "Жилищное строительство",
+  "progression.node.description.Housebuilding":
+    "Строй жилые дома в городе. Жильцы потребляют еду, платят за аренду и пополняют рынок труда.",
   "progression.node.title.Roads": "Строительство дорог",
   "progression.node.description.Roads": "Прокладывай дороги и переноси здания.",
   "progression.node.title.Blueprints": "Чертежи",
@@ -78,7 +84,7 @@ export default {
   "progression.node.title.Power": "Энергосеть",
   "progression.node.description.Power": "Строй турбины и подстанции.",
   "progression.node.title.CityPlanning": "Градостроительство",
-  "progression.node.description.CityPlanning": "Строй жильё, парки и залы. Присоединяй и финансируй районы.",
+  "progression.node.description.CityPlanning": "Строй парки и залы. Присоединяй и финансируй районы.",
   "progression.node.title.Campus": "Проектирование кампусов",
   "progression.node.description.Campus": "Строй колледжи и офисы.",
   "progression.node.title.Charters": "Городские уставы",
@@ -145,7 +151,8 @@ export default {
   "progression.node.title.Projects": "Общественные проекты",
   "progression.node.description.Projects": "Подавай заявки на проекты и поставляй материалы.",
   "progression.node.title.Staffing": "Персонал фабрик",
-  "progression.node.description.Staffing": "Нанимай работников и назначай плату.",
+  "progression.node.description.Staffing":
+    "Автоматизируй наём, назначай зарплату и предлагай работу другим основателям.",
   "progression.node.title.Automation": "Автоматизация",
   "progression.node.description.Automation": "Автоматизируй, обслуживай и улучшай производство.",
   "progression.node.title.Apprentices": "Ученики мастерской",

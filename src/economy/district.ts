@@ -105,7 +105,7 @@ export const plans: Record<Building, Recipe> = {
   hall: { unlock: 4, cost: 160, inputs: {}, output: null, units: 0 },
   depot: { unlock: 3, cost: 165, inputs: {}, output: null, units: 0 },
   turbine: { unlock: 5, cost: 270, inputs: {}, output: null, units: 0 },
-  homes: { unlock: 4, cost: 210, inputs: {}, output: null, units: 0 },
+  homes: { unlock: 2, cost: 96, inputs: {}, output: null, units: 0 },
   park: { unlock: 4, cost: 135, inputs: {}, output: null, units: 0 },
   college: { unlock: 5, cost: 520, inputs: {}, output: null, units: 0 },
   office: { unlock: 9, cost: 960, inputs: {}, output: null, units: 0 },
@@ -893,15 +893,15 @@ export const createDistrict = (
       log("street", -roadCost());
       placeRoad(i);
     });
-  const first = () => !Object.keys(state().plots).length && state().deliveries === 0;
-  const buildPrice = (kind: Building, borough: Borough) =>
-    Math.ceil(
+  const cost = (kind: Building, borough: Borough) => {
+    if (builder()) return 0;
+    return Math.ceil(
       plans[kind].cost *
         (academy().mastery.Entrepreneur === "specialist" ? 0.8 : 1) *
         (crests().includes("patron") ? 0.85 : 1) *
         (policies()[borough] === "commerce" ? 1.15 : 1),
     );
-  const cost = (kind: Building, borough: Borough) => (builder() || first() ? 0 : buildPrice(kind, borough));
+  };
   const changePlot = (i: number, plot: Facility | null) =>
     set((s) => {
       const plots = { ...s.plots };
@@ -915,24 +915,20 @@ export const createDistrict = (
       if (!isOpen(i) || state().plots[i] || permits() < plans[kind].unlock || resources().Money < paid) return;
       log("build", -paid);
       changePlot(i, { kind, paid, level: 1, paused: false, wear: 0, gear: null, cap: null });
-      if (plans[kind].output) logistics.open(i);
-      if (!builder() && !state().deliveries && Object.keys(state().plots).length === 1) {
-        const g = plans[kind].output!;
+      const { output, units } = plans[kind];
+      if (!output) return;
+      logistics.open(i);
+      if (!builder() && !state().deliveries && logistics.shop(i).shift === "owner") {
         set((s) => ({
           ...s,
-          contracts: [{ town: "orchard", cargo: { [g]: plans[kind].units * 2 }, reward: 55, due: 0 }],
+          contracts: [{ town: "orchard", cargo: { [output]: units * 2 }, reward: 55, due: 0 }],
         }));
       }
     });
   const draft = createMemo(() => state().blueprint);
   const pricePlan = createMemo(() => {
-    let waived = first();
     let cash = 0;
-    for (const { kind, i } of draft()) {
-      if (kind === "road") cash += roadCost();
-      else if (waived) waived = false;
-      else if (!builder()) cash += buildPrice(kind, boroughOf(i));
-    }
+    for (const { kind, i } of draft()) cash += kind === "road" ? roadCost() : cost(kind, boroughOf(i));
     return cash;
   });
   const unplan = (i: number) => set((s) => ({ ...s, blueprint: s.blueprint.filter((x) => x.i !== i) }));
@@ -966,7 +962,7 @@ export const createDistrict = (
     const plot = plots()[i];
     if (plot && plans[plot.kind].output) changePlot(i, { ...plot, cap });
   };
-  const upgradeCost = (p: Facility, i: number) => (builder() ? 0 : buildPrice(p.kind, boroughOf(i)) * p.level * 2);
+  const upgradeCost = (p: Facility, i: number) => cost(p.kind, boroughOf(i)) * p.level * 2;
   const equip = (i: number, item: ShopGear | null) =>
     batch(() => {
       const p = plots()[i];
@@ -1242,6 +1238,13 @@ export const createDistrict = (
   };
   const arrivals = () =>
     council.arrivals() + (learned("zoning") ? 2 : 0) + (state().finance.policy === "housing" ? 8 : 4);
+  const nextTenants = (area: Borough) => {
+    const capacity = housing(area);
+    const current = metro().population[area];
+    const prospective = Math.min(current + arrivals(), capacity);
+    const needed = Math.ceil(prospective / (learned("dietary") ? 10 : 8));
+    return { capacity, current, prospective, needed };
+  };
   const settleCity = (workforce: Record<Borough, number>) => {
     const { cycle } = state();
     if (shared()?.publicShift !== false)
@@ -1273,8 +1276,7 @@ export const createDistrict = (
       const population = { ...metro().population };
       let rent = 0;
       for (const b of metro().open) {
-        const prospective = Math.min(population[b] + arrivals(), housing(b));
-        const needed = Math.ceil(prospective / (learned("dietary") ? 10 : 8));
+        const { prospective, needed } = nextTenants(b);
         if (needed <= resources().Food) {
           if (needed) {
             removeResource(Food, needed);
@@ -1410,7 +1412,10 @@ export const createDistrict = (
       if (mode === "builder") Object.values(N).forEach(founder.train);
       if (mode !== "classic" && mode !== "builder") {
         [N.Duty, N.Freight, N.BatchCraft, N.Crisis].forEach(founder.train);
-        if (mode === "rush") founder.train(N.Factories);
+        if (mode === "rush") {
+          founder.train(N.Factories);
+          inventory.transferCash("bank", plans.mill.cost);
+        }
         if (mode !== "commons")
           [N.Staffing, N.Charters, N.Clinics, N.Foundries, N.Warehousing, N.Roads, N.Renovations, N.Exports].forEach(
             founder.train,
@@ -1481,6 +1486,7 @@ export const createDistrict = (
     succession,
     auction,
     arrivals,
+    nextTenants,
     annex,
     visit,
     center,
@@ -1546,7 +1552,6 @@ export const createDistrict = (
     upgradeCost,
     move,
     production,
-    buildPrice,
     cost,
     isOpen,
     land,

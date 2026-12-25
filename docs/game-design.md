@@ -1,6 +1,6 @@
 # Capital City • Game design document
 
-**Implemented rules · 25 December 2026 · Milestone 29 · save format `capital-city/6`**
+**Implemented rules · 25 December 2026 · Milestone 30 · save format `capital-city/6`**
 
 Capital City is a real-time career, trading and city-building game for one founder or a shared city of up to four. A founder starts by delivering papers for wages or growing food. They can turn that experience into a profession, a business, a portfolio or political power. The city keeps running as the founder changes jobs. A missed shipment can hurt the Exchange, a wage law can make a factory unprofitable, and a family business can finance a different career in the next generation.
 
@@ -63,7 +63,7 @@ The title offers Start working or Continue, scenario setup, Play together and Ho
 | Scenario | Changes at founding | Completion condition, inclusive | Gross award |
 |---|---|---|---:|
 | First Avenue (`classic`) | $0, no license, protected opening, Night Line available later | Open-ended | — |
-| Rail Rush (`rush`) | $0, freight and construction skills, clock already running, no protection, shorter generated freight deadlines | 20 deliveries by cycle 96 (9 min 36 s) | $2,500 |
+| Rail Rush (`rush`) | $36, freight and construction skills, clock already running, no protection, shorter generated freight deadlines | 20 deliveries by cycle 96 (9 min 36 s) | $2,500 |
 | Hard Winter (`winter`) | $45, Entrepreneurship, winter and snow at cycles 0–35. Rejoin the normal calendar at 36 | Exchange Tower stage 2 by cycle 72 (7 min 12 s) | $2,000 |
 | Merchant Freeport (`freeport`) | $120, Entrepreneurship and Trading | Net worth ≥ $1,500 by cycle 60 (6 min) | $1,500 |
 | People's Charter (`commons`) | Government official, $0 personal cash, treasury $10, bond $33, all three legitimacy scores 38 | ≥ 2 election wins and mean prosperity ≥ 70 together by cycle 120 (12 min) | $1,800 |
@@ -79,7 +79,7 @@ The question mark beside the scenario name opens the [next move](../src/componen
 
 | Race | How to choose the next move |
 |---|---|
-| Rail Rush | Check the number of possible departures first. Each town has at most `max(0, 1 + floor((deadline − max(cycle, return)) / 3))` slots. Suggest the free first shop. Prefer ready orders in expiry order, with undated loads last. Otherwise identify a truck that returns by the challenge deadline and strictly before order expiry. Show missing units rounded up. Suggest capping Engines when Motor works consumes Tools or Medicine needed for a load. |
+| Rail Rush | Check the number of possible departures first. Each town has at most `max(0, 1 + floor((deadline − max(cycle, return)) / 3))` slots. Quote current garden and sawmill prices and explain owner operation. Prefer ready orders in expiry order, with undated loads last. Otherwise identify a truck that returns by the challenge deadline and strictly before order expiry. Show missing units rounded up. Suggest capping Engines when Motor works consumes Tools or Medicine needed for a load. |
 | Hard Winter | Check freight capacity against the second stage’s delivery gate. Work toward the next gate, then show missing cash and materials for that stage, including the snow bonus when short of Medicine. Once funded, direct the player to Landmarks. |
 | Merchant Freeport | Show the gap to target. Prefer a ready delivery. Reserve the cargo of orders with usable trucks and offer unlocked surplus the wholesale fund can afford. Release those reserves on the final cycle. With no viable load, suggest immediate income or explain the brokerage balance. |
 | People's Charter | Check whether three hearings per remaining term still fit. Track the actual pledge, favor cost, hearing close and projected vote. During the second term suggest three public jobs when prosperity is short. After two wins show the six-food relief requirement, cooldown and next market. At the last market check whether a permitted relief grant can still meet the average after household caps. |
@@ -345,7 +345,7 @@ Automatically learn consecutive eligible entries from the front. Stop at the fir
 | FoodSales | Sell one Food through either starter before learning Wholesale. |
 | Sales | After learning Wholesale, complete a manual goods purchase or sale, including a workshop product sale from either screen. Any lot size counts as one order. |
 | Turnover | Add the absolute dollar value of each order counted by Sales. Workshop products use gross proceeds before profit sharing. Round the cumulative amount to cents after each transaction. |
-| Builds | Count each newly paid building and the initial free building, individually or in a completed blueprint. Roads and reuse of the free waiver after demolition earn nothing. |
+| Builds | Count every building placed individually or in a completed blueprint, including replacements. Roads earn nothing. |
 | Construction | Add the actual dollar cost paid for each qualifying building. |
 | Shipments | Dispatch one manual freight order. Count it when the manifest leaves. |
 | Batches | Complete one manual batch in any of the six Workshop trades, including an intermediate ingredient or a Make next step. Count once per batch regardless of yield. Exclude Materials and automatic production. |
@@ -364,7 +364,7 @@ The [action rules](../src/progression/actions.ts) apply to buttons, keyboard con
 
 #### Complete skill catalog
 
-Each row lists the stable identifier, displayed name, direct prerequisites, cumulative thresholds and gameplay effect. All listed conditions apply together. The two starting skills list the requirement for learning them later. Waive it for the initial choice. A dash means no prerequisite. Of the 99 skills, 47 have at least one prerequisite from another branch. All 31 named counters appear above. Game rules apply to clicks, keyboard actions and shared commands. Automation checks its own authorizations. For example, an apprentice assigned to dressings must qualify for both the laboratory and the textile mill that makes yarn, even with yarn already in stock.
+Each row lists the stable identifier, displayed name, direct prerequisites, cumulative thresholds and gameplay effect. All listed conditions apply together. The two starting skills list the requirement for learning them later. Waive it for the initial choice. A dash means no prerequisite. Of the 101 skills, 47 have at least one prerequisite from another branch. All 31 named counters appear above. Game rules apply to clicks, keyboard actions and shared commands. Automation checks its own authorizations. For example, an apprentice assigned to dressings must qualify for both the laboratory and the textile mill that makes yarn, even with yarn already in stock.
 
 ##### Paid work · 10 skills
 
@@ -407,12 +407,14 @@ Each row lists the stable identifier, displayed name, direct prerequisites, cumu
 | `Tailoring` | Tailoring | `Housing`, `Crafting` | Crafts 90 | Tailor work clothes for bonuses. |
 | `Renovation` | Renovation | `Housing`, `Smithing` | Tools 12 | Build a permanent home improvement. |
 
-##### Enterprise · 19 skills
+##### Enterprise · 21 skills
 
 | ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
 | `Wholesale` | Wholesale | — | FoodSales 30 | Trade goods in bulk and sell workshop products by the unit or lot. |
 | `Entrepreneur` | Enterprise | `Wholesale` | Sales 8, Turnover $100 | Open a district, build farms and mills, maintain and dispatch. |
+| `LocalHiring` | Local hiring | `Entrepreneur` | Builds 1 | Hire or release a local worker at an individual site. |
+| `Housebuilding` | Housebuilding | `Entrepreneur` | Shipments 2 | Build apartments for tenants, workers and rent. |
 | `Roads` | Road building | `Entrepreneur` | Builds 1 | Pave roads and relocate facilities. |
 | `Blueprints` | Blueprints | `Roads` | Builds 3, Construction $65 | Sketch and construct multiple sites together. |
 | `Clinics` | Community clinics | `Entrepreneur`, `Apothecary` | Builds 1, Medicine 8 | Build clinics to produce medicine. |
@@ -422,7 +424,7 @@ Each row lists the stable identifier, displayed name, direct prerequisites, cumu
 | `Renovations` | Facility upgrades | `Entrepreneur` | Builds 2, Construction $30 | Upgrade a working facility. |
 | `Rail` | Rail yards | `Roads`, `Warehousing` | Shipments 7, Construction $240 | Build rail yards and connect supply lines. |
 | `Power` | Power network | `Engineering`, `Roads` | Builds 4, Construction $180 | Build turbines and substations. |
-| `CityPlanning` | City planning | `Roads`, `Government` | Shipments 6, Council 2 | Build homes, parks and halls. Annex and fund boroughs. |
+| `CityPlanning` | City planning | `Roads`, `Housebuilding`, `Government` | Shipments 6, Council 2 | Build parks and halls. Annex and fund boroughs. |
 | `Campus` | Campus design | `CityPlanning`, `Science` | Builds 7, Studies 3 | Build colleges and offices. |
 | `Charters` | City charters | `Entrepreneur` | Shipments 2 | Choose a city charter and fund landmarks. |
 | `Wonders` | World wonders | `Charters`, `CityPlanning` | Shipments 12, Construction $800 | Fund metropolitan wonders. |
@@ -469,7 +471,7 @@ Each row lists the stable identifier, displayed name, direct prerequisites, cumu
 | `Hiring` | Recruiting | `Management` | Assignments 1 | Hire company specialists. |
 | `Benefits` | Employee benefits | `Hiring`, `PersonalDevelopment` | Assignments 5, Meals 16 | Offer benefits and share profits. |
 | `Projects` | Public projects | `Hiring`, `Wholesale` | Assignments 3, Sales 12 | Bid for projects and supply materials. |
-| `Staffing` | Factory staffing | `Management`, `Entrepreneur` | Builds 2, Assignments 2 | Recruit and employ workers and set wages. |
+| `Staffing` | Factory staffing | `Management`, `LocalHiring` | Builds 2, Assignments 2 | Automate hiring, set wages and offer jobs to other founders. |
 | `Automation` | Automation | `Staffing`, `Engineering` | Builds 4, Batches 12 | Automate, tend and upgrade production lines. |
 | `Apprentices` | Workshop apprentices | `Hiring`, `Engineering` | Batches 9, Assignments 6 | Assign a workshop recipe to an apprentice. |
 
@@ -746,7 +748,7 @@ Choose a blueprint and tap an unoccupied site in an open borough, or select the 
 | Tool shop `forge` | 2 | $125 | 2 Timber plus local ore → 1 Tool, $8 added value |
 | Freight depot `depot` | 3 | $165 | Freight hub, export rules, +72 per good or +120 with Container freight |
 | Cold Vault `vault` | 3 | $145 | +90 per good or +140 with Refrigeration, spoilage protection, +1 adjacent garden or pharmacy output |
-| Apartments `homes` | 4 | $210 | Base 16 tenants, commute origin, rent and worker pool |
+| Apartments `homes` | 2 | $96 | Base 16 tenants, commute origin, rent and worker pool |
 | City park `park` | 4 | $135 | +2 adjacent livability, buffers heavy industry, raises rent, protects adjacent gardens in heat |
 | Union Hall `hall` | 4 | $160 | +2 adjacent livability. Any active hall adds 1 union influence every 12 cycles and reduces strike settlement from $8 to $5 |
 | Windmill `turbine` | 5 | $270 | Powers adjacent workshops, starts relay chains and amplifies high winds |
@@ -756,7 +758,7 @@ Choose a blueprint and tap an unoccupied site in an open borough, or select the 
 | Motor works `works` | 7 | $480 | 2 Tools + 1 Medicine → 1 Engine, $32 added value |
 | Brokerage `office` | 9 | $960 | Index-linked client fees per tenant every rent day |
 
-Displayed batch value uses base output value less nominal inputs, before wages, travel, stock limits or price changes. Construction price is `ceil(base × Entrepreneurship specialist 0.80 × Patron crest 0.85 × Market Quarter 1.15)` with absent factors set to 1. The first building is free whenever the founder has no plots and zero deliveries. Roads do not consume this waiver. All new plots start active at level 1, wear 0, no gear, no cap. Only the five producers upgrade, to levels 2 and 3. Each upgrade costs `2 × current level × current construction price`, including for a free starter.
+Displayed batch value uses base output value less nominal inputs, before wages, travel, stock limits or price changes. Construction price is `ceil(base × Entrepreneurship specialist 0.80 × Patron crest 0.85 × Market Quarter 1.15)` with absent factors set to 1. Charge every building at the quoted price, including the first and all replacements. Sum every site in a layout at its own borough price. Open City alone waives these charges. All new plots start active at level 1, wear 0, no gear, no cap. Only the five producers upgrade, to levels 2 and 3. Each upgrade costs `2 × current level × current construction price`.
 
 - **Pause** removes production, infrastructure effects and active building counts. It preserves stock, employment and routes. Pausing also clears a strike on that lot.
 - **Move** is free. Pick another open, unplanned site or swap two of your buildings. Move stock, gear, wear, paid cost, strike and line endpoints with the workplace. Hired workers restart at home. A single staffed job moving across boroughs needs a free worker there. Check both resulting routes and the distance from each inbound cargo's current stop against the 192-block rail gate. Let freight finish its current leg before forwarding. Parcel reserves stay with the land.
@@ -815,6 +817,10 @@ Spoilage acts on shared storage within the founder's city. Every 10 cycles Food 
 ### 3.5 Staffing, equipment and the batch calculation
 
 [Shift and inventory logic](../src/economy/logistics.ts) · [Output and wear](../src/economy/district.ts) · [Strike rules](../src/economy/residents.ts)
+
+**City controls.** Preview the shift beside the batch value when placing a single producer. Selecting a working site shows the current shift, finished batches and any blockage. Tap the vacancy notice to inspect the first job in that borough. Learn **Local hiring** directly at the vacancy after building once, then choose **Hire**. Without apartments, workers commute from the local station. **Factory staffing** unlocks automatic recruitment and wage controls. Company specialists use **Recruiting** separately.
+
+After the first shop, show progress toward **Apartments** beside construction. Open the skill checklist on tap. Count only manual freight deliveries. After two, offer **Learn Housebuilding** in place. Select the new apartment plan and a lot. Selecting an active block shows borough occupancy, workers available and food needed at the next rent date. See the [city walkthrough](../scripts/play-journey-balance.mjs).
 
 Opening a producer creates an **owner** job if no other site has one. The owner needs no commute or wage. Further jobs are **vacant** until hired or automated. The hiring hall fills all eligible vacancies immediately when enabled, on new construction and before each logistics tick. Ending one employment disables automatic hiring. Local vacancies draw from
 
@@ -878,7 +884,7 @@ The following sequence makes travel time matter. A new shipment can only become 
 
 [Freight desk and previews](../src/components/game/EconomySidebar.tsx) · [Contract generation and scoring](../src/economy/district.ts) · [Fair and freight tests](../tests/district.test.ts)
 
-**First contracts.** In a non-builder game the first building creates an untimed Union Station order for twice its nominal output (6 Food or 4 Timber), base reward $55. An unboosted owner-run starter fills this in two cycles. Dispatch consumes the entire manifest from the warehouse immediately. Product origin is irrelevant. Each destination has its own three-cycle truck turnaround and one open order. A truck can deliver again exactly on its return cycle. Require the freight fund to cover the full reward.
+**First contracts.** In a non-builder game opening an owner-operated producer before any deliveries creates an untimed Union Station order for twice its nominal output (6 Food or 4 Timber), base reward $55. An unboosted owner-run starter fills this in two cycles. Dispatch consumes the entire manifest from the warehouse immediately. Product origin is irrelevant. Each destination has its own three-cycle truck turnaround and one open order. A truck can deliver again exactly on its return cycle. Require the freight fund to cover the full reward.
 
 After a dispatch, keep untouched orders and fill missing slots up to `min(3, permits + 1)` in order **Union Station** (`orchard`), **West Side Yards** (`quarry`), **Pier 19** (`station`) with indices 0, 1 and 2. After the first delivery outside Rail Rush and Open City the first two yards request 12 Food for $60 and 8 Timber for $66, both untimed. Union Station asks for Timber if the owner's shop is a Sawmill, Food otherwise. The untouched tutorial order remains until filled. Open City opens with three generated contracts.
 

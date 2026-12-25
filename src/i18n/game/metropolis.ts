@@ -83,7 +83,7 @@ export const metropolis = {
   "building.office": "Brokerage",
   "plan.park": "Adjacent apartments house 12 extra people. Parks increase rent across this district.",
   "plan.homes":
-    "16 tenants, plus 6 per livability point. Every 4 cycles, tenants pay rent and eat 1 food per 8 people.",
+    "16 tenants plus 6 per livability point. Every 3 tenants add a worker. Every 4 cycles, tenants pay rent and eat 1 food per 8 people.",
   "plan.college": "Earn 2 study points per cycle. Spend them on new technologies in Career.",
   "plan.office": "Earn client fees every rent day based on the local population and stock index.",
   "city.ledger.tuition": "Private tutor",

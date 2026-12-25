@@ -48,7 +48,7 @@ test("roads connect plants to stations and depots, removing a link loses the out
     dispose();
   }));
 
-test("a blueprint survives saving, quotes one free starter and only spends when the whole development fits", () =>
+test("a blueprint survives saving and only spends when the whole development fits", () =>
   createRoot((dispose) => {
     const inventory = createInventory();
     const d = createDistrict(
@@ -63,17 +63,19 @@ test("a blueprint survives saving, quotes one free starter and only spends when 
     d.sketch(276, "road");
     d.sketch(277, "works");
     expect(d.draft()).toHaveLength(3);
-    expect(d.pricePlan()).toBe(39);
+    expect(d.pricePlan()).toBe(32 + 36 + 3);
     const draft = structuredClone(d.state());
     d.discard();
     expect(d.draft()).toHaveLength(0);
     d.restore(draft);
+    inventory.addResource(Resource.Money, 70);
     d.construct();
     expect(d.state().plots[274]).toBeUndefined();
-    inventory.addResource(Resource.Money, 39);
+    expect(inventory.resources().Money).toBe(70);
+    inventory.addResource(Resource.Money, 1);
     d.construct();
     expect(d.draft()).toHaveLength(0);
-    expect(d.state().plots[274]?.kind).toBe("farm");
+    expect(d.state().plots[274]).toMatchObject({ kind: "farm", paid: 32 });
     expect(d.state().plots[275]?.paid).toBe(36);
     expect(d.state().roads).toEqual([276]);
     expect(inventory.resources().Money).toBe(0);

@@ -37,6 +37,7 @@ function play(mode: "rush" | "winter" | "freeport", seed: number) {
   settings.setSeed(seed);
   d.found(mode, "June");
   expect(progression.isComplete(license)).toBe(true);
+  expect(progression.isComplete(ProgressionNode.LocalHiring)).toBe(true);
   expect(progression.isComplete(ProgressionNode.Staffing)).toBe(true);
   if (mode === "rush") expect(progression.isComplete(ProgressionNode.Factories)).toBe(true);
 
@@ -61,7 +62,7 @@ function play(mode: "rush" | "winter" | "freeport", seed: number) {
   function nextAction() {
     const s = state();
     const stock = inventory.resources();
-    // Rush opens with a city license but no cash. Earn a payroll buffer first.
+    // Rush funds one shop. Earn a payroll buffer before expanding.
     if (mode === "rush" && s.work.shifts.papers < 10) return () => office.shift("papers");
     if (mode === "freeport" && !account.portfolio().Money) return () => account.addMoney(50);
     if (!s.network.recruiting && s.plots[mill]) return d.logistics.recruit;

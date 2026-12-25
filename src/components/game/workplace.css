@@ -65,8 +65,15 @@
 }
 @media (max-width: 760px) {
   .hiring-hall {
-    flex-wrap: wrap;
+    inset: auto auto 7px 7px;
+    max-width: calc(100% - 14px);
     gap: 3px;
+  }
+  .hiring-hall button {
+    min-height: 40px;
+    padding: 2px 6px;
+    line-height: 1.15;
+    white-space: normal;
   }
   .construction-bar:has(.workplace-meta) {
     max-height: 50%;

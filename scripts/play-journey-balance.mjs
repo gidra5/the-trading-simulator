@@ -23,7 +23,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (e) => {
   if (e.type() === "error") errors.push(e.text());
 });
-const { click, tab, shifts, skip, milestone } = controls(page);
+const { click, tab, shifts, skip, milestone, cash } = controls(page);
 const photo = (name) => page.screenshot({ path: output + "/" + name + ".png", animations: "disabled" });
 async function checkHint(pattern, selector = ".freight-title") {
   await page.locator(selector + " .hint-trigger").click();
@@ -73,17 +73,44 @@ try {
   await page.goto("http://127.0.0.1:4318/game");
   await startCity(page);
   await click("Pause");
-  await checkHint(/Build your first business/);
+  await checkHint(/Buy a garden or sawmill/);
+  const budget = await cash();
+  assert.equal(await plan("Market garden").locator("b").innerText(), "$32.00");
+  assert.equal(await plan("Sawmill").locator("b").innerText(), "$36.00");
   await plan("Market garden").click();
   await page
     .locator(".construction-bar")
-    .getByText(/\$9.00 base per cycle/)
+    .getByText(/\$9.00 base per cycle.*Owner operated/)
     .waitFor();
   await click("Lot 275 · Vacant lot");
+  assert.equal(await cash(), budget - 3200);
+  await page.getByRole("button", { name: /Apartments · 0\/2/ }).click();
+  await page.locator("article[data-node=Housebuilding] [data-metric=Shipments]").first().waitFor();
+  await tab("City");
   await checkHint(/first freight order.*Pharmacy/);
   await skip(36);
   await click("Deliver");
   await checkHint(/second order.*Tool shop/);
+  const firstSale = await cash();
+  await plan("Sawmill").click();
+  await page
+    .locator(".construction-bar")
+    .getByText(/base per cycle.*Unstaffed/)
+    .waitFor();
+  await click("Lot 276 · Vacant lot");
+  assert.equal(await cash(), firstSale - 3600);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.locator(".hiring-hall button").filter({ hasText: "Sawmill" }).click();
+  await inspect();
+  await photo("vacancy");
+  assert.equal(await page.getByRole("button", { name: /^Hire ·/ }).count(), 0);
+  await click("Learn Local hiring");
+  await click("Hire · $1.00 per batch");
+  await page.locator(".workplace-meta").getByText("Leaving home next cycle").waitFor();
+  assert.equal(await page.locator(".workplace-meta select").count(), 0);
+  await inspect();
+  await page.setViewportSize(desktop);
+  await click("Close");
   // Queue Charters before the second delivery. Extra paper shifts
   // cannot substitute for delivering the next order.
   assert.equal(await page.locator(".specialty").count(), 0);
@@ -98,6 +125,20 @@ try {
   await tab("City");
   await skip(36);
   await page.locator(".manifest.ready button").first().click();
+  await click("Learn Housebuilding");
+  assert.equal(await plan("Apartments").locator("b").innerText(), "$96.00");
+  const beforeHomes = await cash();
+  await plan("Apartments").click();
+  await click("Lot 277 · Vacant lot");
+  assert.equal(await cash(), beforeHomes - 9600);
+  await click("Lot 277 · Apartments");
+  const site = page.locator(".construction-bar");
+  await site.getByText(/food due in/).waitFor();
+  await skip(24);
+  await site.getByText(/^[1-9]\d* \/ \d+ tenants/).waitFor();
+  await checkScreens();
+  await photo("apartments");
+  await click("Close");
   await checkHint(/Choose your City Charter/);
   await page.locator(".specialty").filter({ hasText: "Manufacturer" }).click();
   await checkHint(/Exchange Tower.*0\/3/);
@@ -112,7 +153,15 @@ try {
   const download = page.waitForEvent("download");
   await click("Export");
   const save = JSON.parse(await readFile(await (await download).path(), "utf8"));
-  assert.deepEqual(save.actor.progression.completed, ["Handwork", "Wholesale", "Entrepreneur", "Charters"]);
+  assert.deepEqual(save.actor.progression.completed, [
+    "Handwork",
+    "Wholesale",
+    "Entrepreneur",
+    "LocalHiring",
+    "Charters",
+    "Housebuilding",
+  ]);
+  assert.ok(save.district.network.shops[275].batches > 0);
   trainSeat(save, "Power", "Clinics");
   const { inventory } = save.actor;
   inventory.circulation.balances.bank -= 1200 - inventory.resources.Money;

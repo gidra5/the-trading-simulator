@@ -2,6 +2,7 @@ import { chromium, firefox } from "playwright";
 import { mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { preview } from "vite";
+import { startTrading } from "./start-city.mjs";
 
 const dir = "test-results/capital-city";
 await mkdir(dir, { recursive: true });
@@ -92,10 +93,6 @@ const settle = async (p, ready) => {
   }
   throw Error("City did not settle: " + JSON.stringify(last?.player?.actor.inventory.resources));
 };
-const wage = async (p, count) => {
-  const button = p.page.locator('[data-job="papers"] button').last();
-  for (let i = 0; i < count; i++) await button.click();
-};
 const money = async (p) => Number((await p.page.locator(".stockbar .money").innerText()).replace(/[$,]/g, ""));
 const settings = async (p) => p.button("Settings").click();
 const plan = async (p, name, i) => {
@@ -117,9 +114,8 @@ async function remove() {
 try {
   await a.page.goto(origin + "/game");
   await a.button("Start working").click();
-  await wage(a, 12);
-  await a.tab("Career");
-  await a.button("Learn Entrepreneurship · $5.00").click();
+  await a.button("Work for wages").click();
+  await startTrading(a.page);
   await plan(a, "Market garden", 274);
   const before = await money(a);
   await settings(a);
@@ -129,6 +125,7 @@ try {
   const city = await a.act(() => a.button("Open this world").click());
   id = city.id;
   assert.equal(city.city.player.district.plots[274].kind, "farm");
+  assert.equal(city.city.player.district.plots[274].paid, 32);
   await a.page.locator("#world-code").waitFor();
   const code = await a.page.locator("#world-code").inputValue();
   assert.equal(code.length, 16);
@@ -138,6 +135,7 @@ try {
   await dialog.getByLabel("Private invite code").fill(code);
   await b.act(() => b.button("Join world").click());
   await a.synced("Morgan");
+  await b.act(() => b.button("Work for wages").click());
   await b.page.locator('[data-job="papers"]').waitFor();
   assert.equal(await money(b), 0);
   assert.equal(await b.button("Pause").count(), 0);
@@ -155,20 +153,18 @@ try {
       await route.abort("failed");
     });
   }
-  await wage(b, 12);
-  await settle(b, (w) => w.player.actor.inventory.resources.Money >= 6);
-  await b.tab("Career");
-  await b.button("Learn Entrepreneurship · $5.00").click();
+  await startTrading(b.page);
   await b.cell(274).click();
-  await b.synced("Owned by Arden");
-  assert.equal((await world(b)).player.district.work.shifts.papers, 12);
+  await b.page.locator(".partner-site-title").getByText("Arden").waitFor();
+  assert.equal((await world(b)).player.district.work.shifts.papers, 180);
   await b.photo("street");
   await b.button("Close").click();
   await plan(b, "Sawmill", 275);
   await settle(a, (w) => w.peers[0].plots[275]?.kind === "mill");
+  assert.equal((await world(b)).player.district.plots[275].paid, 36);
   await a.tab("City");
   await a.cell(275).click();
-  await a.synced("Owned by Morgan");
+  await a.page.locator(".partner-site-title").getByText("Morgan").waitFor();
   await a.tab("Neighbors");
   await a.button("Post an offer").click();
   await a.page.getByLabel("Units", { exact: true }).fill("1");

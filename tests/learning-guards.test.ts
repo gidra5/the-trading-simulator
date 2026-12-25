@@ -55,37 +55,71 @@ test("an early quarry can have mineral demand before the other industries open",
   expect(district.unlocked(Resource.Iron)).toBe(false);
 });
 
-test("replacing the free starter shop keeps the waiver but earns no additional building credit", () => {
+test("the first shop and its replacement each charge full price and earn building credit", () => {
   const { game, district, progression, inventory } = setup(N.Entrepreneur);
   district.build(274, "farm");
-  expect(progression.metrics().Builds).toBe(1);
-  expect(progression.metrics().Construction).toBe(0);
-  const earned = progression.snapshot();
+  expect(progression.metrics()).toMatchObject({ Builds: 1, Construction: 32 });
+  expect(inventory.resources().Money).toBe(500 - 32);
+  expect(district.state().contracts[0].cargo).toEqual({ Food: 6 });
   district.manage(274, "remove");
   expect(applyCommand(game, { group: "district", method: "build", args: [275, "mill"] })).toBe(true);
-  expect(district.state().plots[275].paid).toBe(0);
-  expect(inventory.resources().Money).toBe(500);
-  expect(progression.snapshot()).toEqual(earned);
-  district.build(274, "farm");
-  expect(progression.metrics().Builds).toBe(2);
-  expect(progression.metrics().Construction).toBe(district.state().plots[274].paid);
+  expect(district.state().plots[275].paid).toBe(36);
+  expect(inventory.resources().Money).toBe(500 - 32 + Math.floor(32 * 0.65) - 36);
+  expect(progression.metrics()).toMatchObject({ Builds: 2, Construction: 68 });
+  expect(district.state().contracts).toHaveLength(1);
+  expect(district.state().contracts[0].cargo).toEqual({ Commodities: 4 });
 });
 
-test("blueprint construction credits paid facilities and excludes roads and a reused waiver", () => {
-  const { district, progression } = setup(N.Blueprints);
-  district.build(278, "farm");
-  district.manage(278, "remove");
-  const before = progression.metrics().Builds;
+test("the first two shops can run and attract tenants without a company or council", () => {
+  const { game, district, progression, inventory } = setup(N.Entrepreneur);
+  const { logistics } = district;
+  expect(progression.getStatus(N.LocalHiring)).toBe("accessible");
+  district.build(274, "farm");
+  expect(logistics.shop(274).shift).toBe("owner");
+  expect(progression.getStatus(N.LocalHiring)).toBe("available");
+  district.build(275, "mill");
+  const hire = () => applyCommand(game, { group: "logistics", method: "employ", args: [275] });
+  expect(hire()).toBe(false);
+  expect(district.production(275)?.reason).toBe("vacant");
+  progression.advanceFrontier(N.LocalHiring);
+  expect(district.housing("riverside")).toBe(0);
+  expect(hire()).toBe(true);
+  logistics.recruit();
+  logistics.setWage(275, 2);
+  expect(district.state().network.recruiting).toBe(false);
+  expect(logistics.shop(275).wageBand).toBe(0);
+  district.advance(8 * cycleMs);
+  expect(logistics.shop(275).batches).toBeGreaterThan(0);
+  expect(district.state().network.wages).toBeGreaterThan(0);
+  district.dispatch(district.state().contracts[0]);
+  expect(progression.getStatus(N.Housebuilding)).toBe("accessible");
+  district.advance(16 * cycleMs);
+  district.dispatch(district.state().contracts.find((c) => c.cargo.Food)!);
+  expect(progression.getStatus(N.Housebuilding)).toBe("available");
+  district.build(276, "homes");
+  expect(district.state().plots[276]).toBeUndefined();
+  progression.advanceFrontier(N.Housebuilding);
+  const before = inventory.resources().Money;
+  const workers = logistics.available("riverside");
+  district.build(276, "homes");
+  expect(before - inventory.resources().Money).toBeCloseTo(96);
+  expect(district.housing("riverside")).toBeGreaterThan(0);
+  district.advance(20 * cycleMs);
+  expect(logistics.available("riverside")).toBeGreaterThan(workers);
+  expect(progression.isComplete(N.Management)).toBe(false);
+  expect(progression.isComplete(N.Government)).toBe(false);
+});
+
+test("blueprint construction credits every facility and excludes roads", () => {
+  const { district, progression, inventory } = setup(N.Blueprints);
   district.sketch(274, "farm");
   district.sketch(275, "road");
   district.sketch(276, "mill");
   district.sketch(277, "farm");
   district.construct();
   expect(district.state().roads).toContain(275);
-  expect(district.state().plots[274].paid).toBe(0);
-  expect(district.state().plots[276].paid).toBeGreaterThan(0);
-  expect(progression.metrics().Builds).toBe(before + 2);
-  expect(progression.metrics().Construction).toBe(district.state().plots[276].paid + district.state().plots[277].paid);
+  expect(inventory.resources().Money).toBe(500 - 32 - 3 - 36 - 32);
+  expect(progression.metrics()).toMatchObject({ Builds: 3, Construction: 100 });
 });
 
 test("refundable futures margin earns banking credit only after taking market exposure", () => {

@@ -3,7 +3,7 @@ import { FirmSite, HiringHall, LandReserve, SupplyLine, WorkshopStaff, zoneLabel
 import { Directory } from "./Directory";
 import { sharedMapView, sharedStatus, type MapFounder } from "./sharedMap";
 import { online } from "../../partners/online";
-import { boroughOf } from "../../economy/metropolis";
+import { boroughOf, type Borough } from "../../economy/metropolis";
 import { lotNumber } from "./location";
 import { residents } from "../../economy/neighbors";
 import { createMemo, createSignal, For, lazy, Show, Suspense } from "solid-js";
@@ -35,6 +35,7 @@ import {
 import { basePrice, baseValue, buildings, plans, goods, cycleMs, type Plan, type Cargo } from "../../economy/district";
 import { t } from "../../i18n/game";
 import { buildingSkills } from "../../progression/actions";
+import { milestones } from "./SkillRequirements";
 import { ProgressionNode as N } from "../../progression/data";
 import { actor, district, settings, time } from "../../routes/game/state";
 import { Popover } from "../../ui-kit/Popover";
@@ -288,8 +289,21 @@ function PartnerSite(props: { i: number; owner: MapFounder; inspect: (i: number)
   );
 }
 
-export function EconomyBody(props: { initial: number | null }) {
+export function HousingStatus(props: { area: Borough }) {
+  const tenants = createMemo(() => district.nextTenants(props.area));
+  return (
+    <>
+      <strong>{t("borough.tenants", { count: tenants().current, capacity: tenants().capacity })}</strong>
+      <small classList={{ "text-warning": resources().Food < tenants().needed }}>
+        {t("borough.homes", { amount: tenants().needed, cycles: 4 - (state().cycle % 4) })}
+      </small>
+    </>
+  );
+}
+
+export function EconomyBody(props: { initial: number | null; openSkill: (node: N) => void }) {
   const area = () => state().metro.current;
+  const [housingGoal] = milestones(N.Housebuilding);
   const [focus, setFocus] = createSignal({ i: props.initial ?? state().metro.center });
   const jump = (i: number) => {
     district.center(i);
@@ -452,7 +466,10 @@ export function EconomyBody(props: { initial: number | null }) {
       if (!output) return;
       const cost = baseValue(inputs);
       const amount = formatMoney(units * basePrice[output] - cost);
-      return t(cost ? "plan.net" : "plan.base", { amount });
+      const value = t(cost ? "plan.net" : "plan.base", { amount });
+      if (editing()) return value;
+      const shift = district.logistics.openingShift(area());
+      return value + " · " + t(`industry.${shift}`);
     }
     if (i === null || road()) return;
     const land = district.land(i);
@@ -477,9 +494,8 @@ export function EconomyBody(props: { initial: number | null }) {
   };
   const planPrice = (kind: Plan) => {
     if (kind === "road") return district.roadCost();
-    if (district.builder()) return 0;
     const borough = selected() === null ? area() : boroughOf(selected()!);
-    return draft().some((x) => x.kind !== "road") ? district.buildPrice(kind, borough) : district.cost(kind, borough);
+    return district.cost(kind, borough);
   };
   const next = createMemo(
     () =>
@@ -524,9 +540,7 @@ export function EconomyBody(props: { initial: number | null }) {
             selected={selected()}
           />
         </Suspense>
-        <Show when={trained(N.Staffing)}>
-          <HiringHall area={area()} inspect={inspect} />
-        </Show>
+        <HiringHall area={area()} inspect={inspect} />
         <Directory
           founders={view().founders}
           inspect={inspect}
@@ -600,6 +614,23 @@ export function EconomyBody(props: { initial: number | null }) {
                       when={editing()}
                       fallback={
                         <>
+                          <Show
+                            when={!preview() && !trained(N.Housebuilding) && Object.keys(state().network.shops).length}
+                          >
+                            <Button
+                              size="sm"
+                              variant={housingGoal.met() ? "secondary" : "ghost"}
+                              onClick={() =>
+                                housingGoal.met()
+                                  ? actor.progression.advanceFrontier(N.Housebuilding)
+                                  : props.openSkill(N.Housebuilding)
+                              }
+                            >
+                              {housingGoal.met()
+                                ? t("ops.enroll", { title: t("progression.node.title.Housebuilding") })
+                                : t("city.housingProgress", { progress: housingGoal.count() })}
+                            </Button>
+                          </Show>
                           <Show when={!preview() && selected() === null && next()}>
                             {(k) => (
                               <small>{t("city.next", { name: t(`building.${k()}`), count: plans[k()].unlock })}</small>
@@ -725,6 +756,10 @@ export function EconomyBody(props: { initial: number | null }) {
                   </Button>
                 </div>
                 <div class="stock">
+                  <Show when={p().kind === "homes" && !p().paused}>
+                    <HousingStatus area={boroughOf(selected()!)} />
+                    <small>{t("industry.pool", { count: district.logistics.available(boroughOf(selected()!)) })}</small>
+                  </Show>
                   <Show when={run()}>
                     {(r) => (
                       <>
@@ -784,8 +819,8 @@ export function EconomyBody(props: { initial: number | null }) {
                   </small>
                 </div>
                 <Show when={run()}>
-                  <LandReserve i={selected()!} />
                   <WorkshopStaff i={selected()!} />
+                  <LandReserve i={selected()!} />
                 </Show>
                 <div class="actions">
                   <Show when={trained(N.Renovations) && p().level < 3 && run()}>

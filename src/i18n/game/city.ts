@@ -1,6 +1,6 @@
 export const city = {
   "journey.next": "Next milestone",
-  "journey.step.build": "Build your first business for free.",
+  "journey.step.build": "Buy a garden or sawmill. You run it yourself.",
   "journey.step.first": "Deliver your first freight order to earn the Pharmacy permit.",
   "journey.step.second": "Deliver a second order for the Tool shop permit.",
   "journey.step.charter": "Choose your City Charter below.",
@@ -199,6 +199,7 @@ export const city = {
   "city.waiting": "Needs supplies",
   "city.recipe": "{{ amount }} {{ item }} every 6s",
   "city.rate": "Cycle · {{ seconds }}s",
+  "city.housingProgress": "Apartments · {{ progress }} manual deliveries",
   "city.next": "Permit {{ count }} · {{ name }}",
   "city.intro": "Your first block",
   "city.welcome": "Pick a garden or sawmill, then choose any open land. Drag the map to explore.",
@@ -209,7 +210,7 @@ export const city = {
   "city.mentor.choice":
     "Keep supplying Union Station or open another business for West Side Yards. Both orders can wait. Timed work starts after the next delivery.",
   "city.mentor.vacant":
-    "Your second shop needs a worker. Select its building and hire someone. You only pay for batches they finish.",
+    "Select the unstaffed site, learn Local hiring and hire a worker. You pay only for completed batches.",
   "city.mentor.commute":
     "Your new worker is on the way. A home near the shop shortens future commutes. Follow the dotted line to see the trip.",
   "city.mentor.route":

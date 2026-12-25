@@ -15,11 +15,11 @@ Tap a **?** beside an action to read how it works. Close it with **×**, Escape 
 On Debian or Ubuntu, the **capital-city-amd64.deb** installer adds a Capital City shortcut to the applications menu. The portable Linux archive also works without installation. On desktops that restrict unprivileged user namespaces, the portable launcher opens the included game in the system browser. If a browser does not open automatically, open **resources/app/index.html** directly. Use Export and Import to move between browser and desktop profiles.
 
 - **First Avenue** starts with $0. Choose **Work for wages** or **Start crafting**. Papers pay cash and give food every fourth shift. Growers can eat their harvest or sell one food at a time. The clock waits for your choice. Basic needs stay covered for the first 20 cycles.
-- **Rail Rush** gives you a different shared seed each UTC day. Try to make 20 deliveries within 96 production cycles for a $2,500 prize. The city stays open after the race.
+- **Rail Rush** starts with $36 and a different shared seed each UTC day. Try to make 20 deliveries within 96 production cycles for a $2,500 prize. The city stays open after the race.
 - **Hard Winter** opens with $45 and Entrepreneurship. Deliver freight, then set aside the materials for two Exchange Tower stages by cycle 72. The first 36 cycles are snowy.
 - **Merchant Freeport** opens with $120 and access to both City and Exchange. Reach $1,500 in net worth by cycle 60. Moving money between your wallet and broker leaves that total unchanged.
 - **People’s Charter** starts you in City Hall with $33 of public debt. Win two elections and reach 70 average prosperity by cycle 120. Try funding three public works jobs in the second term.
-- **Open City** starts with all 99 skills, all four districts, rail freight, free construction and upgrades, and $100,000. The rest of the economy still runs.
+- **Open City** starts with all 101 skills, all four districts, rail freight, free construction and upgrades, and $100,000. The rest of the economy still runs.
 
 Timed scenarios start with the skills needed for their deadlines. First Avenue lets you choose every step yourself.
 
@@ -41,7 +41,7 @@ Open **Career** and tap a skill for its checklist. **Next step** takes you to th
 
 The queue stops at the first unmet requirement. Move a ready skill ahead of it to learn that skill immediately. Removing a prerequisite also removes the goals that depend on it.
 
-The [opening playtests](docs/career-playtests.md) target roughly two minutes per skill including reading and planning. Faster play earns skills sooner. Study points fund Academy research, publishing and specialization. See the [skill catalog](docs/game-design.md#complete-skill-catalog) for all 99 skills.
+The [opening playtests](docs/career-playtests.md) target roughly two minutes per skill including reading and planning. Faster play earns skills sooner. Study points fund Academy research, publishing and specialization. See the [skill catalog](docs/game-design.md#complete-skill-catalog) for all 101 skills.
 
 **Save format.** Start a fresh city or load a `capital-city/6` save. Earlier files lack mineral stocks, shared reserves and gathering counters.
 
@@ -74,7 +74,7 @@ For a working example, import a `capital-city/6` copy of **Riverside.json** thro
 | Engineering | Make tools in Crafting and auction finished inventions | Sell 12 inventions |
 | Personal development | Take a walk or study at the diner | Keep every need at 80% or higher for 96 waking cycles |
 | Trading | Deposit funds and trade a fraction of the freight index | Close eight positions at a profit after fees |
-| Entrepreneurship | Choose a free garden or sawmill in Riverside | Finish Exchange Tower |
+| Entrepreneurship | Buy a $32 garden or $36 sawmill in Riverside | Finish Exchange Tower |
 | Government official | Represent workers, Main Street or industry in City Hall | Win three elections |
 
 A career letter in **Work** offers a one-time check or a lasting partnership. Learn **Negotiation** to reply. After learning **Mentoring**, spend 60 study points to specialize. **Professional honors** lets you claim honors and start the next generation with a family grant and an optional apprenticeship. A published handbook also passes down a technology.
@@ -100,11 +100,13 @@ Policies affect wages, hiring, clinics, taxes, credit and trade. Your first win 
 
 1. Learn Wholesale, complete eight deals worth at least $100 in total and learn Enterprise to reveal **City**. Drag to pan, scroll or pinch to zoom, or select a spot on the overview. Arrow keys move between lots and Enter selects one. All four districts and neighboring firms share one continuous map.
 2. Select the district name to open **City directory**. Claim development rights, enter coordinates or jump to a district. Under **Saved places**, name the center of the map and choose **Save location**. You can keep 16 pins.
-3. Pick a market garden or sawmill and choose open land. Your first business is free and you run it yourself. A cycle takes six game seconds. On First Avenue your first two deliveries have no deadline. Then choose a specialty and watch the timers in **Freight**.
-4. With **Road building** and **Quarrying**, select an empty lot and choose **Pave road · 1 stone** to save $3. **Plan layout** uses cash for roads and Open City builds them free. Learn Blueprints to sketch buildings and roads before paying. With Factory staffing, select the next workshop to **Hire** a worker, or use **Hire for all sites** to fill vacancies automatically. Homes shorten commutes. You pay workers per completed batch.
-5. Select a garden, choose **Route output**, then select a pharmacy. Unlinked goods go to storage. You can also sell to a neighboring firm or sign a supply contract. Connected roads double cart loads. Research **Rail signals** for routes over 192 blocks.
-6. Check shipments and wages in **Goods → Logistics**. Set reserves and minimum prices for depot exports in **Goods**. Research **Automatic controls** or hire a company engineer to install machinery.
-7. Follow **Landmarks** to complete Exchange Tower, Grand Terminal and Metropolitan Hall. With 22 deliveries you can then claim Crown Heights. Empire Spire needs local production and three World’s Fair medals.
+3. Buy a **Market garden** ($32) or **Sawmill** ($36) on open land. You work the first production site yourself. A cycle takes six game seconds. Select the site to see its status and completed batches. On First Avenue your first two deliveries have no deadline.
+4. After the first building, learn **Local hiring** in Enterprise or directly at an unstaffed site. Select **Sawmill · Unstaffed** or tap the building on the map, then choose **Hire**. Workers are available before you build housing. They commute, then earn wages per completed batch. **Factory staffing** adds automatic hiring and wage controls.
+5. Deliver two freight orders yourself. Choose **Learn Housebuilding** in City, then place **Apartments** ($96) on an empty lot. Tap the building to see occupancy and food due. Keep food in stock. Every three tenants add one local worker, and living near work shortens commutes.
+6. With **Road building** and **Quarrying**, select an empty lot and choose **Pave road · 1 stone** to save $3. Learn **Blueprints** to sketch buildings and roads before paying. **Plan layout** uses cash for roads. Only Open City waives construction costs.
+7. Select a garden, choose **Route output**, then select a pharmacy. Unlinked goods go to storage. You can also sell to a neighboring firm or sign a supply contract. Connected roads double cart loads. Research **Rail signals** for routes over 192 blocks.
+8. Check shipments and wages in **Goods → Logistics**. Set reserves and minimum prices for depot exports in **Goods**. Research **Automatic controls** or hire a company engineer to install machinery.
+9. Follow **Landmarks** to complete Exchange Tower, Grand Terminal and Metropolitan Hall. With 22 deliveries you can then claim Crown Heights. Empire Spire needs local production and three World’s Fair medals.
 
 Use **Map layers** next to zoom to find suitable farmland, woodland and iron. On industrial sites the Tool shop uses 2 Timber and local ore, while Motor works uses 2 Tools and 1 Medicine. Freight orders cover the five goods produced by buildings. Depot exports also accept all three minerals. **Workers** shows vacancies and commutes. **Freight** shows on-site output and draws arrows to connected customers. Select **Find a problem** to cycle between workshops needing attention.
 
@@ -157,7 +159,7 @@ Run `pnpm test:hints` after building to check help dialogs, keyboard and touch c
 
 Run `pnpm test:bakery` after building to play from Gathering through engine assembly. It checks mining unlocks, tool and engine costs, recipe discovery, both planning skills, mixed batches, partial sales and layouts down to 320 px.
 
-Run `pnpm test:skill-planner` to queue a cross-branch goal, change its priority and inspect all 99 skills in each language. The built game also has phone and language walkthroughs. Run `pnpm test:mobile` for pinning and scroll restoration, `pnpm test:languages` for language changes and saves, and `pnpm test:localized-career`, `pnpm test:localized-city` and `pnpm test:localized-exchange` for localized journeys. Each starts its own local preview.
+Run `pnpm test:skill-planner` to queue a cross-branch goal, change its priority and inspect all 101 skills in each language. The built game also has phone and language walkthroughs. Run `pnpm test:mobile` for pinning and scroll restoration, `pnpm test:languages` for language changes and saves, and `pnpm test:localized-career`, `pnpm test:localized-city` and `pnpm test:localized-exchange` for localized journeys. Each starts its own local preview.
 
 Run `pnpm test:first-shift` for the grower opening or `node scripts/play-opening.mjs` to follow a worker to the first freight delivery. Use a second terminal against the preview server. These two scripts accept a game URL as their first argument. Older scenario walkthroughs listed below may still refer to the former cash-based licenses.
 

@@ -5,6 +5,7 @@ import { openWorld, joinWorld, simulateWorld, viewWorld } from "../../.partners-
 import { openRooms } from "./rooms.mjs";
 import { roomPath, trainRoom, trainSeat } from "./fixtures.mjs";
 const shift = { group: "office", method: "shift", args: ["papers"] };
+const startupShifts = Array(36).fill(shift);
 const study = (skill) => ({ group: "progression", method: "advanceFrontier", args: [skill] });
 const craft = { group: "economy", method: "makeResource", args: ["Food"] };
 const build = { group: "district", method: "build", args: [276, "farm"] };
@@ -95,10 +96,36 @@ test("each founder must pay for their own apprenticeship to learn the other path
   assert.equal(act("b", shift).error, null);
 });
 
+test("the founder pays for and runs a sawmill, then hires a local worker for a second shop", (t) => {
+  const { act, step, sync, train } = city(t);
+  train({ red: ["Entrepreneur"] });
+  const mill = { ...build, args: [275, "mill"] };
+  const hire = { group: "logistics", method: "employ", args: [276] };
+  const district = () => sync("a").city.player.district;
+  assert.equal(act("a", mill).error, "refused");
+  assert.deepEqual(district().contracts, []);
+  const cash = act("a", ...startupShifts).city.player.actor.inventory.resources.Money;
+  const opened = act("a", mill).city.player;
+  assert.equal(Math.round((cash - opened.actor.inventory.resources.Money) * 100), 3600);
+  assert.equal(opened.district.plots[275].paid, 36);
+  assert.equal(opened.district.network.shops[275].shift, "owner");
+  assert.equal(act("a", ...startupShifts, build).error, null);
+  assert.equal(district().network.shops[276].shift, "vacant");
+  assert.equal(act("a", hire).error, "refused");
+  assert.equal(act("a", study("LocalHiring")).error, null);
+  assert.equal(act("a", hire).city.player.district.network.shops[276].shift, "home");
+  assert.equal(act("a", { group: "logistics", method: "recruit", args: [] }).error, "refused");
+  for (let i = 0; i < 6; i++) step();
+  const { shops, wages } = district().network;
+  assert.ok(shops[275].batches > 0);
+  assert.ok(shops[276].batches > 0);
+  assert.ok(wages > 0);
+});
+
 test("qualified founders compete for the same parcel and settle one city's books", (t) => {
   const { id, sync, act, step, call, train } = city(t);
   train({ red: ["Entrepreneur"] });
-  const earned = act("a", ...Array(10).fill(shift), build);
+  const earned = act("a", ...startupShifts, build);
   assert.equal(earned.error, null);
   assert.equal(earned.city.player.district.plots[276].kind, "farm");
   const guest = sync("b").city;
@@ -108,7 +135,7 @@ test("qualified founders compete for the same parcel and settle one city's books
   assert.equal(guest.players, undefined);
   assert.equal(act("b", build).error, "refused");
   train({ blue: ["Entrepreneur"] });
-  assert.equal(act("b", ...Array(10).fill(shift)).error, null);
+  assert.equal(act("b", ...startupShifts).error, null);
   assert.equal(act("b", build).error, "refused");
   assert.equal(act("b", { ...build, args: [275, "mill"] }).error, null);
   for (let i = 0; i < 5; i++) step();
@@ -137,7 +164,7 @@ test("the same households compare both founders' stores and respect each reserve
     ["a", 276, 2],
     ["b", 275, 1],
   ]) {
-    assert.equal(act(who, ...Array(12).fill(shift), { ...build, args: [i, "farm"] }, ...list(price, 0)).error, null);
+    assert.equal(act(who, ...startupShifts, { ...build, args: [i, "farm"] }, ...list(price, 0)).error, null);
   }
   for (let i = 0; i < 4; i++) step();
   const a = sync("a").city.player,

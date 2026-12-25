@@ -45,8 +45,10 @@ export const industry = {
   "industry.hire": "Hire · {{ amount }} per batch",
   "industry.release": "End employment",
   "industry.help":
-    "Select an unstaffed workshop to hire a worker, or let the hiring hall fill current and future vacancies.",
-  "industry.pool": "{{ count }} workers available · Build homes to attract more",
+    "Select a vacancy to hire locally. You can hire before you build apartments. Every three tenants add one more worker.",
+  "industry.pool": "Available workers · {{ count }}",
+  "industry.moreWorkers": "Build apartments here and keep food in stock to attract workers.",
+  "industry.makeRoom": "Sell or use {{ item }} to free up space.",
   "industry.clock": "{{ count }} cycles",
   "industry.oneCycle": "1 cycle",
   "industry.recruit": "Hire for all sites",

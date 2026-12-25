@@ -43,7 +43,7 @@ export const campaign = {
     "Take office with $33 in city debt. Win {{ target }} elections and reach {{ prosperity }} average prosperity.",
   "home.mode.builder": "Open City",
   "home.rule.classic": "Choose paid work or crafting. Start with one free skill and plan the rest in Career.",
-  "home.rule.rush": "Deliver {{ target }} freight orders on a new daily map. The clock starts immediately.",
+  "home.rule.rush": "Start with $36 on today’s map. Deliver {{ target }} freight orders. The clock starts immediately.",
   "home.rule.builder": "Every skill, all four districts, free construction and upgrades, $100,000 in cash.",
   "home.guide.build": "Start with empty pockets",
   "home.guide.career": "Choose a life",
@@ -55,7 +55,7 @@ export const campaign = {
   "home.help.career":
     "Open a skill in Career to see its checklist. Paid shifts unlock new jobs, handmade batches unlock recipes, and some skills need both. Queue a skill to learn its prerequisites in order.",
   "home.help.work":
-    "Sell spare food one unit at a time to unlock Wholesale. Trade goods to unlock Enterprise and open the city. Start with a free garden or sawmill.",
+    "Sell spare food one unit at a time to unlock Wholesale. Trade goods to learn Enterprise. In City, build a garden or sawmill. You run the first one yourself.",
   "home.help.grow":
     "Use negotiation to answer career invitations. Build a company, run for office, publish books or trade on the exchange. Collect a professional honor to pass your trade to the next generation.",
   "home.help.keys":
@@ -113,7 +113,7 @@ export const campaign = {
   "home.shifts": "Work · Take shifts to open Career ({{ done }}/{{ total }}). Choose Entrepreneurship.",
   "home.fee": "Earn {{ gap }} more in Work to afford Entrepreneurship.",
   "home.license": "Career → Learn Entrepreneurship for {{ fee }} to open City.",
-  "home.firstShop": "Build a free Market garden or Sawmill in City to open freight orders.",
+  "home.firstShop": "In City, build a Market garden ({{ farm }}) or Sawmill ({{ mill }}) to open freight orders.",
   "home.need": "{{ units }} {{ item }}",
   "home.cargo": "{{ town }} needs {{ missing }} more. Produce the cargo or buy it in Goods.",
   "home.cargoNow": "{{ town }} needs {{ missing }} more. Check Goods and Crafting before resuming.",

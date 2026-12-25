@@ -56,3 +56,22 @@ export async function startCity(page) {
   assert.equal(await clock.innerText(), before);
   await click("Resume");
 }
+
+// Both founders qualify through the market while the shared clock is running.
+export async function startTrading(page) {
+  const { tab, shifts, repeat } = controls(page);
+  await tab("Career");
+  await page.locator(".catalogue-controls select").first().selectOption("Entrepreneur");
+  for (const skill of ["Entrepreneur", "Neighbors"])
+    await page.locator(`[data-node="${skill}"] .license-actions button`).last().click();
+  await shifts("papers", 180);
+  await repeat(page.locator(".cash-sale"), 30);
+  await tab("Goods");
+  const food = page.locator(".commodity").first();
+  await page.locator(".wholesale-lot input").fill("10");
+  for (let n = 0; n < 4; n++) {
+    await food.locator(".purchase").last().click();
+    await food.locator(".sale").last().click();
+  }
+  await tab("City");
+}

@@ -8,7 +8,7 @@ import { partnersServer } from "./http.mjs";
 const open = { op: "open", snapshot: null, name: "Jamie" };
 const shift = { group: "office", method: "shift", args: ["papers"] };
 const commands = (...commands) => ({ kind: "commands", commands });
-const work = commands(...Array(10).fill(shift));
+const work = commands(...Array(36).fill(shift));
 const beginner = commands({ group: "progression", method: "advanceFrontier", args: ["Handwork"] });
 const build = commands({ group: "district", method: "build", args: [274, "farm"] });
 test("a second founder can build, ship, and resume the same personal city across a service restart", (t) => {
@@ -92,7 +92,7 @@ test("the simulation rejects client cash, clock, prices, out of bounds plots and
   const call = (action) => db.command("a", { op: "act", id, action }, 0);
   trainRoom(path, id, { red: ["Entrepreneur"] });
   const start = call(work).city;
-  assert.equal(start.player.district.work.shifts.papers, 10);
+  assert.equal(start.player.district.work.shifts.papers, work.commands.length);
   for (const [group, method, ...args] of [
     ["district", "build", -1, "farm"],
     ["district", "build", 2 ** 52, "farm"],

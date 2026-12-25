@@ -35,7 +35,7 @@ import { Button } from "../../ui-kit/Button";
 import { Hint } from "../../ui-kit/Hint";
 import { CityLandmark } from "../../ui-kit/CityLandmark";
 import { Select } from "../../ui-kit/Select";
-import { Stock } from "./EconomyBody";
+import { HousingStatus, Stock } from "./EconomyBody";
 import { formatMoney, signedPercent } from "./format";
 
 const NeighborNote = lazy(() => import("./Neighbors").then(({ NeighborNote }) => ({ default: NeighborNote })));
@@ -206,8 +206,7 @@ export function EconomySidebar(props: {
   );
   const firstStaff = createMemo(() => {
     const network = state().network;
-    if (Object.values(network.shops).some((s) => s.shift === "vacant"))
-      return trained(N.Staffing) ? "vacant" : undefined;
+    if (Object.values(network.shops).some((s) => s.shift === "vacant")) return "vacant";
     if (Object.values(network.shops).some((s) => s.shift === "commute")) return "commute";
     if (Object.keys(network.shops).length > 1) return trained(N.Rail) && trained(N.Clinics) ? "route" : undefined;
     return "choice";
@@ -466,17 +465,7 @@ export function EconomySidebar(props: {
         </Show>
         <Show when={district.housing(area())}>
           <section>
-            <strong>
-              {t("borough.tenants", { count: state().metro.population[area()], capacity: district.housing(area()) })}
-            </strong>
-            <small>
-              {t("borough.homes", {
-                amount: Math.ceil(
-                  Math.min(district.housing(area()), state().metro.population[area()] + district.arrivals()) / 8,
-                ),
-                cycles: 4 - (state().cycle % 4),
-              })}
-            </small>
+            <HousingStatus area={area()} />
           </section>
         </Show>
       </Show>

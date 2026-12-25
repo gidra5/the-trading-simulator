@@ -1,4 +1,5 @@
 import { Resource } from "../src/economy/inventory";
+import { plans } from "../src/economy/district";
 import { expect, test, vi } from "vitest";
 import { openBrowserSlots } from "../src/storage/browserSlots";
 import { actor, district, restore, snapshot } from "../src/routes/game/state";
@@ -61,6 +62,7 @@ test.each([jsonSerializer, binarySerializer])(
     });
     try {
       actor.progression.grant(ProgressionNode.Entrepreneur);
+      actor.inventory.transferCash("employers", plans.farm.cost);
       district.build(274, "farm");
       await store.save(snapshot());
     } finally {

@@ -42,8 +42,10 @@ test.each(["winter", "rush", "freeport", "commons"] as const)("%s keeps its fina
 test("Rail Rush starts qualified and follows the first shop, truck, order and dispatch", () => {
   const { game, district: d, inventory, step, guide } = start("rush");
   expect(game.actor.progression.isComplete(ProgressionNode.Entrepreneur)).toBe(true);
-  expect(step()).toContain("free Market garden");
+  expect(inventory.resources().Money).toBe(36);
+  expect(step()).toContain("Market garden ($32.00) or Sawmill ($36.00)");
   d.build(274, "farm");
+  expect(inventory.resources().Money).toBe(4);
   expect(step()).toContain("6 Food");
   inventory.addResource(Resource.Food, 6);
   expect(step()).toContain("Deliver to Union Station");
@@ -53,6 +55,18 @@ test("Rail Rush starts qualified and follows the first shop, truck, order and di
   d.dispatch(d.state().contracts[0]);
   expect(guide().progress).toBe("1 / 20 delivered");
   expect(step()).toContain("West Side Yards");
+});
+
+test("Rail Rush can spend its full budget on a sawmill and fill the first order without payroll", () => {
+  const { district: d, inventory, step } = start("rush");
+  d.build(274, "mill");
+  expect(inventory.resources().Money).toBe(0);
+  expect(d.logistics.shop(274).shift).toBe("owner");
+  expect(step()).toContain("4 Timber");
+  d.advance(4 * cycleMs);
+  expect(step()).toContain("Deliver to Union Station");
+  d.dispatch(d.state().contracts[0]);
+  expect(inventory.resources().Money).toBeGreaterThan(0);
 });
 
 test("Hard Winter distinguishes deliveries, exact stock gaps, the snow bonus and building", () => {
@@ -84,7 +98,7 @@ test("Freeport counts both wallets, protects the first order and distinguishes e
   expect(step()).toContain("1 Food");
   inventory.addResource(Resource.Food, 1);
   expect(step()).toContain("Deliver");
-  inventory.addResource(Resource.Money, 1380);
+  inventory.addResource(Resource.Money, challenges.freeport.target - d.netWorth());
   expect(step()).toContain("cycle 1");
   d.advance(cycleMs);
   expect(guide()).toMatchObject({ outcome: "won" });

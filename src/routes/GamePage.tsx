@@ -563,7 +563,7 @@ export default function GamePage() {
                   {(_legacy) => {
                     const initial = selectedSite;
                     selectedSite = null;
-                    return <EconomyBody initial={initial} />;
+                    return <EconomyBody initial={initial} openSkill={journey.openSkill} />;
                   }}
                 </Show>
               </Match>

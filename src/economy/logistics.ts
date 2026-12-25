@@ -275,11 +275,14 @@ export function createLogistics(o: Options) {
     );
   };
   const setShop = (i: number, s: Shop) => write({ ...network(), shops: { ...network().shops, [i]: s } });
+  const openingShift = (area: Borough) => {
+    if (!Object.values(network().shops).some((s) => s.shift === "owner")) return "owner";
+    return network().recruiting && available(area) ? "home" : "vacant";
+  };
   const open = (i: number) => {
-    const founder = !Object.values(network().shops).some((s) => s.shift === "owner");
     setShop(i, {
       wageBand: 0,
-      shift: founder ? "owner" : network().recruiting && available(boroughOf(i)) ? "home" : "vacant",
+      shift: openingShift(boroughOf(i)),
       until: 0,
       input: {},
       output: 0,
@@ -748,6 +751,7 @@ export function createLogistics(o: Options) {
     site,
     shop,
     available,
+    openingShift,
     employ,
     recruit,
     rate,

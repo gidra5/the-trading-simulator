@@ -167,6 +167,16 @@ async function check(locale, scenario) {
       // A second shop unlocks Logistics and two closes unlock sale histories.
       await page.locator('[data-cell="275"]').tap();
       await page.locator(".blueprints .plan").first().tap();
+      await desk("vacancy", ".hiring-hall");
+      const notice = await page.locator(".hiring-hall").boundingBox();
+      for (const selector of [".map-forecast", ".camera-controls"]) {
+        const box = await page.locator(selector).boundingBox();
+        assert.ok(box.y + box.height <= notice.y || box.x >= notice.x + notice.width, lang + " " + selector);
+      }
+      await page.locator(".hiring-hall button").first().tap();
+      await desk("hire", ".workplace-meta");
+      await page.locator(".workplace-meta button").first().tap();
+      await page.locator(".hiring-hall").waitFor({ state: "hidden" });
       await click(common["header.speed"]);
       await page.getByLabel(common["header.timeSkip.duration"]).fill("18s");
       await click(common["header.timeSkip.submit"]);

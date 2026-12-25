@@ -51,13 +51,14 @@ function mirror(client: Game) {
 test("qualified online founders can plan a shop, fill its first contract and hire help from an empty wallet", () => {
   const client = fresh();
   const { economy, district } = client;
-  [ProgressionNode.Blueprints, ProgressionNode.Staffing].forEach(client.economy.train);
+  [ProgressionNode.Handwork, ProgressionNode.Blueprints, ProgressionNode.Staffing].forEach(client.economy.train);
   const { sent, sync, stop, server } = mirror(client);
-  for (let i = 0; i < 10; i++) economy.office.shift("papers");
+  const shifts = Math.ceil(district.cost("farm", "riverside") / economy.office.pay("papers"));
+  for (let i = 0; i < shifts; i++) economy.office.shift("papers");
   district.sketch(276, "farm");
   district.construct();
   expect(district.production(276)?.status).toBe("running");
-  expect(sent).toHaveLength(12);
+  expect(sent).toHaveLength(shifts + 2);
   sync();
 
   for (const g of [client, server]) g.district.advance(4 * cycleMs);

@@ -22,7 +22,7 @@ const serviceable =
 function freight(game: Game) {
   const { district, actor } = game;
   const { inventory } = actor;
-  const { contracts, trucks, cycle, campaign, plots, deliveries } = district.state();
+  const { contracts, trucks, cycle, campaign, plots, deliveries, metro } = district.state();
   const deadline = challenges[campaign.mode]!.cycles;
   if (campaign.mode !== "freeport") {
     // Each town can send immediately on return, then once every three cycles.
@@ -36,7 +36,11 @@ function freight(game: Game) {
     const target = campaign.mode === "rush" ? challenges.rush.target : stages[challenges.winter.target - 1].deliveries;
     if (deliveries + slots < target) return t("home.lateFreight");
   }
-  if (!contracts.length) return t("home.firstShop");
+  if (!contracts.length)
+    return t("home.firstShop", {
+      farm: formatMoney(district.cost("farm", metro.current)),
+      mill: formatMoney(district.cost("mill", metro.current)),
+    });
   // An untimed order can wait. Prefer a load we can send immediately, then
   // a truck that can return before its order is replaced.
   const sorted = [...contracts].sort((a, b) => (a.due || Infinity) - (b.due || Infinity));

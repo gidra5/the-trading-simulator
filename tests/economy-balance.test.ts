@@ -40,7 +40,7 @@ test("production, civic buildings and trading experience requirements rise withi
     for (let i = 1; i < prices.length; i++) expect(prices[i]).toBeGreaterThan(prices[i - 1]);
   };
   increasing([farm, mill, clinic, forge, works, office].map((p) => p.cost));
-  increasing([park, hall, homes, yard, turbine, college, office].map((p) => p.cost));
+  increasing([homes, park, hall, yard, turbine, college, office].map((p) => p.cost));
   increasing(
     [Trading, Journaling, TradingAdvanced, TradingLeverage, LiquidationJournaling].map((p) => p.milestones.Trades ?? 0),
   );

@@ -18,7 +18,7 @@ export const buildingSkills: Record<Plan, N> = {
   depot: N.Warehousing,
   vault: N.Warehousing,
   park: N.CityPlanning,
-  homes: N.CityPlanning,
+  homes: N.Housebuilding,
   hall: N.CityPlanning,
   college: N.Campus,
   office: N.Campus,
@@ -91,12 +91,11 @@ export function gateActions({ actor, district: d, economy: e }: Game) {
                   p.addMetric(M.Turnover, gross);
                 } else if (key === "trade") p.addMetric(M.FoodSales, 1);
               } else if (metric === M.Builds) {
-                // A demolished starter shop can be rebuilt for free. Count that waiver only once.
                 const sites = key === "construct" ? before.blueprint : [{ i: args[0] as number }];
                 const plots = d.state().plots;
                 for (const { i } of sites) {
                   const plot = plots[i];
-                  if (!plot || (!plot.paid && p.metrics().Builds)) continue;
+                  if (!plot) continue;
                   p.addMetric(M.Builds, 1);
                   p.addMetric(M.Construction, plot.paid);
                 }
@@ -188,7 +187,7 @@ export function gateActions({ actor, district: d, economy: e }: Game) {
   guard(d.crew, { assign: N.Management }, { assign: M.Assignments });
   guard(d.logistics, {
     recruit: N.Staffing,
-    employ: N.Staffing,
+    employ: N.LocalHiring,
     setWage: N.Staffing,
     automate: N.Automation,
     tend: N.Automation,

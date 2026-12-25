@@ -277,7 +277,7 @@ test("host adjudicates actions, receipts and contracts, retains a seat across di
     await p.act({
       kind: "commands",
       commands: [
-        ...Array(11).fill(shift),
+        ...Array(36).fill(shift),
         { group: "district", method: "build", args: p === a ? [274, "farm"] : [275, "mill"] },
       ],
     });

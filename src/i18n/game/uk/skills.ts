@@ -59,6 +59,12 @@ export default {
   "progression.node.title.Entrepreneur": "Підприємництво",
   "progression.node.description.Entrepreneur":
     "Відкрий район, будуй ферми й лісопильні, обслуговуй їх та відправляй вантажі.",
+  "progression.node.title.LocalHiring": "Місцевий найм",
+  "progression.node.description.LocalHiring":
+    "Вибери підприємство без працівників і найми місцевого жителя. Плати лише за готові партії.",
+  "progression.node.title.Housebuilding": "Житлове будівництво",
+  "progression.node.description.Housebuilding":
+    "Будуй житлові будинки в місті. Мешканці споживають їжу, платять за оренду й поповнюють ринок праці.",
   "progression.node.title.Roads": "Будівництво доріг",
   "progression.node.description.Roads": "Прокладай дороги й перенось будівлі.",
   "progression.node.title.Blueprints": "Креслення",
@@ -78,7 +84,7 @@ export default {
   "progression.node.title.Power": "Енергомережа",
   "progression.node.description.Power": "Будуй турбіни та підстанції.",
   "progression.node.title.CityPlanning": "Містобудування",
-  "progression.node.description.CityPlanning": "Будуй житло, парки й зали. Приєднуй та фінансуй райони.",
+  "progression.node.description.CityPlanning": "Будуй парки й зали. Приєднуй та фінансуй райони.",
   "progression.node.title.Campus": "Проєктування кампусів",
   "progression.node.description.Campus": "Будуй коледжі та офіси.",
   "progression.node.title.Charters": "Міські статути",
@@ -145,7 +151,7 @@ export default {
   "progression.node.title.Projects": "Громадські проєкти",
   "progression.node.description.Projects": "Подавай заявки на проєкти й постачай матеріали.",
   "progression.node.title.Staffing": "Персонал фабрик",
-  "progression.node.description.Staffing": "Наймай працівників та призначай платню.",
+  "progression.node.description.Staffing": "Автоматизуй найм, визначай платню й пропонуй роботу іншим засновникам.",
   "progression.node.title.Automation": "Автоматизація",
   "progression.node.description.Automation": "Автоматизуй, обслуговуй та покращуй виробництво.",
   "progression.node.title.Apprentices": "Учні майстерні",

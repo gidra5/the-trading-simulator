@@ -6,6 +6,7 @@ import { gameSaves, useGameSaves } from "../src/routes/game/saves";
 import { actor, district, market, resetProgress, settings, simulation, time } from "../src/routes/game/state";
 import { Resource } from "../src/economy/inventory";
 import { accounts } from "../src/economy/circulation";
+import { plans } from "../src/economy/district";
 import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
 import { openBrowserSlots } from "../src/storage/browserSlots";
 import type { SaveFile } from "../src/routes/game/saveFormat";
@@ -14,6 +15,11 @@ vi.mock("../src/storage/browserSlots", () => ({ openBrowserSlots: vi.fn() }));
 
 let dispose = () => {};
 const files = new Map<string, SaveFile>();
+const buildStarter = (kind: "farm" | "mill") => {
+  actor.progression.grant(ProgressionNode.Roads);
+  actor.inventory.transferCash("employers", plans[kind].cost);
+  district.build(274, kind);
+};
 const startGame = async () => {
   vi.stubGlobal("window", Object.assign(new EventTarget(), { setInterval, clearInterval, confirm: () => true }));
   vi.stubGlobal("document", new EventTarget());
@@ -57,8 +63,7 @@ test.runIf(existsSync(riverside))("the bundled Riverside save opens with funded 
 
 test("pagehide saves the latest city without touching the player's checkpoint", async () => {
   const saves = await startGame();
-  actor.progression.grant(ProgressionNode.Roads);
-  district.build(274, "farm");
+  buildStarter("farm");
   await saves.save();
   district.move(274, 275);
   window.dispatchEvent(new Event("pagehide"));
@@ -109,8 +114,7 @@ test("turning off autosave keeps the last explicit save intact", async () => {
 
 test("the desktop can await an exit save immediately after construction", async () => {
   await startGame();
-  actor.progression.grant(ProgressionNode.Roads);
-  district.build(274, "farm");
+  buildStarter("farm");
   expect(await window.capitalCitySaveOnExit!()).toBe(true);
   expect(files.get("resume")!.district.plots[274]?.kind).toBe("farm");
   expect(files.has("checkpoint")).toBe(false);
@@ -127,8 +131,7 @@ test("a broken checkpoint cannot replace a live district", async () => {
     revision: 1,
     changes: [{ kind: "remove", side: "buy", order: { id: 5, size: 1, price: 1 } }],
   });
-  actor.progression.grant(ProgressionNode.Roads);
-  district.build(274, "farm");
+  buildStarter("farm");
   await gameSaves.load();
   expect(gameSaves.message()).toContain("damaged");
   expect(district.state().plots[274]?.kind).toBe("farm");
@@ -140,8 +143,7 @@ test(
   async () => {
     const saves = await startGame();
     settings.setSeed(42);
-    actor.progression.grant(ProgressionNode.Roads);
-    district.build(274, "farm");
+    buildStarter("farm");
     // Cross the 8,192-change checkpoint boundary at normal exchange cadence.
     for (let i = 0; i < 3000 && market.revision() < 8200; i++) simulation.tick(simulationTickTime);
     district.advance(time.time());
@@ -178,8 +180,7 @@ test(
 test("returning owners can opt into a bounded absence, paused and manual saves stay put", async () => {
   const saves = await startGame();
   district.found("classic", "Jo");
-  actor.progression.grant(ProgressionNode.Roads);
-  district.build(274, "mill");
+  buildStarter("mill");
   settings.setIsSimulationPaused(false);
   await saves.save();
   dispose();
@@ -202,8 +203,7 @@ test("returning owners can opt into a bounded absence, paused and manual saves s
 
 test("rewind charges the historical balance and cuts off the later timeline, keeping the manual save", async () => {
   const saves = await startGame();
-  actor.progression.grant(ProgressionNode.Roads);
-  district.build(274, "farm");
+  buildStarter("farm");
   await saves.save();
   for (let i = 0; i < 4; i++) {
     actor.inventory.addResource(Resource.Money, 100);

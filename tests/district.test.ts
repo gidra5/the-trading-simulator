@@ -1,7 +1,7 @@
 import { freightActivity } from "../src/simulation/types";
 import { createRoot } from "solid-js";
 import { test, expect } from "vitest";
-import { createDistrict, cycleMs, goods, stages } from "../src/economy/district";
+import { createDistrict, cycleMs, goods, plans, stages } from "../src/economy/district";
 import { createInventory, Resource } from "../src/economy/inventory";
 
 const start = () =>
@@ -17,12 +17,22 @@ const start = () =>
     return { inventory, port, stock: inventory.resources };
   });
 
-test("either free starter earns a guaranteed first delivery, exactly once", () => {
+test("either starter charges its full price and earns a guaranteed first delivery exactly once", () => {
   for (const type of ["farm", "mill"] as const) {
-    const { port, stock } = start();
+    const { port, stock, inventory } = start();
+    const price = plans[type].cost;
+    inventory.addResource(Resource.Money, price - 1);
+    port.build(274, type);
+    expect(port.state().plots[274]).toBeUndefined();
+    expect(port.state().contracts).toHaveLength(0);
+    expect(stock().Money).toBe(price - 1);
+    inventory.addResource(Resource.Money, 1);
     port.build(280, type);
     expect(port.state().plots[280]).toBeUndefined();
     port.build(274, type);
+    expect(port.state().plots[274].paid).toBe(price);
+    expect(port.state().network.shops[274].shift).toBe("owner");
+    expect(stock().Money).toBe(0);
     port.build(275, type);
     expect(port.state().plots[275]).toBeUndefined();
     const first = port.state().contracts[0];
@@ -44,6 +54,23 @@ test("either free starter earns a guaranteed first delivery, exactly once", () =
     port.dispatch(next);
     expect(port.state().contracts.filter((c) => c.due > 0)).toHaveLength(2);
   }
+});
+
+test("Open City keeps construction, blueprints and upgrades free and retains its own freight orders", () => {
+  const { port, stock } = start();
+  port.found("builder", "Jo");
+  const { contracts } = port.state();
+  const cash = stock().Money;
+  expect(port.cost("homes", "riverside")).toBe(0);
+  port.build(274, "homes");
+  port.sketch(275, "mill");
+  port.sketch(276, "road");
+  expect(port.pricePlan()).toBe(0);
+  port.construct();
+  port.manage(275, "upgrade");
+  expect(port.state().plots[275]).toMatchObject({ level: 2, paid: 0 });
+  expect(port.state().contracts).toEqual(contracts);
+  expect(stock().Money).toBe(cash);
 });
 
 test("placement, pause and swapping change real production, inventory never overflows", () => {
@@ -160,6 +187,7 @@ test("a fresh city can finish Exchange Tower through production and trade alone"
         { train: () => {}, brokerage: () => 0 },
       );
       const { state } = city;
+      inventory.addResource(Resource.Money, plans.farm.cost);
       city.build(274, "farm");
       city.logistics.recruit();
       for (let cycle = 1; cycle <= 400 && state().stage < stages.length; cycle++) {
@@ -227,7 +255,8 @@ test("depots stop filling part way through a batch at the export floor", () => {
 });
 
 test("freight results move market interest between buyers and sellers, then fade", () => {
-  const { port } = start();
+  const { port, inventory } = start();
+  inventory.addResource(Resource.Money, plans.farm.cost);
   port.build(274, "farm");
   port.advance(2 * cycleMs);
   port.dispatch(port.state().contracts[0]);
@@ -280,6 +309,7 @@ test("the fair only counts new work, awards a larger founding grant and can be r
 
 test("each driver needs three cycles to return even when the next load is in stock", () => {
   const { port, inventory } = start();
+  inventory.addResource(Resource.Money, plans.farm.cost);
   port.build(274, "farm");
   port.advance(cycleMs * 2);
   port.dispatch(port.state().contracts[0]);

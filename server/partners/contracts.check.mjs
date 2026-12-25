@@ -27,7 +27,7 @@ test("two independent founders staff a vacancy, counterbid, ship factory inputs 
   });
   const shift = { group: "office", method: "shift", args: ["papers"] };
   const build = (at, kind) => ({ group: "district", method: "build", args: [at, kind] });
-  const start = (who, at, kind) => work(who, ...Array(10).fill(shift), build(at, kind));
+  const start = (who, at, kind) => work(who, ...Array(36).fill(shift), build(at, kind));
   assert.equal(start("a", 274, "farm").error, null);
   assert.equal(start("b", 277, "mill").error, null);
   for (let i = 0; i < 4; i++) assert.equal(work("b", ...Array(35).fill(shift)).error, null);

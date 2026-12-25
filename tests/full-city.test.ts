@@ -102,8 +102,9 @@ function play(seed: number, charter: Charter, expand: boolean) {
     ].map(([x, y]) => offsetOf("heights") + side * y + x);
     const moments: Record<string, number> = {};
     d.found("classic", "Jo");
-    expect(stock().Money).toBe(0);
+    inventory.transferCash("employers", plans[worklist[0].kind].cost);
     d.build(worklist[0].i, worklist[0].kind);
+    expect(stock().Money).toBe(0);
     d.logistics.recruit();
 
     for (let cycle = 1; cycle <= 1000 && !metropolisComplete(state()); cycle++) {

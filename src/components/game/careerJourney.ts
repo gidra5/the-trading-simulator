@@ -18,6 +18,8 @@ type View = "licenses" | "skills" | "school" | "careerGraph";
 
 export const skillTabs: Partial<Record<ProgressionNode, Tab>> = {
   Entrepreneur: "economy",
+  LocalHiring: "economy",
+  Housebuilding: "economy",
   Government: "government",
   Trading: "market",
   Management: "company",

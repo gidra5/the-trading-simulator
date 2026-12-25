@@ -3,6 +3,8 @@ import { mkdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { preview } from "vite";
+import { controls } from "./career-controls.mjs";
+import { startTrading } from "./start-city.mjs";
 
 const dir = "test-results/capital-city/p2p";
 await mkdir(dir, { recursive: true });
@@ -32,9 +34,7 @@ async function player(url) {
     serverLobby = false;
   });
   if (!file) await page.route("**/api/partners", (route) => route.fulfill({ json: { rooms: [] } }));
-  const button = (name) => page.getByRole("button", { name, exact: true });
-  const click = (name) => button(name).click();
-  const tab = (name) => page.getByRole("radio", { name, exact: true }).click();
+  const { button, click, tab } = controls(page);
   const field = (name) => page.getByLabel(name, { exact: true });
   const signal = async (label) => {
     const code = field(label);
@@ -73,11 +73,11 @@ async function player(url) {
     await button("Host a fresh world").waitFor();
   };
   const cell = (i) => page.locator('[data-cell="' + i + '"]');
-  async function build(name, i) {
-    for (let n = 0; n < 12; n++) await page.locator('[data-job="papers"] button').last().click();
-    await tab("Career");
-    await click("Learn Entrepreneurship · $5.00");
-    await page.locator(".plan").filter({ hasText: name }).click();
+  async function build(name, i, cost) {
+    await startTrading(page);
+    const plan = page.locator(".plan").filter({ hasText: name });
+    assert.equal(await plan.locator("b").innerText(), "$" + cost.toFixed(2));
+    await plan.click();
     await cell(i).click();
     await page.locator(`[data-cell="${i}"][aria-label*="${name}"]`).waitFor();
   }
@@ -96,8 +96,10 @@ async function connect(a, b, photo) {
   const reply = await b.signal("Your reply code");
   await a.field("Guest reply code").fill(reply);
   await a.click("Connect guest");
-  for (const p of [a, b]) await p.button("P2P · 2/4").waitFor();
   await a.text("Morgan · Blue");
+}
+async function checkConnection(a, b) {
+  for (const p of [a, b]) await p.button("P2P · 2/4").waitFor();
   assert.equal(await a.button("P2P · 2/4").getAttribute("title"), "Hosted in this browser");
   assert.equal(await b.button("P2P · 2/4").getAttribute("title"), "Connected to host");
 }
@@ -109,8 +111,12 @@ async function walkthrough(url, web) {
     if (web) await a.photo("lobby");
     await a.click("Host a fresh world");
     await connect(a, b, web);
+    await a.click("Choose a path");
+    for (const p of [a, b]) await p.click("Work for wages");
+    await checkConnection(a, b);
     console.log("Connected", web ? "web" : "file://");
     if (!web) {
+      await a.click("Settings");
       await a.click("Remove Morgan");
       await a.click("Confirm");
       await b.button("Start working").waitFor();
@@ -121,11 +127,13 @@ async function walkthrough(url, web) {
       assert.equal(await a.button("Resume hosted world").count(), 0);
       await a.page.keyboard.press("Escape");
       await a.click("Start working");
+      await a.click("Work for wages");
       const shift = a.page.locator('[data-job="papers"] button').last();
       const money = () => a.page.locator(".stockbar .money").innerText();
       await shift.click();
       const solo = await money();
       await a.click("Settings");
+      await a.click("Multiplayer");
       await a.click("Host this world");
       await a.button("P2P · 1/4").waitFor();
       assert.equal(await money(), solo);
@@ -142,19 +150,15 @@ async function walkthrough(url, web) {
       console.log("Removed a guest, deleted a city, hosted an existing career and preserved its solo save.");
       return;
     }
-    await a.tab("Work");
-    await a.build("Market garden", 274);
-    await b.build("Sawmill", 275);
+    await a.build("Market garden", 274, 32);
+    await b.build("Sawmill", 275, 36);
     for (const [p, i, owner] of [
       [a, 275, "Morgan"],
       [b, 274, "Arden"],
     ]) {
       await p.page.locator(`[data-cell="${i}"][data-owner="${owner}"]`).waitFor();
       await p.cell(i).click();
-      await p.page
-        .getByText("Owned by " + owner)
-        .first()
-        .waitFor();
+      await p.page.locator(".partner-site-title").getByText(owner).waitFor();
       await p.click("Close");
       await p.tab("Neighbors");
     }
@@ -181,6 +185,7 @@ async function walkthrough(url, web) {
     await a.text("Away");
     await b.lobby();
     await connect(a, b, false);
+    await checkConnection(a, b);
     await b.tab("City");
     await b.page.locator('[data-cell="275"][aria-label*="Sawmill"]').waitFor();
     await a.click("Return to solo");
