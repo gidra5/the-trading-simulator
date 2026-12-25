@@ -5,7 +5,7 @@ import { Resource } from "../src/economy/inventory";
 import { Need } from "../src/economy/needs";
 import type { Instruction } from "../src/economy/tradeDesk";
 import { applyCommand, recordCommands, type Command } from "../src/partners/commands";
-import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
+import { practiceGoal, ProgressionMetric, ProgressionNode } from "../src/progression/data";
 import { createGame, type Game } from "../src/routes/game/createGame";
 
 const { Government, Management, Engineering, Entrepreneur, Investment, Trading, PersonalDevelopment, Science } =
@@ -204,9 +204,8 @@ test("queue edits replay in order and finishing a scheduled license after reconc
   queue.toggle(ProgressionNode.Wholesale);
   sync();
   expect(server.actor.progression.scheduler.nodes()).toEqual([ProgressionNode.Crafting]);
-  for (const game of [client, server]) game.actor.progression.tick(300_000);
   batch(() => {
-    for (let i = 0; i < 6; i++) client.economy.office.shift("papers");
+    for (let i = 0; i < practiceGoal; i++) client.economy.office.shift("papers");
   });
   expect(progression.isComplete(ProgressionNode.Crafting)).toBe(true);
   expect(queue.nodes()).toEqual([]);

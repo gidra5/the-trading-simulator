@@ -4,7 +4,13 @@ import { createGame } from "../src/routes/game/createGame";
 import { createAccount } from "../src/economy/account";
 import { createInventory, Resource } from "../src/economy/inventory";
 import { createMarketState, type MarketState } from "../src/market";
-import { progressionGraph, ProgressionMetric, ProgressionNode, practiceGoal } from "../src/progression/data";
+import {
+  progressionGraph,
+  ProgressionMetric,
+  ProgressionNode,
+  practiceCredit,
+  practiceGoal,
+} from "../src/progression/data";
 import { createProgression } from "../src/progression/interface";
 import { createSimulationTimeState } from "../src/simulation/time";
 
@@ -155,7 +161,6 @@ test("the first livelihood is free and the other costs a learning point, preserv
   expect(progression.isComplete(ProgressionNode.Handwork)).toBe(true);
   expect(progression.isComplete(ProgressionNode.Crafting)).toBe(false);
   for (let i = 0; i < practiceGoal; i++) progression.addMetric(ProgressionMetric.Handwork, 1);
-  progression.tick(progression.interval());
   expect(progression.points()).toBe(1);
   progression.advanceFrontier(ProgressionNode.Crafting);
   expect(progression.isComplete(ProgressionNode.Crafting)).toBe(true);
@@ -210,9 +215,11 @@ test("a standing order requires Limit orders but no advanced training", () => {
 });
 
 test("a planned advanced ticket learns both branches from fills without granting more orders for rejected clicks", () => {
-  const { account, market, progression } = createTestAccount();
-  account.addMoney(40);
-  addSellLiquidity(market, 30);
+  const { account, market, progression, inventory } = createTestAccount();
+  const fills = practiceGoal / practiceCredit.Trades;
+  inventory.addResource(Resource.Money, fills * 4);
+  account.addMoney(fills * 4);
+  addSellLiquidity(market, fills * 3);
   progression.scheduler.toggle(ProgressionNode.TradingAdvanced);
   expect(progression.scheduler.nodes()).toEqual([
     ProgressionNode.LimitOrders,
@@ -220,10 +227,9 @@ test("a planned advanced ticket learns both branches from fills without granting
     ProgressionNode.TradingAdvanced,
   ]);
   for (const lesson of progression.scheduler.nodes()) {
-    progression.tick(progression.interval());
     expect(account.placeLimitOrder("buy", 0.5, 1, "postOnly")).toBeNull();
     expect(progression.practice()).toBe(0);
-    for (let fill = 0; fill < practiceGoal; fill++) expect(account.placeMarketOrder("buy", 1)?.fulfilled).toBe(1);
+    for (let fill = 0; fill < fills; fill++) expect(account.placeMarketOrder("buy", 1)?.fulfilled).toBe(1);
     expect(progression.isComplete(lesson)).toBe(true);
     expect(progression.points()).toBe(0);
   }

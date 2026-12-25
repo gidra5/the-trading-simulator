@@ -28,7 +28,7 @@ async function check(locale, other) {
     reducedMotion: "reduce",
   });
   page.on("pageerror", (e) => errors.push(e.message));
-  const { click, tab } = controls(page);
+  const { click, tab, practice } = controls(page);
   const inspect = async (name, selector) => {
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
@@ -100,7 +100,9 @@ async function check(locale, other) {
     await page.screenshot({ path: output + "/" + lang + "-first-shift.png", animations: "disabled" });
     const box = await papers.boundingBox();
     for (let i = 0; i < 6; i++) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    assert.match(await page.locator(".shift-progress strong").innerText(), /6\/6/);
+    const { max, value } = await practice();
+    assert.equal(value, 6);
+    assert.ok((await page.locator(".shift-progress strong").innerText()).includes(`6/${max}`));
     assert.equal(await page.locator("[data-job]").count(), 1);
     assert.equal(await page.locator("[data-job=papers] [aria-pressed]").count(), 0);
     await tab(city["tabs.life"]);
@@ -117,6 +119,11 @@ async function check(locale, other) {
     assert.equal(await page.locator(".catalogue-controls select").first().inputValue(), "Crafting");
     assert.equal(await craft.last().getAttribute("aria-pressed"), "true");
     assert.equal(await page.locator('[data-node="Crafting"] .skill-details').getAttribute("aria-expanded"), "true");
+    await tab(work["tabs.work"]);
+    await shifts("papers", max - value);
+    assert.equal((await practice()).value, 0);
+    await tab((await dictionary(lang, "fabrication"))["tabs.crafting"]);
+    await page.locator(".hand-item .cash-sale").waitFor();
 
     await click(home["home.menu"]);
     await click(home["home.new"]);
@@ -131,8 +138,10 @@ async function check(locale, other) {
     await fits(harvest, "first craft");
     await fits(page.locator(".cash-sale"), "first sale");
     for (let i = 0; i < 6; i++) await harvest.tap();
-    assert.match(await page.locator(".shift-progress strong").innerText(), /6\/6/);
+    assert.deepEqual(await practice(), { value: 18, max });
+    assert.ok((await page.locator(".shift-progress strong").innerText()).includes(`18/${max}`));
     await page.locator(".cash-sale").tap();
+    assert.equal((await practice()).value, 20);
     await inspect("craft", ".hand-item");
     await tab(city["tabs.life"]);
     await page.getByRole("button", { name: ops["ops.action.Food"], exact: true }).tap();

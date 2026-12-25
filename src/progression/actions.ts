@@ -1,7 +1,8 @@
 import { batch, createComputed, createMemo, untrack } from "solid-js";
 import type { Game } from "../routes/game/createGame";
-import type { Plan } from "../economy/district";
+import { goods, type Plan } from "../economy/district";
 import { recipes, type trades } from "../economy/fabrication";
+import { futures } from "../economy/finance";
 import { jobSkills } from "../economy/jobs";
 import { handSkills, ProgressionMetric as M, ProgressionNode as N } from "./data";
 
@@ -76,8 +77,23 @@ export function gateActions({ actor, district: d, economy: e, requireSkill: bloc
               cash !== inventory.circulation.state() ||
               needs !== actor.needs.needs()
             ) {
-              const units = key === "construct" ? before.blueprint.filter((x) => x.kind !== "road").length : 1;
-              if (units) p.addMetric(metric, units);
+              // Empty project loads and declined offers can change the district
+              // without delivering anything.
+              if ((key === "supply" || key === "respond") && !goods.some((g) => inventory.resources()[g] < stock[g]))
+                return result;
+              if (metric === M.Builds) {
+                // The starter waiver can be reused. Only the first free shop earns practice.
+                const firstBuild = !p.metrics().Builds;
+                const sites = key === "construct" ? before.blueprint : [{ i: args[0] as number }];
+                const plots = d.state().plots;
+                const built = sites.filter(({ i }) => plots[i] && (plots[i].paid || firstBuild));
+                p.addMetric(metric, built.length);
+              } else if (key === "closeFuture") {
+                // Opening and immediately closing at the same mark returns all margin.
+                const closed = d.state().finance.lastFuture!;
+                const opened = before.finance.futures.find((f) => f.id === closed.id)!;
+                if (closed.entry !== closed.close || opened.due < before.cycle + futures.cycles) p.addMetric(metric, 1);
+              } else p.addMetric(metric, 1);
             }
             return result;
           });
@@ -273,10 +289,17 @@ export function gateActions({ actor, district: d, economy: e, requireSkill: bloc
       back: M.Banking,
       shares: M.Banking,
       buyOption: M.Banking,
-      openFuture: M.Banking,
+      closeFuture: M.Banking,
       predict: M.Banking,
     },
   );
+  // Expiry and margin calls settle inside the bank, bypassing manual close.
+  const settleBank = bank.tick;
+  bank.tick = () => {
+    const open = d.state().finance.futures.length;
+    settleBank();
+    if (open) p.addMetric(M.Banking, open - d.state().finance.futures.length);
+  };
   guard(bank.disclosures, { open: N.Directors, answer: N.Directors }, { answer: M.Actions });
   guard(auction, { list: N.Auctions, close: N.Auctions, swap: N.Barter }, { list: M.Actions, swap: M.Actions });
   guard(

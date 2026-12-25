@@ -242,7 +242,6 @@ export function createGame() {
     const previous = district.state().cycle;
     const awake = !actor.sleep.sleeping();
     simulation.tick(dt);
-    if (awake && !actor.needs.dead()) actor.progression.tick(dt);
     district.advance(time.time());
     const cycles = district.state().cycle - previous;
     if (awake && cycles > 0) office.tick();

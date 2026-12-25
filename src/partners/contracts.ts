@@ -2,7 +2,8 @@ import { studyGain } from "../economy/campaign";
 import { createInventory } from "../economy/inventory";
 import { goods, plans, type DistrictSnapshot, type Good } from "../economy/district";
 import { program, research, techs, type Technology } from "../economy/knowledge";
-import { practiceGoal, ProgressionNode } from "../progression/data";
+import { progressionGraph, ProgressionMetric as M, ProgressionNode } from "../progression/data";
+import { recordActivity } from "../progression/interface";
 import { forecast } from "../economy/weather";
 import {
   cartDuration,
@@ -201,6 +202,10 @@ function pay(seller: GameSnapshot, buyer: GameSnapshot, o: Listing, units: numbe
   o.sent += units;
   o.paid += cents;
 }
+function credit(player: GameSnapshot, metric: M, units: number) {
+  const p = player.actor.progression;
+  Object.assign(p, recordActivity(p, Object.keys(progressionGraph).length - p.completed.length, metric, units));
+}
 function payroll(employer: GameSnapshot, worker: GameSnapshot, o: Listing) {
   const binding = shopAt(employer, o.at)?.partner;
   if (!binding || binding.hire !== o.id || !binding.earned) return;
@@ -209,9 +214,7 @@ function payroll(employer: GameSnapshot, worker: GameSnapshot, o: Listing) {
   stock(worker).Money += earned;
   worker.district.work.income += earned;
   worker.district.work.shifts.freight++;
-  worker.actor.progression.metrics.Handwork++;
-  worker.actor.progression.metrics.Actions++;
-  worker.actor.progression.practice = Math.min(practiceGoal, worker.actor.progression.practice + 1);
+  credit(worker, M.Handwork, 1);
   worker.district.academy.points += studyGain(worker.district, 1);
   entry(employer, "wages", -earned);
   entry(worker, "order", earned);
@@ -413,6 +416,7 @@ export function deal(book: ContractsState, players: Players, seat: Seat, action:
     stock(seller).Money += fee;
     entry(actor, "tuition", -fee);
     entry(seller, "royalties", fee);
+    const known = a.tech.length;
     a.tech.push(tech);
     const goal = a.plan.at(-1);
     a.plan = goal ? program(goal, a.tech) : [];
@@ -421,6 +425,7 @@ export function deal(book: ContractsState, players: Players, seat: Seat, action:
       a.points -= research[next].points;
       a.tech.push(next);
     }
+    credit(actor, M.Studies, a.tech.length - known);
     record(book, {
       id: book.next++,
       side: "book",

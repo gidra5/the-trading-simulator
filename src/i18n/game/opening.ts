@@ -12,7 +12,7 @@ export const openingEn = {
   "opening.plan": "Plan skills",
   "opening.unlock": "Plan {{ title }}",
   "opening.how":
-    "Earn a point with {{ goal }} actions and about five in-game minutes. Automatic shifts count too. Queue a skill to learn it as soon as you qualify.",
+    "Earn a learning point every {{ goal }} units of practice. Get +{{ shift }} per paid shift, +{{ craft }} per handmade batch and +{{ sale }} per food sale.",
   "opening.next": "Next · {{ title }}",
   "opening.ready": "Learning point earned. Open Career to spend it.",
   "opening.learned": "Skill learned · {{ title }}",
@@ -35,7 +35,7 @@ export const openingUk = {
   "opening.plan": "План навчання",
   "opening.unlock": "Запланувати «{{ title }}»",
   "opening.how":
-    "Щоб здобути очко, потрібно {{ goal }} дій і близько п’яти ігрових хвилин. Зміни на чергуванні теж враховуються. Додай навичку до черги й опануєш її, щойно виконаєш умови.",
+    "За кожні {{ goal }} одиниць практики отримуєш очко навчання. За зміну — +{{ shift }}, за партію ручної роботи — +{{ craft }}, за продаж їжі — +{{ sale }}.",
   "opening.next": "Далі · {{ title }}",
   "opening.ready": "Отримано очко навчання. Витрать його у вкладці «Кар’єра».",
   "opening.learned": "Нову навичку опановано · {{ title }}",
@@ -59,7 +59,7 @@ export const openingRu = {
   "opening.plan": "План обучения",
   "opening.unlock": "Запланировать «{{ title }}»",
   "opening.how":
-    "Для получения очка нужно {{ goal }} действий и около пяти игровых минут. Смены на дежурстве тоже учитываются. Добавь навык в очередь и освоишь его, как только выполнишь условия.",
+    "За каждые {{ goal }} единиц практики получаешь очко обучения. За смену — +{{ shift }}, за партию ручной работы — +{{ craft }}, за продажу еды — +{{ sale }}.",
   "opening.next": "Далее · {{ title }}",
   "opening.ready": "Получено очко обучения. Потрать его во вкладке «Карьера».",
   "opening.learned": "Новый навык освоен · {{ title }}",

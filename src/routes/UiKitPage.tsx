@@ -1067,7 +1067,7 @@ export default function UiKitPage() {
                 <div class="flex items-center gap-1">
                   Hint
                   <Hint label="Learning points">
-                    Complete six successful actions and spend about five in-game minutes awake to earn a point.
+                    Fill the practice bar with successful actions to earn a learning point.
                   </Hint>
                 </div>
                 <Button onClick={() => setIsDialogOpen(true)}>Open Dialog</Button>

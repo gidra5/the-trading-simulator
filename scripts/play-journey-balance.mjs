@@ -23,7 +23,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (e) => {
   if (e.type() === "error") errors.push(e.text());
 });
-const { click, tab, shifts, skip } = controls(page);
+const { click, tab, shifts, skip, practice } = controls(page);
 const photo = (name) => page.screenshot({ path: output + "/" + name + ".png", animations: "disabled" });
 async function checkHint(pattern, selector = ".freight-title") {
   await page.locator(selector + " .hint-trigger").click();
@@ -86,17 +86,22 @@ try {
   await checkHint(/second order.*Tool shop/);
   await skip(36);
   await page.locator(".manifest.ready button").first().click();
-  // A second delivery gives a permit. The Charter still needs a lesson.
+  // A second delivery gives a permit. The Charter still needs a learning point.
   assert.equal(await page.locator(".specialty").count(), 0);
   await click("Plan City charters");
   await page.locator(".skill-required button").first().click();
   const charter = page.locator("article[data-node=Charters]");
   await charter.locator(".license-actions button").last().click();
-  await shifts("papers", 6);
+  await tab("Work");
+  const { value, max } = await practice();
+  assert.equal(value, 2 + 30 + 2 * 45, "a sale, a building and two deliveries");
+  await shifts("papers", max - value - 1);
+  assert.equal((await practice()).value, max - 1);
   await checkScreens();
   await photo("work-onboarding");
+  await shifts("papers", 1);
+  assert.equal((await practice()).value, 0);
   await tab("City");
-  for (const seconds of [120, 108]) await skip(seconds);
   await checkHint(/Choose your City Charter/);
   await page.locator(".specialty").filter({ hasText: "Manufacturer" }).click();
   await checkHint(/2\/4 deliveries.*Ordinances/);
@@ -133,7 +138,13 @@ try {
   await tab("Workshop");
   const bread = page.locator(".bench-card").filter({ hasText: "Bakery loaves" });
   await bread.locator(".bench-margin").waitFor();
-  assert.equal(await bread.locator(".bench-margin").innerText(), "+$2.50 vs raw · +33% per batch");
+  // The earlier unlock can land on the bakery demand bonus. Two loaves
+  // have a combined raw cost of $7.50 at either price.
+  const inDemand = await bread.getByText("In demand · +35%").isVisible();
+  assert.equal(
+    await bread.locator(".bench-margin").innerText(),
+    inDemand ? "+$6.50 vs raw · +87% per batch" : "+$2.50 vs raw · +33% per batch",
+  );
   assert.equal(await page.locator(".bench-margin").count(), 6);
   await inspect();
   await photo("crafting-margins");

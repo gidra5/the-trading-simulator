@@ -1,6 +1,6 @@
 import type { Good } from "../economy/district";
 
-export const practiceGoal = 6;
+export const practiceGoal = 180;
 export enum ProgressionNode {
   Handwork = "Handwork",
   Freight = "Freight",
@@ -113,6 +113,24 @@ export enum ProgressionMetric {
   Banking = "Banking",
   Council = "Council",
 }
+
+// Per completed unit. Repeated taps and partial fills are cheap, while
+// projects require materials, planning or a chain of earlier actions.
+export const practiceCredit: Record<ProgressionMetric, number> = {
+  Handwork: 1,
+  Trades: 3,
+  LeveragedTime: 0,
+  Actions: 6,
+  Crafts: 3,
+  Sales: 2,
+  Builds: 30,
+  Shipments: 45,
+  Studies: 60,
+  Batches: 15,
+  Assignments: 15,
+  Banking: 12,
+  Council: 30,
+};
 
 export type ProgressionGraph = Record<ProgressionNode, ProgressionNodeData>;
 type ProgressionMilestone = Partial<Record<ProgressionMetric, number>>;

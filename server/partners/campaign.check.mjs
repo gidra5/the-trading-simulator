@@ -110,7 +110,7 @@ for (const seed of [17, 1729])
       }
     };
     // Each founder chooses paid work and earns the starting cash in this city.
-    // Skip the study clock for the qualifications used by the full campaign.
+    // Seed the qualifications used by the full campaign.
     for (const seat of seats) {
       assert.equal(stock(seat).Money, 0);
       act(seat, study("Handwork"));

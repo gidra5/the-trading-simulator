@@ -1,4 +1,4 @@
-import { ProgressionNode } from "../src/progression/data";
+import { practiceGoal, practiceCredit, ProgressionNode } from "../src/progression/data";
 import { trainSeat } from "./trainSeat";
 import { createRoot } from "solid-js";
 import { afterEach, expect, test } from "vitest";
@@ -138,7 +138,7 @@ test("either party can supply Rail signals and a paid cross-map train completes 
 });
 
 test("a named employee commutes, earns real wages only on completed batches and goes back to ordinary work", () => {
-  const { players, book, red, blue, wallet, step, simulate } = room();
+  const { players, book, red, blue, wallet, step, simulate, novice } = room();
   expect(red({ ...job, at: 274 })).toBe(false);
   expect(red({ ...job, good: Food })).toBe(false);
   expect(red({ ...job, cents: 99 })).toBe(false);
@@ -150,6 +150,10 @@ test("a named employee commutes, earns real wages only on completed batches and 
   });
   expect(players.red.district.network.shops[275].shift).toBe("vacant");
   expect(red({ kind: "accept", id: 1, at: null })).toBe(false);
+  players.blue.actor.progression = structuredClone(novice);
+  trainSeat(players.blue, ProgressionNode.Neighbors);
+  players.blue.actor.progression.practice = practiceGoal - 1;
+  players.blue.actor.progression.scheduler.nodes = [ProgressionNode.Crafting];
   const previous = players.blue.actor.progression.metrics.Handwork;
   players.blue.district.work.duty = "papers";
   expect(blue({ kind: "accept", id: 1, at: null })).toBe(true);
@@ -162,6 +166,8 @@ test("a named employee commutes, earns real wages only on completed batches and 
   expect(wallet(players.red).Money).toBeCloseTo(99998.25);
   expect(wallet(players.blue).Money).toBeCloseTo(100001.75);
   expect(players.blue.actor.progression.metrics.Handwork).toBe(previous + 1);
+  expect(players.blue.actor.progression).toMatchObject({ points: 1, practice: 0 });
+  simulate("blue", ({ actor }) => expect(actor.progression.isComplete(ProgressionNode.Crafting)).toBe(true));
   expect(players.blue.district.work.shifts.freight).toBe(1);
   expect(players.blue.district.work.income).toBeCloseTo(1.75);
   expect(book.offers[0].sent).toBe(1);
@@ -309,11 +315,15 @@ test("malformed messages, unowned cells, stale offers and arbitrary goods cannot
 });
 
 test("a paid handbook transfers the actual course price, credits its publisher and advances a study plan", () => {
-  const { players, blue, red, book, wallet } = room();
+  const { players, blue, red, book, wallet, novice } = room();
   const author = players.red.district.academy;
   const reader = players.blue.district.academy;
   author.tech = ["apprentices", "library", "machining", "switchyard"];
   author.books = ["switchyard"];
+  players.blue.actor.progression = novice;
+  trainSeat(players.blue, ProgressionNode.Neighbors, ProgressionNode.Science);
+  players.blue.actor.progression.metrics.Studies = 1;
+  players.blue.actor.progression.practice = practiceGoal - 1;
   reader.tech = ["machining"];
   reader.plan = ["switchyard", "assembly", "automation"];
   reader.points = 250;
@@ -324,6 +334,8 @@ test("a paid handbook transfers the actual course price, credits its publisher a
   expect(wallet(players.blue).Money).toBe(99860);
   expect(reader.tech).toEqual(["machining", "switchyard", "assembly"]);
   expect(reader.plan).toEqual(["automation"]);
+  expect(players.blue.actor.progression.metrics.Studies).toBe(3);
+  expect(players.blue.actor.progression).toMatchObject({ points: 1, practice: 2 * practiceCredit.Studies - 1 });
   expect(reader.points).toBe(10);
   expect(reader.books).toEqual([]);
   expect(author.books).toEqual(["switchyard"]);

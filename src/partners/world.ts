@@ -279,7 +279,6 @@ function advance(w: World, ms: number, connected: Seat[]) {
       const idle = !connected.includes(seat) && awake;
       advanceExchange(g, ms, seat === order[0]);
       g.time.restore({ time: now });
-      if (awake && !idle) actor.progression.tick(ms);
       if (idle) actor.needs.restore(needs);
       if (resting) {
         const elapsed = economy.breakMs - (resting.until - (now - ms));

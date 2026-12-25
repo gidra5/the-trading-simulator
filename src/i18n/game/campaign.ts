@@ -53,7 +53,7 @@ export const campaign = {
   "home.help.build":
     "On First Avenue, deliver papers for wages and food or grow your own food and sell the surplus. Your first skill is free. Buy the other later with a learning point.",
   "home.help.career":
-    "Open Career to queue any skill with its prerequisites. Earn a learning point with six successful actions and about five minutes of play. Some skills also need experience in a related field.",
+    "Work shifts, craft or sell goods to earn practice. Each full bar gives one learning point. In Career, queue a skill to include its prerequisites. Some skills also need experience in a related field.",
   "home.help.work":
     "Learn Wholesale and make a deal. Learn Enterprise to open the city, then start with a free garden or sawmill. Build roads and plan entire blocks as you learn new skills.",
   "home.help.grow":

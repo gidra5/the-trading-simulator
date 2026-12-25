@@ -8,6 +8,7 @@ export function controls(page) {
     Math.round(Number((await page.locator(".stockbar .money").innerText()).replace(/[$,]/g, "")) * 100);
   const meter = async (name) =>
     Number(await page.getByRole("meter", { name, exact: true }).getAttribute("aria-valuenow"));
+  const practice = () => page.locator(".shift-progress progress").evaluate(({ value, max }) => ({ value, max }));
   const skip = async (seconds) => {
     await click("Simulation speed");
     await page.getByLabel("Skip interval").fill(seconds + "s");
@@ -18,7 +19,16 @@ export function controls(page) {
   const shifts = async (job, count) => {
     await tab("Work");
     const shift = page.locator(`[data-job="${job}"]`).getByRole("button", { name: /Take a shift/ });
-    for (let i = 0; i < count; i++) await shift.click();
+    // Click through the real button in a single browser task for long runs.
+    // Keep the first shift a Playwright click to check visibility and hit testing.
+    if (count) await shift.click();
+    if (count > 1)
+      await shift.evaluate((button, n) => {
+        for (let i = 1; i < n; i++) {
+          if (!button.isConnected || button.disabled) throw new Error("Shift unavailable after " + i + " clicks");
+          button.click();
+        }
+      }, count);
   };
   // Batch quality varies. Use the actual stock counters to decide when
   // to gather more materials, instead of assuming a fixed yield.
@@ -43,5 +53,5 @@ export function controls(page) {
       await click(item === "Engines" ? "Build an engine" : "Craft up to five batches of " + item);
     }
   };
-  return { page, button, click, tab, cash, meter, skip, shifts, make };
+  return { page, button, click, tab, cash, meter, practice, skip, shifts, make };
 }

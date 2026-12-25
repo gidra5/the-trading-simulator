@@ -16,7 +16,7 @@ import {
 import { createMemo, For, Show } from "solid-js";
 import { createJobs, invitations, jobs, jobSkills, shiftStudy } from "../../economy/jobs";
 import { masteryCost } from "../../economy/knowledge";
-import { ProgressionNode, practiceGoal, type CareerPath } from "../../progression/data";
+import { ProgressionNode, practiceCredit, practiceGoal, type CareerPath } from "../../progression/data";
 import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
 import { Hint } from "../../ui-kit/Hint";
@@ -25,7 +25,7 @@ import { Select } from "../../ui-kit/Select";
 import type { CareerJourney } from "./careerJourney";
 import type { Tab } from "./Header";
 import "./work.css";
-import { formatAmount, formatMoney, lessonTimer } from "./format";
+import { formatAmount, formatMoney } from "./format";
 import { housingStatus } from "./Household";
 import { NightLine } from "./NightLine";
 
@@ -37,7 +37,8 @@ const destination = (tab: Tab | "school") => (tab === "school" ? t("ops.track.sc
 
 const { progression } = actor;
 const trained = progression.isComplete;
-const learning = () => progression.completed().size < Object.keys(progression.graph).length;
+const skillCount = Object.keys(progression.graph).length;
+const remainingSkills = () => skillCount - progression.completed().size;
 const firstTrades = [ProgressionNode.Handwork, ProgressionNode.Crafting] as const;
 type FirstSkill = (typeof firstTrades)[number];
 
@@ -96,24 +97,18 @@ export function FirstTrade(props: { choose: (node: FirstSkill) => void }) {
 }
 
 export function LearningProgress(props: { journey: CareerJourney }) {
-  const remaining = createMemo(() => Math.round(((1 - progression.progress()) * progression.interval()) / 1000));
-
   const next = () => progression.scheduler.nodes()[0];
   const open = () => (next() ? props.journey.openSkill(next()) : props.journey.open("skills"));
   return (
-    <Show when={learning()}>
+    <Show when={remainingSkills() > 0}>
       <Button class="practice-strip" onClick={open} variant="ghost">
         <span class="shift-progress">
-          <span class="line">
+          <Show when={progression.points() < remainingSkills()} fallback={<strong>{t("planner.earned")}</strong>}>
             <strong>
               {t("planner.practice")} {progression.practice()}/{practiceGoal}
             </strong>
-            <span>
-              <Clock3 size={14} aria-hidden="true" />
-              {lessonTimer(remaining())}
-            </span>
-          </span>
-          <progress aria-label={t("planner.next")} max={1} value={progression.progress()} />
+            <progress aria-label={t("planner.practice")} max={practiceGoal} value={progression.practice()} />
+          </Show>
         </span>
         <span class="practice-plan">
           {progression.points() ? t("planner.cost", { value: progression.points() }) : t("opening.plan")}
@@ -442,7 +437,11 @@ export function TimeCard(props: WorkProps & { succeed: () => void }) {
   return (
     <div class="work-record">
       <Show
-        when={learning() && (active() === "work" || active() === "crafting") && (planned() || !trained(alternate()))}
+        when={
+          remainingSkills() > 0 &&
+          (active() === "work" || active() === "crafting") &&
+          (planned() || !trained(alternate()))
+        }
       >
         <section class="orientation">
           <Button size="sm" onClick={() => props.journey.openSkill(planned() ?? alternate())}>
@@ -450,7 +449,14 @@ export function TimeCard(props: WorkProps & { succeed: () => void }) {
               ? t("opening.next", { title: t(`progression.node.title.${planned()}`) })
               : t("opening.unlock", { title: t(`progression.node.title.${alternate()}`) })}
           </Button>
-          <Hint label={t("planner.points")}>{t("opening.how", { goal: practiceGoal })}</Hint>
+          <Hint label={t("planner.points")}>
+            {t("opening.how", {
+              goal: practiceGoal,
+              shift: practiceCredit.Handwork,
+              craft: practiceCredit.Crafts,
+              sale: practiceCredit.Sales,
+            })}
+          </Hint>
         </section>
       </Show>
       <Show when={showRecord() && trained(ProgressionNode.Handwork) && shifts() > 0}>

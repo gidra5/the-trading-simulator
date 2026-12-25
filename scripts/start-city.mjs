@@ -11,24 +11,34 @@ export async function beginWork(page) {
 }
 
 export async function startCity(page) {
-  const { click, tab, skip, shifts } = controls(page);
-  const study = async () => {
-    for (const seconds of [120, 120, 60]) await skip(seconds);
-  };
+  const { click, tab, practice, shifts } = controls(page);
+  const clock = page.locator(".game-shell > footer time");
   await beginWork(page);
   await click("Pause");
+  const before = await clock.innerText();
   // Plan the end goal before Wholesale is available. Earn each point with
   // a fresh set of shifts and satisfy the trade requirement at the market.
   await page.locator(".catalogue-controls select").first().selectOption("Entrepreneur");
   await page.locator('[data-node="Entrepreneur"] .license-actions button').last().click();
   await tab("Work");
-  await study();
+  const { value, max } = await practice();
+  assert.equal(value, 6);
+  await shifts("papers", max - value - 1);
+  assert.equal((await practice()).value, max - 1);
+  const goods = page.getByRole("radio", { name: "Goods", exact: true });
+  assert.equal(await goods.count(), 0);
+  await shifts("papers", 1);
+  assert.equal((await practice()).value, 0);
+  assert.ok(await goods.isVisible());
+
+  // The second point is banked until the first sale satisfies Entrepreneur.
+  await shifts("papers", max);
+  assert.equal((await practice()).value, 0);
   assert.equal(await page.getByRole("radio", { name: "City", exact: true }).count(), 0);
-  await shifts("papers", 6);
   await tab("Goods");
   await page.locator(".commodity .sale").first().click();
-  await study();
   await tab("City");
   await page.locator(".city-map").waitFor();
+  assert.equal(await clock.innerText(), before);
   await click("Resume");
 }

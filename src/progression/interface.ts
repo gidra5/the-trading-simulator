@@ -1,14 +1,13 @@
 import { batch, createEffect, createMemo, createSignal } from "solid-js";
-import { clamp } from "../utils";
 import {
   practiceGoal,
+  practiceCredit,
   ProgressionMetric as M,
   ProgressionNode as N,
   type ProgressionGraph,
   type ProgressionMetrics,
 } from "./data";
 
-const target = 300_000;
 type Origin = N.Handwork | N.Crafting;
 type Status = "complete" | "available" | "accessible" | "inaccessible";
 export type ProgressionSnapshot = {
@@ -16,11 +15,21 @@ export type ProgressionSnapshot = {
   metrics: ProgressionMetrics;
   scheduler: { nodes: N[] };
   points: number;
-  elapsed: number;
-  sinceSkill: number;
-  interval: number;
   practice: number;
 };
+
+type Activity = Pick<ProgressionSnapshot, "points" | "practice" | "metrics">;
+
+// Shared by the live player and room settlements on a saved seat.
+export function recordActivity(current: Activity, remaining: number, metric: M, units: number): Activity {
+  const metrics = { ...current.metrics };
+  metrics[metric] += units;
+  const credit = practiceCredit[metric] * units;
+  if (credit > 0 && metric !== M.Actions) metrics.Actions++;
+  const total = current.practice + credit;
+  const points = Math.min(remaining, current.points + Math.floor(total / practiceGoal));
+  return { metrics, points, practice: points === remaining ? 0 : total % practiceGoal };
+}
 
 export type ProgressionState = ReturnType<typeof createProgression>;
 export function createProgression(graph: ProgressionGraph) {
@@ -39,39 +48,20 @@ export function createProgression(graph: ProgressionGraph) {
   );
   const [points, setPoints] = createSignal(0);
   const [practice, setPractice] = createSignal(0);
-  const [interval, setIntervalMs] = createSignal(target);
-  const [elapsed, setElapsed] = createSignal(0);
-  const progress = createMemo(() => Math.floor(elapsed() / 1000) / (interval() / 1000));
-  let sinceSkill = 0;
   const [nodes, setNodes] = createSignal<N[]>([]);
 
-  // The clock can finish one lesson while the player is idle. A new one
-  // always needs fresh work, and cannot be prepaid with rapid clicks.
-  const collect = () => {
-    if (practice() < practiceGoal || elapsed() < interval()) return;
-    setPoints((n) => n + 1);
-    setPractice(0);
-    setElapsed(0);
-  };
-  const tick = (ms: number) =>
+  const addMetric = (metric: M, units: number) =>
     batch(() => {
-      if (!origin() || completed().size + points() >= all.length) return;
-      sinceSkill += ms;
-      setElapsed((t) => Math.min(interval(), t + ms));
-      collect();
-    });
-  const addMetric = (metric: M, value: number) =>
-    batch(() => {
-      const action = metric !== M.LeveragedTime && !!origin() && value > 0;
-      setMetrics((current) => ({
-        ...current,
-        ...(action && { Actions: current.Actions + 1 }),
-        [metric]: current[metric] + value,
-      }));
-      if (action) {
-        setPractice((n) => Math.min(practiceGoal, n + 1));
-        collect();
-      }
+      if (!origin() || units <= 0) return;
+      const next = recordActivity(
+        { metrics: metrics(), points: points(), practice: practice() },
+        all.length - completed().size,
+        metric,
+        units,
+      );
+      setMetrics(next.metrics);
+      setPoints(next.points);
+      setPractice(next.practice);
     });
 
   // Stable depth-first order puts shared prerequisites in the plan once.
@@ -99,18 +89,8 @@ export function createProgression(graph: ProgressionGraph) {
   const advanceFrontier = (node: N) =>
     batch(() => {
       if (getStatus(node) !== "available") return;
-      if (origin()) {
-        setPoints((n) => n - graph[node].points);
-        // Correct half of the previous timing error, bounded to 4–6 min.
-        // Keep time already invested in the following lesson.
-        const error = target - sinceSkill;
-        const duration = clamp(Math.round((target + error / 2) / 1000) * 1000, 240_000, 360_000);
-        setIntervalMs(duration);
-        setElapsed((t) => Math.min(t, duration));
-      }
-      sinceSkill = 0;
+      if (origin()) setPoints((n) => n - graph[node].points);
       complete(node);
-      collect();
     });
   // Timed scenarios, sandbox and inherited qualifications grant complete paths.
   const grant = (node: N) =>
@@ -124,6 +104,11 @@ export function createProgression(graph: ProgressionGraph) {
           return updated;
         });
         complete(n);
+      }
+      const remaining = all.length - completed().size;
+      if (points() >= remaining) {
+        setPoints(remaining);
+        setPractice(0);
       }
     });
 
@@ -174,9 +159,6 @@ export function createProgression(graph: ProgressionGraph) {
     scheduler: { nodes: nodes() },
     points: points(),
     practice: practice(),
-    elapsed: elapsed(),
-    interval: interval(),
-    sinceSkill,
   });
   const restore = (s: ProgressionSnapshot) =>
     batch(() => {
@@ -185,9 +167,6 @@ export function createProgression(graph: ProgressionGraph) {
       setNodes(s.scheduler.nodes);
       setPoints(s.points);
       setPractice(s.practice);
-      setElapsed(s.elapsed);
-      setIntervalMs(s.interval);
-      sinceSkill = s.sinceSkill;
     });
   return {
     graph,
@@ -204,9 +183,6 @@ export function createProgression(graph: ProgressionGraph) {
     grant,
     origin,
     points,
-    progress,
     practice,
-    interval,
-    tick,
   };
 }

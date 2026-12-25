@@ -69,7 +69,8 @@ async function interactions() {
   });
   page.setDefaultTimeout(16000);
   page.on("pageerror", (err) => errors.push(err.message));
-  const { click, tab } = controls(page);
+  const { click, tab, practice, skip } = controls(page);
+  const clock = page.locator(".game-shell > footer time");
   const sheet = page.locator(".hint-sheet");
   const check = async (target, match, exit) => {
     const trigger = page.locator(target + " .hint-trigger").first();
@@ -97,11 +98,10 @@ async function interactions() {
     await page.keyboard.press("Tab");
     assert.ok(await sheet.evaluate((el) => el.contains(document.activeElement)));
     if (target.startsWith("[data-job")) {
-      const meter = page.locator(".shift-progress progress");
-      const time = await meter.evaluate((el) => el.value);
+      const time = await clock.innerText();
       await page.screenshot({ path: output + "/job-hint.png" });
       await page.waitForTimeout(1200);
-      assert.equal(await meter.evaluate((el) => el.value), time, "reading a hint should pause solo learning");
+      assert.equal(await clock.innerText(), time, "reading a hint should pause the simulation");
     }
     if (exit === "outside") await page.touchscreen.tap(4, 4);
     else if (exit === "keyboard") await page.keyboard.press("Escape");
@@ -117,18 +117,22 @@ async function interactions() {
   await click("Work for wages");
   assert.equal(await page.locator(".time-card,.career-goal,.career-focus").count(), 0);
   await check("[data-job=papers]", /fourth shift/, "outside");
-  const progress = page.locator(".shift-progress progress");
-  const time = await progress.evaluate((el) => el.value);
-  await page.waitForFunction((previous) => document.querySelector(".shift-progress progress").value > previous, time);
+  const time = await clock.innerText();
+  await page.waitForFunction(
+    (previous) => document.querySelector(".game-shell > footer time").innerText !== previous,
+    time,
+  );
   await click("Pause");
+  assert.deepEqual(await practice(), { value: 0, max: 180 }, "time alone must not grant practice");
   await page.locator("[data-job=papers] .job-actions button").tap();
+  assert.equal((await practice()).value, 1, "a successful shift should count immediately");
   await page.locator(".time-card").getByText("Alex Ellis · 1 shift").waitFor();
   await click("All");
   await check(".tab-sheet", /pins/, "keyboard");
   await page.keyboard.press("Escape");
   await page.locator(".tab-sheet").waitFor({ state: "hidden" });
   await tab("Career");
-  await check(".point-bank", /Queue a skill/, "close");
+  await check(".point-bank", /180.*Paid shift.*\+1.*Handmade batch.*\+3.*Queue a skill/s, "close");
   const row = page.locator("article[data-node=Freight]");
   const toggle = row.locator(".skill-details");
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
@@ -140,13 +144,19 @@ async function interactions() {
   assert.equal(await page.locator(".chronicle").count(), 0);
   await check("main", /Autosave keeps/, "keyboard");
   await check(".family-album", /Founding Patron/, "close");
+  // Measure the dialog after its lobby request has finished laying out the panel.
+  await page.route("**/api/partners", (route) => route.fulfill({ json: { rooms: [] } }));
   await click("Multiplayer");
+  await page.locator(".world-sheet button:enabled").filter({ hasText: "Open this world" }).waitFor();
   await check(".world-sheet", /Share one city/, "keyboard");
   await page.keyboard.press("Escape");
   await page.locator(".world-sheet").waitFor({ state: "hidden" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await tab("Work");
   await page.screenshot({ path: output + "/desktop-work.png" });
+  // A two-minute skip can add city history. Check the empty chronicle first.
+  await skip(120);
+  assert.equal((await practice()).value, 1, "fast-forward without work must not grant practice");
   await page.goto(url.replace("/game", "/ui-kit"));
   await check("body", /successful actions/, "keyboard");
   console.log("Explicit tap, keyboard, outside dismissal, nested modal, focus, reading pause and inline skills passed");

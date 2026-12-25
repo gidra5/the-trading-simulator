@@ -226,20 +226,17 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   d.ledger.every((entry) => ledgerKinds.includes(entry?.kind) && count(entry.cycle) && Number.isFinite(entry.amount));
 
 function validProgression(p: GameSnapshot["actor"]["progression"]) {
-  const { completed, scheduler, metrics, practice, elapsed, sinceSkill, interval, points } = p;
+  const { completed, scheduler, metrics, practice, points } = p;
+  const remaining = Object.keys(progressionGraph).length - completed.length;
   if (
     !count(points) ||
     !count(practice) ||
-    practice > practiceGoal ||
-    sinceSkill < 0 ||
-    interval < 240_000 ||
-    interval > 360_000 ||
-    elapsed < 0 ||
-    elapsed > interval ||
+    practice >= practiceGoal ||
+    points > remaining ||
     !Object.values(metrics).every((n) => n >= 0)
   )
     return false;
-  if (!completed.length) return !scheduler.nodes.length && !points && !practice && !elapsed;
+  if (!completed.length) return !scheduler.nodes.length && !points && !practice;
   if (completed[0] !== ProgressionNode.Handwork && completed[0] !== ProgressionNode.Crafting) return false;
   const seen = new Set<ProgressionNode>();
   for (const n of [...completed, ...scheduler.nodes]) {

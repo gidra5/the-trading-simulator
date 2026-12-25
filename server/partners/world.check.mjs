@@ -35,8 +35,8 @@ function city(t) {
   };
 }
 
-test("fresh founders choose independently and earn the other path through practice and time", (t) => {
-  const { sync, act, step } = city(t);
+test("fresh founders choose independently and earn the other path as soon as they complete the work", (t) => {
+  const { sync, act, step, call, id } = city(t);
   const skills = (key) => sync(key).city.player.actor.progression;
   const queueCraft = { group: "scheduler", method: "scheduleLast", args: ["Crafting"] };
   for (const action of [shift, craft, build, queueCraft, study("Entrepreneur")]) {
@@ -50,12 +50,12 @@ test("fresh founders choose independently and earn the other path through practi
   assert.equal(act("b", shift).error, "refused");
   assert.equal(act("b", craft).error, null);
   assert.equal(act("a", queueCraft).error, null);
-  assert.equal(act("a", ...Array(6).fill(shift)).error, null);
-  assert.equal(skills("a").metrics.Handwork, 6);
-  for (let i = 0; i < 49; i++) step();
+  for (const n of [40, 40, 40, 40, 19]) assert.equal(act("a", ...Array(n).fill(shift)).error, null);
+  assert.equal(skills("a").metrics.Handwork, 179);
+  step();
   assert.equal(act("a", craft).error, "refused");
   assert.deepEqual(skills("a").scheduler.nodes, ["Crafting"]);
-  step();
+  assert.equal(act("a", shift).error, null);
   assert.deepEqual(skills("a").completed, ["Handwork", "Crafting"]);
   assert.deepEqual(skills("a").scheduler.nodes, []);
   assert.equal(skills("a").points, 0);
@@ -63,7 +63,16 @@ test("fresh founders choose independently and earn the other path through practi
   assert.deepEqual(skills("b").completed, ["Crafting"]);
   assert.equal(skills("b").points, 0);
   assert.equal(act("b", shift).error, "refused");
-  assert.equal(act("b", ...Array(5).fill(craft)).error, null);
+  const sell = { group: "district", method: "trade", args: ["Food", 1, "sale"] };
+  assert.equal(act("b", ...Array(29).fill(craft)).error, null);
+  assert.equal(act("b", ...Array(15).fill(sell)).error, null);
+  for (let i = 0; i < 2; i++) {
+    assert.equal(call("b", { op: "act", id, action: { kind: "break" } }).error, null);
+    step();
+    step();
+    assert.equal(skills("b").practice, 120 + 30 * i);
+    assert.equal(act("b", ...Array(10).fill(craft)).error, null);
+  }
   assert.equal(skills("b").points, 1);
   assert.equal(act("b", study("Handwork")).error, null);
   assert.deepEqual(skills("b").completed, ["Crafting", "Handwork"]);

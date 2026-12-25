@@ -143,11 +143,13 @@
 }
 .shift-progress {
   display: grid;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  gap: 3px;
+  color: var(--paper);
   font-size: 13px;
-}
-.shift-progress span {
-  color: var(--key);
+  text-align: start;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .shift-progress progress {
@@ -605,25 +607,11 @@
 .practice-strip:hover {
   border-color: currentColor;
 }
-.practice-strip .shift-progress {
-  flex: 1;
-  gap: 3px;
-  color: var(--paper);
-}
-.practice-strip .line {
-  flex-wrap: nowrap;
-}
-.practice-strip .line span,
-.practice-strip .practice-plan {
+.practice-plan {
   display: flex;
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-}
-.practice-strip .line strong {
-  color: var(--paper);
-}
-.practice-plan {
   padding-left: 10px;
   border-left: 1px solid #557181;
 }

@@ -46,7 +46,14 @@ import { routines } from "../../economy/routine";
 import { Need } from "../../economy/needs";
 import { Resource } from "../../economy/inventory";
 import { masteryCost, tracks as specialties } from "../../economy/knowledge";
-import { careerPaths, handSkills, practiceGoal, ProgressionMetric, ProgressionNode } from "../../progression/data";
+import {
+  careerPaths,
+  handSkills,
+  practiceCredit,
+  practiceGoal,
+  ProgressionMetric,
+  ProgressionNode,
+} from "../../progression/data";
 import { Button } from "../../ui-kit/Button";
 import { Hint } from "../../ui-kit/Hint";
 import { ProgressionGraph, type GraphNode } from "../../ui-kit/ProgressionGraph";
@@ -59,7 +66,7 @@ import { BuildLedger } from "./BuildLedger";
 import type { CareerJourney } from "./careerJourney";
 import { Household } from "./Household";
 import { Fabrication } from "./Fabrication";
-import { formatAmount, formatMoney, lessonTimer } from "./format";
+import { formatAmount, formatMoney } from "./format";
 import "./operations.css";
 import "./career.css";
 
@@ -89,9 +96,10 @@ const cost = (node: ProgressionNode) => t("planner.cost", { value: graph[node].p
 type Learn = (node: ProgressionNode) => void;
 
 function PointMeter() {
-  const remaining = createMemo(() => Math.round(((1 - progression.progress()) * progression.interval()) / 1000));
+  const activities = Object.values(ProgressionMetric).filter((metric) => practiceCredit[metric] > 0);
+  const remainingSkills = () => nodes.length - progression.completed().size;
   return (
-    <Show when={progression.completed().size < nodes.length}>
+    <Show when={remainingSkills() > 0}>
       <div class="point-meter">
         <div class="point-bank">
           <span>{t("planner.points")}</span>
@@ -99,22 +107,28 @@ function PointMeter() {
             {progression.points()}
             <Hint label={t("planner.points")}>
               <p>{t("planner.intro", { goal: practiceGoal })}</p>
+              <dl class="practice-values">
+                <For each={activities}>
+                  {(metric) => (
+                    <>
+                      <dt>{t(`planner.credit.${metric}`)}</dt>
+                      <dd>+{practiceCredit[metric]}</dd>
+                    </>
+                  )}
+                </For>
+              </dl>
               <p>{t("planner.hint")}</p>
-              <p>{t("planner.running")}</p>
             </Hint>
           </strong>
         </div>
         <div>
           <span>{t("planner.practice")}</span>
-          <b>
-            {progression.practice()} / {practiceGoal}
-          </b>
-          <progress aria-label={t("planner.practice")} max={practiceGoal} value={progression.practice()} />
-        </div>
-        <div>
-          <span>{t("planner.next")}</span>
-          <b>{remaining() ? lessonTimer(remaining()) : t("planner.timeMet")}</b>
-          <progress aria-label={t("planner.next")} max={1} value={progression.progress()} />
+          <Show when={progression.points() < remainingSkills()} fallback={<b>{t("planner.earned")}</b>}>
+            <b>
+              {progression.practice()} / {practiceGoal}
+            </b>
+            <progress aria-label={t("planner.practice")} max={practiceGoal} value={progression.practice()} />
+          </Show>
         </div>
       </div>
     </Show>

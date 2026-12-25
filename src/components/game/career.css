@@ -249,7 +249,7 @@
 }
 .point-meter {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 18px;
   font-variant-numeric: tabular-nums;
 }
@@ -282,6 +282,17 @@
   height: 7px;
   display: block;
   accent-color: #84d9b8;
+}
+.practice-values {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 12px;
+}
+.practice-values dd {
+  margin: 0;
+  color: #ffdb9c;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 .training-agenda,
 .agenda-next,

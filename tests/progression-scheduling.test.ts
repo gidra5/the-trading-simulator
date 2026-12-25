@@ -2,6 +2,7 @@ import { createRoot } from "solid-js";
 import { expect, test } from "vitest";
 import {
   practiceGoal,
+  practiceCredit,
   progressionGraph as graph,
   ProgressionMetric as M,
   ProgressionNode as N,
@@ -14,9 +15,6 @@ import { applyCommand } from "../src/partners/commands";
 
 const fresh = () => createRoot(() => createProgression(graph));
 const game = () => createRoot(() => createGame());
-const practice = (p: ReturnType<typeof fresh>, metric: M) => {
-  for (let i = 0; i < practiceGoal; i++) p.addMetric(metric, 1);
-};
 test.each([N.Handwork, N.Crafting])("%s is an exclusive first choice, not a permanent lock", (root) => {
   const {
     actor: { progression: p, inventory },
@@ -48,32 +46,28 @@ test.each([N.Handwork, N.Crafting])("%s is an exclusive first choice, not a perm
   expect(p.metrics().Handwork).toBe(root === N.Handwork ? 6 : 0);
   expect(inventory.resources().Food).toBeGreaterThanOrEqual(1);
   p.scheduler.toggle(other);
-  p.tick(299999);
+  const metric = root === N.Handwork ? M.Handwork : M.Crafts;
+  p.addMetric(metric, practiceGoal / practiceCredit[metric] - 7);
   expect(p.isComplete(other)).toBe(false);
-  p.tick(1);
+  p.addMetric(metric, 1);
   expect(p.isComplete(other)).toBe(true);
   expect(p.points()).toBe(0);
   expect(p.origin()).toBe(root);
 });
-test("six actual actions are required each time, idle time can only prepare one point", () => {
+test("banked points and partial credit survive spending and passive exposure never trains", () => {
   const p = fresh();
   p.advanceFrontier(N.Crafting);
-  p.tick(3600000);
-  expect(p.progress()).toBe(1);
-  expect(p.points()).toBe(0);
-  for (let i = 0; i < 100; i++) p.addMetric(M.LeveragedTime, 250);
+  p.addMetric(M.LeveragedTime, 3600000);
+  expect(p.metrics().Actions).toBe(0);
   expect(p.practice()).toBe(0);
-  practice(p, M.Crafts);
-  expect(p.points()).toBe(1);
-  expect(p.progress()).toBe(0);
-  p.tick(300000);
-  expect(p.points()).toBe(1);
-  practice(p, M.Crafts);
+  expect(p.points()).toBe(0);
+  p.addMetric(M.Crafts, (2 * practiceGoal) / practiceCredit.Crafts + 1);
   expect(p.points()).toBe(2);
+  expect(p.practice()).toBe(practiceCredit.Crafts);
   p.advanceFrontier(N.Handwork);
-  expect(p.interval()).toBe(240000);
   p.advanceFrontier(N.Forestry);
-  expect(p.interval()).toBe(360000);
+  expect(p.points()).toBe(0);
+  expect(p.practice()).toBe(practiceCredit.Crafts);
 });
 test("every goal expands to a topologically sorted plan, all branches are attainable", () => {
   for (const root of [N.Handwork, N.Crafting]) {
@@ -90,12 +84,12 @@ test("every goal expands to a topologically sorted plan, all branches are attain
     }
     for (const m of Object.values(M)) p.addMetric(m, 50000);
     for (const n of plan) {
-      practice(p, M.Actions);
-      p.tick(300000);
       expect(p.isComplete(n), n).toBe(true);
     }
     expect(p.scheduler.nodes()).toEqual([]);
     expect(p.frontier()).toEqual([]);
+    expect(p.points()).toBe(0);
+    expect(p.practice()).toBe(0);
   }
 });
 test("a shared prerequisite appears once and removal also removes dependent skills", () => {
@@ -124,15 +118,14 @@ test("a missing milestone holds the queue until it is met or reordered", () => {
   p.advanceFrontier(N.Crafting);
   p.scheduler.toggle(N.BatchCraft);
   p.scheduler.toggle(N.Forestry);
-  practice(p, M.Crafts);
-  p.tick(300000);
+  p.addMetric(M.Crafts, 4);
+  p.addMetric(M.Sales, (practiceGoal - p.practice()) / practiceCredit.Sales);
   expect(p.points()).toBe(1);
   expect(p.isComplete(N.Forestry)).toBe(false);
   p.scheduler.move(N.Forestry, -1);
   expect(p.isComplete(N.Forestry)).toBe(true);
   expect(p.points()).toBe(0);
-  p.tick(300000);
-  practice(p, M.Crafts);
+  p.addMetric(M.Crafts, practiceGoal / practiceCredit.Crafts);
   expect(p.isComplete(N.BatchCraft)).toBe(true);
 });
 test("a saved plan resumes mid-lesson and rejects duplicates and missing parents", () => {
@@ -141,14 +134,13 @@ test("a saved plan resumes mid-lesson and rejects duplicates and missing parents
   const shape = g.snapshot();
   p.advanceFrontier(N.Handwork);
   p.scheduler.scheduleFirst(N.Futures);
-  practice(p, M.Handwork);
-  p.tick(123456);
+  for (let i = 0; i < 10; i++) p.addMetric(M.Handwork, 1);
   const file = { ...structuredClone(g.snapshot()), format: "capital-city/5" as const };
   expect(validSave(file, shape)).toBe(true);
   g.resetProgress();
   g.restore(file);
   expect(p.snapshot()).toEqual(file.actor.progression);
-  p.tick(300000 - 123456);
+  p.addMetric(M.Handwork, practiceGoal - p.practice());
   expect(p.isComplete(N.Wholesale)).toBe(true);
   const queue = file.actor.progression.scheduler.nodes;
   queue.push(N.Futures);
@@ -157,36 +149,32 @@ test("a saved plan resumes mid-lesson and rejects duplicates and missing parents
   queue.shift();
   expect(validSave(file, shape)).toBe(false);
 });
-test("a timed lesson corrects half the last delay and converges on five minutes", () => {
+test("a save must contain a practice remainder and cannot fund more skills than remain", () => {
+  const g = game();
+  const shape = g.snapshot();
+  g.actor.progression.advanceFrontier(N.Handwork);
+  const file = { ...structuredClone(g.snapshot()), format: "capital-city/5" as const };
+  const p = file.actor.progression;
+  p.practice = practiceGoal;
+  expect(validSave(file, shape)).toBe(false);
+  p.practice--;
+  expect(validSave(file, shape)).toBe(true);
+  p.points = Object.keys(graph).length;
+  expect(validSave(file, shape)).toBe(false);
+});
+
+test("a blocked head spends banked points as soon as its last objective is met", () => {
   const p = fresh();
   p.advanceFrontier(N.Handwork);
-  const times: number[] = [];
-  for (const n of [
-    N.Duty,
-    N.Freight,
-    N.Library,
-    N.PersonalDevelopment,
-    N.Habits,
-    N.Negotiation,
-    N.Story,
-    N.Reading,
-    N.Science,
-    N.Crafting,
-  ]) {
-    p.scheduler.toggle(n);
-    const delay = times.length === 0 ? 90 : 0;
-    for (let s = 1; s <= 400; s++) {
-      p.tick(1000);
-      if ((s === 1 && !delay) || s === 300 + delay) practice(p, M.Handwork);
-      if (p.isComplete(n)) {
-        times.push(s);
-        break;
-      }
-    }
-  }
-  expect(times).toHaveLength(10);
-  expect(times.slice(0, 3)).toEqual([390, 255, 323]);
-  expect(Math.abs(times.at(-1)! - 300)).toBeLessThan(2);
+  p.scheduler.toggle(N.Entrepreneur);
+  p.scheduler.toggle(N.Duty);
+  for (let i = 0; i < practiceGoal * 3; i++) p.addMetric(M.Handwork, 1);
+  expect(p.scheduler.nodes()).toEqual([N.Entrepreneur, N.Duty]);
+  expect(p.points()).toBe(2);
+  p.addMetric(M.Sales, 1);
+  expect(p.scheduler.nodes()).toEqual([]);
+  expect(p.points()).toBe(0);
+  expect(p.practice()).toBe(practiceCredit.Sales);
 });
 test("a city permit cannot bypass either the skill or the cross-branch requirement", () => {
   const g = game();
@@ -229,9 +217,9 @@ test("reversible staffing and setup preferences never substitute for practice", 
   }
   expect(p.practice()).toBe(0);
   d.crew.assign("engineer");
-  expect(p.practice()).toBe(1);
+  expect(p.practice()).toBe(practiceCredit.Assignments);
   d.crew.assign("engineer");
-  expect(p.practice()).toBe(1);
+  expect(p.practice()).toBe(practiceCredit.Assignments);
 });
 test("an apprentice must know how to make every intermediate component", () => {
   const g = game();
