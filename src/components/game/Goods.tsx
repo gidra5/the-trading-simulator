@@ -1,5 +1,5 @@
 import { Residents } from "./Residents";
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onCleanup, onMount, Show, type Signal } from "solid-js";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -298,11 +298,12 @@ function Wholesale(props: { inspectBid: (good: Good) => void }) {
     </>
   );
 }
-export function Goods(props: { inspect: (i: number) => void }) {
+export type GoodsView = "wholesale" | "hall" | "network" | "desk" | "people";
+export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsView> }) {
   const dispatch = () => Object.keys(district.state().network.shops).length >= 2;
   const hasHall = () => district.permits() >= 8 || district.engineer();
   const hasDesk = district.auction.desk.enabled;
-  const [view, setView] = createSignal<"wholesale" | "hall" | "network" | "desk" | "people">("wholesale");
+  const [view, setView] = props.view;
   const options = createMemo(() =>
     (["wholesale", "people", "desk", "network", "hall"] as const)
       .filter(

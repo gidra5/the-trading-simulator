@@ -1,9 +1,9 @@
 import clsx from "clsx";
-import { createMemo, For } from "solid-js";
+import { createMemo, For, type JSX } from "solid-js";
 import { buttonSizes, buttonVariants } from "./Button";
 
 type RadioOption<Value extends string> = {
-  label: string;
+  label: JSX.Element;
   value: Value;
 };
 

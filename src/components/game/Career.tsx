@@ -1,4 +1,4 @@
-import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { batch, createMemo, createSignal, For, onCleanup, onMount, Show, type Signal } from "solid-js";
 import {
   ArrowRight,
   HeartHandshake,
@@ -673,8 +673,9 @@ function Routines() {
 }
 
 type CraftingProps = { make: (g: Good) => void; afterHours: () => void };
-export function Crafting(props: CraftingProps) {
-  const [view, pick] = createSignal<"hand" | "bench">("hand");
+export type CraftView = "hand" | "bench";
+export function Crafting(props: CraftingProps & { view: Signal<CraftView> }) {
+  const [view, pick] = props.view;
   const workshop = () => district.fabrication.unlocked() && view() === "bench";
   const openSupplies = () => {
     props.afterHours();

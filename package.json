@@ -16,6 +16,7 @@
     "test:chronicle": "pnpm build:partners && node scripts/play-chronicle-events.mjs dist",
     "test:city": "node scripts/play-city.mjs",
     "test:infrastructure": "node scripts/play-infrastructure.mjs",
+    "test:mobile": "node scripts/play-mobile-navigation.mjs dist",
     "test:career-journey": "node scripts/play-career-journey.mjs",
     "test:careers": "node scripts/play-careers.mjs",
     "test:regimes": "node scripts/play-market-regimes.mjs",

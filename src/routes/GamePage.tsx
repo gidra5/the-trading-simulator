@@ -39,6 +39,7 @@ import { EconomyBody } from "../components/game/EconomyBody";
 import { EconomySidebar } from "../components/game/EconomySidebar";
 import { Footer } from "../components/game/Footer";
 import { Header, type Tab } from "../components/game/Header";
+import { MobileTabs } from "../components/game/MobileTabs";
 import { MarketSidebar } from "../components/game/MarketSidebar";
 import { SettingsBody } from "../components/game/SettingsBody";
 import { SettingsSidebar } from "../components/game/SettingsSidebar";
@@ -47,7 +48,8 @@ import { t } from "../i18n/game";
 import { ProgressionNode } from "../progression/data";
 import { stages } from "../economy/district";
 import { gameSaves, useGameSaves } from "./game/saves";
-import { Career, Crafting, Life } from "../components/game/Career";
+import type { GoodsView } from "../components/game/Goods";
+import { Career, Crafting, Life, type CraftView } from "../components/game/Career";
 import { StockBar } from "../components/game/EconomyBody";
 import { formatMoney } from "../components/game/format";
 import "./game/city.css";
@@ -133,6 +135,12 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
 export default function GamePage() {
   let selectedSite: number | null = null;
   const [activeTab, setActiveTab] = createSignal<Tab>("work");
+  const phone = window.matchMedia("(max-width: 800px)");
+  const [mobile, setMobile] = createSignal(phone.matches);
+  const [switching, setSwitching] = createSignal(false);
+  const resize = () => setMobile(phone.matches);
+  phone.addEventListener("change", resize);
+  onCleanup(() => phone.removeEventListener("change", resize));
   const journey = createCareerJourney(activeTab, setActiveTab);
   const inspectSite = (i: number) => {
     selectedSite = i;
@@ -288,6 +296,38 @@ export default function GamePage() {
     { equals: (a, b) => a.join() === b.join() },
   );
   let workspace!: HTMLDivElement;
+  const scrollPositions = new Map<Tab, number>();
+  const goodsView = createSignal<GoodsView>("wholesale");
+  const craftView = createSignal<CraftView>("hand");
+  const city = createMemo(() => {
+    const room = online.room();
+    return room ? `${room.id}/${room.seat}` : district.state().campaign.ancestors;
+  });
+  createEffect(
+    on(city, () => {
+      scrollPositions.clear();
+      goodsView[1]("wholesale");
+      craftView[1]("hand");
+    }),
+  );
+  createEffect(() => {
+    if (mobile()) return;
+    scrollPositions.clear();
+    if (activeTab() !== "goods") goodsView[1]("wholesale");
+    if (activeTab() !== "crafting") craftView[1]("hand");
+  });
+  const mobileTab = (next: Tab) => {
+    if (activeTab() !== "skills") scrollPositions.set(activeTab(), workspace.scrollTop);
+    if (activeTab() === next) {
+      workspace.scrollTop = 0;
+      return;
+    }
+    setActiveTab(next);
+    queueMicrotask(() => {
+      workspace.scrollTop = scrollPositions.get(next) ?? 0;
+    });
+  };
+  const navigate = (next: Tab) => (mobile() ? mobileTab(next) : setActiveTab(next));
   createEffect(() => {
     activeTab();
     if (workspace) {
@@ -365,6 +405,7 @@ export default function GamePage() {
   });
   const [search, find] = createSignal(false);
   const blocked = () =>
+    switching() ||
     search() ||
     feedback() ||
     !saves.ready() ||
@@ -444,12 +485,13 @@ export default function GamePage() {
         inert={blocked() || isTimeSkipRunning() || online.breakUntil() > 0 || actor.sleep.sleeping()}
       >
         <Header
+          mobile={mobile()}
           menu={() => (online.seat() ? setActiveTab("settings") : openMenu(true))}
           search={() => find(true)}
           activeTab={activeTab()}
           isTimeSkipRunning={isTimeSkipRunning()}
           tabs={mainTabs()}
-          onTabChange={setActiveTab}
+          onTabChange={navigate}
           onTimeSkip={timeSkip}
         />
 
@@ -513,14 +555,14 @@ export default function GamePage() {
               </Match>
               <Match when={activeTab() === "goods"}>
                 <Suspense>
-                  <Goods inspect={inspectSite} />
+                  <Goods view={goodsView} inspect={inspectSite} />
                 </Suspense>
               </Match>
               <Match when={activeTab() === "skills"}>
                 <Career journey={journey} onLearn={onLearn} />
               </Match>
               <Match when={activeTab() === "crafting"}>
-                <Crafting make={economy.makeResource} afterHours={() => setActiveTab("life")} />
+                <Crafting view={craftView} make={economy.makeResource} afterHours={() => setActiveTab("life")} />
               </Match>
               <Match when={activeTab() === "life"}>
                 <Life
@@ -593,11 +635,10 @@ export default function GamePage() {
           </aside>
         </div>
 
-        <Footer
-          onFeedback={showFeedback}
-          onLife={() => setActiveTab("life")}
-          onSettings={() => setActiveTab("settings")}
-        />
+        <Footer onFeedback={showFeedback} onLife={() => navigate("life")} onSettings={() => navigate("settings")} />
+        <Show when={mobile()}>
+          <MobileTabs active={activeTab()} tabs={mainTabs()} go={mobileTab} onOpenChange={setSwitching} />
+        </Show>
       </div>
       <Dialog class="w-96" open={!gateway() && saves.away() > 0} onOpenChange={saves.dismissAway}>
         <h2>{t("time.welcome")}</h2>

@@ -57,7 +57,7 @@
     grid-column: 1 / -1;
     grid-row: 2;
     display: block;
-    overflow: visible;
+    overflow-x: auto;
   }
   .topbar .navigation [role="radiogroup"] {
     display: flex;
@@ -81,22 +81,6 @@
     display: inline;
   }
 }
-@media (max-width: 610px) {
-  .topbar .navigation [role="radiogroup"]:has(:nth-child(5)) {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    background: #162b3b;
-    border-radius: 6px;
-  }
-  .topbar .navigation:is([data-count="5"], [data-count="6"]) [role="radiogroup"] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .topbar .navigation [role="radio"] {
-    padding-inline: 2px;
-    min-width: 0;
-    font-size: 12px;
-  }
-}
 @media (min-width: 801px) {
   .topbar .game-tools > .challenge-shortcut {
     display: none;
@@ -110,26 +94,6 @@
     color: var(--key);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
-  }
-  .topbar .navigation [role="radiogroup"]:has(:nth-child(9)) {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-@media (max-width: 610px) {
-  .topbar .navigation [role="radiogroup"]:has(:nth-child(9)) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-@media (max-width: 380px) {
-  .challenge-shortcut span {
-    display: none;
-  }
-}
-@media (max-width: 355px) {
-  .topbar .navigation [role="radiogroup"]:has(:nth-child(4)) {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 530px) {
@@ -152,5 +116,17 @@
   }
   .topbar .speed-controls > div > button svg {
     display: none;
+  }
+}
+@media (max-width: 380px) {
+  .challenge-shortcut span {
+    display: none;
+  }
+  .topbar .speed-controls > div > button {
+    font-size: 13px;
+    padding-inline: 5px !important;
+  }
+  .game-shell .topbar .brand {
+    padding-inline: 3px;
   }
 }

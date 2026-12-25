@@ -793,7 +793,7 @@ button:focus-visible {
 }
 @media (max-width: 800px) {
   .city-news {
-    bottom: 40px;
+    bottom: calc(97px + env(safe-area-inset-bottom));
   }
 }
 .map-frame .travel {

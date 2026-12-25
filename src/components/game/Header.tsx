@@ -16,6 +16,7 @@ import "./header.css";
 type HeaderProps = {
   menu: () => void;
   search: () => void;
+  mobile: boolean;
   activeTab: Tab;
   isTimeSkipRunning: boolean;
   onTimeSkip: (durationMs: number) => void;
@@ -71,9 +72,11 @@ export const Header: Component<HeaderProps> = (props) => {
         <Skyline />
         <span>{t("app.title")}</span>
       </Button>
-      <nav class="navigation" aria-label={t("app.title")} data-count={props.tabs.length}>
-        <Radio options={tabs()} value={props.activeTab} onChange={props.onTabChange} />
-      </nav>
+      <Show when={!props.mobile}>
+        <nav class="navigation" aria-label={t("app.title")} data-count={props.tabs.length}>
+          <Radio options={tabs()} value={props.activeTab} onChange={props.onTabChange} />
+        </nav>
+      </Show>
       <div class="game-tools flex items-center justify-end gap-1">
         <Show when={props.activeTab !== "settings" && challenge()}>
           {(goal) => (

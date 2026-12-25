@@ -66,7 +66,15 @@ const kitTabs = [
   { value: "market", label: "Market" },
   { value: "account", label: "Account" },
   { value: "economy", label: "Economy" },
-  { value: "settings", label: "Settings" },
+  {
+    value: "settings",
+    label: (
+      <>
+        <Settings size={16} aria-hidden="true" />
+        Settings
+      </>
+    ),
+  },
 ] as const;
 const typographyGuidelines = [
   {
