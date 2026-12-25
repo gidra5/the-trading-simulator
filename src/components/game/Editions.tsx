@@ -12,11 +12,12 @@ import { Select } from "../../ui-kit/Select";
 import { formatMoney } from "./format";
 
 const { editions, lot } = district.fabrication;
-const media = channels.map((value) => ({ value, label: t(`editions.channel.${value}`) }));
-const products = signatures.map((value) => ({
-  value,
-  label: t(`editions.name.${value}`) + " · " + t(`bench.${value}`),
-}));
+const media = () => channels.map((value) => ({ value, label: t(`editions.channel.${value}`) }));
+const products = () =>
+  signatures.map((value) => ({
+    value,
+    label: t(`editions.name.${value}`) + " · " + t(`bench.${value}`),
+  }));
 const loyalty = () => t("editions.loyalty", { level: editions.brand().loyalty, bonus: editions.brand().loyalty * 2 });
 type EditionProps = { prepare: (item: Signature, units: number) => void; clearPlan: () => void };
 
@@ -38,11 +39,11 @@ function ReleaseDesk(props: EditionProps) {
         <div class="edition-options">
           <Select
             aria-label={t("editions.pick")}
-            options={products}
+            options={products()}
             value={item()}
             onChange={(e) => setItem(signatures.find((i) => i === e.currentTarget.value)!)}
           />
-          <Radio options={media} value={channel()} onChange={select} />
+          <Radio options={media()} value={channel()} onChange={select} />
         </div>
         <div class="edition-metrics">
           <Metric

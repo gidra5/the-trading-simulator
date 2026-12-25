@@ -1,15 +1,5 @@
 import type { OrderSide } from "../../market";
-import { digits, formatMoney } from "./format";
-
-// Fractional orders can move the balance by much less than a cent.
-export const exchangeMoney = (value: number) =>
-  Math.abs(value) < 1
-    ? value.toLocaleString(undefined, {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: Math.abs(value) < 0.01 ? digits : 4,
-      })
-    : formatMoney(value);
+import { digits } from "./format";
 
 // Keep a copied ask marketable when the book has more precision than the ticket.
 export const quotedPrice = (value: number, side: OrderSide) => {

@@ -36,7 +36,7 @@ const icons = {
   printingHouse: Newspaper,
   railshop: Cog,
 };
-const options = trades.map((value) => ({ value, label: t(`bench.${value}`) }));
+const options = () => trades.map((value) => ({ value, label: t(`bench.${value}`) }));
 type Item = (typeof items)[number];
 type Project = "order" | { item: Item; units: number };
 const itemName = (item: Item) => t(`bench.${item}`);
@@ -250,7 +250,7 @@ export function Fabrication() {
           {t("bench.guild", { amount: formatMoney(f.commission().pay) })}
         </Button>
       </div>
-      <Radio class="bench-trades" options={options} value={trade()} onChange={pick} />
+      <Radio class="bench-trades" options={options()} value={trade()} onChange={pick} />
       <div class="bench-summary">
         <div class="bench-row">
           <strong class="reward">{t(`bench.rank.${f.mastery(trade())}`)}</strong>

@@ -305,9 +305,12 @@
   }
   .job-actions {
     flex-wrap: wrap;
+    max-width: 100%;
   }
   .job-actions button {
     padding-inline: 9px;
+    white-space: normal;
+    max-width: 100%;
   }
 }
 @media (min-width: 801px) {
@@ -344,6 +347,9 @@
   }
   .job-actions {
     justify-content: flex-end;
+  }
+  .job-actions button {
+    flex-grow: 1;
   }
   .job-board .line {
     flex-wrap: wrap;

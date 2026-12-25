@@ -345,6 +345,17 @@
     flex-wrap: wrap;
   }
 }
+@container statement (max-width:360px) {
+  .account-figures > div {
+    padding-inline: 5px;
+  }
+  .account-figures > div > p:first-child {
+    overflow-wrap: anywhere;
+  }
+  .account-figures > div > p:last-child {
+    font-size: clamp(14px, 4.8cqw, 16px);
+  }
+}
 @container statement (min-width:681px) {
   .account-figures:has(> div:nth-child(5)) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -382,6 +393,14 @@
   }
 }
 @container exchange (max-width:465px) {
+  .exchange-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .exchange-mast {
+    grid-column: 1;
+    text-wrap: balance;
+  }
   .exchange-mast > span {
     display: none;
   }
@@ -393,7 +412,19 @@
     letter-spacing: 1px;
   }
   .exchange-board > button {
+    grid-column: 2;
     padding-inline: 7px;
+  }
+  .exchange-board > div:nth-child(3) {
+    text-align: right;
+  }
+  .exchange-board > div:nth-child(4) {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    text-align: left;
   }
   .exchange-depth {
     font-size: 11px;
@@ -402,7 +433,7 @@
     font-size: 12px;
   }
 }
-@container broker (max-width:290px) {
+@container broker (max-width:330px) {
   .broker-ticket > button {
     font-size: 13px;
   }
@@ -414,5 +445,15 @@
   }
   .broker-permit > button > span {
     font-size: 12px;
+  }
+}
+@media (max-width: 800px) {
+  /* The first trade adds several lines of guidance. Let the page grow so
+     that those lines cannot squeeze out the price chart. */
+  .workspace[data-view="market"] > main:has(.exchange-floor) {
+    height: auto;
+  }
+  .exchange-floor > .flex {
+    min-height: clamp(210px, 32dvh, 300px);
   }
 }

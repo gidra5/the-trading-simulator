@@ -180,6 +180,19 @@ form.city-program {
     width: 100%;
   }
 }
+@media (max-width: 380px) {
+  .game-title .marquee button {
+    font-size: 16px;
+    gap: 9px;
+    padding-inline: 8px;
+  }
+  .founder-fields {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .founder-fields > :first-child {
+    grid-column: 1 / -1;
+  }
+}
 @media (max-height: 660px) and (min-aspect-ratio: 1/1) {
   .marquee {
     width: 290px;
@@ -192,5 +205,31 @@ form.city-program {
   }
   .game-title .marquee button {
     min-height: 42px;
+  }
+}
+.language-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  color: var(--key);
+}
+.language-picker select {
+  min-width: 148px;
+  height: 100%;
+}
+.marquee .language-picker {
+  margin-top: 20px;
+}
+.marquee .language-picker select {
+  background: #102333e8;
+  border-color: #9c8050;
+  color: var(--paper);
+  font-size: 15px;
+}
+@media (max-width: 800px) {
+  .language-picker > span {
+    height: 44px;
   }
 }

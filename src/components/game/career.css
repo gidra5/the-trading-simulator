@@ -298,6 +298,10 @@
   .need-reading svg {
     display: none;
   }
+  .need-reading h3 {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
   .hand-item {
     display: flex;
     align-items: center;
@@ -504,6 +508,28 @@
   padding: 14px;
   background: #193444;
   gap: 8px;
+}
+.career .build-ledger > button > span {
+  white-space: normal;
+}
+@container (max-width: 440px) {
+  .career .build-groups dl > div {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .career .build-groups dd {
+    max-width: 100%;
+    margin-left: auto;
+  }
+}
+.career .progression-graph-node {
+  grid-template-columns: minmax(0, 1fr);
+}
+.career .progression-graph-node-head b {
+  white-space: normal;
+  font-size: 13px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 @container (min-width:920px) {
   .career-license {

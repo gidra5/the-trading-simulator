@@ -20,7 +20,8 @@ const { desk } = district.auction;
 const book = () => district.state().auction.book;
 type Order = ReturnType<typeof book>["orders"][number];
 const asset = (g: Resource) => (g === Money ? t("desk.cash") : t(`resource.${g}`));
-const quantities = (g: Resource, n: number) => (g === Money ? formatMoney(n) : formatAmount(n) + " " + asset(g));
+const quantities = (g: Resource, n: number) =>
+  g === Money ? formatMoney(n) : t("home.need", { units: formatAmount(n), item: asset(g) });
 const limitAsset = (r: Instruction) => (r.take === Money ? Money : r.give);
 const triggerPrice = (r: Instruction, n: number) =>
   r.signal === "bid" || r.signal === "ask" ? formatMoney(n) : formatAmount(n);

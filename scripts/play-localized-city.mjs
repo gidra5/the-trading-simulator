@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { chromium } from "playwright";
+import { preview } from "vite";
+import { controls } from "./career-controls.mjs";
+
+const output = "test-results/capital-city/localized-city";
+await mkdir(output, { recursive: true });
+const server = await preview({
+  configFile: false,
+  build: { outDir: process.argv[2] ?? "dist" },
+  preview: { host: "127.0.0.1", port: 4358, strictPort: true },
+});
+const browser = await chromium.launch();
+const errors = [];
+const phone = { width: 390, height: 844 };
+
+async function inspect(page, name, selector) {
+  const section = page.locator(selector).first();
+  await section.waitFor();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: phone.height });
+    await section.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await page.screenshot({ path: output + "/" + name + "-" + width + ".png", animations: "disabled" });
+    const overflow = await page.locator(".workspace").evaluate((root) => {
+      const failures = [];
+      const measure = document.createElement("canvas").getContext("2d");
+      for (const node of [root, ...root.querySelectorAll("*")]) {
+        if (!(node instanceof HTMLElement) || !node.clientWidth || node.closest('[aria-hidden="true"]')) continue;
+        // The illustration intentionally bleeds past the banner. Its text is still checked below.
+        if (node.matches(".city-banner")) continue;
+        const style = getComputedStyle(node);
+        if (node instanceof HTMLSelectElement) {
+          measure.font = style.fontWeight + " " + style.fontSize + " " + style.fontFamily;
+          const room = node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          const text = node.selectedOptions[0].text;
+          const width = Math.ceil(measure.measureText(text).width);
+          if (width > room + 1) failures.push(["select", room, width, text]);
+        }
+        const clipY = style.overflowY === "hidden" && node.scrollHeight > node.clientHeight + 1;
+        const clipX =
+          node.scrollWidth > node.clientWidth + 1 && (node === root || !["auto", "scroll"].includes(style.overflowX));
+        if (clipX || clipY)
+          failures.push([
+            node.className || node.tagName,
+            node.clientWidth,
+            node.scrollWidth,
+            node.innerText.slice(0, 40),
+          ]);
+      }
+      return failures;
+    });
+    if (overflow.length) {
+      errors.push(name + "-" + width);
+      console.error(name, width, overflow);
+    }
+  }
+}
+
+async function check(locale, scenario) {
+  const lang = locale.slice(0, 2);
+  const strings = async (file) => (await import(`../src/i18n/game/${lang}/${file}.ts`)).default;
+  const home = await strings("campaign");
+  const common = await strings("common");
+  const page = await browser.newPage({
+    locale,
+    viewport: phone,
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: "reduce",
+  });
+  page.setDefaultTimeout(10000);
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { click, tab } = controls(page);
+  try {
+    await page.goto("http://127.0.0.1:4358/game");
+    await click(home["home.setup"]);
+    assert.equal(await page.locator("html").getAttribute("lang"), lang);
+    await page.locator('.founder-fields input[inputmode="numeric"]').fill("17");
+    await page
+      .locator(".mode-pick")
+      .filter({ hasText: home["home.mode." + scenario] })
+      .click();
+    await click(home["home.open"]);
+    await click(common["header.pause"]);
+    const desk = (name, selector) => inspect(page, lang + "-" + name, selector);
+    if (scenario === "commons") {
+      await desk("ballot", ".ward-tickets");
+      await page.locator(".ward-tickets button").first().click();
+      await desk("council", ".ward-header");
+      const closed = page.locator('.city-hall section > button[aria-expanded="false"]:visible');
+      while (await closed.count()) await closed.first().click();
+      await desk("budget", ".ward-ledger");
+    } else {
+      const city = await strings("city");
+      const trade = await strings("tradeDesk");
+      const residents = await strings("residents");
+      await desk("city", ".map-body");
+      await page.locator(".blueprints .plan").first().click();
+      const lot = page.locator('[data-cell="274"]');
+      await lot.click();
+      await lot.click();
+      await page.locator(".land-reserve").waitFor();
+      await desk("workshop", ".construction-bar");
+      await tab(city["tabs.life"]);
+      await desk("life", ".after-hours");
+      if (await page.locator(".household").count()) {
+        await page.locator(".household > button").click();
+        await desk("household", ".household-details");
+      }
+      await tab((await strings("fabrication"))["tabs.crafting"]);
+      await desk("crafting", ".hand-workshop");
+      await tab(city["tabs.goods"]);
+      await desk("goods", ".wholesale");
+      await tab(residents["hall.view.people"]);
+      await desk("residents", ".residents");
+      await tab(residents["people.ledger"]);
+      await desk("ledger", ".city-supplies");
+      await tab(residents["people.ledgerBook"]);
+      await desk("receipts", ".receipts");
+      await tab(trade["hall.view.desk"]);
+      await tab(trade["desk.mode.rule"]);
+      await page.getByRole("combobox", { name: trade["desk.take"] }).selectOption("Tools");
+      await desk("orders", ".trade-desk");
+      await desk("signal", ".desk-conditions");
+    }
+  } catch (error) {
+    await page.screenshot({ path: output + "/failure-" + locale + "-" + scenario + ".png" });
+    throw error;
+  } finally {
+    await page.close();
+  }
+}
+
+try {
+  for (const locale of ["uk-UA", "ru-RU"]) {
+    await check(locale, "freeport");
+    await check(locale, "commons");
+  }
+  assert.deepEqual(errors, []);
+  console.log("Ukrainian and Russian city screens fit 390px and 320px.");
+} finally {
+  await browser.close();
+  await server.close();
+}

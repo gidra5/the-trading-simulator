@@ -2,6 +2,7 @@ import "uno.css";
 import { render } from "solid-js/web";
 import "solid-devtools";
 
+import { initializeLanguage } from "./i18n/game";
 import Router from "./routes/Router";
 import { assert } from "./utils";
 
@@ -14,4 +15,12 @@ if (import.meta.env.DEV) {
   );
 }
 
+if (
+  location.pathname === "/game" ||
+  location.pathname === "/partners" ||
+  location.protocol === "file:" ||
+  location.pathname === "/"
+) {
+  await initializeLanguage();
+}
 render(() => <Router />, root!);

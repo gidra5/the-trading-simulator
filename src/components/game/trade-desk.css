@@ -198,9 +198,15 @@
     font-size: 14px;
     gap: 4px;
   }
-  .desk-pair select {
+  .desk-pair select,
+  .desk-conditions select {
     padding-inline: 6px 26px;
     font-size: 13px;
+  }
+}
+@container (max-width: 310px) {
+  .desk-pair select {
+    font-size: 12px;
   }
 }
 

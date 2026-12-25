@@ -8,8 +8,7 @@ import { CityBanner } from "../../ui-kit/CityBanner";
 import { Metric } from "../../ui-kit/Metric";
 import { Panel } from "../../ui-kit/Panel";
 import { formatNumber } from "../../utils";
-import { formatAmount, formatMoney, digits } from "./format";
-import { exchangeMoney } from "./exchange";
+import { formatAmount, formatMoney, digits, exchangeMoney } from "./format";
 import "./exchange.css";
 
 export const AccountBody = () => {

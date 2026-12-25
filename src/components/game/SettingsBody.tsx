@@ -1,3 +1,4 @@
+import { LanguagePicker } from "./LanguagePicker";
 import { Chronicle } from "./Chronicle";
 import { WorldSettings } from "../../partners/WorldSettings";
 import { online } from "../../partners/online";
@@ -52,6 +53,10 @@ export const SettingsBody: Component = () => {
   return (
     <div class="h-full overflow-auto p-4">
       <div class="mx-auto grid max-w-5xl gap-4">
+        <div class="line flex-wrap">
+          <h2>{t("settings.language.label")}</h2>
+          <LanguagePicker />
+        </div>
         <WorldSettings />
         <Chronicle />
         <Show when={!online.seat()}>

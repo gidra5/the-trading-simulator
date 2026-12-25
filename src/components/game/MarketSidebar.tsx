@@ -10,9 +10,9 @@ import { Field } from "../../ui-kit/Field";
 import { Panel } from "../../ui-kit/Panel";
 import { Radio } from "../../ui-kit/Radio";
 import { TextInput } from "../../ui-kit/TextInput";
-import { formatNumber } from "../../utils";
-import { digits, formatAmount, formatMoney } from "./format";
-import { exchangeMoney, quotedPrice } from "./exchange";
+import { formatNumber, parseDecimal } from "../../utils";
+import { digits, formatAmount, formatMoney, exchangeMoney } from "./format";
+import { quotedPrice } from "./exchange";
 import { orderKindValues, orderSideValues, type OrderKind } from "./types";
 import { openOffers } from "../../partners/exchange";
 import { online } from "../../partners/online";
@@ -70,9 +70,9 @@ function PriceAlerts() {
         <Button
           size="sm"
           variant="primary"
-          disabled={settings.priceAlerts().length >= maxPriceAlerts || !validAlertPrice(Number(price()))}
+          disabled={settings.priceAlerts().length >= maxPriceAlerts || !validAlertPrice(parseDecimal(price()))}
           onClick={() => {
-            settings.addPriceAlert(direction(), Number(price()));
+            settings.addPriceAlert(direction(), parseDecimal(price()));
             setPrice("");
           }}
         >
@@ -80,14 +80,14 @@ function PriceAlerts() {
         </Button>
         <For each={settings.priceAlerts()}>
           {(alert) => {
-            const name = t(`exchange.alert.direction.${alert.direction}`);
+            const name = () => t(`exchange.alert.direction.${alert.direction}`);
             const value = formatNumber(alert.price, digits);
             const status = alert.triggered ? "triggered" : "armed";
-            const remove = t("exchange.alert.remove", { direction: name, price: value });
+            const remove = () => t("exchange.alert.remove", { direction: name(), price: value });
             return (
               <div class="flex items-center gap-2">
                 <span class="min-w-0 flex-1 break-words">
-                  {name} <b class="font-mono-primary-xs-rg">{value}</b>
+                  {name()} <b class="font-mono-primary-xs-rg">{value}</b>
                 </span>
                 <span class={alert.triggered ? "text-warning" : "text-success"}>
                   {t(`exchange.alert.status.${status}`)}
@@ -95,8 +95,8 @@ function PriceAlerts() {
                 <Button
                   size="sm"
                   variant="icon"
-                  aria-label={remove}
-                  title={remove}
+                  aria-label={remove()}
+                  title={remove()}
                   onClick={() => settings.removePriceAlert(alert.id)}
                 >
                   <X size={15} aria-hidden="true" />
@@ -125,7 +125,12 @@ function Schedule() {
     previous ? String(previous.limit) : quotedPrice(market.marketPriceSpread().buy, "buy"),
   );
   const useQuote = () => setPrice(quotedPrice(market.marketPriceSpread()[side()], side()));
-  const options = () => ({ side: side(), limit: Number(price()), budget: Number(budget()), lot: Number(lot()) });
+  const options = () => ({
+    side: side(),
+    limit: parseDecimal(price()),
+    budget: parseDecimal(budget()),
+    lot: parseDecimal(lot()),
+  });
   const issue = () => account.recurringIssue(options());
   const remaining = createMemo(() => Math.max(0, Math.ceil(((account.recurring()?.nextAt ?? 0) - time.time()) / 1000)));
   return (
@@ -261,23 +266,24 @@ export const MarketSidebar: Component = () => {
     setReceipt(t("exchange.permitReceipt", { slots: capacity(), price: formatMoney(offer.cost) }));
   };
   const useQuote = () => setPrice(quotedPrice(market.marketPriceSpread()[side()], side()));
-  const ladder = () => [side(), Number(price()), Number(high()), Number(size()), Number(steps())] as const;
+  const ladder = () =>
+    [side(), parseDecimal(price()), parseDecimal(high()), parseDecimal(size()), Number(steps())] as const;
   const order = createMemo(() =>
     kind() === "ladder"
       ? account.quoteLadder(...ladder())
       : account.quote(
           side(),
-          Number(size()),
-          kind() === "limit" ? Number(price()) : null,
+          parseDecimal(size()),
+          kind() === "limit" ? parseDecimal(price()) : null,
           kind() === "limit" ? mode() : "gtc",
         ),
   );
-  const canTransfer = (available: number) => Number(amount()) > 0 && Number(amount()) <= available;
+  const canTransfer = (available: number) => parseDecimal(amount()) > 0 && parseDecimal(amount()) <= available;
   const transfer = (action: "deposit" | "withdraw") =>
     batch(() => {
       const deposit = action === "deposit";
       if (!canTransfer(deposit ? cash() : account.withdrawable())) return;
-      const value = Number(amount()) * (deposit ? 1 : -1);
+      const value = parseDecimal(amount()) * (deposit ? 1 : -1);
       if (!account.addMoney(value)) return;
       setReceipt(t(`exchange.receipt.${action}`, { amount: exchangeMoney(Math.abs(value)) }));
     });
@@ -295,8 +301,8 @@ export const MarketSidebar: Component = () => {
     }
     const result =
       kind() === "market"
-        ? account.placeMarketOrder(side(), Number(size()))
-        : account.placeLimitOrder(side(), Number(price()), Number(size()), mode());
+        ? account.placeMarketOrder(side(), parseDecimal(size()))
+        : account.placeLimitOrder(side(), parseDecimal(price()), parseDecimal(size()), mode());
     if (!result) return;
     const filled = result.fulfilled
       ? t(`exchange.filled.${side()}`, {
@@ -309,7 +315,9 @@ export const MarketSidebar: Component = () => {
         ? t("exchange.placed", { amount: formatAmount(result.order.size), price: price() })
         : "";
     const canceled =
-      kind() === "limit" && mode() === "ioc" && result.fulfilled < Number(size()) ? t("exchange.iocCanceled") : "";
+      kind() === "limit" && mode() === "ioc" && result.fulfilled < parseDecimal(size())
+        ? t("exchange.iocCanceled")
+        : "";
     setReceipt([filled, resting, canceled].join(" ").trim());
     setBorrow(false);
   };
@@ -474,7 +482,7 @@ export const MarketSidebar: Component = () => {
                   <Button
                     size="sm"
                     class="px-2! h-9"
-                    active={Number(size()) === value}
+                    active={parseDecimal(size()) === value}
                     onClick={() => setSize(String(value))}
                   >
                     {value}
@@ -493,7 +501,7 @@ export const MarketSidebar: Component = () => {
               <div class="font-body-primary-xs-rg text-text-secondary">
                 {t("exchange.fee", { fee: "$" + formatNumber(order().fee, digits) })}
               </div>
-              <Show when={order().size < Number(size())}>
+              <Show when={order().size < parseDecimal(size())}>
                 <p class="font-body-primary-xs-rg text-warning">
                   {t("exchange.partial", { amount: formatAmount(order().size) })}
                 </p>

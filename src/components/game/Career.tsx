@@ -268,7 +268,7 @@ function Specialties(props: { path: CareerPath } | { journey: CareerJourney }) {
               </header>
               <For each={specialties.filter((key) => !chosen() || key === chosen())}>
                 {(track) => {
-                  const name = t(`mastery.${track}.${path}`);
+                  const name = () => t(`mastery.${track}.${path}`);
                   return (
                     <div class="practice-option" classList={{ practicing: !!chosen() }}>
                       <h3>
@@ -282,7 +282,7 @@ function Specialties(props: { path: CareerPath } | { journey: CareerJourney }) {
                         >
                           <BadgeCheck size={19} />
                         </Show>
-                        {name}
+                        {name()}
                       </h3>
                       <p>{t(`mastery.effect.${track}.${path}`)}</p>
                       <Show when={unlocked()}>
@@ -291,7 +291,7 @@ function Specialties(props: { path: CareerPath } | { journey: CareerJourney }) {
                           disabled={points() < masteryCost}
                           onClick={() => district.specialize(path, track)}
                         >
-                          {t("mastery.enroll", { course: name, cost: masteryCost })}
+                          {t("mastery.enroll", { course: name(), cost: masteryCost })}
                         </Button>
                       </Show>
                     </div>
@@ -685,7 +685,7 @@ export function Crafting(props: CraftingProps & { view: Signal<CraftView> }) {
       title?.scrollIntoView({ block: "start" });
     });
   };
-  const choices = (["hand", "bench"] as const).map((value) => ({ value, label: t(`craft.view.${value}`) }));
+  const choices = () => (["hand", "bench"] as const).map((value) => ({ value, label: t(`craft.view.${value}`) }));
   return (
     <div class="city-page operations crafting">
       <CityBanner
@@ -696,7 +696,7 @@ export function Crafting(props: CraftingProps & { view: Signal<CraftView> }) {
       />
       <Show when={district.fabrication.unlocked()}>
         <div class="course-picker">
-          <Radio options={choices} value={view()} onChange={pick} />
+          <Radio options={choices()} value={view()} onChange={pick} />
         </div>
       </Show>
       <Show when={workshop() && district.fabrication.supplies().length}>

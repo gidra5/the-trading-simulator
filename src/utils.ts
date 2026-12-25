@@ -16,6 +16,10 @@ export const promiseYield = (): Promise<void> =>
 
 export const formatNumber = (value: number, digits: number): string => value.toFixed(digits);
 
+// Decimal keyboards may emit a comma. Keep the raw field text editable, and
+// let Number reject mixed or repeated separators instead of accepting a prefix.
+export const parseDecimal = (value: string): number => Number(value.replace(",", "."));
+
 export const bytesToArrayBuffer = (bytes: Uint8Array): ArrayBuffer => {
   const buffer = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(buffer).set(bytes);

@@ -9,6 +9,7 @@ import { confirmAction } from "../../ui-kit/confirmAction";
 import { CityPoster, Skyline } from "../../ui-kit/CityPoster";
 import { Field } from "../../ui-kit/Field";
 import { TextInput } from "../../ui-kit/TextInput";
+import { LanguagePicker } from "./LanguagePicker";
 import { bestFinish } from "./challengeRecords";
 import { formatAmount } from "./format";
 import "./title.css";
@@ -32,14 +33,14 @@ export function Title(props: {
 }) {
   const [page, go] = createSignal<"main" | "setup" | "guide">("main");
   const [mode, select] = createSignal<Mode>("classic");
-  const [name, rename] = createSignal(t("home.default"));
+  const [name, rename] = createSignal<string>();
   const [seed, setSeed] = createSignal(String(campaign().started ? createRngSeed() : settings.seed()));
   const dailySeed = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   const chosen = () => (mode() === "rush" ? dailySeed : seed());
   const back = () => go("main");
   const begin = async () => {
     if (campaign().started && !(await confirmAction(t("home.replace"), true))) return;
-    props.start(mode(), Number(chosen()), name().trim() || t("home.default"));
+    props.start(mode(), Number(chosen()), name()?.trim() || t("home.default"));
   };
   onMount(() => {
     const escape = (e: KeyboardEvent) => {
@@ -93,6 +94,7 @@ export function Title(props: {
                   {t("home.guide")}
                 </Button>
               </nav>
+              <LanguagePicker />
             </div>
           </Match>
           <Match when={page() === "setup"}>
@@ -127,7 +129,11 @@ export function Title(props: {
               </div>
               <div class="founder-fields">
                 <Field label={t("home.founder")}>
-                  <TextInput maxlength={24} value={name()} onInput={(e) => rename(e.currentTarget.value)} />
+                  <TextInput
+                    maxlength={24}
+                    value={name() ?? t("home.default")}
+                    onInput={(e) => rename(e.currentTarget.value)}
+                  />
                 </Field>
                 <Field label={t("home.seed")}>
                   <TextInput

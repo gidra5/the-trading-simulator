@@ -29,10 +29,12 @@ declare global {
 }
 
 const [ready, setReady] = createSignal(false);
-const [warning, setWarning] = createSignal("");
+type Notice = "" | Extract<Parameters<typeof t>[0], `saves.${string}` | `settings.saveLoad.${string}` | "time.rewound">;
+const [warning, setWarning] = createSignal<Notice>("");
 const [damaged, setDamaged] = createSignal(false);
 const [busy, setBusy] = createSignal(false);
-const [message, setMessage] = createSignal("");
+const [message, setMessage] = createSignal<Notice>("");
+const notice = (key: Notice) => key && t(key);
 const [checkpoint, setCheckpoint] = createSignal<Store<SaveFile> | null>(null);
 const [away, setAway] = createSignal(0);
 const [history, setHistory] = createSignal<GameSnapshot[]>([]);
@@ -72,7 +74,7 @@ const checkPendingOrders = (data: SaveFile) => {
 };
 
 const applySave = async (data: SaveFile, ask: boolean) => {
-  if (!validSave(data, shape)) throw new Error(t("saves.invalid"));
+  if (!validSave(data, shape)) throw new SyntaxError("Invalid game save");
   if (ask && !(await confirmAction(t("saves.loadConfirm")))) return false;
   const previous = snapshot();
   batch(() => {
@@ -81,7 +83,7 @@ const applySave = async (data: SaveFile, ask: boolean) => {
       checkPendingOrders(data);
     } catch {
       restore(previous);
-      throw new Error(t("saves.invalid"));
+      throw new SyntaxError("Invalid game save");
     }
   });
   clearTimeline();
@@ -96,7 +98,7 @@ const saveResume = async () => {
     setWarning("");
     return true;
   } catch {
-    setWarning(t("saves.failed"));
+    setWarning("saves.failed");
     return false;
   }
 };
@@ -113,40 +115,38 @@ const reset = async (initialize: () => void = () => {}) => {
     setDamaged(false);
   });
   const saved = await saveResume();
-  setMessage(t(saved ? "settings.saveLoad.resetSaved" : "settings.saveLoad.resetDone"));
+  setMessage(saved ? "settings.saveLoad.resetSaved" : "settings.saveLoad.resetDone");
   return saved;
 };
 
-const transfer = async (operation: () => Promise<string>) => {
+const transfer = async (operation: () => Promise<Notice>) => {
   if (busy() || online.seat()) return;
   setBusy(true);
   setMessage("");
   try {
     setMessage(await operation());
   } catch (error) {
-    setMessage(
-      error instanceof SyntaxError ? t("saves.invalid") : error instanceof Error ? error.message : t("saves.failed"),
-    );
+    setMessage(error instanceof SyntaxError ? "saves.invalid" : "saves.failed");
   } finally {
     setBusy(false);
   }
 };
 
-const load = async (store: Store<SaveFile>) => {
+const load = async (store: Store<SaveFile>): Promise<Notice> => {
   const data = await store.load();
-  if (!data || !(await applySave(data, true))) return t("settings.saveLoad.loadCanceled");
+  if (!data || !(await applySave(data, true))) return "settings.saveLoad.loadCanceled";
   setDamaged(false);
   await saveResume();
-  return t("saves.imported");
+  return "saves.imported";
 };
 
 const save = () =>
   transfer(async () => {
     const store = checkpoint();
-    if (!store) return t("saves.unavailable");
+    if (!store) return "saves.unavailable";
     await saveSnapshot(versionedStore(store));
     await saveResume();
-    return t("saves.saved");
+    return "saves.saved";
   });
 
 const fileOptions = () => ({
@@ -166,39 +166,39 @@ const rewind = (frame: GameSnapshot) =>
       setHistory((frames) => frames.slice(index + 1));
     });
     await saveResume();
-    return t("time.rewound");
+    return "time.rewound";
   });
 
 export const gameSaves = {
   history,
   rewind,
   busy,
-  message,
+  message: () => notice(message()),
   damaged,
-  warning,
+  warning: () => notice(warning()),
   checkpoint,
   save,
   reset,
   load: () =>
     transfer(async () => {
       const store = checkpoint();
-      return store ? load(store) : t("saves.unavailable");
+      return store ? load(store) : "saves.unavailable";
     }),
   exportFile: () =>
     transfer(async () => {
       await saveSnapshot(versionedStore(manual()));
-      return t("saves.exported");
+      return "saves.exported";
     }),
   importFile: () => transfer(() => load(manual())),
   folder: (action: "write" | "read") =>
     transfer(async () => {
       const directory = await webFileSystemDirectory();
-      if (!directory) return t("settings.saveLoad.loadCanceled");
+      if (!directory) return "settings.saveLoad.loadCanceled";
       const store = createWebFileSystemStore<SaveFile, BlobPart>({ ...fileOptions(), directory: () => directory });
       if (action === "read") return load(store);
       if (!(await confirmAction(t("saves.folderConfirm", { file: settings.autosaveFileName() })))) return "";
       await saveSnapshot(versionedStore(store));
-      return t("saves.savedFolder");
+      return "saves.savedFolder";
     }),
   toggle: (enabled: boolean) => {
     settings.setAutosaveEnabled(enabled);
@@ -230,7 +230,7 @@ export const useGameSaves = () => {
       if (closed) return storage?.close();
       try {
         if (!storage) {
-          setWarning(t("saves.unavailable"));
+          setWarning("saves.unavailable");
           return;
         }
         close = storage.close;
@@ -254,7 +254,7 @@ export const useGameSaves = () => {
         }
       } catch {
         setDamaged(true);
-        setWarning(t("saves.damaged"));
+        setWarning("saves.damaged");
       } finally {
         if (!closed) setReady(true);
       }
@@ -292,5 +292,5 @@ export const useGameSaves = () => {
     const interval = window.setInterval(autosave, settings.autosaveIntervalMinutes() * 60_000);
     onCleanup(() => window.clearInterval(interval));
   });
-  return { ready, warning, save, reset, away, dismissAway: () => setAway(0), remember };
+  return { ready, warning: gameSaves.warning, save, reset, away, dismissAway: () => setAway(0), remember };
 };

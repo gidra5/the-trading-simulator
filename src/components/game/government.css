@@ -304,6 +304,9 @@
   }
 }
 @container (max-width: 540px) {
+  .city-hall section > button .truncate {
+    white-space: normal;
+  }
   .ward-groups,
   .ward-bills,
   .ward-statute {
@@ -339,6 +342,27 @@
   .ward-pledge strong {
     width: 100%;
     margin-left: 0;
+  }
+}
+@container (max-width: 410px) {
+  .ward-groups article {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .ward-turnout {
+    max-width: none;
+    justify-content: space-between;
+  }
+  .ward-ledger .ward-numbers {
+    display: grid;
+    gap: 6px;
+  }
+  .ward-ledger .ward-numbers > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0;
+    border: 0;
   }
 }
 

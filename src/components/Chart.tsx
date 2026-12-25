@@ -539,7 +539,7 @@ export const Chart: Component<ChartProps> = (props) => {
       ? timeLabelBandWidth()
       : Math.min(surfaceSize().width, timeLabelBandWidth() + labelFadeStartAfterBand() + timeMarkLabelFadePx);
   const histogramToggleLabel = (): string =>
-    props.isOrderBookHistogramVisible ? "Hide order book histogram" : "Show order book histogram";
+    t(props.isOrderBookHistogramVisible ? "chart.hideHistogram" : "chart.showHistogram");
   const histogramWidth = () => Math.min(220, Math.round(surfaceSize().width * 0.48));
   const histogramToggleRight = (): string => (isOrderBookHistogramOpen() ? `${histogramWidth() - 1}px` : "0");
   const histogramPanelWidth = (): string => (isOrderBookHistogramOpen() ? `${histogramWidth()}px` : "0");

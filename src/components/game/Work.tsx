@@ -232,7 +232,7 @@ function CareerFocus(props: Pick<WorkProps, "journey" | "office">) {
       <Show keyed when={focus()}>
         {(path) => {
           const step = createMemo(() => journey.step(path));
-          const name = t(`mail.from.${path}`);
+          const sender = () => t(`mail.from.${path}`);
           const training = () => district.canMaster(path);
           const onTraining = () => journey.active() === "skills" && journey.view() === "skills";
           return (
@@ -243,7 +243,7 @@ function CareerFocus(props: Pick<WorkProps, "journey" | "office">) {
                   <small class="seal">
                     {step().deal === "partner" ? (
                       <span>
-                        {t("work.partner", { name })}
+                        {t("work.partner", { name: sender() })}
                         <br />
                         {t(`mail.effect.${path}`)}
                       </span>
@@ -254,7 +254,7 @@ function CareerFocus(props: Pick<WorkProps, "journey" | "office">) {
                 }
               >
                 <div class="career-letter-progress">
-                  <b>{t("work.letter", { name })}</b>
+                  <b>{t("work.letter", { name: sender() })}</b>
                   <div>
                     <small>{t(`work.metric.${path}`)}</small>
                     <strong>

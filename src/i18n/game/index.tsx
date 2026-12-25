@@ -1,18 +1,68 @@
 import { resolveTemplate, translator } from "@solid-primitives/i18n";
-import { createMemo, createRoot, createSignal } from "solid-js";
+import { batch, createSignal } from "solid-js";
 import { dict as en } from "./en";
 
 type Dictionary = Record<keyof typeof en, string>;
+export const languages = ["en", "uk", "ru"] as const;
+type Locale = (typeof languages)[number];
+const storageKey = "capital-city:language";
 
-const dictionaries = { en } satisfies Record<string, Dictionary>;
-type Locale = keyof typeof dictionaries;
+const [dictionary, setDictionary] = createSignal<Dictionary>(en);
+export const t = translator(dictionary, resolveTemplate);
+const [locale, setLocale] = createSignal<Locale>("en");
+const [failed, setFailed] = createSignal(false);
+export { locale, failed as languageFailed };
 
-const createIntl = () => {
-  const [locale, setLocale] = createSignal<Locale>("en");
-  const dictionary = createMemo(() => dictionaries[locale()]);
-  const t = translator(dictionary, resolveTemplate);
+function preferredLanguage() {
+  try {
+    const saved = localStorage.getItem(storageKey);
+    const match = languages.find((id) => id === saved);
+    if (match) return match;
+  } catch {
+    // A private browser may disallow storage.
+  }
+  for (const candidate of navigator.languages) {
+    const match = languages.find((id) => id === candidate.split("-")[0].toLowerCase());
+    if (match) return match;
+  }
+  return "en";
+}
 
-  return { locale, setLocale, t };
-};
+const load = {
+  en: async () => en,
+  uk: async () => (await import("./uk")).default,
+  ru: async () => (await import("./ru")).default,
+} satisfies Record<Locale, () => Promise<Dictionary>>;
 
-export const { locale, setLocale, t } = createRoot(createIntl);
+let latest = 0;
+async function activate(id: Locale) {
+  const request = ++latest;
+  setFailed(false);
+  let next: Dictionary;
+  try {
+    next = await load[id]();
+  } catch {
+    if (request === latest) setFailed(true);
+    return false;
+  }
+  if (request !== latest) return false;
+  batch(() => {
+    setDictionary(next);
+    setLocale(id);
+    document.documentElement.lang = id;
+    document.title = t("app.title") + " · " + t("app.description");
+  });
+  return true;
+}
+
+export const initializeLanguage = () => activate(preferredLanguage());
+
+export async function chooseLanguage(value: string) {
+  const id = languages.find((lang) => lang === value);
+  if (!id || !(await activate(id))) return;
+  try {
+    localStorage.setItem(storageKey, id);
+  } catch {
+    // Keep the new language for this session.
+  }
+}

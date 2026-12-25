@@ -15,11 +15,12 @@ import {
   ZoomIn,
   type LucideIcon,
 } from "lucide-solid";
-import { createEffect, createSignal, For, type Component } from "solid-js";
+import { createSignal, For, type Component } from "solid-js";
 import { quotePriceKinds, type PriceScaleKind, type QuotePriceKind } from "../market";
 import { Button } from "../ui-kit/Button";
 import { TextInput } from "../ui-kit/TextInput";
 import { t } from "../i18n/game";
+import { parseDecimal } from "../utils";
 import type { createChartToggles } from "../settings/settings";
 import type { ChartViewport } from "./Chart";
 
@@ -73,34 +74,21 @@ export const ChartControlsOverlay: Component<ChartControlsOverlayProps> = (props
     { key: "bollinger", Icon: Waves, enabled: toggles.isBollingerEnabled, change: toggles.setIsBollingerEnabled },
     { key: "levels", Icon: ListFilter, enabled: toggles.showChartLevels, change: toggles.setShowChartLevels },
   ] as const;
-  const [candleIntervalInput, setCandleIntervalInput] = createSignal(
-    formatCandleInterval(props.controls.candleInterval),
-  );
-  const [visibleCandlesInput, setVisibleCandlesInput] = createSignal(
-    formatVisibleCandles(props.viewport, props.controls.candleInterval),
-  );
-
-  createEffect(() => {
-    setCandleIntervalInput(formatCandleInterval(props.controls.candleInterval));
-  });
-
-  createEffect(() => {
-    setVisibleCandlesInput(formatVisibleCandles(props.viewport, props.controls.candleInterval));
-  });
+  // Keep the text being edited intact while the live viewport changes.
+  const [candleIntervalInput, setCandleIntervalInput] = createSignal<string>();
+  const [visibleCandlesInput, setVisibleCandlesInput] = createSignal<string>();
 
   const handleCandleIntervalInput = (value: string): void => {
     setCandleIntervalInput(value);
 
-    const nextIntervalSeconds = Number(value);
-    if (!Number.isFinite(nextIntervalSeconds) || nextIntervalSeconds <= 0) return;
-
-    props.controls.onCandleIntervalChange(Math.round(nextIntervalSeconds * 1_000));
+    const interval = Math.round(parseDecimal(value) * 1_000);
+    if (Number.isFinite(interval) && interval > 0) props.controls.onCandleIntervalChange(interval);
   };
 
   const handleVisibleCandlesInput = (value: string): void => {
     setVisibleCandlesInput(value);
 
-    const nextVisibleCandles = Number(value);
+    const nextVisibleCandles = parseDecimal(value);
     if (!Number.isFinite(nextVisibleCandles) || nextVisibleCandles <= 0) return;
 
     const nextTimeSpan = nextVisibleCandles * props.controls.candleInterval;
@@ -129,8 +117,8 @@ export const ChartControlsOverlay: Component<ChartControlsOverlayProps> = (props
           aria-label={t("chart.controls.currentZoom")}
           class="h-6! w-14! px-1.5! py-0! text-right font-mono-primary-xs-rg!"
           inputMode="decimal"
-          value={visibleCandlesInput()}
-          onBlur={() => setVisibleCandlesInput(formatVisibleCandles(props.viewport, props.controls.candleInterval))}
+          value={visibleCandlesInput() ?? formatVisibleCandles(props.viewport, props.controls.candleInterval)}
+          onBlur={() => setVisibleCandlesInput(undefined)}
           onInput={(event) => handleVisibleCandlesInput(event.currentTarget.value)}
         />
       </label>
@@ -144,8 +132,8 @@ export const ChartControlsOverlay: Component<ChartControlsOverlayProps> = (props
           aria-label={t("chart.controls.candleInterval")}
           class="h-6! w-12! px-1.5! py-0! text-right font-mono-primary-xs-rg!"
           inputMode="decimal"
-          value={candleIntervalInput()}
-          onBlur={() => setCandleIntervalInput(formatCandleInterval(props.controls.candleInterval))}
+          value={candleIntervalInput() ?? formatCandleInterval(props.controls.candleInterval)}
+          onBlur={() => setCandleIntervalInput(undefined)}
           onInput={(event) => handleCandleIntervalInput(event.currentTarget.value)}
         />
       </label>
