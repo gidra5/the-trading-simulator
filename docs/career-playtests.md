@@ -1,5 +1,23 @@
 # Career playtests
 
+## 2026-12-25 · Milestone 21 · Reading help on demand
+
+The [hints walkthrough](../scripts/play-hints.mjs) opened First Avenue in Chromium with English text, touch input and a 320 × 568 CSS pixel viewport. We repeated the same steps on milestone 20 and the new build. The counts include every run of letters or digits in the workspace, including content below the fold. They exclude the header, footer, navigation and unopened explanations. Heights are the workspace's full scroll height. These are emulated phone measurements.
+
+| Screen | Previous count | New count | Previous height | New height |
+|---|---:|---:|---:|---:|
+| First choice | 78 | 16 | 517 px | 517 px |
+| Work | 150 | 50 | 1,270 px | 848 px |
+| After hours | 197 | 71 | 1,733 px | 1,140 px |
+| Career | 401 | 207 | 4,019 px | 2,360 px |
+| Settings | 311 | 223 | 3,010 px | 2,719 px |
+
+Both starting offers fit without scrolling. On Work, the bottom of **Take a shift** moved from 354 to 203 px below the top of the workspace. Its $1.10 pay stayed on the button. A tap beside **Deliver papers** revealed the food bonus. All five screens fit horizontally.
+
+The walkthrough opened help with a tap and with Enter. It checked the dialog's full accessible description, 44 px touch targets, focus containment, the close button, Escape, tapping outside and returning to the same position. Opening help inside **All** left the tab picker in place. Solo learning held steady while the job hint was open and advanced again after dismissal. The skill list expanded and collapsed in place.
+
+In English, Ukrainian and Russian, [the planner check](../scripts/play-skill-planner.mjs) opened the translated Futures description, collapsed it and queued the same nine skills. The search and filters had 95 px to spare above the bottom of the workspace. In Ukrainian and Russian the first shift, harvest and sale cleared that edge by 185, 174 and 125 px respectively. A Ukrainian price alert overflowed by 6 px in landscape on the first pass. Keeping the quote button with its hint and allowing that pair to wrap cleared the overflow on both languages at 320, 390, 844 and 1,440 px.
+
 ## 2026-12-25 · Milestone 20 · Learning a second trade
 
 A First Avenue founder chooses Paid work or Gathering before the clock runs. We used the [opening replay](../tests/learning-pace.test.ts) to check both routes from seed 42. A lesson needs six successful actions and starts at five minutes of awake game time. Times below include the city, market, work and needs updates in two-second simulation steps.

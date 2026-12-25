@@ -1,6 +1,6 @@
 # Capital City • Game design document
 
-**Implemented rules · 25 December 2026 · Milestone 20 · revision `60ab15b` · save format `capital-city/5`**
+**Implemented rules · 25 December 2026 · Milestone 21 · revision `79d9b33` · save format `capital-city/5`**
 
 Capital City is a real-time career, trading and city-building game for one founder or a shared city of up to four. A founder starts by delivering papers for wages or growing food. They can turn that experience into a profession, a business, a portfolio or political power. The city keeps running as the founder changes jobs. A missed shipment can hurt the Exchange, a wage law can make a factory unprofitable, and a family business can finance a different career in the next generation.
 
@@ -75,7 +75,7 @@ A challenge can finish once, in cycles 1 through its limit. Check at cycle end a
 
 **Timed challenge panel.** Show the gross prize and last eligible cycle in setup. During play, the [goal panel](../src/components/game/ChallengeProgress.tsx) appears at City Hall or in the current sidebar outside Settings. At widths up to 800 px a flag in the header jumps to it. When there is room the flag shows cycles remaining. The panel highlights the final five cycles, distinguishes the last actionable cycle from a miss and keeps updating the city totals even after the result is fixed.
 
-The [next move](../src/components/game/challengeGuide.ts) is advice. Recompute it from current inventory, cash, permits, contracts and government data. It spends nothing and never places orders.
+The question mark beside the scenario name opens the [next move](../src/components/game/challengeGuide.ts). Recompute it from current inventory, cash, permits, contracts and government data. It spends nothing and never places orders.
 
 | Race | How to choose the next move |
 |---|---|
@@ -111,7 +111,7 @@ Home is City with Enterprise, otherwise City Hall in People’s Charter, otherwi
 
 **Phone navigation.** Place the destination bar below the footer at widths up to 800 CSS pixels. Also use it on a coarse-pointer device in landscape up to 960 px wide and 480 px tall. Leave room for the bottom safe area. Reserve the right edge for **All**. The rest scrolls horizontally, usually showing four tabs at a time, or three at widths up to 380 px. Give each tab an icon above the label and a height of 50 px. At heights up to 480 px, use 44 px text buttons.
 
-**All** opens a grid and pauses the solo clock. List every unlocked destination, Settings and, with Trading, Account. Selecting an entry closes the sheet. Toggle its pin to change the order without opening it. Account and Settings retain their header buttons and appear on the bar only when pinned.
+**All** opens a grid and pauses the solo clock. List every unlocked destination, Settings and, with Trading, Account. Selecting an entry closes the sheet. Toggle its pin to change the order without opening it. The question mark explains pinning and returns to the same grid when dismissed. Account and Settings retain their header buttons and appear on the bar only when pinned.
 
 - Keep the two most recently pinned unlocked destinations in place as the other tabs scroll. Show other unlocked pins next, newest first. Store tab identifiers under `capital-city:pinned-tabs` on this device. A pin cannot unlock a destination.
 - With more than four main tabs or any available pins, put the remaining Work, City, Goods, Exchange, City Hall, Invest and Company destinations before the rest in table order. Otherwise use table order.
@@ -299,7 +299,7 @@ A first-generation founder on First Avenue sees just two offers before play begi
 
 #### Planning a route
 
-Search titles and effects or filter by branch and status. Select a skill to see what it requires, what it unlocks and how many entries it adds. The queue accepts an unmet distant goal. Visit prerequisites in listed order, depth first, then append the goal. Skip learned skills and keep each entry once. Rebuild that order after a move. Moving to the front brings prerequisites with the skill. Sending a prerequisite to the back takes its dependents with it. Removing an entry also removes all later entries that depend on it, leaving independent entries in order.
+Search titles and effects or filter by branch and status. Group results under branch headings only when several branches can appear. Tap a skill name to expand its effect, prerequisites and follow-on skills in place. Tap again to collapse it. Milestone counters and learning or queue controls stay available in either state. The network button opens the tree with the skill selected and its details visible. The queue accepts an unmet distant goal. Visit prerequisites in listed order, depth first, then append the goal. Skip learned skills and keep each entry once. Rebuild that order after a move. Moving to the front brings prerequisites with the skill. Sending a prerequisite to the back takes its dependents with it. Removing an entry also removes all later entries that depend on it, leaving independent entries in order.
 
 Spend saved LP on consecutive eligible entries from the front. Stop at the first missing requirement. The player can move a different goal ahead, learn an eligible skill manually or fulfill the missing milestone. For a blocked action the skill notice can take the player to the relevant entry in Career. Save the exact order, learned skills in acquisition order, current interval, both time counters, practice, lifetime counters and unspent points. The first learned skill determines the founder's starting path after a reload.
 
@@ -2028,7 +2028,7 @@ Keep amounts denominated in US dollars. Format wallet values to two decimals, fr
 Use the same UI kit for the title, management screens, dialogs and controls. The game fills the dynamic viewport height. Use dark color scheme, 15 px system type with 1.5 line height and tabular digits, ink #101e2b, panel #1a3041, edge #344957, paper #fff6e2, secondary text #b4c6cf and gold #ffc55d for key actions. Keyboard focus gets a 2 px gold outline with a 2 px offset. Controls transition over 150 ms. Honor reduced motion.
 
 - **Top.** Show the skyline menu, desktop destinations from §1.3, action search, solo time controls, Account when available and Settings. Include the stock bar and a news slot. Format wallet dollars with two decimals. Floor visible units of physical stock. Show unlocked positive holdings and retain empty stock readouts when freight orders, Engineering or Management make inventory management relevant. Give the player the demand countdown. With phone controls and at least one visible good, use a single 44 px strip for the wallet, item icons and counts. Tapping the inventory opens the labeled list, capacity per item and any current demand premium with its remaining time.
-- **Workspace.** On wide screens the main view and right sidebar scroll independently. Size the sidebar to `clamp(340px, 26vw, 412px)`, falling to 315 px at widths up to 1,000 px. At 800 px and below stack the panels, scroll the page vertically, place navigation at the bottom and let the Exchange grow vertically. Give the plot 32% of the dynamic viewport height clamped to 210–300 px. At heights up to 520 px, use the viewport height minus 180 px clamped to 146–300 px. A position adds guidance below the plot. In a two-pane layout the plot retains a minimum height of 42% of the dynamic viewport height clamped to 150–210 px. On short phones, use a compact arrival scene on Work so the first paid shift is within reach. In landscape between 560 and 960 px wide and up to 480 px high, put the arrival scene beside the jobs.
+- **Workspace.** On wide screens the main view and right sidebar scroll independently. Size the sidebar to `clamp(340px, 26vw, 412px)`, falling to 315 px at widths up to 1,000 px. At 800 px and below stack the panels, scroll the page vertically, place navigation at the bottom and let the Exchange grow vertically. Give the plot 32% of the dynamic viewport height clamped to 210–300 px. At heights up to 520 px, use the viewport height minus 180 px clamped to 146–300 px. A position adds guidance below the plot. In a two-pane layout the plot retains a minimum height of 42% of the dynamic viewport height clamped to 150–210 px. Keep the illustrated arrival for the first choice. At widths of at least 560 px and heights of at most 480 px, place it beside the two offers. Once the founder chooses work, show the jobs first. Fill spare space below them with street art only above 800 px wide and 540 px tall.
 - **Map.** Draw isometric lots and buildings with SVG. Animate travel, including deliveries and commutes. For lighting use cycle modulo 96, with day 0–40, sunset 41–55, night 56–80 and dawn 81–95. The seasonal clock in §3.4 runs independently. See §3.1 for navigation, selection and map tools.
 - **City sidebar.** Once there are two permits or a civic event to show, expose Freight, Landmarks and City wire. Direct the founder toward a first building, then deliveries one and two, the City charters skill and charter choice, another borough at four permits, the tower and remaining landmarks. Suppress the next-milestone guide in Open City and after victory.
 - **Career.** The expandable **Active build & bonuses** summary groups standing (charter, rating, bills, ordinances, wonders and honors), personal benefits (crests, home, pay, routines and mastery), industry (research, gear, policies, benefits and express lines) and markets (collection perks, directives, licenses, slots and courses). This is a way to audit the bonuses included in a displayed result.
@@ -2038,11 +2038,19 @@ See the [title](../src/components/game/Title.tsx), [header](../src/components/ga
 
 ### 11.2 Controls, responses and sound
 
+**Contextual help.** Put a question mark beside the relevant control or heading. Keep prices, quantities, requirements, deadlines and consequences next to the actions they affect. Use the hint for the explanation, a worked example or story context. A job shows its pay up front, for example, and the papers hint explains the food bonus every fourth shift. Omit repeated introductions and section banners.
+
+- Open a hint with a tap, click, Enter or Space. Hover and focus alone leave it closed. Use a localized accessible name with the topic and a 44 px target on touchscreens.
+- Present one scrollable dialog with a heading, the full explanation as its accessible description and a close button. Keep keyboard focus inside it. Close with the button, Escape or a press on the backdrop. Return focus to the opener without moving the underlying page. If a sheet was already open, leave it in place.
+- Hold the solo simulation clock while the hint is open. Preserve the existing pause setting and speed. Shared cities keep running.
+
+[Hint control and host](../src/ui-kit/Hint.tsx) · [Dialog](../src/ui-kit/Dialog.tsx) · [Interaction checks](../scripts/play-hints.mjs)
+
 | Input | Response |
 |---|---|
 | Press 1–9, then 0 for the tenth destination | Open that position in the unlocked table order from §1.3. Phone pins leave numeric shortcuts unchanged. |
 | Space | Toggle solo pause outside a focused button. Direct actions remain possible while paused. |
-| / or ? or the magnifier | Open action search. Hold the normal solo clock. Include available destinations, Account when accessible, Settings and the visible enabled buttons of the current workspace. |
+| / or ? or the magnifier | Open action search. Hold the normal solo clock. Include available destinations, Account when accessible, Settings and visible enabled workspace buttons. Exclude question marks. |
 | Type in search | Match every whitespace-separated term, ignoring case, against label and hint. The order of terms is immaterial. |
 | Up / Down, Enter in search | Wrap through matches. Enter opens a destination or highlights and focuses a matched button. A second deliberate action activates that button. |
 | Escape | Close search or the current dismissible dialog, back out of a title subpage, or return to the home workspace. |

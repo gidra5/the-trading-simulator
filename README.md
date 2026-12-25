@@ -10,6 +10,8 @@ Play [in your browser](https://vmi3395973.contaboserver.net/game) or open **Capi
 
 Choose **English**, **Українська** or **Русский** below the title menu or in **Settings** during play. The game follows your browser’s language until you choose one. Your choice stays on this device, separate from the city save.
 
+Tap a **?** beside an action to read how it works. Close it with **×**, Escape or a tap outside. The solo clock waits while you read. Shared cities keep running.
+
 On Debian or Ubuntu, the **capital-city-amd64.deb** installer adds a Capital City shortcut to the applications menu. The portable Linux archive also works without installation. On desktops that restrict unprivileged user namespaces, the portable launcher opens the included game in the system browser. If a browser does not open automatically, open **resources/app/index.html** directly. Use Export and Import to move between browser and desktop profiles.
 
 - **First Avenue** starts with $0. Choose **Work for wages** or **Start crafting**. Papers pay cash and give food every fourth shift. Growers can eat their harvest or sell one food at a time. The clock waits for your choice. Basic needs stay covered for the first 20 cycles.
@@ -21,11 +23,11 @@ On Debian or Ubuntu, the **capital-city-amd64.deb** installer adds a Capital Cit
 
 Timed scenarios start with the skills needed for their deadlines. First Avenue lets you choose every step yourself.
 
-Each timed scenario shows the next move, remaining cycles and gross prize. The clock pauses when you reach the final playable cycle. Take your last actions, then resume to continue the city. After a win or miss, **Retry same seed** starts fresh and preserves your checkpoint. Best finishes stay on this device, with a separate record for each Rail Rush day.
+Each timed scenario shows remaining cycles and the gross prize. Tap **?** beside its name for a suggested next move. The clock pauses when you reach the final playable cycle. Take your last actions, then resume to continue the city. After a win or miss, **Retry same seed** starts fresh and preserves your checkpoint. Best finishes stay on this device, with a separate record for each Rail Rush day.
 
 ### Plan your skills
 
-Open **Career** after choosing your first path. Search for a skill or filter by branch and see what it unlocks. **Queue path** adds all missing prerequisites once. Move an urgent goal up the queue or remove a prerequisite to drop the skills that depend on it. If the first goal needs experience, the queue waits and you keep the points you earned.
+Open **Career** after choosing your first path. Search for a skill or filter by branch. Tap a skill name to see its effects, requirements and what it unlocks. **Queue path** adds all missing prerequisites once. Move an urgent goal up the queue or remove a prerequisite to drop the skills that depend on it. If the first goal needs experience, the queue waits and you keep the points you earned.
 
 - Take six successful actions and spend about five in-game minutes awake to earn a learning point. Both bars must fill. Each new skill costs one point, including the other starting path. The next interval adjusts between four and six minutes based on your last unlock.
 - As a worker, deliver papers six times and queue **Standing shift**. Clock in and each paid shift gives practice while you attend to other things.
@@ -141,6 +143,8 @@ pnpm serve --host 127.0.0.1 --port 4182 --strictPort
 ```
 
 After building, `pnpm test:challenge-guide` and `pnpm test:challenge-retry` serve the build on their own ports. They cover all four challenges, a cycle 40 Charter win, a last-cycle pause and restoring a checkpoint after retry.
+
+Run `pnpm test:hints` after building to check help dialogs, keyboard and touch controls, focus restoration, solo time and small-screen layouts.
 
 Run `pnpm test:skill-planner` to queue a cross-branch goal, change its priority and inspect all 94 skills in each language. The built game also has phone and language walkthroughs. Run `pnpm test:mobile` for pinning and scroll restoration, `pnpm test:languages` for language changes and saves, and `pnpm test:localized-career`, `pnpm test:localized-city` and `pnpm test:localized-exchange` for localized journeys. Each starts its own local preview.
 
