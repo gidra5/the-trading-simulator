@@ -46,14 +46,7 @@ import { routines } from "../../economy/routine";
 import { Need } from "../../economy/needs";
 import { Resource } from "../../economy/inventory";
 import { masteryCost, tracks as specialties } from "../../economy/knowledge";
-import {
-  careerPaths,
-  handSkills,
-  practiceCredit,
-  practiceGoal,
-  ProgressionMetric,
-  ProgressionNode,
-} from "../../progression/data";
+import { careerPaths, handSkills, practiceGoal, ProgressionNode } from "../../progression/data";
 import { Button } from "../../ui-kit/Button";
 import { Hint } from "../../ui-kit/Hint";
 import { ProgressionGraph, type GraphNode } from "../../ui-kit/ProgressionGraph";
@@ -61,6 +54,7 @@ import { Select } from "../../ui-kit/Select";
 import { TextInput } from "../../ui-kit/TextInput";
 import { Radio } from "../../ui-kit/Radio";
 import { ProgressionScheduleQueue } from "../ProgressionScheduleQueue";
+import { PointHelp, RequirementSummary, SkillLinks, SkillRequirements } from "./SkillRequirements";
 import { Academy } from "./Academy";
 import { BuildLedger } from "./BuildLedger";
 import type { CareerJourney } from "./careerJourney";
@@ -96,7 +90,6 @@ const cost = (node: ProgressionNode) => t("planner.cost", { value: graph[node].p
 type Learn = (node: ProgressionNode) => void;
 
 function PointMeter() {
-  const activities = Object.values(ProgressionMetric).filter((metric) => practiceCredit[metric] > 0);
   const remainingSkills = () => nodes.length - progression.completed().size;
   return (
     <Show when={remainingSkills() > 0}>
@@ -105,20 +98,7 @@ function PointMeter() {
           <span>{t("planner.points")}</span>
           <strong>
             {progression.points()}
-            <Hint label={t("planner.points")}>
-              <p>{t("planner.intro", { goal: practiceGoal })}</p>
-              <dl class="practice-values">
-                <For each={activities}>
-                  {(metric) => (
-                    <>
-                      <dt>{t(`planner.credit.${metric}`)}</dt>
-                      <dd>+{practiceCredit[metric]}</dd>
-                    </>
-                  )}
-                </For>
-              </dl>
-              <p>{t("planner.hint")}</p>
-            </Hint>
+            <PointHelp />
           </strong>
         </div>
         <div>
@@ -135,35 +115,7 @@ function PointMeter() {
   );
 }
 
-const metrics = (node: ProgressionNode) => Object.keys(graph[node].milestones) as ProgressionMetric[];
-function Milestones(props: { node: ProgressionNode }) {
-  const course = graph[props.node];
-  return (
-    <For each={metrics(props.node)}>
-      {(metric) => {
-        const goal = course.milestones[metric]!;
-        const scale = metric === ProgressionMetric.LeveragedTime ? 1000 : 1;
-        const target = goal / scale;
-        const total = createMemo(() => Math.min(Math.floor(progression.metrics()[metric] / scale), target));
-        return (
-          <div class="course-goal">
-            <div class="course-gauge">
-              <i style={{ width: (total() / target) * 100 + "%" }} />
-            </div>
-            <span classList={{ met: total() === target }}>
-              {t(metric === ProgressionMetric.LeveragedTime ? "ops.leveraged" : `progression.metric.${metric}`, {
-                value: total(),
-                total: target,
-              })}
-            </span>
-          </div>
-        );
-      }}
-    </For>
-  );
-}
-
-function Queue(props: { inspect: Learn }) {
+function Queue(props: { inspect: Learn; visit: Learn }) {
   const [expanded, setExpanded] = createSignal(false);
   return (
     <Show when={scheduler.nodes()[0]}>
@@ -172,10 +124,10 @@ function Queue(props: { inspect: Learn }) {
           <div class="agenda-next">
             <small>{t("planner.first")}</small>
             <Button class="agenda-title" variant="ghost" size="sm" onClick={() => props.inspect(first())}>
-              {title(first())} · {cost(first())} <ArrowRight size={15} aria-hidden="true" />
+              {title(first())} <ArrowRight size={15} aria-hidden="true" />
             </Button>
             <Show keyed when={first()}>
-              {(id) => <Milestones node={id} />}
+              {(id) => <SkillRequirements node={id} agenda={true} inspect={props.inspect} visit={props.visit} />}
             </Show>
           </div>
           <Button size="sm" class="agenda-toggle" aria-expanded={expanded()} onClick={() => setExpanded(!expanded())}>
@@ -372,28 +324,6 @@ function Course(props: CourseActions & { node: ProgressionNode; mode: "tree" | "
       {title(node)}
     </span>
   );
-  const links = (items: ProgressionNode[], key: "require" | "opens") => (
-    <Show when={items.length}>
-      <div class="skill-links">
-        <small>{t(`planner.${key}`)}</small>
-        <For each={items}>
-          {(id) => (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => props.inspect(id)}
-              classList={{ met: progression.isComplete(id) }}
-            >
-              <Show when={progression.isComplete(id)} fallback={<ArrowRight size={13} aria-hidden="true" />}>
-                <Check size={13} aria-hidden="true" />
-              </Show>
-              {title(id)}
-            </Button>
-          )}
-        </For>
-      </div>
-    </Show>
-  );
   return (
     <article
       class="career-license"
@@ -439,13 +369,18 @@ function Course(props: CourseActions & { node: ProgressionNode; mode: "tree" | "
           <Network size={20} aria-hidden="true" />
         </Button>
       </Show>
-      <Show when={details()}>
+      <Show
+        when={details()}
+        fallback={
+          <Show when={!complete() && status() !== "available"}>
+            <RequirementSummary node={node} />
+          </Show>
+        }
+      >
         <p>{description(node)}</p>
-        {links(requirements, "require")}
-        {links(next, "opens")}
-      </Show>
-      <Show when={!complete() && (details() || status() === "accessible")}>
-        <Milestones node={node} />
+        <Show when={!complete()} fallback={<SkillLinks nodes={requirements} kind="require" inspect={props.inspect} />}>
+          <SkillRequirements node={node} agenda={false} inspect={props.inspect} visit={props.visit} />
+        </Show>
       </Show>
       <Show when={!complete() || details()}>
         <div class="license-actions">
@@ -478,6 +413,9 @@ function Course(props: CourseActions & { node: ProgressionNode; mode: "tree" | "
             <Purchase node={node} learn={props.learn} details={details()} />
           </Show>
         </div>
+      </Show>
+      <Show when={details()}>
+        <SkillLinks nodes={next} kind="opens" inspect={props.inspect} />
       </Show>
     </article>
   );
@@ -688,17 +626,21 @@ export function Career(props: { onLearn: Learn; journey: CareerJourney }) {
     progression.advanceFrontier(node);
     visit(node);
   };
-  let tabs!: HTMLDivElement;
+  let page!: HTMLDivElement;
   const inspect: Learn = (node) => {
     select(node);
     setView("careerGraph");
-    queueMicrotask(() => tabs.scrollIntoView({ block: "start" }));
+    queueMicrotask(() => {
+      const course = page.querySelector<HTMLElement>(".career-inspector article");
+      course?.focus({ preventScroll: true });
+      course?.scrollIntoView({ block: "nearest" });
+    });
   };
   return (
-    <div class="city-page operations career">
+    <div ref={page} class="city-page operations career">
       <PointMeter />
-      <Queue inspect={inspect} />
-      <div ref={tabs} class="course-picker">
+      <Queue inspect={inspect} visit={visit} />
+      <div class="course-picker">
         <Radio options={choices()} value={view()} onChange={setView} />
         <small>{t("ops.mastery", { n: progression.completed().size, total: nodes.length })}</small>
         <Show when={view() === "licenses" && pendingMastery().length}>
@@ -741,7 +683,7 @@ export function Career(props: { onLearn: Learn; journey: CareerJourney }) {
           <Specialties journey={props.journey} inspect={inspect} />
         </Show>
         <Show when={view() === "careerGraph"}>
-          <CareerGraph learn={learn} visit={visit} inspect={select} selected={selected()} />
+          <CareerGraph learn={learn} visit={visit} inspect={inspect} selected={selected()} />
         </Show>
       </Show>
       <BuildLedger courses={members(Trading).filter((node) => node !== Trading)} />

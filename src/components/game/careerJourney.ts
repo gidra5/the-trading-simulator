@@ -16,6 +16,20 @@ const { state } = district;
 type Destination = Tab | "school";
 type View = "licenses" | "skills" | "school" | "careerGraph";
 
+export const skillTabs: Partial<Record<ProgressionNode, Tab>> = {
+  Entrepreneur: "economy",
+  Government: "government",
+  Trading: "market",
+  Management: "company",
+  Investment: "invest",
+  Engineering: "crafting",
+  PersonalDevelopment: "life",
+  Handwork: "work",
+  Crafting: "crafting",
+  Wholesale: "goods",
+  Neighbors: "neighbors",
+};
+
 const careerTraining: Partial<Record<CareerPath, ProgressionNode>> = {
   [ProgressionNode.Engineering]: ProgressionNode.Auctions,
   [ProgressionNode.Science]: ProgressionNode.Publishing,

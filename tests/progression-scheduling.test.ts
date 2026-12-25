@@ -100,6 +100,9 @@ test("a shared prerequisite appears once and removal also removes dependent skil
   q.toggle(N.Duty);
   expect(q.nodes().filter((n) => n === N.Wholesale)).toHaveLength(1);
   expect(q.additions(N.TradingAdvanced)).toBe(0);
+  const path = q.path(N.Futures);
+  expect(path).toEqual(q.nodes().slice(0, -1));
+  expect(path.filter((node) => node === N.Wholesale)).toHaveLength(1);
   q.scheduleFirst(N.Duty);
   expect(q.getNodeOrder(N.Duty)).toBe(1);
   q.scheduleLast(N.Duty);

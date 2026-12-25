@@ -4,7 +4,7 @@ import { online } from "../partners/online";
 import { WorldSettings } from "../partners/WorldSettings";
 import { FindActions } from "../components/game/FindActions";
 import { ActionReceipt } from "../components/game/ActionReceipt";
-import { createCareerJourney } from "../components/game/careerJourney";
+import { createCareerJourney, skillTabs } from "../components/game/careerJourney";
 import { FirstTrade, LearningProgress, Work, TimeCard } from "../components/game/Work";
 import { Title } from "../components/game/Title";
 import { FamilyAlbum, Postcard, Successor } from "../components/game/Family";
@@ -144,6 +144,8 @@ export default function GamePage() {
   const resize = () => setMobile(phone.matches);
   phone.addEventListener("change", resize);
   onCleanup(() => phone.removeEventListener("change", resize));
+  const goodsView = createSignal<GoodsView>("wholesale");
+  const craftView = createSignal<CraftView>("hand");
   const journey = createCareerJourney(activeTab, setActiveTab);
   const inspectSite = (i: number) => {
     selectedSite = i;
@@ -177,21 +179,11 @@ export default function GamePage() {
     }),
   );
   const onLearn = (key: ProgressionNode) => {
-    const destinations: Partial<Record<ProgressionNode, Tab>> = {
-      Entrepreneur: "economy",
-      Government: "government",
-      Trading: "market",
-      Management: "company",
-      Investment: "invest",
-      Engineering: "crafting",
-      PersonalDevelopment: "life",
-      Handwork: "work",
-      Crafting: "crafting",
-      Wholesale: "goods",
-      Neighbors: "neighbors",
-    };
-    const next = destinations[key];
+    const next = skillTabs[key];
     if (next) setActiveTab(next);
+    if (key === ProgressionNode.Engineering) craftView[1]("bench");
+    if (key === ProgressionNode.Crafting) craftView[1]("hand");
+    if (key === ProgressionNode.Wholesale) goodsView[1]("wholesale");
   };
   const [won, setWon] = createSignal(false);
   let previousStage = 0;
@@ -314,8 +306,6 @@ export default function GamePage() {
   const scrollPositions = new Map<Tab, { page: number; main: number; aside: number }>();
   let main!: HTMLElement;
   let aside!: HTMLElement;
-  const goodsView = createSignal<GoodsView>("wholesale");
-  const craftView = createSignal<CraftView>("hand");
   const city = createMemo(() => {
     const room = online.room();
     return room ? `${room.id}/${room.seat}` : district.state().campaign.ancestors;

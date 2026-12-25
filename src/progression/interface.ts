@@ -145,8 +145,9 @@ export function createProgression(graph: ProgressionGraph) {
     reorder(index, index + offset);
   };
   const getNodeOrder = (node: N) => nodes().indexOf(node) + 1 || undefined;
-  const additions = (node: N) => order([node]).filter((id) => !nodes().includes(id)).length;
-  const scheduler = { additions, nodes, toggle, scheduleFirst, scheduleLast, move, reorder, getNodeOrder };
+  const path = (node: N) => order([node]);
+  const additions = (node: N) => path(node).filter((id) => !nodes().includes(id)).length;
+  const scheduler = { path, additions, nodes, toggle, scheduleFirst, scheduleLast, move, reorder, getNodeOrder };
   createEffect(() => {
     for (const node of nodes()) {
       if (getStatus(node) !== "available") break;

@@ -1,0 +1,97 @@
+.requirement-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+  color: #c0d2dd;
+  font:
+    13px/1.35 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.requirement-summary .missing-skills {
+  color: #a7def0;
+  flex-basis: 100%;
+}
+.requirement-summary b,
+.skill-requirements b {
+  white-space: nowrap;
+  color: #ffda8b;
+}
+.skill-requirements {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding: 9px 10px 6px;
+  margin-block: 4px;
+  border-radius: 6px;
+  background: #102533;
+  font:
+    13px/1.35 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.requirement-heading,
+.requirement-action {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+.requirement-heading {
+  justify-content: space-between;
+  color: #e6f4f7;
+}
+.skill-requirements small {
+  color: #b7cbd7;
+  font-size: 12px;
+}
+.skill-requirements :is(.course-goal, .point-goal) {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 6px;
+  color: #e5eff4;
+}
+.skill-requirements :is(.course-goal, .point-goal) > svg {
+  align-self: start;
+  margin-top: 2px;
+  color: #ffda8b;
+}
+.skill-requirements :is(.course-goal, .point-goal).met,
+.skill-requirements .met :is(b, svg) {
+  color: #8ddbc4;
+}
+.skill-requirements .practice-needed {
+  display: block;
+  color: #ffda8b;
+}
+.career .next-step {
+  text-align: left;
+  min-height: 36px;
+  max-width: 100%;
+  color: #bceaff;
+  border-color: #3f6277;
+  padding: 4px 8px;
+  background: #1c3e51;
+}
+.career .next-step:hover {
+  background: #264f65;
+}
+.skill-requirements .point-goal:has(.hint-trigger) {
+  grid-template-columns: 16px minmax(0, 1fr) auto auto;
+  column-gap: 4px;
+}
+.agenda-next .skill-requirements {
+  padding: 0;
+  margin: 0;
+  flex: 1 1 100%;
+  background: none;
+  gap: 3px;
+}
+@container (max-width: 700px) {
+  .career .next-step {
+    min-height: 44px;
+  }
+}

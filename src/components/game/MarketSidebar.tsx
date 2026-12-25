@@ -1,5 +1,6 @@
 import { batch, createEffect, createMemo, createSignal, For, Show, type Component } from "solid-js";
 import { ArrowUp, Bell, CalendarClock, GraduationCap, Landmark, Ticket, Wallet, X } from "lucide-solid";
+import { RequirementSummary } from "./SkillRequirements";
 import { Hint } from "../../ui-kit/Hint";
 import { t } from "../../i18n/game";
 import { limitModes } from "../../economy/account";
@@ -749,7 +750,6 @@ export const MarketSidebar: Component = () => {
               const title = () => t(`progression.node.title.${node}`);
               const queued = () => progression.scheduler.getNodeOrder(node);
               const count = createMemo(() => progression.scheduler.additions(node));
-              const required = () => progression.graph[node].requirements.filter((id) => !progression.isComplete(id));
               return (
                 <div class="grid gap-1 py-2 border-t border-border">
                   <div class="flex flex-wrap gap-1 justify-between items-center">
@@ -773,14 +773,7 @@ export const MarketSidebar: Component = () => {
                           : t("ops.queue")}
                     </Button>
                   </div>
-                  <Show when={required().length}>
-                    <small class="text-text-secondary">
-                      {t("planner.require")} ·{" "}
-                      {required()
-                        .map((id) => t(`progression.node.title.${id}`))
-                        .join(", ")}
-                    </small>
-                  </Show>
+                  <RequirementSummary node={node} />
                 </div>
               );
             }}

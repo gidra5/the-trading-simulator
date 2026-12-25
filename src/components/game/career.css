@@ -15,7 +15,6 @@
   gap: clamp(20px, 4cqw, 42px);
 }
 .specialty-note,
-.course-goal,
 .need-reading,
 .need-reading h3,
 .timber-treat,
@@ -45,11 +44,6 @@
   font-size: 15px;
   line-height: 1.35;
 }
-.course-goal {
-  font-size: 12px;
-  color: #aabfca;
-}
-.course-gauge,
 .need-scale {
   width: clamp(50px, 10cqw, 92px);
   height: 6px;
@@ -57,7 +51,6 @@
   border-radius: 1px;
   overflow: hidden;
 }
-.course-gauge i,
 .need-scale i {
   display: block;
   height: 100%;
@@ -219,7 +212,6 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .course-gauge i,
   .need-scale i {
     transition: width 0.25s ease-out;
   }
@@ -450,7 +442,7 @@
   --stamp-color: #624121;
   --stamp-ink: #ffcd73;
 }
-.career-license > :is(p, .course-goal, .skill-links, .license-actions) {
+.career-license > :is(p, .requirement-summary, .skill-requirements, .skill-links, .license-actions) {
   grid-column: 1/-1;
 }
 .career-license.compact {
@@ -468,8 +460,8 @@
   gap: 5px;
   min-height: 44px;
 }
-.career-license.compact .course-goal {
-  margin-left: 40px;
+.career-license.compact .requirement-summary {
+  grid-column: 2/-1;
 }
 .career-license p {
   font-size: 13px;

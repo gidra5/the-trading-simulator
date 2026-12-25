@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, For, Show, untrack, type Component } from "solid-js";
 import { ArrowDown, Landmark, Radio } from "lucide-solid";
+import { RequirementSummary } from "./SkillRequirements";
 import { Hint } from "../../ui-kit/Hint";
 import { t } from "../../i18n/game";
 import { Changes } from "../../ui-kit/Changes";
@@ -314,17 +315,12 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
           )}
         </Show>
         <Show keyed when={progression.metrics().Trades > 0 && nextCourse()}>
-          {(course) => {
-            const goal = progression.graph[course].milestones.Trades!;
-            return (
-              <p class="exchange-course">
-                <strong>{t(`progression.node.title.${course}`)}</strong>
-                <span>
-                  {t("progression.metric.Trades", { value: Math.min(progression.metrics().Trades, goal), total: goal })}
-                </span>
-              </p>
-            );
-          }}
+          {(course) => (
+            <p class="exchange-course">
+              <strong>{t(`progression.node.title.${course}`)}</strong>
+              <RequirementSummary node={course} />
+            </p>
+          )}
         </Show>
       </div>
     </div>

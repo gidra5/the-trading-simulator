@@ -35,7 +35,11 @@ export async function startCity(page) {
   await shifts("papers", max);
   assert.equal((await practice()).value, 0);
   assert.equal(await page.getByRole("radio", { name: "City", exact: true }).count(), 0);
-  await tab("Goods");
+  await tab("Career");
+  const agenda = page.locator(".agenda-next");
+  assert.equal(await agenda.locator(".point-goal").count(), 0);
+  assert.match(await agenda.locator('[data-metric="Sales"]').innerText(), /Buy or sell goods\s*0\/1/);
+  await agenda.locator(".next-step").click();
   await page.locator(".commodity .sale").first().click();
   await tab("City");
   await page.locator(".city-map").waitFor();
