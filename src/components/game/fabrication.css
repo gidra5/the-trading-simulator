@@ -55,7 +55,7 @@
 }
 .fabrication .bench-trades {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   width: 100%;
 }
 .fabrication .bench-trades button {
@@ -121,11 +121,6 @@
 }
 .bench-locked .bench-row button {
   grid-area: 1 / 2 / span 3;
-}
-@container (max-width: 760px) {
-  .fabrication .bench-trades {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 @container (max-width: 390px) {
   .fabrication .bench-trades {

@@ -5,6 +5,7 @@ import { Resource } from "../../economy/inventory";
 import { type Instruction, orderLimit, signals } from "../../economy/tradeDesk";
 import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
+import { ProgressionNode } from "../../progression/data";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Hint } from "../../ui-kit/Hint";
@@ -188,7 +189,14 @@ function OrderQueue(props: { edit: (o: Order) => void; sample: () => void }) {
           }}
         </For>
       </Show>
-      <Show when={book().history.length}>
+    </section>
+  );
+}
+
+function TradeHistory() {
+  return (
+    <Show when={book().history.length}>
+      <section class="desk-column">
         <div class="article-title">
           <h2>
             <ScrollText size={19} />
@@ -211,8 +219,8 @@ function OrderQueue(props: { edit: (o: Order) => void; sample: () => void }) {
             )}
           </For>
         </ol>
-      </Show>
-    </section>
+      </section>
+    </Show>
   );
 }
 
@@ -224,7 +232,8 @@ export function TradeDesk(props: { sell: Good | null }) {
   const names = createMemo(() => [Money, ...goods].map((value) => ({ value, label: asset(value) })));
   const watches = createMemo(() => names().slice(1));
   const options = createMemo(() => signals.map((value) => ({ value, label: t(`desk.signal.${value}`) })));
-  const standing = () => mode() === "rule";
+  const canSchedule = () => actor.progression.isComplete(ProgressionNode.TradeDesk);
+  const standing = () => canSchedule() && mode() === "rule";
   const quote = createMemo(() => desk.quote(rule()));
   const limit = () => (rule().take === Money ? quote().received : quote().paid);
   const selling = () => rule().take === Money;
@@ -395,8 +404,10 @@ export function TradeDesk(props: { sell: Good | null }) {
           <h2>
             {editing() === null ? t("desk.new") : t("desk.editing", { id: editing()! })}
             <Hint label={t("hall.view.desk")}>
-              <p>{t(online.seat() ? "desk.shared" : "desk.hint")}</p>
-              <p>{t("desk.load")}</p>
+              <Show when={canSchedule()}>
+                <p>{t(online.seat() ? "desk.shared" : "desk.hint")}</p>
+                <p>{t("desk.load")}</p>
+              </Show>
               <Show when={book().samples.length < 2}>
                 <p>{t("desk.noHistory")}</p>
               </Show>
@@ -410,22 +421,24 @@ export function TradeDesk(props: { sell: Good | null }) {
               </Show>
             </Hint>
           </h2>
-          <Show
-            when={editing() === null}
-            fallback={
-              <Button type="button" size="sm" onClick={start}>
-                {t("desk.back")}
-              </Button>
-            }
-          >
-            <Radio<"spot" | "rule">
-              options={(["spot", "rule"] as const).map((value) => ({ value, label: t(`desk.mode.${value}`) }))}
-              value={mode()}
-              onChange={(v) => {
-                setNote("");
-                setMode(v);
-              }}
-            />
+          <Show when={canSchedule()}>
+            <Show
+              when={editing() === null}
+              fallback={
+                <Button type="button" size="sm" onClick={start}>
+                  {t("desk.back")}
+                </Button>
+              }
+            >
+              <Radio<"spot" | "rule">
+                options={(["spot", "rule"] as const).map((value) => ({ value, label: t(`desk.mode.${value}`) }))}
+                value={mode()}
+                onChange={(v) => {
+                  setNote("");
+                  setMode(v);
+                }}
+              />
+            </Show>
           </Show>
         </div>
         <Show when={standing()}>
@@ -570,7 +583,10 @@ export function TradeDesk(props: { sell: Good | null }) {
       </form>
       <div class="desk-column" ref={prices}>
         <PairMarket rule={rule()} useLot={useLot} />
-        <OrderQueue edit={edit} sample={sample} />
+        <Show when={canSchedule()}>
+          <OrderQueue edit={edit} sample={sample} />
+        </Show>
+        <TradeHistory />
       </div>
     </div>
   );

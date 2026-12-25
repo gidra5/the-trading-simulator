@@ -2,7 +2,7 @@ import { For, Show, type Component } from "solid-js";
 import { CalendarClock, NotebookText, ShieldAlert } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { ProgressionNode } from "../../progression/data";
-import { actor, requireSkill } from "../../routes/game/state";
+import { actor } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Panel } from "../../ui-kit/Panel";
 import { formatNumber } from "../../utils";
@@ -65,23 +65,7 @@ export const AccountSidebar: Component<AccountSidebarProps> = (props) => {
           </Panel>
         )}
       </Show>
-      <Show
-        when={gates.orderHistory()}
-        fallback={
-          <Panel
-            title={
-              <>
-                <NotebookText size={16} aria-hidden="true" />
-                {t("account.sidebar.ordersHistory")}
-              </>
-            }
-          >
-            <Button size="sm" onClick={() => requireSkill(ProgressionNode.Journaling)}>
-              {t("opening.unlock", { title: t("progression.node.title.Journaling") })}
-            </Button>
-          </Panel>
-        }
-      >
+      <Show when={gates.orderHistory()}>
         <Panel
           bodyClass="p-0"
           title={

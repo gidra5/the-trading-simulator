@@ -1,6 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, For, Show, type Component } from "solid-js";
-import { ArrowUp, Bell, CalendarClock, GraduationCap, Landmark, Ticket, Wallet, X } from "lucide-solid";
-import { RequirementSummary } from "./SkillRequirements";
+import { ArrowUp, Bell, CalendarClock, Landmark, Ticket, Wallet, X } from "lucide-solid";
 import { Hint } from "../../ui-kit/Hint";
 import { t } from "../../i18n/game";
 import { limitModes } from "../../economy/account";
@@ -234,10 +233,6 @@ export const MarketSidebar: Component = () => {
   const { inventory, account, progression } = actor;
   const limits = () => progression.isComplete(ProgressionNode.LimitOrders);
   const advanced = () => progression.isComplete(ProgressionNode.TradingAdvanced);
-  const courses = Object.values(ProgressionNode).filter(
-    (node) => progression.graph[node].branch === ProgressionNode.Trading,
-  );
-  const remaining = createMemo(() => courses.filter((node) => !progression.isComplete(node)));
   const [side, changeSide] = createSignal<OrderSide>("buy");
   const [kind, changeKind] = createSignal<TicketKind>(account.recurringActive() ? "recurring" : "market");
   const [price, setPrice] = createSignal("");
@@ -734,51 +729,6 @@ export const MarketSidebar: Component = () => {
             </For>
           </div>
         </Panel>
-      </Show>
-      <Show when={remaining().length}>
-        <Collapse
-          class="broker-permit"
-          title={
-            <>
-              <GraduationCap size={16} aria-hidden="true" />
-              {t("exchange.training")} · {courses.length - remaining().length}/{courses.length}
-            </>
-          }
-        >
-          <For each={remaining()}>
-            {(node) => {
-              const title = () => t(`progression.node.title.${node}`);
-              const queued = () => progression.scheduler.getNodeOrder(node);
-              const count = createMemo(() => progression.scheduler.additions(node));
-              return (
-                <div class="grid gap-1 py-2 border-t border-border">
-                  <div class="flex flex-wrap gap-1 justify-between items-center">
-                    <span class="inline-flex items-center gap-1">
-                      <strong>{title()}</strong>
-                      <Hint label={title()}>
-                        <p>{t(`progression.node.description.${node}`)}</p>
-                        <p>{t("exchange.work")}</p>
-                      </Hint>
-                    </span>
-                    <Button
-                      size="sm"
-                      disabled={!!queued()}
-                      aria-label={queued() ? undefined : t("ops.planLicense", { title: title() })}
-                      onClick={() => progression.scheduler.toggle(node)}
-                    >
-                      {queued()
-                        ? t("ops.queued", { n: queued()! })
-                        : count() > 1
-                          ? t("planner.add", { count: count() })
-                          : t("ops.queue")}
-                    </Button>
-                  </div>
-                  <RequirementSummary node={node} />
-                </div>
-              );
-            }}
-          </For>
-        </Collapse>
       </Show>
       <Show when={limits()}>
         <Collapse class="broker-permit" title={t("exchange.reserves")}>

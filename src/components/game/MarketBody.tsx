@@ -1,6 +1,5 @@
 import { createEffect, createMemo, createSignal, For, Show, untrack, type Component } from "solid-js";
 import { ArrowDown, Landmark, Radio } from "lucide-solid";
-import { RequirementSummary } from "./SkillRequirements";
 import { Hint } from "../../ui-kit/Hint";
 import { t } from "../../i18n/game";
 import { Changes } from "../../ui-kit/Changes";
@@ -109,10 +108,6 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
     }
     return levels;
   });
-  const nextCourse = () =>
-    [ProgressionNode.Journaling, ProgressionNode.LimitOrders, ProgressionNode.TradingAdvanced].find(
-      (course) => !progression.isComplete(course),
-    );
   const destination = () => (!account.portfolio().Stock && account.netWorth() <= 0 ? "transfer" : "order");
   const chartHistogram = createMemo(() => {
     if (!settings.isHistogramEnabled()) return null;
@@ -311,14 +306,6 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
                 amount: formatAmount(exit().size),
                 price: formatNumber(exit().price, digits),
               })}
-            </p>
-          )}
-        </Show>
-        <Show keyed when={progression.metrics().Trades > 0 && nextCourse()}>
-          {(course) => (
-            <p class="exchange-course">
-              <strong>{t(`progression.node.title.${course}`)}</strong>
-              <RequirementSummary node={course} />
             </p>
           )}
         </Show>

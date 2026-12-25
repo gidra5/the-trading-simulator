@@ -5,10 +5,7 @@ export type { GameSnapshot } from "./createGame";
 
 export const game = createRoot(() => createGame());
 wireOnline(game);
-export const clearBlockedSkill = () => game.requireSkill(undefined);
 export const {
-  blockedSkill,
-  requireSkill,
   actor,
   district,
   market,

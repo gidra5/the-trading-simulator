@@ -129,6 +129,12 @@ button:focus-visible {
   border-left: 1px solid var(--edge);
   background: #142635;
 }
+.workspace:has(> aside > :is(.work-record, .broker-journal):only-child:empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.workspace > aside:has(> :is(.work-record, .broker-journal):only-child:empty) {
+  display: none;
+}
 .workspace[data-view="market"] > aside {
   background: var(--ink);
 }
@@ -249,7 +255,8 @@ button:focus-visible {
 }
 .desk-switch {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 5px;
   padding: 8px;
 }

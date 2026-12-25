@@ -7,6 +7,7 @@ import { boroughOf, type Borough } from "../../economy/metropolis";
 import { neighborsByBorough } from "../../economy/neighbors";
 import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
+import { ProgressionNode as N } from "../../progression/data";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Hint } from "../../ui-kit/Hint";
@@ -15,6 +16,7 @@ import { Select } from "../../ui-kit/Select";
 import { formatMoney } from "./format";
 import "./workplace.css";
 
+const trained = actor.progression.isComplete;
 const { logistics: ops, state } = district;
 const network = () => state().network;
 const label = (i: number) => {
@@ -127,14 +129,16 @@ export function SupplyLine(props: {
               <small>
                 {t(`borough.${boroughOf(l().to)}`)} · {transit(origin(), l().to)}
               </small>
-              <Show when={!l().express} fallback={<strong class="met">{t("industry.express")}</strong>}>
-                <Button
-                  size="sm"
-                  disabled={!belt() && actor.inventory.resources().Money < expressCost}
-                  onClick={() => ops.upgradeLine(origin())}
-                >
-                  {t("industry.upgradeLine", { cost: belt() ? t("industry.oneBelt") : formatMoney(expressCost) })}
-                </Button>
+              <Show when={trained(N.Automation)}>
+                <Show when={!l().express} fallback={<strong class="met">{t("industry.express")}</strong>}>
+                  <Button
+                    size="sm"
+                    disabled={!belt() && actor.inventory.resources().Money < expressCost}
+                    onClick={() => ops.upgradeLine(origin())}
+                  >
+                    {t("industry.upgradeLine", { cost: belt() ? t("industry.oneBelt") : formatMoney(expressCost) })}
+                  </Button>
+                </Show>
               </Show>
               <Button variant="ghost" size="sm" onClick={() => ops.connect(origin(), null)}>
                 {t("industry.unlink")}
@@ -157,7 +161,9 @@ export function SupplyLine(props: {
           <Hint label={t(firm() ? "industry.sign" : "industry.link")}>
             <p>{t("industry.store")}</p>
             <p>{t(ops.railway() ? "industry.railRoute" : "industry.route")}</p>
-            <p>{t("industry.expressHint")}</p>
+            <Show when={trained(N.Automation)}>
+              <p>{t("industry.expressHint")}</p>
+            </Show>
           </Hint>
         </Show>
       </Show>
@@ -174,7 +180,9 @@ export function FirmSite(props: { i: number; close: () => void }) {
       <div class="line">
         <strong>
           {label(props.i)} · {t("industry.lot", { number: lot(props.i) })}
-          <Hint label={label(props.i)}>{t("industry.sales")}</Hint>
+          <Show when={trained(N.Rail)}>
+            <Hint label={label(props.i)}>{t("industry.sales")}</Hint>
+          </Show>
         </strong>
         <Button size="sm" variant="icon" aria-label={t("city.close")} onClick={props.close}>
           <X size={18} />
@@ -211,7 +219,7 @@ export function LandReserve(props: { i: number }) {
           <Show
             when={field().tended}
             fallback={
-              <Show when={field().stock < field().capacity}>
+              <Show when={trained(N.Automation) && field().stock < field().capacity}>
                 <Button size="sm" disabled={!ops.tending(field().kind).available} onClick={() => ops.tend(props.i)}>
                   {t(`land.tend.${field().kind}`)}
                 </Button>
@@ -260,32 +268,38 @@ export function WorkshopStaff(props: { i: number }) {
       <strong>
         <UsersRound size={16} /> {t(`industry.${shop().shift}`)}
       </strong>
-      <Field label={t("industry.cap")}>
-        <Select
-          disabled={routed()}
-          value={String(plot().cap ?? "")}
-          options={[
-            { value: "", label: t("industry.unlimited") },
-            ...stockCaps.map((n) => ({ value: String(n), label: t("industry.stopAt", { count: n }) })),
-          ]}
-          onChange={(e) => district.setCap(props.i, stockCaps.find((n) => String(n) === e.currentTarget.value) ?? null)}
-        />
-      </Field>
-      <Show when={routed()}>
-        <small>{t("industry.capRouted")}</small>
+      <Show when={trained(N.Warehousing)}>
+        <Field label={t("industry.cap")}>
+          <Select
+            disabled={routed()}
+            value={String(plot().cap ?? "")}
+            options={[
+              { value: "", label: t("industry.unlimited") },
+              ...stockCaps.map((n) => ({ value: String(n), label: t("industry.stopAt", { count: n }) })),
+            ]}
+            onChange={(e) =>
+              district.setCap(props.i, stockCaps.find((n) => String(n) === e.currentTarget.value) ?? null)
+            }
+          />
+        </Field>
+        <Show when={routed()}>
+          <small>{t("industry.capRouted")}</small>
+        </Show>
       </Show>
-      <Show when={plot().gear}>
-        <Button size="sm" onClick={() => district.equip(props.i, null)}>
-          {t("industry.unsocket")}
-        </Button>
-      </Show>
-      <For each={availableGear()}>
-        {(item) => (
-          <Button size="sm" onClick={() => district.equip(props.i, item)}>
-            {t("industry.socket", { item: t(`bench.${item}`), count: district.fabrication.lot(item).units })}
+      <Show when={trained(N.Tooling)}>
+        <Show when={plot().gear}>
+          <Button size="sm" onClick={() => district.equip(props.i, null)}>
+            {t("industry.unsocket")}
           </Button>
-        )}
-      </For>
+        </Show>
+        <For each={availableGear()}>
+          {(item) => (
+            <Button size="sm" onClick={() => district.equip(props.i, item)}>
+              {t("industry.socket", { item: t(`bench.${item}`), count: district.fabrication.lot(item).units })}
+            </Button>
+          )}
+        </For>
+      </Show>
       <Show when={plot().level > 1}>
         <small classList={{ "text-warning": wear() >= 70 }}>
           {t("industry.wear", { wear: wear() })}
@@ -312,12 +326,14 @@ export function WorkshopStaff(props: { i: number }) {
       <Show when={Object.keys(shop().partner?.imports ?? {}).length}>
         <small>{t("deals.reserved")}</small>
       </Show>
-      <Show when={online.seat() && (idle() || shop().partner)}>
+      <Show when={trained(N.Neighbors) && online.seat() && (idle() || shop().partner)}>
         <Button size="sm" onClick={() => window.dispatchEvent(new Event("open-neighbors"))}>
           {t("deals.title")}
         </Button>
       </Show>
-      <Show when={!shop().partner?.hire && shop().shift !== "owner" && shop().shift !== "machine"}>
+      <Show
+        when={trained(N.Staffing) && !shop().partner?.hire && shop().shift !== "owner" && shop().shift !== "machine"}
+      >
         <Button
           size="sm"
           variant={idle() ? "primary" : "ghost"}
@@ -339,7 +355,7 @@ export function WorkshopStaff(props: { i: number }) {
           <small>{t("industry.pool", { count: available() })}</small>
         </Show>
       </Show>
-      <Show when={actor.inventory.circulation.strike() === props.i}>
+      <Show when={trained(N.Labor) && actor.inventory.circulation.strike() === props.i}>
         <Button
           size="sm"
           disabled={actor.inventory.resources().Money < district.residents.settlement()}
@@ -348,7 +364,7 @@ export function WorkshopStaff(props: { i: number }) {
           {t("people.settle", { cost: district.residents.settlement() })}
         </Button>
       </Show>
-      <Show when={shop().shift !== "machine" && ops.canAutomate(props.i)}>
+      <Show when={trained(N.Automation) && shop().shift !== "machine" && ops.canAutomate(props.i)}>
         <Button
           size="sm"
           disabled={actor.inventory.resources().Engines < 2 || actor.inventory.resources().Money < 150}
@@ -416,18 +432,28 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
         <h2>
           <Truck size={20} />
           {t("industry.all")}
-          <Hint label={t("industry.all")}>
-            <p>{t("industry.help")}</p>
-            <p>{t("industry.store")}</p>
-            <p>{t("industry.capRouted")}</p>
-            <Show when={!district.fabrication.canAutomate()}>
-              <p>{t("industry.automation")}</p>
-            </Show>
-          </Hint>
+          <Show when={trained(N.Staffing) || trained(N.Rail) || trained(N.Warehousing)}>
+            <Hint label={t("industry.all")}>
+              <Show when={trained(N.Staffing)}>
+                <p>{t("industry.help")}</p>
+              </Show>
+              <Show when={trained(N.Rail)}>
+                <p>{t("industry.store")}</p>
+              </Show>
+              <Show when={trained(N.Warehousing)}>
+                <p>{t("industry.capRouted")}</p>
+              </Show>
+              <Show when={trained(N.Automation) && !district.fabrication.canAutomate()}>
+                <p>{t("industry.automation")}</p>
+              </Show>
+            </Hint>
+          </Show>
         </h2>
-        <Button size="sm" onClick={ops.recruit}>
-          {t(network().recruiting ? "industry.manual" : "industry.recruit")}
-        </Button>
+        <Show when={trained(N.Staffing)}>
+          <Button size="sm" onClick={ops.recruit}>
+            {t(network().recruiting ? "industry.manual" : "industry.recruit")}
+          </Button>
+        </Show>
       </div>
       <div class="dispatch-totals">
         <span>{t("industry.schedule", { count: indices().length, pay: formatMoney(network().wages) })}</span>
@@ -470,10 +496,12 @@ export function DispatchOffice(props: { inspect: (i: number) => void }) {
         <Field label={t("industry.filter")}>
           <Select
             value={filter()}
-            options={options.map((value) => ({
-              value,
-              label: t(`industry.filter.${value}`, { count: groups()[value].length }),
-            }))}
+            options={options
+              .filter((value) => value !== "routes" || trained(N.Rail))
+              .map((value) => ({
+                value,
+                label: t(`industry.filter.${value}`, { count: groups()[value].length }),
+              }))}
             onChange={(event) => setFilter(event.currentTarget.value as Filter)}
           />
         </Field>

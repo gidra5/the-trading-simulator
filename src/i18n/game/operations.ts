@@ -40,7 +40,6 @@ export const operations = {
   "ops.spoilage": "{{ count }} may spoil in {{ seconds }}s. Sell the surplus or research cold storage.",
   "ops.recent": "Recent only",
   "ops.older": "Show more",
-  "ops.requires": "Learn {{ course }} first",
   "ops.path.craft": "Skilled trades",
   "ops.path.finance": "The exchange",
   "ops.shortfall": "Need {{ amount }} more",

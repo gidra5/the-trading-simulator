@@ -1,12 +1,10 @@
 export const city = {
   "journey.next": "Next milestone",
   "journey.step.build": "Build your first business for free.",
-  "journey.step.first":
-    "Deliver your first freight order to earn the Pharmacy permit. Building it also takes the Community clinics skill.",
-  "journey.step.second": "Deliver a second order for the Tool shop permit. Learn City charters to choose a charter.",
+  "journey.step.first": "Deliver your first freight order to earn the Pharmacy permit.",
+  "journey.step.second": "Deliver a second order for the Tool shop permit.",
   "journey.step.charter": "Choose your City Charter below.",
-  "journey.step.borough":
-    "{{ deliveries }}/4 deliveries · Learn City planning for new boroughs and housing, and Ordinances for local laws.",
+  "journey.step.borough": "{{ deliveries }}/4 deliveries toward the next borough.",
   "journey.step.tower":
     "Exchange Tower · {{ stage }}/3 stages. Finish the tower to open metropolitan megaprojects and the World’s Fair.",
   "journey.step.landmarks":

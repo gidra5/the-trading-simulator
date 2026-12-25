@@ -160,7 +160,6 @@ async function play(locale) {
     assert.ok(await inWorkspace(page.locator(".exchange-floor canvas").first()));
     await page.setViewportSize({ width: 390, height: 844 });
     const permits = page.locator(".broker-permit > button");
-    await permits.filter({ hasText: exchange["exchange.training"] }).tap();
     await permits.filter({ hasText: exchange["exchange.alert.title"] }).tap();
     await typeDecimal(exchange["exchange.alert.price"], "-0,25");
     assert.ok(await button(exchange["exchange.alert.add"]).isDisabled());

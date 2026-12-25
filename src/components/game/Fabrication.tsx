@@ -15,11 +15,11 @@ import {
 import { Dynamic } from "solid-js/web";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { goods, type Cargo } from "../../economy/district";
-import { items, rawBatchCost, recipes, trades } from "../../economy/fabrication";
+import { items, rawBatchCost, recipes, trades, type Item } from "../../economy/fabrication";
 import { program, research } from "../../economy/knowledge";
-import { workshopSkills } from "../../progression/actions";
+import { canProduce, workshopSkills } from "../../progression/actions";
 import { ProgressionNode as N } from "../../progression/data";
-import { actor, district, requireSkill } from "../../routes/game/state";
+import { actor, district } from "../../routes/game/state";
 import { t } from "../../i18n/game";
 import { Radio } from "../../ui-kit/Radio";
 import { Panel } from "../../ui-kit/Panel";
@@ -40,8 +40,10 @@ const icons = {
   printingHouse: Newspaper,
   railshop: Cog,
 };
-const options = () => trades.map((value) => ({ value, label: t(`bench.${value}`) }));
-type Item = (typeof items)[number];
+const options = () =>
+  trades.filter((trade) => trained(workshopSkills[trade])).map((value) => ({ value, label: t(`bench.${value}`) }));
+const canMake = (item: Item) => canProduce(item, trained);
+const canOrder = () => trained(N.Artisan) && (Object.keys(f.request()) as Item[]).every(canMake);
 type Project = "order" | { item: Item; units: number };
 const itemName = (item: Item) => t(`bench.${item}`);
 const batchOf = (item: Item) => ({ item, units: f.lot(item).units + recipes[item].yield });
@@ -106,6 +108,7 @@ function ProjectPlan(props: {
   const deliver = () => {
     const receipt = t("bench.received", { name: customer(), amount: formatMoney(f.commission().pay) });
     f.deliver();
+    if (!canOrder()) props.choose(null);
     props.announce(receipt);
   };
   const repeat = () => {
@@ -175,7 +178,7 @@ function ProjectPlan(props: {
                     .join(" → "),
                 })}
               </small>
-              <Show when={district.science()} fallback={<small>{t("bench.studyGate")}</small>}>
+              <Show when={trained(N.ResearchPlan)}>
                 <Show
                   when={!district.academy().plan.length}
                   fallback={
@@ -227,8 +230,6 @@ export function Fabrication() {
     }
   };
   const make = (i: Item) => {
-    const skill = workshopSkills[recipes[i].trade];
-    if (!trained(skill)) return requireSkill(skill);
     const grade = f.grade(i, false);
     f.craft(i);
     announce(t("bench.made", { name: itemName(i), count: recipes[i].yield, grade }));
@@ -240,10 +241,8 @@ export function Fabrication() {
     f.sell(i);
   };
   const tools = () => 2 * (f.bench().tools + 1);
-  const available = () => items.filter((i) => recipes[i].trade === trade());
+  const available = createMemo(() => items.filter((i) => recipes[i].trade === trade() && canMake(i)));
   const locked = () => available().filter((i) => !f.known(i));
-  const orderButton = () =>
-    !trained(N.Artisan) ? requireSkill(N.Artisan) : choose(project() === "order" ? null : "order");
   return (
     <div class="fabrication">
       <div class="article-title bench-row">
@@ -253,54 +252,61 @@ export function Fabrication() {
           <Hint label={t(`bench.${trade()}`)}>
             <p>{t("bench.status", { count: f.batches(trade()), designs: f.designs(trade()) })}</p>
             <p>{t(`bench.progress.${f.mastery(trade())}`)}</p>
-            <Show when={!f.bench().specialty}>
+            <Show when={trained(N.Artisan) && !f.bench().specialty}>
               <p>{t("bench.practice")}</p>
             </Show>
-            <Show when={f.bench().tools < 3}>
+            <Show when={trained(N.Artisan) && f.bench().tools < 3}>
               <p>{t("bench.toolTip", { count: tools() })}</p>
             </Show>
             <p>{t("bench.storage", { count: f.stockLimit() })}</p>
             <p>{t("bench.personal")}</p>
-            <p>{f.canAutomate() ? t("bench.autoHelp", { count: f.speed() }) : t("bench.machine")}</p>
+            <Show when={trained(N.Apprentices)}>
+              <p>{f.canAutomate() ? t("bench.autoHelp", { count: f.speed() }) : t("bench.machine")}</p>
+            </Show>
           </Hint>
         </h2>
         <Show when={f.bench().sold}>
           <span>{t("bench.cash", { units: f.bench().sold, amount: formatMoney(f.bench().revenue) })}</span>
         </Show>
-        <Button size="sm" active={project() === "order"} onClick={orderButton}>
-          <ClipboardList size={16} />
-          {t("bench.guild", { amount: formatMoney(f.commission().pay) })}
-        </Button>
-      </div>
-      <Radio class="bench-trades" options={options()} value={trade()} onChange={pick} />
-      <Show when={!trained(workshopSkills[trade()])}>
-        <Button size="sm" onClick={() => requireSkill(workshopSkills[trade()])}>
-          {t("opening.unlock", { title: t(`progression.node.title.${workshopSkills[trade()]}`) })}
-        </Button>
-      </Show>
-      <div class="bench-row">
-        <b>{t("bench.level", { level: f.bench().tools })}</b>
-        <Show when={f.bench().tools < 3}>
-          <Button size="sm" disabled={resources().Tools < tools()} onClick={f.tune}>
-            <Wrench size={15} />
-            {t("bench.tools", { count: tools() })}
+        <Show when={canOrder()}>
+          <Button
+            size="sm"
+            active={project() === "order"}
+            onClick={() => choose(project() === "order" ? null : "order")}
+          >
+            <ClipboardList size={16} />
+            {t("bench.guild", { amount: formatMoney(f.commission().pay) })}
           </Button>
         </Show>
-        <Show
-          when={f.bench().specialty}
-          fallback={
-            <Show when={f.batches(trade()) >= 8}>
-              <Button size="sm" onClick={() => f.specialize(trade())}>
-                <Award size={16} />
-                {t("bench.master", { name: t(`bench.${trade()}`) })}
-              </Button>
-            </Show>
-          }
-        >
-          {(s) => <strong>{t("bench.chosen", { name: t(`bench.${s()}`) })}</strong>}
-        </Show>
       </div>
-      <Show when={f.editions.hasBrand()}>
+      <Show when={options().length > 1}>
+        <Radio class="bench-trades" options={options()} value={trade()} onChange={pick} />
+      </Show>
+      <Show when={trained(N.Artisan)}>
+        <div class="bench-row">
+          <b>{t("bench.level", { level: f.bench().tools })}</b>
+          <Show when={f.bench().tools < 3}>
+            <Button size="sm" disabled={resources().Tools < tools()} onClick={f.tune}>
+              <Wrench size={15} />
+              {t("bench.tools", { count: tools() })}
+            </Button>
+          </Show>
+          <Show
+            when={f.bench().specialty}
+            fallback={
+              <Show when={f.batches(trade()) >= 8}>
+                <Button size="sm" onClick={() => f.specialize(trade())}>
+                  <Award size={16} />
+                  {t("bench.master", { name: t(`bench.${trade()}`) })}
+                </Button>
+              </Show>
+            }
+          >
+            {(s) => <strong>{t("bench.chosen", { name: t(`bench.${s()}`) })}</strong>}
+          </Show>
+        </div>
+      </Show>
+      <Show when={trained(N.Editions) && f.editions.hasBrand()}>
         <Editions prepare={(item, units) => choose({ item, units })} clearPlan={() => select(null)} />
       </Show>
       <div ref={planSlot} class="bench-slot" tabIndex={-1}>
@@ -371,7 +377,7 @@ export function Fabrication() {
                     </small>
                   )}
                 </Show>
-                <Show when={f.machine(i)}>
+                <Show when={trained(N.Tooling) && f.machine(i)}>
                   {(machine) => (
                     <div class="bench-row bench-equipment">
                       <Hint label={name}>{t(`bench.effect.${machine()}`)}</Hint>
@@ -388,7 +394,6 @@ export function Fabrication() {
                           size="sm"
                           disabled={!lot().units}
                           onClick={() => {
-                            if (!trained(N.Tooling)) return requireSkill(N.Tooling);
                             f.install(machine());
                             announce(t("bench.fitted", { name }));
                           }}
@@ -400,7 +405,7 @@ export function Fabrication() {
                     </div>
                   )}
                 </Show>
-                <Show when={f.canAutomate() || assigned()}>
+                <Show when={trained(N.Apprentices) && (f.canAutomate() || assigned())}>
                   <Button size="sm" active={assigned()} onClick={() => f.assign(i)}>
                     {t(assigned() ? "bench.off" : "bench.on")}
                   </Button>
@@ -436,7 +441,7 @@ export function Fabrication() {
           </div>
         </Collapse>
       </Show>
-      <Show when={f.bench().installed.length}>
+      <Show when={trained(N.Tooling) && f.bench().installed.length}>
         <Collapse title={t("bench.upgrades", { count: f.bench().installed.length })}>
           <For each={f.bench().installed}>
             {(machine) => (
@@ -448,7 +453,7 @@ export function Fabrication() {
           </For>
         </Collapse>
       </Show>
-      <Show when={f.bench().line}>
+      <Show when={trained(N.Apprentices) && f.bench().line}>
         {(i) => (
           <div class="bench-row bench-equipment">
             <b>{t("bench.active", { product: itemName(i()), next: itemName(f.next(i())) })}</b>

@@ -30,13 +30,6 @@ export const skillTabs: Partial<Record<ProgressionNode, Tab>> = {
   Neighbors: "neighbors",
 };
 
-const careerTraining: Partial<Record<CareerPath, ProgressionNode>> = {
-  [ProgressionNode.Engineering]: ProgressionNode.Auctions,
-  [ProgressionNode.Science]: ProgressionNode.Publishing,
-  [ProgressionNode.Entrepreneur]: ProgressionNode.Charters,
-  [ProgressionNode.Government]: ProgressionNode.Legislation,
-};
-
 const earnCash = () =>
   actor.progression.isComplete(ProgressionNode.Handwork)
     ? {
@@ -46,7 +39,7 @@ const earnCash = () =>
     : { tab: "crafting" as const, hint: t("opening.sale") };
 
 // Resolve the next action against the same queues and balances the destination uses.
-function nextAction(path: CareerPath): { tab: Destination; hint: string } {
+function nextAction(path: CareerPath): { tab: Destination; hint: string } | null {
   const { auction, company, council, finance, contracts, deliveries, plots, stage, cycle } = state();
   const wallet = actor.inventory.resources().Money;
   switch (path) {
@@ -60,6 +53,7 @@ function nextAction(path: CareerPath): { tab: Destination; hint: string } {
             ? t("work.next.dispatch")
             : t("work.next.freight", { count: deliveries, goal: floor.deliveries }),
         };
+      if (!actor.progression.isComplete(ProgressionNode.Charters)) return null;
       return { tab: "economy", hint: t("work.next.tower", { amount: formatMoney(floor.cash) }) };
     }
     case ProgressionNode.Trading: {
@@ -99,6 +93,7 @@ function nextAction(path: CareerPath): { tab: Destination; hint: string } {
           tab: "school",
           hint: t("work.next.study", { subject: t(`school.tech.${next}`), points: research[next].points }),
         };
+      if (!actor.progression.isComplete(ProgressionNode.Publishing)) return null;
       const book = tech.find((id) => !books.includes(id));
       return {
         tab: "school",
@@ -193,10 +188,7 @@ export function createCareerJourney(active: Accessor<Tab>, go: (tab: Tab) => voi
     const invited = pending().includes(path);
     const awarded = honors.includes(path);
     const ready = score >= office.targets[path];
-    const required = careerTraining[path];
-    const unlock = required && !actor.progression.isComplete(required) ? required : undefined;
     return {
-      unlock,
       progress: Math.min(goal, progress),
       goal,
       invited,

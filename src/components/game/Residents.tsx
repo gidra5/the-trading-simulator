@@ -7,6 +7,7 @@ import { goods, type Good } from "../../economy/district";
 import { lifestyleTier, privateProviders, staples } from "../../economy/residents";
 import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
+import { ProgressionNode as N } from "../../progression/data";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Hint } from "../../ui-kit/Hint";
@@ -18,6 +19,7 @@ import { Radio } from "../../ui-kit/Radio";
 import { formatAmount, formatMoney } from "./format";
 import "./residents.css";
 
+const trained = actor.progression.isComplete;
 const { inventory } = actor;
 const { resources, circulation: c } = inventory;
 const street = district.residents;
@@ -176,54 +178,64 @@ function Union(props: { inspect: (i: number) => void }) {
           {t("people.union")}
           <Hint label={t("people.union")}>
             <p>{t("people.termsWork")}</p>
-            <p>{t("people.lobbyHint")}</p>
-            <p>
-              <strong>{t("people.deal")}</strong> {t("people.benefits")}
-            </p>
-            <p>
-              <strong>{t("people.help")}</strong> {t("people.helpHint")}
-            </p>
+            <Show when={trained(N.Outreach)}>
+              <p>{t("people.lobbyHint")}</p>
+            </Show>
+            <Show when={trained(N.Labor)}>
+              <p>
+                <strong>{t("people.deal")}</strong> {t("people.benefits")}
+              </p>
+              <p>
+                <strong>{t("people.help")}</strong> {t("people.helpHint")}
+              </p>
+            </Show>
           </Hint>
         </span>
       }
       actions={<b class="reward">{t("people.voice", { amount: c.state().influence, count: c.state().walkouts })}</b>}
     >
-      <Show when={c.strike() !== null}>
+      <Show when={trained(N.Entrepreneur) && c.strike() !== null}>
         <p class="text-warning">{t("people.strike")}</p>
         <div class="line flex-wrap">
-          <Button disabled={resources().Money < street.settlement()} onClick={street.settleStrike}>
-            {t("people.settle", { cost: street.settlement() })}
-          </Button>
+          <Show when={trained(N.Labor)}>
+            <Button disabled={resources().Money < street.settlement()} onClick={street.settleStrike}>
+              {t("people.settle", { cost: street.settlement() })}
+            </Button>
+          </Show>
           <Button variant="primary" onClick={() => props.inspect(c.strike()!)}>
             {t("people.inspect")}
           </Button>
         </div>
       </Show>
-      <div class="line flex-wrap">
-        <For each={blocs}>
-          {(b) => (
-            <Button size="sm" disabled={c.state().influence < 2} onClick={() => street.lobby(b)}>
-              {t("people.lobby", { bloc: t(`council.bloc.${b}`) })}
+      <Show when={trained(N.Outreach)}>
+        <div class="line flex-wrap">
+          <For each={blocs}>
+            {(b) => (
+              <Button size="sm" disabled={c.state().influence < 2} onClick={() => street.lobby(b)}>
+                {t("people.lobby", { bloc: t(`council.bloc.${b}`) })}
+              </Button>
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show when={trained(N.Labor)}>
+        <div class="labor-actions">
+          <div>
+            <Button size="sm" disabled={street.negotiated() || c.state().influence < 4} onClick={street.bargain}>
+              <Handshake size={16} />
+              {street.negotiated()
+                ? t("people.dealActive", { cycles: c.state().bargaining - cycle() })
+                : t("people.deal")}
             </Button>
-          )}
-        </For>
-      </div>
-      <div class="labor-actions">
-        <div>
-          <Button size="sm" disabled={street.negotiated() || c.state().influence < 4} onClick={street.bargain}>
-            <Handshake size={16} />
-            {street.negotiated()
-              ? t("people.dealActive", { cycles: c.state().bargaining - cycle() })
-              : t("people.deal")}
-          </Button>
+          </div>
+          <div>
+            <Button size="sm" disabled={remaining() > 0 || resources().Food < families.length} onClick={street.relief}>
+              <Wheat size={16} />
+              {remaining() > 0 ? t("people.helpDone", { cycles: remaining() }) : t("people.help")}
+            </Button>
+          </div>
         </div>
-        <div>
-          <Button size="sm" disabled={remaining() > 0 || resources().Food < families.length} onClick={street.relief}>
-            <Wheat size={16} />
-            {remaining() > 0 ? t("people.helpDone", { cycles: remaining() }) : t("people.help")}
-          </Button>
-        </div>
-      </div>
+      </Show>
     </Panel>
   );
 }
@@ -339,7 +351,9 @@ export function Residents(props: { inspect: (i: number) => void }) {
       <Show when={view() === "market"}>
         <Storefront />
         <Households trace={trace} />
-        <Union inspect={props.inspect} />
+        <Show when={trained(N.Outreach) || trained(N.Labor)}>
+          <Union inspect={props.inspect} />
+        </Show>
       </Show>
       <Show when={view() === "ledger"}>
         <Holdings />

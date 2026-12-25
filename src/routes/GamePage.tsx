@@ -31,9 +31,9 @@ import {
   Show,
   type Accessor,
 } from "solid-js";
-import { LoaderCircle, LockKeyhole, X } from "lucide-solid";
+import { LoaderCircle } from "lucide-solid";
 import type { MarketState, PriceCandle } from "../market/index";
-import { actor, market, district, settings, economy, time, blockedSkill, clearBlockedSkill } from "./game/state";
+import { actor, market, district, settings, economy, time } from "./game/state";
 import type { ChartViewport } from "../components/Chart";
 import { AccountBody } from "../components/game/AccountBody";
 import { AccountSidebar } from "../components/game/AccountSidebar";
@@ -219,10 +219,7 @@ export default function GamePage() {
   });
   onMount(() => {
     const board = (event: Event) => {
-      if (!trained(ProgressionNode.Neighbors)) {
-        if (gates.skills()) journey.openSkill(ProgressionNode.Neighbors);
-        return;
-      }
+      if (!trained(ProgressionNode.Neighbors)) return;
       filterContracts(event instanceof CustomEvent ? event.detail : null);
       setActiveTab("neighbors");
     };
@@ -232,10 +229,7 @@ export default function GamePage() {
   const [succession, showSuccession] = createSignal(false);
   const title = () => !online.seat() && (gateway() || menu() || !district.state().campaign.started);
   const legacy = () => {
-    if (!trained(ProgressionNode.Honors)) {
-      setWon(false);
-      return journey.openSkill(ProgressionNode.Honors);
-    }
+    if (!trained(ProgressionNode.Honors)) return;
     if (!district.builder()) economy.office.award(ProgressionNode.Entrepreneur);
     showSuccession(true);
   };
@@ -344,16 +338,11 @@ export default function GamePage() {
   const navigate = (next: Tab) => (mobile() ? mobileTab(next) : setActiveTab(next));
   createEffect(() => {
     activeTab();
-    clearBlockedSkill();
     if (workspace) {
       workspace.scrollTop = 0;
       main.scrollTop = 0;
       aside.scrollTop = 0;
     }
-  });
-  createEffect(() => {
-    const node = blockedSkill();
-    if (node && (trained(node) || !gates.skills())) clearBlockedSkill();
   });
   const accountState = createAccountGameState();
   const marketState = createMarketGameState({ market, time: time.time, active: () => activeTab() === "market" });
@@ -529,26 +518,6 @@ export default function GamePage() {
           <div role="alert" class="text-warning px-3">
             {saves.warning()}
           </div>
-        </Show>
-        <Show keyed when={gates.skills() && blockedSkill()}>
-          {(node) => (
-            <div class="skill-required" role="status">
-              <LockKeyhole size={17} aria-hidden="true" />
-              <span>{t("opening.requires", { title: t(`progression.node.title.${node}`) })}</span>
-              <Button
-                size="sm"
-                onClick={() => {
-                  clearBlockedSkill();
-                  journey.openSkill(node);
-                }}
-              >
-                {t("opening.view")}
-              </Button>
-              <Button variant="icon" aria-label={t("city.cancel")} onClick={clearBlockedSkill}>
-                <X size={16} />
-              </Button>
-            </div>
-          )}
         </Show>
         <div ref={workspace} class="workspace" data-view={choosing() ? "opening" : activeTab()}>
           <main ref={main}>
@@ -758,7 +727,7 @@ export default function GamePage() {
             {t("city.continue")}
           </Button>
           <Postcard />
-          <Show when={!district.builder()}>
+          <Show when={!district.builder() && trained(ProgressionNode.Honors)}>
             <Button onClick={legacy}>{t("city.legacy", { price: formatMoney(50 * district.nextLegacy()) })}</Button>
           </Show>
         </div>

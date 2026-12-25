@@ -309,7 +309,7 @@ function Wholesale(props: { inspectBid: (good: Good) => void }) {
 const viewIcons = { wholesale: Store, people: UsersRound, desk: ChartLine, network: Truck, hall: Gavel };
 export type GoodsView = keyof typeof viewIcons;
 export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsView> }) {
-  const dispatch = () => Object.keys(district.state().network.shops).length >= 2;
+  const dispatch = () => trained(N.Entrepreneur) && Object.keys(district.state().network.shops).length >= 2;
   const hasHall = () => trained(N.Auctions);
   const hasDesk = () => trained(N.Barter);
   const [view, setView] = props.view;
@@ -376,12 +376,12 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
                 {t("desk.fleet", { units: freight(), jobs: vacancies() })}
               </Button>
             </Show>
-            <Show when={outstanding() && !desk()}>
+            <Show when={trained(N.TradeDesk) && outstanding() && !desk()}>
               <Button size="sm" variant="ghost" onClick={() => open("desk")}>
                 {t("desk.summary", { count: outstanding() })}
               </Button>
             </Show>
-            <Show when={!hall() && district.state().auction.live}>
+            <Show when={hasHall() && !hall() && district.state().auction.live}>
               {(live) => (
                 <small class="reward">
                   {t("hall.live", {

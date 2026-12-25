@@ -59,7 +59,7 @@ function Ballot() {
       <Show when={office().laborMarket}>
         <PactResult />
       </Show>
-      <Show when={council.canRestructure()}>
+      <Show when={trained(ProgressionNode.Treasury) && council.canRestructure()}>
         <div class="ward-deliberation">
           <div>
             <h2>{t("council.aid", { amount: formatMoney(council.settlement()) })}</h2>
@@ -169,7 +169,7 @@ function Constituencies() {
                   <small>{t("council.trust", { count: council.legitimacy(b) })}</small>
                 </Show>
               </div>
-              <Show when={canLobby() || observing()}>
+              <Show when={trained(ProgressionNode.Outreach) && (canLobby() || observing())}>
                 <Button
                   class="col-span-full mt-1 w-full"
                   size="sm"
@@ -272,7 +272,7 @@ function LaborBoard(props: { impact: number }) {
         when={office().laborMarket?.pact}
         keyed
         fallback={
-          <Show when={first()}>
+          <Show when={trained(ProgressionNode.Outreach) && first()}>
             <PactOptions />
           </Show>
         }
@@ -561,7 +561,7 @@ function CityAccounts() {
           </strong>
         </p>
       </div>
-      <Show when={!observing()}>
+      <Show when={!observing() && trained(ProgressionNode.Treasury)}>
         <div class="line flex-wrap">
           <Button size="sm" disabled={!council.canBond()} onClick={council.bond}>
             <Banknote size={18} />
@@ -580,7 +580,7 @@ function CityAccounts() {
         <strong>{t("council.face", { amount: formatMoney(council.bondCost()) })}</strong>
         <small>{t("hint.inflation", { rate: inflation(council.printed()) })}</small>
       </div>
-      <Show when={office().wins}>
+      <Show when={trained(ProgressionNode.Services) && office().wins}>
         <div class="ward-grant col-span-full">
           <div class="grid gap-1">
             <h3>
@@ -706,8 +706,10 @@ function Hearing(props: { pact: number }) {
         <Hint label={t("council.forum")}>{t("council.forumHint")}</Hint>
       </div>
       <CityAccounts />
-      <Show when={trained(ProgressionNode.Outreach)}>
+      <Show when={trained(ProgressionNode.Legislation)}>
         <Coalition />
+      </Show>
+      <Show when={trained(ProgressionNode.Outreach)}>
         <Grants />
       </Show>
       <Show when={trained(ProgressionNode.Treasury)}>

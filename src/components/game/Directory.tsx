@@ -23,6 +23,7 @@ import {
   type Borough,
   type Expansion,
 } from "../../economy/metropolis";
+import { ProgressionNode as N } from "../../progression/data";
 import { actor, district } from "../../routes/game/state";
 import { t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
@@ -45,6 +46,7 @@ export function Directory(props: { jump: (i: number) => void; founders: MapFound
     setLabel(here()?.name ?? "");
     setOpen(true);
   };
+  const visibleBoroughs = () => (actor.progression.isComplete(N.CityPlanning) ? boroughs : metro().open);
   const permits = (area: Borough) => area !== "riverside" && !metro().open.includes(area) && canAnnex(state(), area);
   const position = () => worldPosition(metro().center);
   const locate = (i: number) => {
@@ -63,7 +65,7 @@ export function Directory(props: { jump: (i: number) => void; founders: MapFound
         <span class="map-coordinates">
           {position().x}, {position().y}
         </span>
-        <Show when={boroughs.some(permits)}>
+        <Show when={visibleBoroughs().some(permits)}>
           <b>{t("borough.next")}</b>
         </Show>
         <ChevronDown size={16} />
@@ -190,7 +192,7 @@ export function Directory(props: { jump: (i: number) => void; founders: MapFound
             }}
           </For>
         </details>
-        <For each={boroughs}>
+        <For each={visibleBoroughs()}>
           {(b) => {
             const count = () => district.local(b).length;
             const owns = () => metro().open.includes(b);

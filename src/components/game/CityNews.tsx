@@ -15,6 +15,7 @@ import { formatNumber } from "../../utils";
 import { digits, formatMoney } from "./format";
 
 export function CityNews(props: { pay: number; office: ReturnType<typeof createJobs> }) {
+  const trained = actor.progression.isComplete;
   const [message, setMessage] = createSignal("");
   let timeout: number;
   const announce = (text: string) => {
@@ -76,7 +77,13 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
           if (job.author === me && job.bids.length > (old?.bids.length ?? 0)) return announce(t("partners.bid"));
           if (job.other && !old?.other && (job.author === me || job.other === me))
             return announce(t("partners.started"));
-          if (job.author !== me && !old && !job.other) {
+          if (
+            job.author !== me &&
+            !old &&
+            !job.other &&
+            trained(ProgressionNode.Neighbors) &&
+            (job.side !== "hire" || trained(ProgressionNode.Handwork))
+          ) {
             const name = online.peers().find((p) => p.seat === job.author)?.name ?? t(`partners.seat.${job.author}`);
             return announce(t(`partners.offer.${job.side}`, { name, good: t(`resource.${job.good}`) }));
           }
@@ -86,7 +93,7 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
   );
   createEffect(
     on(
-      () => (actor.progression.isComplete(ProgressionNode.Negotiation) ? careerPaths.filter(props.office.invited) : []),
+      () => (trained(ProgressionNode.Negotiation) ? careerPaths.filter(props.office.invited) : []),
       (current, previous) => {
         if (!previous || gameSaves.busy()) return;
         const path = current.find((id) => !previous.includes(id));
@@ -103,10 +110,8 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
   createEffect(
     on(
       () =>
-        actor.progression.isComplete(ProgressionNode.Honors)
-          ? careerPaths.filter(
-              (id) => actor.progression.isComplete(id) && props.office.earned[id]() >= props.office.targets[id],
-            )
+        trained(ProgressionNode.Honors)
+          ? careerPaths.filter((id) => trained(id) && props.office.earned[id]() >= props.office.targets[id])
           : [],
       (current, previous) => {
         if (!previous || gameSaves.busy()) return;
@@ -136,13 +141,17 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
         if (prev.cycle === challenge.cycles && s.cycle > challenge.cycles)
           return announce(t("home.lost", { prize: formatMoney(challenge.prize) }));
       }
-      if (s.civicEvent.active && !prev.civicEvent.active)
+      if (
+        s.civicEvent.active &&
+        !prev.civicEvent.active &&
+        trained(ProgressionNode.Entrepreneur) &&
+        trained(ProgressionNode.Crisis)
+      )
         return announce(t("civic.alert", { title: t(`civic.${s.civicEvent.active}`) }));
       if (!s.civicEvent.active && prev.civicEvent.active) return announce("");
       const story = s.work.story,
         last = prev.work.story;
-      if (story.briefing && !last.briefing && actor.progression.isComplete(ProgressionNode.Story))
-        return announce(t("night.arrival"));
+      if (story.briefing && !last.briefing && trained(ProgressionNode.Story)) return announce(t("night.arrival"));
       if (story.misses > last.misses) return announce(t("night.missed"));
       if (story.active?.secured && !last.active?.secured) return announce(t("night.earned"));
       if (story.finished.length > last.finished.length && message() === t("night.earned")) return announce("");
@@ -163,14 +172,14 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
       if (advanced)
         return announce(t("borough.project", { name: t(`borough.landmark.${advanced}`), stage: levelOf(s, advanced) }));
       if (
-        actor.progression.isComplete(ProgressionNode.Scholarships) &&
+        trained(ProgressionNode.Scholarships) &&
         thresholds.some((amount) => s.earned >= amount && prev.earned < amount)
       )
         return announce(t("school.notice"));
       if (s.stage > prev.stage && s.stage < stages.length) return announce(t("city.floorBuilt"));
       if (s.deliveries > prev.deliveries) {
         const plan = buildings.find((kind) => plans[kind].unlock === s.deliveries);
-        const unlock = plan && actor.progression.isComplete(buildingSkills[plan]) ? t(`building.${plan}`) : "";
+        const unlock = plan && trained(buildingSkills[plan]) ? t(`building.${plan}`) : "";
         const order = s.ledger.find((entry) => entry.kind === "order");
         if (order && (unlock || s.ledger[0] === order))
           announce(

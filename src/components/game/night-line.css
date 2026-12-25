@@ -109,6 +109,9 @@
   border: 1px solid #486972;
   border-radius: 6px;
 }
+.night-choices > div:only-child {
+  grid-column: 1 / -1;
+}
 .night-choices > [data-route="local"] {
   border-top: 3px solid #8cc9a5;
 }

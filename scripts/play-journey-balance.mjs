@@ -100,7 +100,7 @@ try {
   await page.locator(".manifest.ready button").first().click();
   await checkHint(/Choose your City Charter/);
   await page.locator(".specialty").filter({ hasText: "Manufacturer" }).click();
-  await checkHint(/2\/4 deliveries.*Ordinances/);
+  await checkHint(/Exchange Tower.*0\/3/);
   await checkScreens();
   await page.locator(".city-news [role=status] > div").waitFor({ state: "hidden" });
   await photo("city-milestone");
@@ -141,7 +141,8 @@ try {
     await bread.locator(".bench-margin").innerText(),
     inDemand ? "+$6.50 vs raw · +87% per batch" : "+$2.50 vs raw · +33% per batch",
   );
-  assert.equal(await page.locator(".bench-margin").count(), 6);
+  // Packed lunches also require the printing trade for the paper wrapper.
+  assert.equal(await page.locator(".bench-margin").count(), 5);
   await inspect();
   await photo("crafting-margins");
   await page.setViewportSize(phone);
@@ -151,6 +152,7 @@ try {
   await page.setViewportSize(desktop);
 
   await click("Settings");
+  trainSeat(save, "CityPlanning");
   save.district.stage = 3;
   save.district.deliveries = 24;
   await load(save);

@@ -105,7 +105,6 @@ export const fabrication = {
   "bench.queued": "In your study plan · {{ name }}",
   "bench.studyHelp": "Uses study points now or finishes automatically when you have enough.",
   "bench.hasPlan": "Complete or change your current study plan in Career.",
-  "bench.studyGate": "Choose Science or deliver five freight orders to start researching.",
   "bench.install": "Fit one",
   "bench.fitted": "Fitted · {{ name }}",
   "bench.equipped": "Fitted",

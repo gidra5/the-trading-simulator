@@ -126,8 +126,9 @@ test("a new scientist can get to publishing from the letter tracker", () => {
   district.learn("apprentices");
   expect(hint()).toMatch(/Printing press/);
   district.learn("library");
-  expect(hint()).toMatch(/Publish Apprenticeships/);
+  expect(j.step(Science).next).toBeNull();
   train(ProgressionNode.Publishing);
+  expect(hint()).toMatch(/Publish Apprenticeships/);
   district.publish("apprentices");
   expect(j.step(Science)).toMatchObject({ progress: 1, invited: true });
   j.dispose();

@@ -7,6 +7,7 @@ import {
   ProgressionMetric as M,
   ProgressionNode as N,
 } from "../src/progression/data";
+import { canProduce } from "../src/progression/actions";
 import { createProgression } from "../src/progression/interface";
 import { createGame } from "../src/routes/game/createGame";
 import { validSave } from "../src/routes/game/saveFormat";
@@ -242,8 +243,9 @@ test("an apprentice must know how to make every intermediate component", () => {
   for (const tech of ["sanitation", "textiles", "automation"] as const) d.planResearch(tech);
   d.fabrication.assign("dressing");
   expect(d.fabrication.bench().line).toBeNull();
-  expect(g.blockedSkill()).toBe(N.Textiles);
+  expect(canProduce("dressing", p.isComplete)).toBe(false);
   p.grant(N.Textiles);
+  expect(canProduce("dressing", p.isComplete)).toBe(true);
   d.fabrication.assign("dressing");
   expect(d.fabrication.bench().line).toBe("dressing");
 });

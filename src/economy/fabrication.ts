@@ -49,7 +49,7 @@ export const items = [
   "radio",
   "robot",
 ] as const;
-type Item = (typeof items)[number];
+export type Item = (typeof items)[number];
 type Ingredients = Partial<Record<Item, number>>;
 type Recipe = { trade: Trade; goods: Cargo; parts: Ingredients; yield: number; price: number; tech: Technology | null };
 export const recipes: Record<Item, Recipe> = {

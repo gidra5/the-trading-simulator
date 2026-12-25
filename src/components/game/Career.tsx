@@ -172,14 +172,14 @@ const licenses = () => careerPaths.filter(progression.isComplete);
 const hasMentoring = () => progression.isComplete(ProgressionNode.Mentoring);
 const pendingMastery = () => (hasMentoring() ? careerPaths.filter(district.canMaster) : []);
 
-function Specialties(props: { journey: CareerJourney; inspect: Learn }) {
+function Specialties(props: { journey: CareerJourney }) {
   const current = props.journey.focus;
   const points = () => district.academy().points;
   return (
     <Show keyed when={current()}>
       {(path) => {
         const chosen = () => district.academy().mastery[path];
-        const unlocked = () => hasMentoring() && district.canMaster(path);
+        const unlocked = () => district.canMaster(path);
         const Icon = symbols[path];
         return (
           <div class="practice">
@@ -189,15 +189,6 @@ function Specialties(props: { journey: CareerJourney; inspect: Learn }) {
               </h2>
               <small>{t("mastery.progress", { points: points(), cost: masteryCost })}</small>
             </div>
-            <Show when={!hasMentoring()}>
-              <div>
-                <Button size="sm" onClick={() => props.inspect(ProgressionNode.Mentoring)}>
-                  <LockKeyhole size={15} aria-hidden="true" />
-                  {t("ops.requires", { course: title(ProgressionNode.Mentoring) })}
-                  <ArrowRight size={14} aria-hidden="true" />
-                </Button>
-              </div>
-            </Show>
             <Show when={unlocked() && points() < masteryCost}>
               <progress max={masteryCost} value={points()} aria-label={t("mastery.title")} />
             </Show>
@@ -227,7 +218,7 @@ function Specialties(props: { journey: CareerJourney; inspect: Learn }) {
                 <div>
                   <strong>{title(path)}</strong>
                   <Show when={!chosen()} fallback={<small class="met">{t("mastery.enrolled")}</small>}>
-                    <Show when={district.canMaster(path)} fallback={<small>{t(`mastery.gate.${path}`)}</small>}>
+                    <Show when={unlocked()} fallback={<small>{t(`mastery.gate.${path}`)}</small>}>
                       <Show when={points() < masteryCost}>
                         <small>{t("mastery.remaining", { count: masteryCost - points() })}</small>
                       </Show>
@@ -588,7 +579,7 @@ export function Career(props: { onLearn: Learn; journey: CareerJourney }) {
   const school = () => hasSchool() && view() === "school";
   const choices = createMemo(() =>
     (["licenses", "careerGraph", "skills", "school"] as const)
-      .filter((key) => (key === "school" ? hasSchool() : key !== "skills" || licenses().length))
+      .filter((key) => (key === "school" ? hasSchool() : key !== "skills" || hasMentoring()))
       .map((value) => ({
         value,
         label: t(`ops.track.${value}`),
@@ -638,11 +629,11 @@ export function Career(props: { onLearn: Learn; journey: CareerJourney }) {
             {t("mastery.ready", { count: pendingMastery().length })}
           </Button>
         </Show>
-        <Show when={hasSchool() && district.offered().length && !school()}>
+        <Show when={progression.isComplete(ProgressionNode.Scholarships) && district.offered().length && !school()}>
           <small class="reward">{t("ops.newOffer")}</small>
         </Show>
       </div>
-      <Show when={!school()} fallback={<Academy inspect={inspect} />}>
+      <Show when={!school()} fallback={<Academy />}>
         <Show when={view() === "licenses"}>
           <Catalogue
             initial={selected()}
@@ -653,7 +644,7 @@ export function Career(props: { onLearn: Learn; journey: CareerJourney }) {
             visit={visit}
           />
         </Show>
-        <Show when={view() === "skills"}>
+        <Show when={hasMentoring() && view() === "skills"}>
           <Show when={district.state().charter}>
             {(charter) => (
               <div class="specialty-note">
@@ -663,7 +654,7 @@ export function Career(props: { onLearn: Learn; journey: CareerJourney }) {
               </div>
             )}
           </Show>
-          <Specialties journey={props.journey} inspect={inspect} />
+          <Specialties journey={props.journey} />
         </Show>
         <Show when={view() === "careerGraph"}>
           <CareerGraph learn={learn} visit={visit} inspect={inspect} selected={selected()} />
@@ -725,7 +716,9 @@ function Routines() {
             </For>
           </Hint>
         </h2>
-        <b class="reward">{t("ops.studyBalance", { points: district.academy().points })}</b>
+        <Show when={progression.isComplete(ProgressionNode.Reading) || progression.isComplete(ProgressionNode.Library)}>
+          <b class="reward">{t("ops.studyBalance", { points: district.academy().points })}</b>
+        </Show>
       </div>
       <div class="routine-options">
         <For each={available()}>
@@ -1108,7 +1101,9 @@ export function Life(props: {
       <Show when={progression.isComplete(ProgressionNode.Housing)}>
         <Household />
       </Show>
-      <Supplies />
+      <Show when={progression.isComplete(ProgressionNode.Engineering)}>
+        <Supplies />
+      </Show>
       <Show when={personal()}>
         <Routines />
       </Show>

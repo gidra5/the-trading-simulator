@@ -31,6 +31,8 @@ import {
 } from "lucide-solid";
 import { basePrice, baseValue, buildings, plans, goods, cycleMs, type Plan, type Cargo } from "../../economy/district";
 import { t } from "../../i18n/game";
+import { buildingSkills } from "../../progression/actions";
+import { ProgressionNode as N } from "../../progression/data";
 import { actor, district, settings, time } from "../../routes/game/state";
 import { Popover } from "../../ui-kit/Popover";
 import { Button } from "../../ui-kit/Button";
@@ -41,9 +43,7 @@ import "./sharedMap.css";
 
 const CityMap = lazy(() => import("../../ui-kit/CityMap").then(({ CityMap }) => ({ default: CityMap })));
 
-import { buildingSkills } from "../../progression/actions";
-import { ProgressionNode as N } from "../../progression/data";
-import { requireSkill } from "../../routes/game/state";
+const trained = actor.progression.isComplete;
 const { state, production } = district;
 const { resources } = actor.inventory;
 const icons = { Food: Wheat, Commodities: TreePine, Medicine: Pill, Tools: Wrench, Engines: Cog };
@@ -220,7 +220,7 @@ function PartnerSite(props: { i: number; owner: MapFounder; inspect: (i: number)
           );
         }}
       </Show>
-      <Show when={district.draft().some(({ i }) => i === props.i)}>
+      <Show when={trained(N.Blueprints) && district.draft().some(({ i }) => i === props.i)}>
         <div class="workplace-meta">
           <small class="text-warning">{t("sharedMap.conflict")}</small>
           <Button
@@ -236,7 +236,7 @@ function PartnerSite(props: { i: number; owner: MapFounder; inspect: (i: number)
         </div>
       </Show>
       <div class="workplace-meta">
-        <Show when={plot()}>
+        <Show when={trained(N.Neighbors) && plot()}>
           <Button size="sm" variant="primary" onClick={deals}>
             <Handshake size={15} />
             {t("sharedMap.deals")}
@@ -248,20 +248,22 @@ function PartnerSite(props: { i: number; owner: MapFounder; inspect: (i: number)
             {t("sharedMap.next")}
           </Button>
         </Show>
-        <For each={offers()} fallback={<small>{t(plot() ? "sharedMap.intro" : "sharedMap.route")}</small>}>
-          {(offer) => (
-            <b class="reward">
-              {t(
-                offer.side === "hire" && offer.units === 1 ? "sharedMap.singleHire" : `sharedMap.offer.${offer.side}`,
-                {
-                  count: offer.units,
-                  good: t(`resource.${offer.good}`),
-                  price: formatMoney(offer.cents / 100),
-                },
-              )}
-            </b>
-          )}
-        </For>
+        <Show when={!plot() || trained(N.Neighbors)}>
+          <For each={offers()} fallback={<small>{t(plot() ? "sharedMap.intro" : "sharedMap.route")}</small>}>
+            {(offer) => (
+              <b class="reward">
+                {t(
+                  offer.side === "hire" && offer.units === 1 ? "sharedMap.singleHire" : `sharedMap.offer.${offer.side}`,
+                  {
+                    count: offer.units,
+                    good: t(`resource.${offer.good}`),
+                    price: formatMoney(offer.cents / 100),
+                  },
+                )}
+              </b>
+            )}
+          </For>
+        </Show>
       </div>
     </>
   );
@@ -280,9 +282,11 @@ export function EconomyBody(props: { initial: number | null }) {
   const owner = () => view().owners.get(selected()!);
   const isOpen = (i: number) => !view().owners.has(i) && district.isOpen(i);
   const firm = () => district.logistics.site(selected()!);
-  const [picking, setPicking] = createSignal(false);
+  const [selectingRoute, setPicking] = createSignal(false);
+  const picking = () => selectingRoute() && trained(N.Rail);
   const [invalid, setInvalid] = createSignal(false);
-  const [moving, move] = createSignal(false);
+  const [relocating, move] = createSignal(false);
+  const moving = () => relocating() && trained(N.Roads);
   const [moveIssue, setMoveIssue] = createSignal<ReturnType<typeof district.move>>(null);
   const moveHint = () => {
     const issue = moveIssue();
@@ -300,10 +304,14 @@ export function EconomyBody(props: { initial: number | null }) {
     setMoveIssue(null);
     if (value) move(false);
   };
-  const [preview, setPreview] = createSignal<Plan | null>(null);
+  const [selectedPlan, setPreview] = createSignal<Plan | null>(null);
+  const preview = createMemo(() => {
+    const kind = selectedPlan();
+    return kind && trained(buildingSkills[kind]) ? kind : null;
+  });
   const [planning, setPlanning] = createSignal(false);
-  const draft = district.draft;
-  const editing = () => planning() || draft().length > 0;
+  const draft = () => (trained(N.Blueprints) ? district.draft() : []);
+  const editing = () => trained(N.Blueprints) && (planning() || draft().length > 0);
   const conflict = createMemo(() => draft().find(({ i }) => view().owners.has(i)));
   const blueprint = createMemo(
     () =>
@@ -379,15 +387,11 @@ export function EconomyBody(props: { initial: number | null }) {
     clear();
     select(i);
   };
-  const trained = actor.progression.isComplete;
-  const priceLabel = (kind: Plan) =>
-    trained(buildingSkills[kind])
-      ? planPrice(kind)
-        ? formatMoney(planPrice(kind))
-        : t("city.freeCost")
-      : t("opening.requires", { title: t(`progression.node.title.${buildingSkills[kind]}`) });
+  const priceLabel = (kind: Plan) => {
+    const price = planPrice(kind);
+    return price ? formatMoney(price) : t("city.freeCost");
+  };
   const choose = (kind: Plan) => {
-    if (!trained(buildingSkills[kind])) return requireSkill(buildingSkills[kind]);
     if (selected() !== null && isOpen(selected()!) && !plot()) {
       apply(selected()!, kind);
       return;
@@ -461,7 +465,7 @@ export function EconomyBody(props: { initial: number | null }) {
   const next = createMemo(
     () =>
       buildings
-        .filter((k) => plans[k].unlock > district.permits())
+        .filter((k) => trained(buildingSkills[k]) && plans[k].unlock > district.permits())
         .sort((a, b) => plans[a].unlock - plans[b].unlock)[0],
   );
   const remaining = createMemo(() => Math.ceil((cycleMs - (time.time() % cycleMs)) / 1000));
@@ -501,7 +505,9 @@ export function EconomyBody(props: { initial: number | null }) {
             selected={selected()}
           />
         </Suspense>
-        <HiringHall area={area()} inspect={inspect} />
+        <Show when={trained(N.Staffing)}>
+          <HiringHall area={area()} inspect={inspect} />
+        </Show>
         <Directory
           founders={view().founders}
           inspect={inspect}
@@ -538,7 +544,7 @@ export function EconomyBody(props: { initial: number | null }) {
                     <Hint label={constructionLabel()}>{constructionHelp()}</Hint>
                   </strong>
                   <div class="layout-options">
-                    <Show when={road()}>
+                    <Show when={trained(N.Roads) && road()}>
                       <Button
                         size="sm"
                         onClick={() => {
@@ -558,19 +564,18 @@ export function EconomyBody(props: { initial: number | null }) {
                               <small>{t("city.next", { name: t(`building.${k()}`), count: plans[k()].unlock })}</small>
                             )}
                           </Show>
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              if (!trained(N.Blueprints)) return requireSkill(N.Blueprints);
-                              clear();
-                              setPlanning(true);
-                            }}
-                          >
-                            <PencilRuler size={15} />
-                            {trained(N.Blueprints)
-                              ? t("plan.draw")
-                              : t("opening.unlock", { title: t("progression.node.title.Blueprints") })}
-                          </Button>
+                          <Show when={trained(N.Blueprints)}>
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                clear();
+                                setPlanning(true);
+                              }}
+                            >
+                              <PencilRuler size={15} />
+                              {t("plan.draw")}
+                            </Button>
+                          </Show>
                         </>
                       }
                     >
@@ -589,14 +594,16 @@ export function EconomyBody(props: { initial: number | null }) {
                         <Show
                           when={conflict()}
                           fallback={
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              disabled={resources().Money < district.pricePlan()}
-                              onClick={() => finish(true)}
-                            >
-                              {t("plan.commit", { count: draft().length, price: formatMoney(district.pricePlan()) })}
-                            </Button>
+                            <Show when={draft().every(({ kind }) => trained(buildingSkills[kind]))}>
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                disabled={resources().Money < district.pricePlan()}
+                                onClick={() => finish(true)}
+                              >
+                                {t("plan.commit", { count: draft().length, price: formatMoney(district.pricePlan()) })}
+                              </Button>
+                            </Show>
                           }
                         >
                           {(site) => (
@@ -622,11 +629,11 @@ export function EconomyBody(props: { initial: number | null }) {
                 <div class="blueprints">
                   <For each={buildings}>
                     {(kind) => (
-                      <Show when={plans[kind].unlock <= district.permits()}>
+                      <Show when={trained(buildingSkills[kind]) && plans[kind].unlock <= district.permits()}>
                         <Button
                           class="plan"
                           title={t(`plan.${kind}`)}
-                          disabled={trained(buildingSkills[kind]) && !editing() && resources().Money < planPrice(kind)}
+                          disabled={!editing() && resources().Money < planPrice(kind)}
                           active={preview() === kind}
                           onClick={() => choose(kind)}
                         >
@@ -643,21 +650,23 @@ export function EconomyBody(props: { initial: number | null }) {
                       </Show>
                     )}
                   </For>
-                  <Button
-                    class="plan plan-road"
-                    title={t("plan.road")}
-                    active={preview() === "road"}
-                    disabled={trained(N.Roads) && !editing() && resources().Money < district.roadCost()}
-                    onClick={() => choose("road")}
-                  >
-                    <Route size={26} />
-                    <span>
-                      {t("map.road")}
-                      <Show when={!district.builder()}>
-                        <b>{priceLabel("road")}</b>
-                      </Show>
-                    </span>
-                  </Button>
+                  <Show when={trained(N.Roads)}>
+                    <Button
+                      class="plan plan-road"
+                      title={t("plan.road")}
+                      active={preview() === "road"}
+                      disabled={!editing() && resources().Money < district.roadCost()}
+                      onClick={() => choose("road")}
+                    >
+                      <Route size={26} />
+                      <span>
+                        {t("map.road")}
+                        <Show when={!district.builder()}>
+                          <b>{priceLabel("road")}</b>
+                        </Show>
+                      </span>
+                    </Button>
+                  </Show>
                 </div>
                 <Show when={siteStatus()}>{(status) => <small aria-live="polite">{status()}</small>}</Show>
               </>
@@ -738,7 +747,7 @@ export function EconomyBody(props: { initial: number | null }) {
                   <WorkshopStaff i={selected()!} />
                 </Show>
                 <div class="actions">
-                  <Show when={p().level < 3 && run()}>
+                  <Show when={trained(N.Renovations) && p().level < 3 && run()}>
                     <Button
                       size="sm"
                       disabled={resources().Money < district.upgradeCost(p(), selected()!)}
@@ -751,17 +760,19 @@ export function EconomyBody(props: { initial: number | null }) {
                   <Button size="sm" onClick={() => district.manage(selected()!, "pause")}>
                     {t(p().paused ? "city.resume" : "city.pause")}
                   </Button>
-                  <Button
-                    size="sm"
-                    active={moving()}
-                    onClick={() => {
-                      pick(false);
-                      move(!moving());
-                    }}
-                  >
-                    <Move size={14} />
-                    {t("city.move")}
-                  </Button>
+                  <Show when={trained(N.Roads)}>
+                    <Button
+                      size="sm"
+                      active={moving()}
+                      onClick={() => {
+                        pick(false);
+                        move(!moving());
+                      }}
+                    >
+                      <Move size={14} />
+                      {t("city.move")}
+                    </Button>
+                  </Show>
                   <Button
                     size="sm"
                     variant={confirm() ? "danger" : "ghost"}
@@ -785,7 +796,13 @@ export function EconomyBody(props: { initial: number | null }) {
             )}
           </Show>
         </Show>
-        <Show when={!owner() && (firm() || (run() && (district.permits() > 0 || state().network.lines.length)))}>
+        <Show
+          when={
+            trained(N.Rail) &&
+            !owner() &&
+            (firm() || (run() && (district.permits() > 0 || state().network.lines.length)))
+          }
+        >
           <SupplyLine i={selected()!} picking={picking()} invalid={invalid()} pick={pick} place={place} />
         </Show>
       </div>

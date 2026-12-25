@@ -74,7 +74,10 @@ export function NeighborNote(props: { onOpen: () => void }) {
     <Show
       when={attention()}
       fallback={
-        <Show when={neighborhood().offer ?? neighborhood().tender} keyed>
+        <Show
+          when={neighborhood().offer ?? (actor.progression.isComplete(ProgressionNode.Fairs) && neighborhood().tender)}
+          keyed
+        >
           {(offer) => (
             <Button
               class="neighbor-note"
@@ -185,7 +188,7 @@ function Invoice() {
 
 function SupplyTender() {
   return (
-    <Show when={neighborhood().tender}>
+    <Show when={actor.progression.isComplete(ProgressionNode.Fairs) && neighborhood().tender}>
       {(tender) => {
         const good = () => tender().good;
         const progress = () =>
@@ -488,30 +491,29 @@ function Directory(props: Visit) {
           </div>
         </div>
       </div>
-      <Show when={selected().active && district.academy().books.length}>
+      <Show
+        when={
+          actor.progression.isComplete(ProgressionNode.Patents) && selected().active && district.academy().books.length
+        }
+      >
         <div class="line flex-wrap patent-license">
           <div>
             <strong>
               {t("neighbor.patent")} <Hint label={t("neighbor.patent")}>{t("neighbor.terms")}</Hint>
             </strong>
           </div>
-          <Show
-            when={actor.progression.isComplete(ProgressionNode.Patents)}
-            fallback={<small>{t("ops.requires", { course: t("progression.node.title.Patents") })}</small>}
-          >
-            <Select
-              aria-label={t("neighbor.patent")}
-              value={license() ?? ""}
-              options={[
-                ...(license() ? [] : [{ value: "", label: t("neighbor.chooseBook") }]),
-                ...district.academy().books.map((value) => ({ value, label: t(`school.tech.${value}`) })),
-              ]}
-              onChange={(event) => {
-                const tech = district.academy().books.find((book) => book === event.currentTarget.value);
-                if (tech) district.licensePatent(picked(), tech);
-              }}
-            />
-          </Show>
+          <Select
+            aria-label={t("neighbor.patent")}
+            value={license() ?? ""}
+            options={[
+              ...(license() ? [] : [{ value: "", label: t("neighbor.chooseBook") }]),
+              ...district.academy().books.map((value) => ({ value, label: t(`school.tech.${value}`) })),
+            ]}
+            onChange={(event) => {
+              const tech = district.academy().books.find((book) => book === event.currentTarget.value);
+              if (tech) district.licensePatent(picked(), tech);
+            }}
+          />
         </div>
       </Show>
     </section>
@@ -525,15 +527,7 @@ export function Neighbors(props: Visit & { filter: ContractFilter | null; clear:
         <Contracts {...props} />
         <Gazette />
       </Show>
-      <Show
-        when={district.permits() >= 3 || district.investor() || district.management()}
-        fallback={
-          <div class="neighbor-reply">
-            <Mail size={24} aria-hidden="true" />
-            <p>{t("neighbor.openLetters")}</p>
-          </div>
-        }
-      >
+      <Show when={district.permits() >= 3 || district.investor() || district.management()}>
         <Invoice />
         <SupplyTender />
         <Letter />

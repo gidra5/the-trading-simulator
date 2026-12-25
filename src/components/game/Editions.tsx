@@ -2,6 +2,7 @@ import { BadgePercent, CheckCircle2, Circle, Megaphone } from "lucide-solid";
 import { createSignal, For, Show } from "solid-js";
 import { channels, houseTarget, signatures, type Channel, type Signature } from "../../economy/editions";
 import { t } from "../../i18n/game";
+import { canProduce } from "../../progression/actions";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Collapse } from "../../ui-kit/Collapse";
@@ -13,8 +14,9 @@ import { formatMoney } from "./format";
 
 const { editions, lot } = district.fabrication;
 const media = () => channels.map((value) => ({ value, label: t(`editions.channel.${value}`) }));
+const available = () => signatures.filter((item) => canProduce(item, actor.progression.isComplete));
 const products = () =>
-  signatures.map((value) => ({
+  available().map((value) => ({
     value,
     label: t(`editions.name.${value}`) + " · " + t(`bench.${value}`),
   }));
@@ -22,7 +24,7 @@ const loyalty = () => t("editions.loyalty", { level: editions.brand().loyalty, b
 type EditionProps = { prepare: (item: Signature, units: number) => void; clearPlan: () => void };
 
 function ReleaseDesk(props: EditionProps) {
-  const [item, setItem] = createSignal<Signature>(signatures.find((i) => lot(i).units > 0) ?? "bread");
+  const [item, setItem] = createSignal<Signature>(available().find((i) => lot(i).units > 0) ?? "bread");
   const [channel, select] = createSignal<Channel>("window");
   const draft = () => editions.preview(item(), channel());
   const offer = () => editions.quote(draft());

@@ -39,9 +39,7 @@ export const AccountBody = () => {
     <div class="account-folio">
       <header class="account-worth">
         <h1>{t("account.footer.netWorth", { value: formatMoney(district.netWorth()) })}</h1>
-        <Hint label={t("exchange.snapshot")}>
-          {trading() || district.investor() || city().company.name ? t("exchange.net") : t("exchange.next")}
-        </Hint>
+        <Hint label={t("exchange.snapshot")}>{t("exchange.net")}</Hint>
       </header>
       <Panel
         class="account-statement"

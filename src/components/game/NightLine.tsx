@@ -19,7 +19,7 @@ type Task = Parameters<Guide["terms"]>[0];
 const amount = (task: Task, n: number) => (task === "Investment" ? formatMoney(n / 100) : String(n));
 const cycle = () => district.state().cycle;
 
-type StoryProps = { guide: Guide; plan: (node: ProgressionNode) => void };
+type StoryProps = { guide: Guide };
 const requirements: Partial<Record<Task, ProgressionNode>> = {
   ...jobSkills,
   Engineering: ProgressionNode.Auctions,
@@ -29,8 +29,13 @@ const requirements: Partial<Record<Task, ProgressionNode>> = {
 
 function Choices(props: StoryProps) {
   const g = props.guide;
-  const [chosen, setChosen] = createSignal<CareerPath>(g.paths()[0]);
-  const path = () => (g.paths().includes(chosen()) ? chosen() : g.paths()[0]);
+  const available = (task: Task) => {
+    const skill = requirements[task];
+    return !skill || actor.progression.isComplete(skill);
+  };
+  const paths = () => g.paths().filter(available);
+  const [chosen, setChosen] = createSignal<CareerPath>(paths()[0]);
+  const path = () => (paths().includes(chosen()) ? chosen() : paths()[0]);
   return (
     <>
       <div class="night-choices">
@@ -38,52 +43,39 @@ function Choices(props: StoryProps) {
           {(route) => {
             const task = () => (route === "local" ? g.local() : path());
             const terms = () => g.terms(task());
-            const missing = () => {
-              const skill = requirements[task()];
-              return skill && !actor.progression.isComplete(skill) && skill;
-            };
             return (
-              <div data-route={route}>
-                <span class="kicker">
-                  <Dynamic component={route === "local" ? Users : Handshake} size={15} />
-                  {t(`night.${route}`)}
-                </span>
-                <h4>{t(`night.choice.${g.chapter()}.${route}`)}</h4>
-                <Show when={route === "express" && g.paths().length > 1}>
-                  <Field label={t("night.license")}>
-                    <Select
-                      value={path()}
-                      options={g.paths().map((id) => ({ value: id, label: t(`progression.node.title.${id}`) }))}
-                      onChange={(event) => setChosen(event.currentTarget.value as CareerPath)}
-                    />
-                  </Field>
-                </Show>
-                <div class="line flex-wrap">
-                  <strong>{t(`night.task.${task()}`)}</strong>
-                  <b>{t("night.goal", { target: amount(task(), terms().target) })}</b>
+              <Show when={route === "local" ? available(g.local()) : paths().length}>
+                <div data-route={route}>
+                  <span class="kicker">
+                    <Dynamic component={route === "local" ? Users : Handshake} size={15} />
+                    {t(`night.${route}`)}
+                  </span>
+                  <h4>{t(`night.choice.${g.chapter()}.${route}`)}</h4>
+                  <Show when={route === "express" && paths().length > 1}>
+                    <Field label={t("night.license")}>
+                      <Select
+                        value={path()}
+                        options={paths().map((id) => ({ value: id, label: t(`progression.node.title.${id}`) }))}
+                        onChange={(event) => setChosen(event.currentTarget.value as CareerPath)}
+                      />
+                    </Field>
+                  </Show>
+                  <div class="line flex-wrap">
+                    <strong>{t(`night.task.${task()}`)}</strong>
+                    <b>{t("night.goal", { target: amount(task(), terms().target) })}</b>
+                  </div>
+                  <small>
+                    <Clock3 size={14} />
+                    {terms().cycles
+                      ? t("night.time", { cycles: terms().cycles, seconds: (terms().cycles * cycleMs) / 1000 })
+                      : t("night.untimed")}
+                  </small>
+                  <p>{t(`night.bonus.${g.chapter()}.${route}`)}</p>
+                  <Button size="sm" onClick={() => g.accept(task())}>
+                    {t(`night.route.${route}`)} <b>+{formatMoney(terms().prize)}</b>
+                  </Button>
                 </div>
-                <small>
-                  <Clock3 size={14} />
-                  {terms().cycles
-                    ? t("night.time", { cycles: terms().cycles, seconds: (terms().cycles * cycleMs) / 1000 })
-                    : t("night.untimed")}
-                </small>
-                <p>{t(`night.bonus.${g.chapter()}.${route}`)}</p>
-                <Show
-                  when={missing()}
-                  fallback={
-                    <Button size="sm" onClick={() => g.accept(task())}>
-                      {t(`night.route.${route}`)} <b>+{formatMoney(terms().prize)}</b>
-                    </Button>
-                  }
-                >
-                  {(node) => (
-                    <Button size="sm" onClick={() => props.plan(node())}>
-                      {t("opening.unlock", { title: t(`progression.node.title.${node()}`) })}
-                    </Button>
-                  )}
-                </Show>
-              </div>
+              </Show>
             );
           }}
         </For>

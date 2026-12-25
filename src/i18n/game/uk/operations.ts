@@ -37,7 +37,6 @@ export default {
   "ops.spoilage": "{{ count }} · Ризик псування через {{ seconds }} с. Продай надлишки або досліди охолодження.",
   "ops.recent": "Лише останні",
   "ops.older": "Показати ще",
-  "ops.requires": "Спершу опануй «{{ course }}»",
   "ops.path.craft": "Робітничі професії",
   "ops.path.finance": "Біржа",
   "ops.shortfall": "Бракує {{ amount }}",

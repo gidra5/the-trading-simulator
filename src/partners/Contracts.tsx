@@ -20,6 +20,7 @@ import { lotNumber } from "../components/game/location";
 import { basePrice, goods, plans, type Good } from "../economy/district";
 import { research, type Technology } from "../economy/knowledge";
 import { t } from "../i18n/game";
+import { ProgressionNode } from "../progression/data";
 import { actor, district } from "../routes/game/state";
 import { Button } from "../ui-kit/Button";
 import { Field } from "../ui-kit/Field";
@@ -47,6 +48,7 @@ import "./contracts.css";
 type Contract = ContractsState["offers"][number];
 type Side = Contract["side"];
 type Inspect = { inspect: (i: number) => void };
+const trained = actor.progression.isComplete;
 const views = ["open", "live", "history"] as const;
 const stock = () => actor.inventory.resources();
 const mine = () => online.seat()!;
@@ -133,7 +135,9 @@ function Posting(props: { finish: () => void }) {
     >
       <Radio
         value={side()}
-        options={sides.map((value) => ({ value, label: t(`deals.side.${value}`) }))}
+        options={sides
+          .filter((side) => side !== "hire" || trained(ProgressionNode.Staffing))
+          .map((value) => ({ value, label: t(`deals.side.${value}`) }))}
         onChange={(s) => reset(s, good())}
       />
       <div class="contract-grid">
@@ -308,7 +312,7 @@ function Notice(props: Inspect & { offer: Contract }) {
   };
   const route = (seat: Seat, at: number | null) => (
     <Show
-      when={at !== null}
+      when={at !== null && trained(ProgressionNode.Entrepreneur)}
       fallback={
         <span>
           {name(seat)} · {place(seat, at)}
@@ -394,7 +398,7 @@ function Notice(props: Inspect & { offer: Contract }) {
       <Show
         when={involved()}
         fallback={
-          <Show when={!o().other}>
+          <Show when={!o().other && (o().side !== "hire" || trained(ProgressionNode.Handwork))}>
             <Reply o={o()} />
           </Show>
         }
@@ -561,84 +565,90 @@ export function Gazette() {
         </tbody>
       </table>
       <div class="gazette-columns">
-        <section class="contract-note">
-          <h3>
-            <HandCoins size={18} />
-            {t("venture.title")}
-          </h3>
-          <Show
-            when={venture()}
-            fallback={
-              <Select
-                aria-label={t("venture.project")}
-                value={project()}
-                onChange={(e) => select(e.currentTarget.value as VentureKind)}
-                options={ventureKinds.map((value) => ({
-                  value,
-                  label: t(`venture.${value}`) + " · " + formatMoney(targets[value]),
-                }))}
-              />
-            }
-          >
-            {(v) => (
-              <>
-                <div class="contract-meta">
-                  <b>{t(`venture.${v().project}`)}</b>
-                  <strong>
-                    {formatMoney(v().funded)} / {formatMoney(targets[kind()])}
-                  </strong>
-                </div>
-                <progress aria-label={t("venture.title")} value={v().funded} max={targets[kind()]} />
-                <small>{t("venture.by", { name: name(v().author) })}</small>
-                <div class="contract-row">
-                  <For each={seats}>
-                    {(seat) => (
-                      <Show when={v().pledges[seat]}>
-                        {(amount) => (
-                          <small class="contract-badge" data-seat={seat}>
-                            {name(seat)} · {formatMoney(amount())}
-                          </small>
-                        )}
-                      </Show>
-                    )}
-                  </For>
-                </div>
-              </>
-            )}
-          </Show>
-          <small>{t(`venture.${kind()}.reward`)}</small>
-          <Show
-            when={venture()?.until}
-            fallback={
-              <div class="contract-row">
-                <For each={pledges.filter((amount) => amount <= remaining())}>
-                  {(amount) => (
-                    <Button
-                      size="sm"
-                      disabled={stock().Money < amount}
-                      onClick={() =>
-                        online.deal(
-                          venture()
-                            ? { kind: "pledge", amount }
-                            : { kind: "venture", project: project(), pledge: amount },
-                        )
-                      }
-                    >
-                      {t(venture() ? "venture.add" : "venture.open", { amount: "$" + amount })}
-                    </Button>
-                  )}
-                </For>
-                <Show when={venture()?.author === mine()}>
-                  <Button size="sm" variant="ghost" onClick={() => online.deal({ kind: "cancelVenture" })}>
-                    {t("venture.cancel")}
-                  </Button>
+        <Show when={trained(ProgressionNode.Venture) || venture()}>
+          <section class="contract-note">
+            <h3>
+              <HandCoins size={18} />
+              {t("venture.title")}
+            </h3>
+            <Show
+              when={venture()}
+              fallback={
+                <Select
+                  aria-label={t("venture.project")}
+                  value={project()}
+                  onChange={(e) => select(e.currentTarget.value as VentureKind)}
+                  options={ventureKinds.map((value) => ({
+                    value,
+                    label: t(`venture.${value}`) + " · " + formatMoney(targets[value]),
+                  }))}
+                />
+              }
+            >
+              {(v) => (
+                <>
+                  <div class="contract-meta">
+                    <b>{t(`venture.${v().project}`)}</b>
+                    <strong>
+                      {formatMoney(v().funded)} / {formatMoney(targets[kind()])}
+                    </strong>
+                  </div>
+                  <progress aria-label={t("venture.title")} value={v().funded} max={targets[kind()]} />
+                  <small>{t("venture.by", { name: name(v().author) })}</small>
+                  <div class="contract-row">
+                    <For each={seats}>
+                      {(seat) => (
+                        <Show when={v().pledges[seat]}>
+                          {(amount) => (
+                            <small class="contract-badge" data-seat={seat}>
+                              {name(seat)} · {formatMoney(amount())}
+                            </small>
+                          )}
+                        </Show>
+                      )}
+                    </For>
+                  </div>
+                </>
+              )}
+            </Show>
+            <small>{t(`venture.${kind()}.reward`)}</small>
+            <Show
+              when={venture()?.until}
+              fallback={
+                <Show when={trained(ProgressionNode.Venture)}>
+                  <div class="contract-row">
+                    <For each={pledges.filter((amount) => amount <= remaining())}>
+                      {(amount) => (
+                        <Button
+                          size="sm"
+                          disabled={stock().Money < amount}
+                          onClick={() =>
+                            online.deal(
+                              venture()
+                                ? { kind: "pledge", amount }
+                                : { kind: "venture", project: project(), pledge: amount },
+                            )
+                          }
+                        >
+                          {t(venture() ? "venture.add" : "venture.open", { amount: "$" + amount })}
+                        </Button>
+                      )}
+                    </For>
+                    <Show when={venture()?.author === mine()}>
+                      <Button size="sm" variant="ghost" onClick={() => online.deal({ kind: "cancelVenture" })}>
+                        {t("venture.cancel")}
+                      </Button>
+                    </Show>
+                  </div>
                 </Show>
-              </div>
-            }
-          >
-            {(until) => <strong class="text-success">{t("venture.active", { cycles: until() - book().cycle })}</strong>}
-          </Show>
-        </section>
+              }
+            >
+              {(until) => (
+                <strong class="text-success">{t("venture.active", { cycles: until() - book().cycle })}</strong>
+              )}
+            </Show>
+          </section>
+        </Show>
         <section class="contract-note">
           <h3>
             <Mail size={18} />

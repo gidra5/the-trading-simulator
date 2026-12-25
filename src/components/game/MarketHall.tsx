@@ -3,6 +3,7 @@ import { ArrowLeftRight, Clock3, Gavel, Newspaper, Star } from "lucide-solid";
 import { products, catalog, auctionCycles, type Product } from "../../economy/auction";
 import { cycleMs, goods, type Good } from "../../economy/district";
 import { Resource } from "../../economy/inventory";
+import { ProgressionNode } from "../../progression/data";
 import { actor, district, time } from "../../routes/game/state";
 import { t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
@@ -384,7 +385,9 @@ export function MarketHall() {
           </For>
         </div>
       </Show>
-      <Barter />
+      <Show when={actor.progression.isComplete(ProgressionNode.Barter)}>
+        <Barter />
+      </Show>
     </div>
   );
 }

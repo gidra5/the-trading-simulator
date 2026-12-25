@@ -13,7 +13,7 @@ import { createJobs } from "../../economy/jobs";
 import { Resource } from "../../economy/inventory";
 import { Need } from "../../economy/needs";
 import { handRecipes, goods, type Good } from "../../economy/district";
-import { batch, createMemo, createSignal } from "solid-js";
+import { batch, createMemo } from "solid-js";
 import { createMarketState, type MarketSnapshot } from "../../market";
 import { createTradingSimulationState, type TradingSimulationSnapshot } from "../../simulation";
 import { freightActivity } from "../../simulation/types";
@@ -312,10 +312,7 @@ export function createGame() {
     craftCost,
     tick,
   };
-  const [blockedSkill, requireSkill] = createSignal<ProgressionNode>();
   const game = {
-    blockedSkill,
-    requireSkill,
     actor,
     economy,
     district,

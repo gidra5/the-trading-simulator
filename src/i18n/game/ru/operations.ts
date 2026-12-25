@@ -37,7 +37,6 @@ export default {
   "ops.spoilage": "{{ count }} · Риск порчи через {{ seconds }} с. Продай излишки или исследуй охлаждение.",
   "ops.recent": "Только последние",
   "ops.older": "Показать ещё",
-  "ops.requires": "Сначала освой «{{ course }}»",
   "ops.path.craft": "Рабочие профессии",
   "ops.path.finance": "Биржа",
   "ops.shortfall": "Не хватает {{ amount }}",

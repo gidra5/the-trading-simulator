@@ -22,7 +22,6 @@ import { Field } from "../../ui-kit/Field";
 import { TextInput } from "../../ui-kit/TextInput";
 import { Stock } from "./EconomyBody";
 import { ProgressionNode as N } from "../../progression/data";
-import { requireSkill } from "../../routes/game/state";
 import { formatMoney } from "./format";
 import "./operations.css";
 import "./company.css";
@@ -463,46 +462,29 @@ function Projects() {
 
 export function Company() {
   type Desk = "office" | "crew";
-  const [view, setView] = createSignal<Desk>(district.management() ? "crew" : "office");
-  const choices = createMemo(() => {
-    const desks: Desk[] = ["office"];
-    if (district.management()) desks.unshift("crew");
-
-    return desks.map((value) => ({ value, label: t(`ops.desk.${value}`) }));
-  });
+  const [view, setView] = createSignal<Desk>("crew");
+  const trained = actor.progression.isComplete;
+  const choices = createMemo(() =>
+    (["crew", "office"] as const).map((value) => ({ value, label: t(`ops.desk.${value}`) })),
+  );
   return (
     <div class="city-page operations company-page">
       <Show when={company().name} fallback={<Registration />}>
         <div class="course-picker">
           <h2 class="min-w-0 break-words">{company().name}</h2>
-          <Show when={choices().length > 1}>
+          <Show when={trained(N.Hiring)}>
             <Radio options={choices()} value={view()} onChange={setView} />
           </Show>
         </div>
-        <Switch
-          fallback={
-            <>
-              <For each={[N.Hiring, N.Benefits, N.Projects] as const}>
-                {(node) => (
-                  <Show
-                    when={actor.progression.isComplete(node)}
-                    fallback={
-                      <Button size="sm" onClick={() => requireSkill(node)}>
-                        {t("opening.unlock", { title: t(`progression.node.title.${node}`) })}
-                      </Button>
-                    }
-                  >
-                    {node === N.Hiring ? <Staff /> : node === N.Benefits ? <Benefits /> : <Projects />}
-                  </Show>
-                )}
-              </For>
-            </>
-          }
-        >
-          <Match when={view() === "crew" && district.management()}>
-            <ContractCrew />
-          </Match>
-        </Switch>
+        <Show when={trained(N.Hiring) && view() === "office"} fallback={<ContractCrew />}>
+          <Staff />
+          <Show when={trained(N.Benefits)}>
+            <Benefits />
+          </Show>
+          <Show when={trained(N.Projects)}>
+            <Projects />
+          </Show>
+        </Show>
       </Show>
     </div>
   );

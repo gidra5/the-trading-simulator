@@ -1,7 +1,7 @@
 import { batch, createComputed, createMemo, untrack } from "solid-js";
 import type { Game } from "../routes/game/createGame";
 import type { Plan } from "../economy/district";
-import { recipes, type trades } from "../economy/fabrication";
+import { recipes, type Item, type trades } from "../economy/fabrication";
 import { futures } from "../economy/finance";
 import { jobSkills } from "../economy/jobs";
 import { handSkills, ProgressionMetric as M, ProgressionNode as N } from "./data";
@@ -33,13 +33,20 @@ export const workshopSkills: Record<(typeof trades)[number], N> = {
   railshop: N.Railshop,
 };
 
+// An apprentice can exhaust today's stock and start making components
+// tomorrow. Check the entire recipe, including parts already in stock.
+export function canProduce(item: Item, trained: (node: N) => boolean): boolean {
+  const { trade, parts } = recipes[item];
+  return trained(workshopSkills[trade]) && (Object.keys(parts) as Item[]).every((part) => canProduce(part, trained));
+}
+
 // Apply the same rules to buttons, keyboard controls and server commands.
 // Internal settlement (payroll, automatic production, interest) uses the
 // underlying functions, never a simulated click.
 type Rules<T> = {
   [K in keyof T]?: T[K] extends (...args: infer A) => unknown ? N | ((...args: A) => N | null) : never;
 };
-export function gateActions({ actor, district: d, economy: e, requireSkill: block }: Game) {
+export function gateActions({ actor, district: d, economy: e }: Game) {
   const { progression: p, inventory } = actor;
   const { office } = e;
   const { fabrication: f, bank, auction } = d;
@@ -60,10 +67,7 @@ export function gateActions({ actor, district: d, economy: e, requireSkill: bloc
       Reflect.set(owner, key, (...args: unknown[]) =>
         batch(() => {
           const needed = typeof rule === "function" ? Reflect.apply(rule, owner, args) : rule;
-          if (!needed || !ready(needed)) {
-            if (needed) block(needed);
-            return;
-          }
+          if (!needed || !ready(needed)) return;
           if (!metric) return fn(...args);
           return untrack(() => {
             const before = d.state(),
@@ -194,16 +198,6 @@ export function gateActions({ actor, district: d, economy: e, requireSkill: bloc
     settleStrike: N.Labor,
     craftRetail: N.Retail,
   });
-  // An apprentice can exhaust today's stock and start making components
-  // tomorrow. Check the entire recipe, including parts already in stock.
-  const missingTrade = (item: keyof typeof recipes): N | undefined => {
-    const { trade, parts } = recipes[item];
-    if (!ready(workshopSkills[trade])) return workshopSkills[trade];
-    for (const part of Object.keys(parts) as (keyof typeof recipes)[]) {
-      const missing = missingTrade(part);
-      if (missing) return missing;
-    }
-  };
   guard(
     f,
     {
@@ -211,8 +205,7 @@ export function gateActions({ actor, district: d, economy: e, requireSkill: bloc
       sell: N.Engineering,
       deliver: N.Artisan,
       tune: N.Artisan,
-      assign: (item) =>
-        ready(N.Apprentices) && f.bench().line !== item ? (missingTrade(item) ?? N.Apprentices) : N.Apprentices,
+      assign: (item) => (f.bench().line === item || canProduce(item, ready) ? N.Apprentices : null),
       specialize: (trade) => (ready(N.Artisan) ? workshopSkills[trade] : N.Artisan),
       install: N.Tooling,
       use: N.Engineering,

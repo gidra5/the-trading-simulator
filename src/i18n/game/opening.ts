@@ -10,7 +10,6 @@ export const openingEn = {
     "The first trade is free. To learn the other, buy seeds with your wages or supply food for lunches in Career.",
   "opening.back": "Choose a path",
   "opening.plan": "Plan skills",
-  "opening.unlock": "Plan {{ title }}",
   "opening.how":
     "Work shifts to unlock jobs. Make goods by hand to unlock recipes. Sell spare food to open Wholesale. Each skill lists the actions that count.",
   "opening.next": "Next · {{ title }}",
@@ -18,8 +17,6 @@ export const openingEn = {
   "opening.sale": "Grow food for meals in After hours. Sell spare food one unit at a time for cash.",
   "opening.batch": "−{{ cost }} Calm / batch",
   "opening.papers": "Take shifts at the newsstand. Plan automatic duty to keep earning while you explore.",
-  "opening.requires": "Requires {{ title }}",
-  "opening.view": "View skill",
 };
 export const openingUk = {
   "opening.title": "Як заробиш на перший обід?",
@@ -32,7 +29,6 @@ export const openingUk = {
     "Перший фах безкоштовний. Щоб опанувати другий, у вкладці «Кар’єра» купи насіння за зарплату або передай їжу для обідів.",
   "opening.back": "Вибрати шлях",
   "opening.plan": "План навчання",
-  "opening.unlock": "Запланувати «{{ title }}»",
   "opening.how":
     "Бери зміни, щоб відкривати нову роботу. Майструй вручну, щоб відкривати рецепти. Продавай надлишок їжі для доступу до опту. У кожної навички є список потрібних дій.",
   "opening.next": "Далі · {{ title }}",
@@ -40,8 +36,6 @@ export const openingUk = {
   "opening.sale": "Вирощуй їжу, щоб поїсти у вкладці «Дозвілля». Продавай надлишок по одній одиниці.",
   "opening.batch": "−{{ cost }} спокою за партію",
   "opening.papers": "Бери зміни в кіоску. Заплануй чергування, щоб заробляти автоматично, поки знайомишся з містом.",
-  "opening.requires": "Потрібна навичка «{{ title }}»",
-  "opening.view": "До навички",
 };
 export const openingRu = {
   "opening.title": "Как заработаешь на первый обед?",
@@ -55,7 +49,6 @@ export const openingRu = {
     "Первая профессия бесплатна. Чтобы освоить вторую, во вкладке «Карьера» купи семена на зарплату или передай еду для обедов.",
   "opening.back": "Выбрать путь",
   "opening.plan": "План обучения",
-  "opening.unlock": "Запланировать «{{ title }}»",
   "opening.how":
     "Бери смены, чтобы открывать новую работу. Мастери вручную, чтобы открывать рецепты. Продавай излишки еды для доступа к опту. У каждого навыка есть список нужных действий.",
   "opening.next": "Далее · {{ title }}",
@@ -64,6 +57,4 @@ export const openingRu = {
   "opening.batch": "−{{ cost }} спокойствия за партию",
   "opening.papers":
     "Бери смены в киоске. Запланируй дежурство, чтобы зарабатывать автоматически, пока знакомишься с городом.",
-  "opening.requires": "Нужен навык «{{ title }}»",
-  "opening.view": "К навыку",
 };
