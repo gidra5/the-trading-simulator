@@ -1,8 +1,8 @@
 import { seasonAt } from "./weather";
 import { batch } from "solid-js";
-import { classes, comfortGoods, tierGoods, families, type Circulation, type Sector } from "./circulation";
+import { reserves, classes, comfortGoods, tierGoods, families, type Circulation, type Sector } from "./circulation";
 import type { createCouncil } from "./council";
-import { basePrice, goods, plans, type DistrictSnapshot, type Good } from "./district";
+import { basePrice, goods, rawGoods, type RawGood, plans, type DistrictSnapshot, type Good } from "./district";
 import { recipes } from "./fabrication";
 import { Resource, type InventorySnapshot, type InventoryState } from "./inventory";
 import { clamp } from "../utils";
@@ -61,9 +61,12 @@ export function storefront(inventory: InventorySnapshot, district: DistrictSnaps
 
 // Deliveries to the three yards become supplies for the region. Merchants only
 // commission new production when short. Raw materials grow back on actual plots.
+const replenishment: Record<RawGood, number> = { Food: 38, Commodities: 26, Stone: 22, Iron: 16, Copper: 10 };
 function restock(c: Circulation) {
   const { plots, delivery } = c.state();
-  c.update({ plots: { Food: Math.min(600, plots.Food + 38), Commodities: Math.min(480, plots.Commodities + 26) } });
+  const renewed = { ...plots };
+  for (const g of rawGoods) renewed[g] = Math.min(reserves[g], plots[g] + replenishment[g]);
+  c.update({ plots: renewed });
   const outgoing = { ...delivery };
   for (const g of goods) {
     const units = Math.min(outgoing[g], 8, Math.max(0, c.target(g) - c.available(g)));
@@ -78,7 +81,7 @@ function restock(c: Circulation) {
     }
   }
   c.update({ delivery: outgoing });
-  for (const g of [Food, Commodities] as const) {
+  for (const g of rawGoods) {
     const units = Math.min(32, Math.floor(c.state().plots[g]), Math.max(0, c.target(g) - c.available(g)));
     if (!units || !c.transfer("wholesale", "industry", units * basePrice[g])) continue;
     c.harvest(g, units, "industry");

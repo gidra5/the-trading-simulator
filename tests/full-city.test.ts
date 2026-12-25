@@ -82,7 +82,7 @@ function play(seed: number, charter: Charter, expand: boolean) {
           kind,
         })),
       );
-    const reserve = { Food: 65, Commodities: 60, Medicine: 42, Tools: 48, Engines: 22 };
+    const reserve = { Food: 65, Commodities: 60, Medicine: 42, Tools: 48, Engines: 22, Stone: 0, Iron: 0, Copper: 0 };
     // The branch runs west from the station, then along the east and south
     // edges of the two industrial blocks. Pay for at most one tile per cycle.
     const branch = [

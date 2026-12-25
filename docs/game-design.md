@@ -1,6 +1,6 @@
 # Capital City • Game design document
 
-**Implemented rules · 25 December 2026 · Milestone 28 · save format `capital-city/5`**
+**Implemented rules · 25 December 2026 · Milestone 29 · save format `capital-city/6`**
 
 Capital City is a real-time career, trading and city-building game for one founder or a shared city of up to four. A founder starts by delivering papers for wages or growing food. They can turn that experience into a profession, a business, a portfolio or political power. The city keeps running as the founder changes jobs. A missed shipment can hurt the Exchange, a wage law can make a factory unprofitable, and a family business can finance a different career in the next generation.
 
@@ -49,12 +49,12 @@ The rules describe observable behavior, including exceptions to the UI summaries
 | Player goal | First decision | Repeatable loop | Longer-term payoff |
 |---|---|---|---|
 | Run a freight company | Sell 30 single portions of Food, learn Wholesale and complete at least eight orders worth $100 in total to learn Enterprise. Choose Food or Timber as the first output. | Meet a manifest, use its payment for the next site and solve shortages with routes or purchases. | Learn City charters at two deliveries. Build the first tower stage at three and the last at twelve if materials and cash are ready. |
-| Build a manufacturing business | Gather timber, make Tools and learn Workshop trades to open the Bakery. | Gather or buy inputs, craft a batch, then choose between cash now, better equipment and an order that needs more parts. | High-grade lots support editions. Successful auctions lead to the Engineering honor. |
+| Build a manufacturing business | Gather timber and stone, make Tools and learn Workshop trades to open the Bakery. | Gather or buy inputs, craft a batch, then choose between cash now, better equipment and an order that needs more parts. | High-grade lots support editions. Successful auctions lead to the Engineering honor. |
 | Trade for a living | Take Trading and move only the stake to the broker. | Compare the spread and available sizes, open a position, manage it, then close and evaluate the result after costs. | Fifteen fills, Limit orders and Trade journal qualify for Advanced orders. Eight profitable closed positions qualify for the Trading honor. |
 | Leave knowledge to the family | Eat eight meals, take three walks and read six times to reach Research. The library provides another study source. | Spend study on a subject, publish it, earn royalties and decide whether to teach, license or study another branch. | Five publications qualify for the Science honor. Pass one book to a child to unlock its subject at founding. |
 | Run the council | Take Government and choose a constituency. | Win support, use favors and limited public funds, then face the electorate again. | Three wins qualify for the Government honor. Services and wage laws affect other businesses while the founder is in office. |
 
-**[Worked opening](#115-reference-playthrough-and-acceptance-tests).** A worker can queue Standing shift and earn it with 180 paper shifts. A grower can earn Forestry after 40 Gathering or Materials attempts and deliver 30 Food to start Paid work. A worker can buy a $160 seed kit to start Gathering. Either founder can queue a longer route immediately. See the [complete skill catalog](#complete-skill-catalog) for the exact prerequisites.
+**[Worked opening](#115-reference-playthrough-and-acceptance-tests).** A worker can queue Standing shift and earn it with 180 paper shifts. A grower can learn Quarrying at 24 Gathering or Materials attempts, learn Forestry at 40 and deliver 30 Food to start Paid work. A worker can buy a $160 seed kit to start Gathering. Either founder can queue a longer route immediately. See the [complete skill catalog](#complete-skill-catalog) for the exact prerequisites.
 
 ### 1.2 Founding rules and goals
 
@@ -95,7 +95,7 @@ The table gives the desktop and keyboard order as destinations unlock. The mobil
 | Destination | Visible when | Main activity |
 |---|---|---|
 | Work | Paid work | Pick a shift, sell a portion of Food, set duty, reply to letters, take a story assignment, collect honors |
-| Crafting | Gathering | Gather Food and Timber, make basic goods in the Workshop and learn trades |
+| Crafting | Gathering | Gather Food, Timber, Stone, Iron ore and Native copper. Make tools, medicine and engines in the Workshop and learn trades |
 | After hours | Either starting path | Eat, heal, rest, manage a home or use crafted supplies |
 | Career | Either starting path | Inspect milestones, learn and queue skills, inspect active bonuses, use Training and the Institute |
 | City | Enterprise | Build, manage sites, use Freight, Landmarks and the city news desk |
@@ -145,7 +145,7 @@ A freight order due now has already expired when the dispatcher runs. An automat
 
 ### 1.5 Accounts and conservation
 
-The player has six inventory keys. Money is spendable cash. Food, timber (`Commodities`), Medicine, Tools and Engines occupy separate capacities. Basic goods may be fractional. Whole-unit actions usually floor available stock. Workbench lots, freight in transit, machine inputs, signed contracts, resident possessions and financial positions are separate records. The Exchange trades a single simulated index. The wholesale Trade desk trades inventory. Invest deals in local businesses and claims.
+The player has nine inventory keys. Money is spendable cash. Food, Timber (`Commodities`), Medicine, Tools, Engines, Stone, Iron ore (`Iron`) and Native copper (`Copper`) occupy separate capacities. Basic goods may be fractional. Whole-unit actions usually floor available stock. Workbench lots, freight in transit, machine inputs, signed contracts, resident possessions and financial positions are separate records. The Exchange trades a single simulated index. The wholesale Trade desk trades inventory. Invest deals in local businesses and claims.
 
 | Sector | Opening cash | Examples of counterparties |
 |---|---:|---|
@@ -158,7 +158,7 @@ The player has six inventory keys. Money is spendable cash. Food, timber (`Commo
 | Freight | $360,000 | Delivery rewards, tenders for public works, awards and refunds |
 | Auction | $220,000 | Auction receipts |
 
-Add $191 in six family accounts, $300 per rival firm and $24 in the treasury. Opening issue is **$3,986,415**. For a solo save, total sector cash + household cash + treasury + rival cash + invoice escrow + wallet + nonnegative broker cash must equal opening issue + cumulative printed money within $0.00001. Broker cash enters this check at face value. The starting public market holds 210 Food, 180 timber, 110 Medicine, 95 Tools and 60 Engines. The independent manual gathering pools start at 600 Food and 480 timber.
+Add $191 in six family accounts, $300 per rival firm and $24 in the treasury. Opening issue is **$3,986,415**. For a solo save, total sector cash + household cash + treasury + rival cash + invoice escrow + wallet + nonnegative broker cash must equal opening issue + cumulative printed money within $0.00001. Broker cash enters this check at face value. The public market starts with all eight goods at the [yard targets](#41-resources-and-basic-production). The five common gathering reserves start full. Both the yard and founders draw on these reserves.
 
 Transfers require a funded payer. A grant or infirmary fee transfers money to or from the bank. Ordinary cash addition only snaps to a cent if within 1e−10 of that cent. Each economic mechanism applies its own rounding. Keep the last 64 circulation entries, merging consecutive movements of the same item between the same parties in one cycle. The founder's district ledger separately keeps 30 entries, newest first. Positive district receipts add to gross revenue except salvage and refunds. Apply successful profit sharing, corporate tax and public dividends from gross eligible receipts. Direct finance bookings contribute zero to district revenue. Shift earnings, investment returns and company revenue are different progress counters.
 
@@ -312,13 +312,13 @@ Search titles and effects or filter by branch and status. Group results under br
 
 **Inspect a skill.** Tap its name for the effect, requirements checklist, controls and follow-on skills. The network button selects the same skill in the tree. The [checklist](../src/components/game/SkillRequirements.tsx) shows direct prerequisites as links and every action as a current/required count, capped at its goal. Check off each fulfilled condition. Display leveraged exposure in whole seconds and turnover and construction spending in whole dollars. Tap the name again to collapse the row.
 
-**Next step.** If the path has unlearned prerequisites, the shortcut selects the first one in learning order. Otherwise take the player to the activity for the first unfinished action. For example, a missing sale opens wholesale trading in Goods, a Tools or Medicine requirement opens the basic workshop recipes, a trade batch requirement opens the Bakery and a technology requirement opens the Institute. The Food sales shortcut returns to the starting trade. An affordable seed kit or lunch order has its own action button. Hide the shortcut when all requirements are met. **Up next** displays only the unmet conditions for the first queued skill and updates when the order changes.
+**Next step.** If the path has unlearned prerequisites, the shortcut selects the first one in learning order. Otherwise take the player to the activity for the first unfinished action. For example, a missing sale opens wholesale trading in Goods, a Timber, Stone, Iron or Copper requirement opens Gathering, a Tools or Medicine requirement opens the basic workshop recipes, a trade batch requirement opens the Bakery and a technology requirement opens the Institute. The Food sales shortcut returns to the starting trade. An affordable seed kit or lunch order has its own action button. Hide the shortcut when all requirements are met. **Up next** displays only the unmet conditions for the first queued skill and updates when the order changes.
 
 **Plan ahead.** Queue accepts any unlearned skill. Visit prerequisites in listed order, depth first, then append the goal. Skip learned skills and keep each entry once. Full path counts the unlearned skills in this sequence. The number after Queue counts only entries the current plan lacks. Rebuild that order after a move. Moving to the front brings prerequisites with the skill. Sending a prerequisite to the back takes its dependents with it. Removing an entry also removes all later entries that depend on it, leaving independent entries in order.
 
 Automatically learn consecutive eligible entries from the front. Stop at the first missing requirement. The player can move a different goal ahead, learn an eligible skill manually or fulfill the missing milestone. Learning a skill manually removes it from the plan. A [saved plan](#114-reconstructing-a-city) keeps its exact order.
 
-**Player feedback.** Work and Crafting show the next planned skill and a progress bar for its first unfinished milestone. For a seed kit or lunch order, show current cash or food against the cost. With an empty queue, show a local skill ready to learn first, otherwise suggest an unfinished local goal. The local branch is Gathering for basic goods and Workshop for trade recipes. Tapping the strip opens that skill. If the branch is complete, the shortcut opens the skill list. The question mark beside the Career controls explains how to earn skills and use the queue.
+**Player feedback.** Work and Crafting show the next planned skill and a progress bar for its first unfinished milestone. For a seed kit or lunch order, show current cash or food against the cost. With an empty queue, show a local skill ready to learn first, otherwise suggest an unfinished local goal. The local branch is Gathering for basic goods and Workshop trades for trade recipes. Tapping the strip opens that skill. If the branch is complete, the shortcut opens the skill list. The question mark beside the Career controls explains how to earn skills and use the queue.
 
 **Example.** Queue Futures from either start. The nine entries are Wholesale, Investment, Equity, Trading, Options, LimitOrders, Journaling, TradingAdvanced and Futures. Wholesale appears once even though both finance and trading need it. Funding the account alone cannot qualify for Options. After $150 turnover, learn Savings and make four bank transactions for Equities. Options needs 12 Exchange executions and two company share deals. Futures needs Advanced orders and cumulative totals of 24 executions and four share deals. Move a different branch up while waiting for a fill.
 
@@ -334,6 +334,9 @@ Automatically learn consecutive eligible entries from the front. Stop at the fir
 | LunchOrders | Deliver 30 Food from the Paid work checklist after starting with Gathering. |
 | Crafts | One successful Gathering or Materials attempt, even for fractional yield. Batch work counts each successful attempt in the group. |
 | Timber | Gather one batch of timber. |
+| Stone | Quarry one batch of stone. |
+| Iron | Mine one batch of iron ore. |
+| Copper | Mine one batch of native copper. |
 | Tools | Make one batch of tools in Workshop. |
 | Medicine | Make one batch of medicine in Workshop. |
 | Meals | Eat one Food through the founder’s meal action. |
@@ -361,7 +364,7 @@ The [action rules](../src/progression/actions.ts) apply to buttons, keyboard con
 
 #### Complete skill catalog
 
-Each row lists the stable identifier, displayed name, direct prerequisites, cumulative thresholds and gameplay effect. All listed conditions apply together. The two starting skills list the requirement for learning them later. Waive it for the initial choice. A dash means no prerequisite. Of the 96 skills, 47 have at least one prerequisite from another branch. All 28 named counters appear above. Game rules apply to clicks, keyboard actions and shared commands. Automation checks its own authorizations. For example, an apprentice assigned to dressings must qualify for both the laboratory and the textile mill that makes yarn, even with yarn already in stock.
+Each row lists the stable identifier, displayed name, direct prerequisites, cumulative thresholds and gameplay effect. All listed conditions apply together. The two starting skills list the requirement for learning them later. Waive it for the initial choice. A dash means no prerequisite. Of the 99 skills, 47 have at least one prerequisite from another branch. All 31 named counters appear above. Game rules apply to clicks, keyboard actions and shared commands. Automation checks its own authorizations. For example, an apprentice assigned to dressings must qualify for both the laboratory and the textile mill that makes yarn, even with yarn already in stock.
 
 ##### Paid work · 10 skills
 
@@ -378,16 +381,19 @@ Each row lists the stable identifier, displayed name, direct prerequisites, cumu
 | `Negotiation` | Negotiation | `Freight` | FreightShifts 32 | Accept career invitations for cash or a lasting partnership. |
 | `Honors` | Professional honors | `Negotiation`, `Library` | LibraryShifts 80, Handwork 500 | Claim career awards and pass skills to heirs. |
 
-##### Gathering · 7 skills
+##### Gathering · 10 skills
 
 | ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
 | `Crafting` | Gathering | — | SeedKits 1 | Gather food by hand to eat or sell one portion at a time. |
 | `Forestry` | Forestry | `Crafting` | Crafts 40 | Gather timber by hand for tools and fires. |
+| `Quarrying` | Quarrying | `Crafting` | Crafts 24 | Gather stone for tools and learn to spot iron ore. |
+| `Prospecting` | Prospecting | `Quarrying` | Stone 20 | Mine iron ore to build engines and find copper deposits. |
+| `CopperMining` | Copper mining | `Prospecting` | Iron 16 | Extract native copper for engines and coils. |
 | `Apothecary` | Herbal remedies | `Crafting` | Crafts 75 | Turn two food into medicine in the workshop. |
 | `BatchCraft` | Batch work | `Crafting` | Crafts 110 | Gather or make basic goods in up to five batches per tap. |
-| `Smithing` | Smithing | `Forestry` | Timber 35 | Turn two timber into tools in the workshop. |
-| `Machining` | Engine assembly | `Apothecary`, `Engineering` | Tools 16, Medicine 10 | Assemble engines in the workshop using two tools and one medicine. |
+| `Smithing` | Smithing | `Forestry`, `Quarrying` | Timber 35, Stone 12 | Make tools in the workshop using one unit each of timber and stone. |
+| `Machining` | Engine assembly | `Engineering`, `CopperMining` | Tools 16, Copper 10 | Use 2 tools, 2 units of iron ore and 1 unit of native copper per engine. |
 | `Stewardship` | Conservation | `Forestry`, `PersonalDevelopment` | Timber 25, Meals 12 | Spend one less calm per handmade batch. |
 
 ##### Self-care · 6 skills
@@ -728,7 +734,9 @@ channel(s,t,c,r,k)
 
 [Construction rules and batch calculation](../src/economy/district.ts) · [Construction UI](../src/components/game/EconomyBody.tsx) · [Site management](../src/components/game/Workplace.tsx)
 
-Choose a blueprint and tap an unoccupied site in an open borough, or select the site first. The Blueprints skill opens **Plan layout**, which stores a cross-borough draft. A plan also requires every building’s own skill. Tapping the same plan again erases it, and a different one replaces it. Undo removes the last site. Clear discards the draft. Build checks every site, permit and total cash before applying entries in order. Rival sites, roads and partner occupancy block building. A road costs $3, can be lifted without refund and occupies its own lot. Open City waives road, construction and level upgrade costs.
+Choose a blueprint and tap an unoccupied site in an open borough, or select the site first. The Blueprints skill opens **Plan layout**, which stores a cross-borough draft. A plan also requires every building’s own skill. Tapping the same plan again erases it, and a different one replaces it. Undo removes the last site. Clear discards the draft. Build checks every site, permit and total cash before applying entries in order. Rival sites, roads and partner occupancy block building. Open City waives road, construction and level upgrade costs.
+
+**Roads.** Learn Road building to pave a vacant site for $3 or remove an existing road without a refund. With Quarrying as well, select a vacant site outside Plan layout and choose **Pave road · 1 stone**. The `paveStone` command requires an open site without a road or building, consumes 1 Stone, records the transfer from wallet to land and places a normal road without charging cash. Disable the button below 1 Stone. Open City hides this option. Blueprints always use the cash price. Neither method advances Builds or Construction.
 
 | Facility and ID | Permits | Base cost | Level 1 batch or ongoing function |
 |---|---:|---:|---|
@@ -876,7 +884,7 @@ After a dispatch, keep untouched orders and fill missing slots up to `min(3, per
 
 **Generate a timed manifest.** Let D be actual deliveries, X expired orders, c current cycle and j town index. Reset the Mulberry32 stream to `seed + c + 197D + 53X + 117j`. Use fresh draws U in [0,1) in this order.
 
-1. Choose favorite good at `(j + D) mod pool size` in the unlocked goods table in section 4.1. Use it if U < 0.5. Otherwise draw uniformly across the whole pool, including the favorite.
+1. Restrict the freight pool to unlocked building outputs in the order Food, Timber, Medicine, Tools, Engines. Minerals can be exported through depots but never appear in these contracts. Choose the favorite at `(j + D) mod pool size`. Use it if U < 0.5. Otherwise draw uniformly across the whole pool, including the favorite.
 2. Quantity is `min(36, ceil((25 + 8 × min(D,24)) × (1+U) / base price))`. At D ≥ 4, if the good differs from the favorite, add `ceil(36 / favorite base price)` units of the favorite.
 3. Lock the base reward at `ceil(base cargo value × (1.55 + 0.05 × min(10, prior deliveries here)))`. Due cycle is `c + 14 + min(10, Metro project wins) + floor(10U)`. Substitute 9 for 14 in Rail Rush and subtract 4 with Express service. At the beginning of the due cycle increment X, lower sentiment by 0.12 and regenerate the expired contract before dispatchers act.
 
@@ -896,25 +904,40 @@ Multiply together all applicable factors **at dispatch**. These include `1 + 0.0
 
 [Inventory](../src/economy/inventory.ts) · [Gathering and Materials controls](../src/components/game/Career.tsx) · [Batch action](../src/routes/game/createGame.ts) · [Skill parameters](../src/economy/crafting.ts) · [Random sampling](../src/distributions.ts)
 
-There are six inventory resources. **Money** pays for purchases and projects and can move to the separate brokerage account. The five physical goods below are the freight and wholesale pool in index order. Each starts at zero in a fresh personal warehouse. The yard starts at its target. Engineering, Trading or Management unlocks all five wholesale goods immediately. Otherwise use the producer permit thresholds. These market permits do not teach recipes. Smithing enables Tools before the founder learns Workshop trades. Engine assembly requires both Herbal remedies and Workshop trades, plus 16 Tools batches and 10 Medicine batches.
+**Money** pays for purchases and projects and can move to the separate brokerage account. The eight physical goods below start at zero in personal storage. The wholesale yard starts at its target for each good. Use table order for prices, demand, exports and trade history.
 
-| Good | Base price | Yard target | Permits | Inputs per attempt | Demand headline |
-|---|---:|---:|---:|---|---|
+**Market access.** In Goods, Wholesale unlocks buying and selling. Each of the first five goods enters the market at its producer’s permit threshold, even if the player owns no producer. Learning a gathering skill also makes its raw good available. Workshop trades (`Engineering`), Spot trading (`Trading`) or Management opens the entire list. Importing minerals can supply a recipe but grants no extraction credit. The inputs below apply to manual attempts.
+
+| Good | Base price | Yard target | Permits or skill | Manual inputs | Demand headline |
+|---|---:|---:|---|---|---|
 | Food | $3 | 210 | 0 | Draw on common gardens | Ballpark opening |
 | Timber (`Commodities`) | $5 | 180 | 0 | Draw on common forest | Bridge repairs |
 | Medicine | $12 | 110 | 1 | 2 Food | Hospital supply drive |
-| Tools | $18 | 95 | 2 | 2 Timber | Subway expansion |
-| Engines | $80 | 60 | 7 | 2 Tools + 1 Medicine | Fleet renewal |
+| Tools | $18 | 95 | 2 | 1 Timber + 1 Stone | Subway expansion |
+| Engines | $80 | 60 | 7 | 2 Tools + 2 Iron ore + 1 Native copper | Fleet renewal |
+| Stone | $2 | 160 | Quarrying | Draw on the quarry | Stonework for the quay |
+| Iron ore (`Iron`) | $7 | 120 | Prospecting | Draw on the iron vein | Steel mill expansion |
+| Native copper (`Copper`) | $9 | 90 | Copper mining | Draw on the copper vein | Grid rewiring |
 
-**Crafting → Gathering** starts with Food. Forestry adds Timber after 40 Gathering or Materials attempts. Both starting paths allow one-unit Food sales. After 30 such sales learn Wholesale to open general trading.
+**Crafting → Gathering** starts with Food. Learn Quarrying after 24 successful basic batches and Forestry after 40. Quarry 20 batches of Stone to learn Prospecting, then mine 16 batches of Iron ore to learn Copper mining. Each action displays the whole amount still available at its source. Both starting livelihoods allow one-unit Food sales. After 30 such sales learn Wholesale to open general trading. It also enables selling one unit of an unlocked good directly from its gathering or workshop card.
 
-**Crafting → Workshop** appears as soon as the founder learns Herbal remedies (Medicine) or Smithing (Tools). Initially it shows only the learned basic recipes. Make eight batches of Tools and learn Workshop trades (`Engineering`) to add the trade selector. The basic recipes now sit under **Materials**, where Engine assembly later adds Engines.
+**Crafting → Workshop** appears when the founder learns Herbal remedies (Medicine) or Smithing (Tools). Smithing needs both Forestry and Quarrying, 35 Timber batches and 12 Stone batches. Initially the Workshop shows only the learned basic recipes. Make eight batches of Tools and learn Workshop trades to add the trade selector. Basic recipes now sit under **Materials**. Engine assembly needs Workshop trades, Copper mining, 16 Tools batches and 10 Native copper batches. Spent or sold goods still count toward these milestones.
 
-**Batch work** enables up to five consecutive attempts per tap for these five basic goods. Each successful attempt advances Crafts and any matching resource counter. Each immediate attempt requires room for a positive amount, all ingredients, a nonempty common reserve for raw goods and 3 Calm. Self-care reduces the cost to 2 and Conservation to 1. Grant 2 base study points with Apprenticeships and zero otherwise. Consume the full inputs even when storage caps the result. Draw the following **fractional** output for each attempt, then charge Calm.
+**Industrial production.** The [building recipes](#32-construction-catalog) use the local freight network. Tool shops consume 2 Timber and draw on their parcel’s ore reserve. Motor works consume 2 Tools and 1 Medicine. These industrial batches leave the founder’s manual activity counters unchanged.
+
+**Batch work** enables up to five consecutive attempts per tap for these eight basic goods. Each successful attempt advances Crafts and any matching resource counter. Each immediate attempt requires room for a positive amount, all ingredients, a nonempty common reserve for raw goods and 3 Calm. Self-care reduces the cost to 2 and Conservation to 1. Grant 2 base study points with Apprenticeships and zero otherwise. Consume the full inputs even when storage caps the result. Draw the following **fractional** output for each attempt, then charge Calm.
 
 - Compute `Z = sqrt(−2 ln(1−U₁)) × cos(2πU₂)`. Per-resource quality parameters start at 1 and 0.1. The lognormal sampler treats them as median and log volatility, yielding `exp(0.1Z)`.
 - Multiply by the lowest-meter pay factor (0.50 below 35, 0.80 below 70, 1 below 90, 1.10 otherwise), by 1.5 for an Engineering partnership and by 1.5 for Handwork Proficiency. Add 1 for an equipped Home Workbench. Cap at free space and, for raw goods, remaining common supply.
-- The common plots start with 600 Food and 480 Timber. Every fourth cycle at regional restocking they regain 38 and 26 respectively up to those maxima. The wholesale yard also draws on them. These reserves are independent of parcel stock in chapter 3.
+- Take the exact fractional yield from the shared source when gathering. An empty source suspends gathering until it recovers. Common reserves are shared among founders and the regional yard, independently of [parcel reserves](#34-weather-reserves-and-spoilage). Every fourth cycle before the yard refills, restore the following amounts up to capacity.
+
+| Source | Good | Starting stock and capacity | Renewal per market day |
+|---|---|---:|---:|
+| Allotment | Food | 600 | 38 |
+| Woodlot | Timber | 480 | 26 |
+| Quarry | Stone | 400 | 22 |
+| Iron vein | Iron ore | 300 | 16 |
+| Copper vein | Native copper | 200 | 10 |
 
 ### 4.2 Wholesale and depot exports
 
@@ -922,7 +945,7 @@ There are six inventory resources. **Money** pays for purchases and projects and
 
 **Goods → Wholesale** displays the highlighted demand, stock, space, yard depth, inbound and delayed loads, spoilage forecast and cash activity. Buy or sell 1 or a custom whole lot (default 5, range 2 to capacity, shortcut L). Open the price trace to load the corresponding sale ticket. Activity shows the most recent five entries, expandable to 30. A manual trade requires the full lot, space, seller stock and buyer funds.
 
-**Workshop goods.** With Workshop trades and Wholesale, list each known product in stock below the basic goods. Show units, grade, demand and the [workshop price](#45-planning-quality-sales-and-automation). Sell one unit, the selected lot size if smaller than stock, or the entire lot. Omit duplicate choices. These sales use the workshop quote for every unit. The following yard calculation applies to the five basic goods.
+**Workshop goods.** With Workshop trades and Wholesale, list each known product in stock below the basic goods. Show units, grade, demand and the [workshop price](#45-planning-quality-sales-and-automation). Sell one unit, the selected lot size if smaller than stock, or the entire lot. Omit duplicate choices. These sales use the workshop quote for every unit. The following yard calculation applies to the eight basic goods.
 
 **Quote the entire lot.** Freeze all factors except pressure at the start of the quote. Multiply base price by each applicable common factor.
 
@@ -931,13 +954,13 @@ There are six inventory resources. **Money** pays for purchases and projects and
 | Yard | Let d = actual yard stock / target. Scarcity = `clamp(0.55 × (clamp(d,0.7,1.3) − d), −0.15, 0.55)`. Factor = `(1 + scarcity + min(0.25, 0.04 × current shortage)) × (1 + min(0.30, printed dollars / 4000))` |
 | Council | Buying uses `1 + 0.10 × exchange law level`. Selling uses `1 + 0.08 × level + 0.05 if Trade mission + 0.03 × Industry projects + 0.08 if Tariff Shield` |
 | Neighbor | `1 + firm flow for this good + sum(0.03 × trust + 0.25 if festival)` over firms requesting it |
-| Demand | ×1.65 for the good at index `(seed + floor(cycle/12)) mod unlocked count`. Unlocking a good can change the active index mid-period |
+| Demand | Filter the goods table to unlocked goods, preserving order. Apply ×1.65 to the good at index `(seed + floor(cycle/12)) mod unlocked count` in that list. Use its matching headline. Learning a new skill can change the active good mid-period |
 | Season and story | Timber ×1.12 in winter. The Night Line's final Local choice gives Food ×1.15, Express gives Tools ×1.15 |
 | Events and charter | Medicine ×1.20 under flu relief. Stockbroker multiplies all prices by `1.12 × clamp(Exchange mid,0.85,1.30)` |
 
 For each unit calculate `round(100 × max(1, adjusted base × (1 + pressure)) × side multiplier)` in cents. Buying uses 1.45, reduced to 1.26 by a hired Agent. Selling multiplies any applicable Merchant 1.15, completed Central Reserve Vault 1.15, flu market-rate Medicine 1.30, Regional Trade Exposition effect 1.12 and Exchange Hall venture 1.08. Each executed unit moves this good's pressure +0.012 for purchases or −0.012 for sales, clamped to [−0.60,0.30]. Sum the rounded cents. Commit the new pressure and exchange goods and cash only on settlement. Pressure starts at zero and decays by ×0.90 each cycle. Revenue is gross before sharing, taxation and shareholder payments.
 
-**Automatic export.** With an active freight depot, set a nonnegative whole reserve (default 12) and a minimum unit sale price (default $0) for each desired good. Apply changes or stop that route. Every cycle after automatic freight dispatch, offer up to `min(floor(stock − reserve), active depots × rate)` per good in table order. Stop the lot before the first unit below the floor. Require the yard to afford the accepted portion. Credit actual exported units toward city exports and Fair progress. An inactive depot gives no throughput and existing rules persist.
+**Automatic export.** With Export routes and an active freight depot, set a nonnegative whole reserve (default 12) and a minimum unit sale price (default $0) for each desired good, including all three minerals. Apply changes or stop that route. Every cycle after automatic freight dispatch, offer up to `min(floor(stock − reserve), active depots × rate)` per good in table order. Stop the lot before the first unit below the floor. Require the yard to afford the accepted portion. Credit actual exported units toward city exports and Fair progress. An inactive depot gives no throughput and existing rules persist.
 
 Per-depot rate is 4 + 3 for Freight finance policy + up to 10 Bridge wins + 3 for Rail signals + 8 for Entrepreneurship mentor + 2 for Rail priority. Double the sum with a complete Transcontinental Terminal.
 
@@ -947,7 +970,7 @@ Per-depot rate is 4 + 3 for Freight finance policy + up to 10 Bridge wins + 3 fo
 
 **Goods on a phone.** Keep one row of unlocked views at the top of the Goods panel as the player scrolls. Bulk opens Wholesale, People opens Residents, Trade opens the Trade desk, Routes opens Logistics and Hall opens Market Hall. A tab change returns to the start of the selected view. Tapping a commodity’s quote opens its sale history in the Trade desk with the commodity selected. This action never submits an order.
 
-Barter enables spot exchanges in **Goods → Trade desk**. Learn Standing instructions to automate tickets. Choose two different assets from cash and five goods, giving 30 directed pairs. A spot ticket settles immediately. Compare lots of 1, 3, 5 and 10 to load size and total limit. Ticket size is 1–10 whole units of the received good, or of the good sold for cash.
+Barter enables spot exchanges in **Goods → Trade desk**. Learn Standing instructions to automate tickets. Choose two different assets from cash and eight goods, giving 72 directed pairs. A spot ticket settles immediately. Compare lots of 1, 3, 5 and 10 to load size and total limit. Ticket size is 1–10 whole units of the received good, or of the good sold for cash.
 
 - Cash trades use the wholesale curve. For barter both assets are goods. Calculate `V = round(100 × yard factor × base price × (1 + pressure) × neighbor factor)` for each. Give `ceil(units requested × V(receive) / V(give) × commission factor)` units. Commission factor is 1.10 or 1 for Stockbroker. Check both inventories and storage. Exchange stock with the yard without changing cash or pressure. The Market Hall barter counter shares the same cooldown across every pair, 4 cycles or 2 with Trading specialist.
 - Keep 48 closes containing each good's one-unit bid, ask and V in cents plus the commission factor. Each trace uses earlier cycles and the current live quote. Show change relative to the oldest point. The barter trace uses the rate before whole-unit rounding. Once three earlier closes exist, **fresh high** and **fresh low** require strictly clearing the previous 12 closes or all available if fewer.
@@ -1013,8 +1036,8 @@ The table lists direct technology IDs from chapter 2. Capitalized inputs are war
 
 | Product | Inputs | Yield | Base | Technology | Also used for |
 |---|---|---:|---:|---|---|
-| Iron ore (`ore`) | 2 Food + 1 Tool | 4 | $8 | — | `ingot` |
-| Silica sand (`sand`) | 2 Food + 1 Timber | 3 | $5 | — | `glass` |
+| Iron concentrate (`ore`) | 3 Iron ore | 4 | $8 | — | `ingot` |
+| Silica sand (`sand`) | 4 Stone + 1 Food | 3 | $5 | — | `glass` |
 | Charcoal (`charcoal`) | 3 Timber | 3 | $7 | — | `ingot`, `glass`, `ink` |
 | Iron ingots (`ingot`) | 3 ore + 1 charcoal | 2 | $23 | `metallurgy` | `belt`, `gear`, `bearing` |
 | Sheet glass (`glass`) | 2 sand + 1 charcoal | 2 | $13 | `glassworks` | `fieldKit`, `lens`, `radio`, Field trial |
@@ -1038,8 +1061,8 @@ The table lists direct technology IDs from chapter 2. Capitalized inputs are war
 
 | Product | Inputs | Yield | Base | Technology | Also used for |
 |---|---|---:|---:|---|---|
-| Steel plate (`plate`) | 1 Tool + 3 Timber | 3 | $16 | — | `overalls`, `gear`, `camera`, `coil`, `meter`, `tram`, `lathe` |
-| Copper coils (`coil`) | 2 Tools + 2 plate | 2 | $46 | `electrics` | `meter`, `tram`, `dynamo`, `radio`, Field trial |
+| Steel plate (`plate`) | 4 Iron ore + 1 Timber | 3 | $16 | — | `overalls`, `gear`, `camera`, `coil`, `meter`, `tram`, `lathe` |
+| Copper coils (`coil`) | 4 Native copper + 2 plate | 2 | $46 | `electrics` | `meter`, `tram`, `dynamo`, `radio`, Field trial |
 | Ticket machine (`meter`) | 2 Tools + 1 coil + 2 plate | 1 | $170 | `electrics` | `tram`, `radio`, `robot`, Guild order, Site gear |
 | Electric tram (`tram`) | 4 Engines + 5 Tools + 2 meter + 2 coil + 3 plate | 1 | $1,580 | `assembly` | Guild order, Edition, Bench upgrade |
 | Workshop dynamo (`dynamo`) | 1 Engine + 2 coil + 2 gear + 1 bearing | 1 | $425 | `powerGrid` | `robot`, Bench upgrade, Site gear |
@@ -1072,6 +1095,8 @@ Each product stores whole units, a pooled grade and a lifetime batch counter. It
 | Lot grade | `round((old units × old grade + yield × batch grade) / new total units)`. Increment product batches by one. Handwork mentor grants 3 base study per manual batch |
 | Regular price | `round(base × grade / 100 × (1 + rank premium + 0.02 × loyalty + 0.10 if atlas + 0.35 if in demand))`. Rank premiums are 0, 0.10 and 0.20. With no stock preview handmade grade |
 | Demand and margin | Hot product is row `floor(cycle / 12) mod 41`, counting from 0. Raw batch cost is direct base-priced goods plus each part's recursive raw cost × quantity / part yield. Display `gain = regular price × yield − raw cost` and `gain / raw cost` |
+
+**Cost checks.** Three units of Iron ore at $7 each produce four units of Iron concentrate for $21 per batch. A Steel plate batch costs `4 × $7 + $5 = $33`, or $11 per plate. A Copper coils batch costs `4 × $9 + 2 × $11 = $58`. The [balance tests](../tests/economy-balance.test.ts) also expect $17.375 for a batch of Drive belts and $675 for an Electric tram. Retain the fractional costs until display.
 
 For example, start with 4 Food, no upgrades and no experience. Make flour to obtain 2 units at grade 85. Make bread using 1 flour and the remaining Food. Its grade is `round(85 + 1 + (85 − 100)/2) = 79`. One flour and two loaves remain. A loaf can restore up to 33 Food and 5 Calm. [Fabrication tests](../tests/fabrication.test.ts) exercise this path.
 
@@ -1171,11 +1196,11 @@ Open **Goods → Residents**. Households shows the shop, families and union. Bal
 
 In rooms, shop just once per market across all founders. Rotate seat order left by `m mod founder count`. On tied offers the last seat in that rotation wins first, followed by the other seats in rotated order. Reserve stock immediately, then settle the other founders' receipts after the round.
 
-**Yard supply.** The Food, Timber, Medicine, Tools and Engines stock targets, also opening stocks, are 210, 180, 110, 95 and 60. For stock/target ratio `d`, use `scarcity = clamp(0.55 × (clamp(d, 0.7, 1.3) − d), −0.15, 0.55)`. The yard factor is `(1 + scarcity + min(0.25, 0.04 × unfilled units)) × (1 + min(0.30, printed / 4000))`. Use live stock and the previous market's shortages while shopping. Replace the shortage counts after all six turns. Then restock in this order.
+**Yard supply.** Use the [eight target quantities and five shared reserves](#41-resources-and-basic-production) as the opening stocks. For stock/target ratio `d`, use `scarcity = clamp(0.55 × (clamp(d, 0.7, 1.3) − d), −0.15, 0.55)`. The yard factor is `(1 + scarcity + min(0.25, 0.04 × unfilled units)) × (1 + min(0.30, printed / 4000))`. Use live stock and the previous market's shortages while shopping. Replace the shortage counts after all six turns. Then restock in this order.
 
-1. Restore 38 Food and 26 Timber on public land, capped at their starting 600 and 480. For each of the five goods in the order above, the yard buys up to 8 units of pending freight at base price up to its target. Outside customers consume up to 2 more units of that freight. Leave the rest pending.
-2. For Food then Timber, the yard buys up to 32 units from land through industry at base price, limited to whole available units and remaining shortfall. Industry pays employers $1 per unit.
-3. In Medicine, Tools, Engines order, run at most 4 batches per good to refill missing units. Each yields 1. Consume 2 Food, 2 Timber, or 2 Tools plus 1 Medicine respectively. Limit runs by current yard inputs. Industry must cover the entire input bill at base prices plus $1 to employers per run, and wholesale must cover the entire output at base prices. Skip the order if either falls short.
+1. Restore 38 Food, 26 Timber, 22 Stone, 16 Iron ore and 10 Native copper up to their respective capacities. For each of the eight goods in inventory order, the yard buys up to 8 units of pending freight at base price up to its target. Outside customers consume up to 2 more units of that freight. Leave the rest pending.
+2. For Food, Timber, Stone, Iron ore and Native copper in that order, the yard buys up to 32 units per good from land through industry at base price, limited to whole available units and remaining shortfall. Industry pays employers $1 per unit.
+3. Use industrial recipes for Medicine, Tools and Engines, in that order. Run at most 4 batches per good to refill missing units. Each yields 1. Consume 2 Food, 2 Timber, or 2 Tools plus 1 Medicine respectively. Limit runs by current yard inputs. Industry must cover the entire input bill at base prices plus $1 to employers per run, and wholesale must cover the entire output at base prices. Skip the order if either falls short.
 
 ### 5.2 Influence and walkouts
 
@@ -1924,7 +1949,7 @@ Choose **Play together** on the title screen or **Settings → Multiplayer** in 
 
 The name field trims input and allows 24 characters. The engine allows up to 32, requires nonblank text and rejects ASCII controls and DEL. Seats fill in order, Red `#fd8872` as permanent host, Blue `#75caff`, Gold `#ffc55d`, Green `#6be1ab`. Away founders keep their seats. Company names can change independently.
 
-The host chooses the starting position. A copied save must pass the ordinary `capital-city/5` validation, be started in classic mode, have time ≤ 10¹² ms and seed ≤ 4,294,967,295, and reconcile cash and every exchange order. The per-founder limits at opening and after play are 512 plots, 1,024 roads and 512 blueprint cells, finite inventory quantities and a nonnegative wallet. Prior solo play is not replayed for verification.
+The host chooses the starting position. A copied save must pass the ordinary `capital-city/6` validation, be started in classic mode, have time ≤ 10¹² ms and seed ≤ 4,294,967,295, and reconcile cash and every exchange order. The per-founder limits at opening and after play are 512 plots, 1,024 roads and 512 blueprint cells, finite inventory quantities and a nonnegative wallet. Prior solo play is not replayed for verification.
 
 Entering keeps a separate in-memory snapshot of the local game. **Return to solo** restores it, leaving the seat intact. Local display preferences survive entry. The shared clock runs at 1×. Solo save controls, pause, time skip, rewind, scenario rules, story decisions, succession and the victory dialog are unavailable. Honors still accumulate.
 
@@ -1994,7 +2019,7 @@ See [multiplayer exchange](../src/partners/exchange.ts) and [account backing](..
 
 Every seat gets **Neighbors → Company board** immediately. **Offers** shows openings, **Under contract** shows progress, paid totals, idle deadlines and setbacks, **Receipts** shows outcomes, and **In transit** tracks cargo by leg and final ETA. A map filter matches either party's lot and selects the first nonempty tab. **Show all** or leaving Neighbors clears it. Arrival, offer, bid, signing and settlement notices direct players back here.
 
-Choose **Post an offer**. Default to Sell, My stock, 6 Food at $3 each. Changing side or product resets location, units and quoted price. The five products and reset prices are Food $3, Timber $5, Medicine $12, Tools $18 and Engines $80. Hire starts at 8 batches and the greater of $1.50 and the statutory minimum. Enter 1–240 whole units or batches and $0.01–$10,000 per unit or batch. Round price to integer cents. Spendable cents equal `floor(wallet × 100 + 0.0000001)`.
+Choose **Post an offer**. Default to Sell, My stock, 6 Food at $3 each. Changing side or product resets location, units and quoted price. Use each product’s [base price](#41-resources-and-basic-production) as its reset price. All eight goods can move between founder warehouses. Stone, Iron ore and Native copper use stock endpoints only because no map building produces or consumes these inventory items. Hire starts at 8 batches and the greater of $1.50 and the statutory minimum. Enter 1–240 whole units or batches and $0.01–$10,000 per unit or batch. Round price to integer cents. Spendable cents equal `floor(wallet × 100 + 0.0000001)`.
 
 | Side | Author's requirements | Other founder's choice |
 |---|---|---|
@@ -2069,7 +2094,7 @@ Apply an action to a copy after elapsed time. Skip ineligible commands in a batc
 
 Frame JSON with `C` for continuation and `E` for end. Send at most 16,000 UTF-16 code units per frame including the marker, keeping surrogate pairs intact. Reassemble at most 64,000 characters from a guest or 2,500,000 from the host. Both transports reject keys `__proto__`, `prototype` and `constructor`. Above 512 KiB queued in the channel, pause and resume at 256 KiB. Skip periodic guest updates while backed up.
 
-**Giving up a seat.** Confirming departure or removal cancels the guest's resting exchange orders, removes notes and bids and closes their deals, settling accrued wages. Paid inbound freight goes to their stock first. Paid outbound shipments remain with buyers. Return the departing wallet and positive brokerage cash to the Bank and whole units of the five goods to yard stock. Release any chair and return invoice escrow to its firm. A replacement founder starts fresh.
+**Giving up a seat.** Confirming departure or removal cancels the guest's resting exchange orders, removes notes and bids and closes their deals, settling accrued wages. Paid inbound freight goes to their stock first. Paid outbound shipments remain with buyers. Return the departing wallet and positive brokerage cash to the Bank and whole units of all eight goods to yard stock. Release any chair and return invoice escrow to its firm. A replacement founder starts fresh.
 
 If an unfunded proposer leaves, attempt to refund everyone and clear the venture even if Industry is short. For another departing contributor, reduce the funded total only if their refund succeeds. After funding, departure removes eligibility without refund. Confirmed host deletion ends the entire city for everyone.
 
@@ -2091,7 +2116,7 @@ Keep amounts denominated in US dollars. Format wallet values to two decimals, fr
 
 Use the same UI kit for the title, management screens, dialogs and controls. The game fills the dynamic viewport height. Use dark color scheme, 15 px system type with 1.5 line height and tabular digits, ink #101e2b, panel #1a3041, edge #344957, paper #fff6e2, secondary text #b4c6cf and gold #ffc55d for key actions. Keyboard focus gets a 2 px gold outline with a 2 px offset. Controls transition over 150 ms. Honor reduced motion.
 
-- **Top.** Show the skyline menu, desktop destinations from §1.3, action search, solo time controls, Account when available and Settings. Include the stock bar and a news slot. Format wallet dollars with two decimals. Floor visible units of physical stock. Show unlocked positive holdings and retain empty stock readouts when freight orders, Engineering or Management make inventory management relevant. Give the player the demand countdown. With phone controls and at least one visible good, use a single 44 px strip for the wallet, item icons and counts. Tapping the inventory opens the labeled list, capacity per item and any current demand premium with its remaining time.
+- **Top.** Show the skyline menu, desktop destinations from §1.3, action search, solo time controls, Account when available and Settings. Include the stock bar and a news slot. Format wallet dollars with two decimals. Floor visible units of physical stock. Show all positive holdings, including partner deliveries received before the local market opens. Also show empty slots for unlocked goods when freight orders, Engineering or Management make inventory management relevant. Give the player the demand countdown. With phone controls and at least one visible good, use a single 44 px strip for the wallet and at most five item icons with counts. Add a +N indicator for the number of remaining goods. Tapping the inventory opens the labeled list, capacity per item and any current demand premium with its remaining time.
 - **Workspace.** On wide screens the main view and right sidebar scroll independently. Size the sidebar to `clamp(340px, 26vw, 412px)`, falling to 315 px at widths up to 1,000 px. At 800 px and below stack the panels, scroll the page vertically, place navigation at the bottom and let the Exchange grow vertically. Give the plot 32% of the dynamic viewport height clamped to 210–300 px. At heights up to 520 px, use the viewport height minus 180 px clamped to 146–300 px. A position adds guidance below the plot. In a two-pane layout the plot retains a minimum height of 42% of the dynamic viewport height clamped to 150–210 px. Keep the illustrated arrival for the first choice. At widths of at least 560 px and heights of at most 480 px, place it beside the two offers. Once the founder chooses work, show the jobs first. Fill spare space below them with street art only above 800 px wide and 540 px tall.
 - **Map.** Draw isometric lots and buildings with SVG. Animate travel, including deliveries and commutes. For lighting use cycle modulo 96, with day 0–40, sunset 41–55, night 56–80 and dawn 81–95. The seasonal clock in §3.4 runs independently. See §3.1 for navigation, selection and map tools.
 - **City sidebar.** Once there are two permits or a civic event to show, expose Freight and City wire. Add Landmarks when a trained project or fair is available. Guide the founder through the first building and two deliveries. Show the charter choice and tower progress with City charters and borough expansion and landmark goals with City planning. Suppress the next-milestone guide in Open City and after victory.
@@ -2151,7 +2176,7 @@ The solo city has two persistent local slots, **resume** and **checkpoint**, and
 
 ### 11.4 Reconstructing a city
 
-A solo file has a `format` field equal to `capital-city/5` and the following eight records. Preserve full-precision values even when the interface rounds them. Restore in the order shown inside one UI update.
+A solo file has a `format` field equal to `capital-city/6` and the following eight records. Reject prior formats. The current structure includes all eight goods, five common reserves and 31 activity counters. Preserve full-precision values even when the interface rounds them. Restore in the order shown inside one UI update.
 
 | Record | Content required for continuation |
 |---|---|
@@ -2185,11 +2210,15 @@ For exact field names and accepted ranges see [game state](../src/routes/game/cr
 | Immediate unlock | Deliver one paper shift. Standing shift opens with the full 180 shifts still counting toward Library desk. | Grow once more. Forestry opens. With at least 30 Food, deliver the lunch order explicitly. Paid work opens with zero paid shifts. |
 | Automation | Clock in for papers. Advance 120 seconds. Twenty automatic shifts bring Handwork to 200. | Deliver 180 paper shifts to unlock Standing shift. Clock in for 12 seconds to reach 182, then advance another 12 seconds off duty. Expect the same 182. At 300, take one library shift. Expect 301 Handwork, 1 LibraryShifts and 4 study points. |
 
-**Bakery walkthrough.** Run `pnpm test:bakery` on the built game. Queue Multi-batch plans from Gathering. Gather 40 batches of Food and 35 of Timber, then make eight batches of Tools. Open the Bakery and check that only flour and bread appear, with Batches at 0/4. Make three flour batches and one bread batch. Plan a batch of bread and use Make next. At 12 total batches, mix flour and bread, test the ten-batch limit and return from Gathering to finish the plan. Unlock Wholesale, sell three of the 16 loaves in Goods and check that 13 remain in the Bakery. Finish with engine assembly in Materials.
+**Gathering and bakery walkthrough.** Run `pnpm test:bakery` on the built game. Start Gathering and queue Quarrying followed by Multi-batch plans. Grow Food. Stone appears after 24 batches and Timber at 40. Cut 35 batches of Timber. Quarry 11 batches and check that Smithing shows 11/12 Stone and Workshop is still hidden. The twelfth unlocks it. Make eight batches of Tools and verify that Timber and Stone each fall by eight. Low Calm can reduce yield, so take breaks between bursts.
+
+Open the Bakery and check that only flour and bread appear, with Batches at 0/4. Make three flour batches and one bread batch. Plan a batch of bread and use Make next. At 12 total batches, mix flour and bread, test the ten-batch limit and return from Gathering to finish the plan.
+
+**Sales and engine assembly.** Queue Wholesale and Engine assembly. Sell 30 single portions of Food, then sell three of the 16 loaves and one Stone in Goods. Check that 13 loaves remain. Quarry eight more batches for 20 Stone batches in total, mine 16 Iron ore batches, then gather 10 batches of Native copper. Replenish Stone as needed and make eight more batches of Tools to reach 16. Verify that Engine assembly opens without Herbal remedies. Assemble an engine and check that the warehouse loses 2 Tools, 2 Iron ore and 1 Native copper.
 
 **A blocked plan.** In the [first business walkthrough](../scripts/play-opening.mjs), choose Paid work and queue Enterprise. After 180 paper shifts, Wholesale still shows 0/30 Food sales. Sell 30 individual portions. Goods opens with zero orders and turnover. On the Goods screen, sell eight single portions of Food. The order requirement is complete while turnover remains below $100. Buy and sell 24-unit lots until turnover reaches $100. Enterprise opens City. After building the first free Market garden, expect Builds 1 and Construction $0. Dispatch the first freight order to reach Shipments 1. The second qualifies for City charters.
 
-**Timing and dependencies.** The [career playtests](career-playtests.md) compare normal and focused play along the first three skills from each origin. The [scheduler tests](../tests/progression-scheduling.test.ts) cover saved progress, blocked goals and the full prerequisite walk. The [planner walkthrough](../scripts/play-skill-planner.mjs) checks the interface across English, Ukrainian and Russian.
+**Timing and dependencies.** The [pacing test](../tests/learning-pace.test.ts) simulates two routes. The worker learns Standing shift, Wholesale and Enterprise. The grower learns Quarrying, Forestry, Smithing, Prospecting, Copper mining and Paid work. Normal play budgets 20 seconds to read, 12 to decide, 3 per navigation and 6 per progress check, with 4.5 taps per second. It targets 95–145 seconds per skill averaged across each route and compares the opening at 4 and 5 taps per second. Focused play budgets 3, 2, 1 and 1 seconds respectively at 5 taps per second, and should finish each goal sooner. These timings only model player activity in tests. The [scheduler tests](../tests/progression-scheduling.test.ts) cover saved progress, blocked goals and the full prerequisite walk. The [planner walkthrough](../scripts/play-skill-planner.mjs) checks the interface across English, Ukrainian and Russian.
 
 **Clock cross-check.** Create two fresh games, set both seeds to 10 and use the simulation tick directly. Run 500 pairs of steps, 200 ms at normal activity for the first game and 4,000 ms at 1/20 activity for the other. The clocks now read 100 and 2,000 seconds. Both must be Turbulent with news still active, identical random states and identical orchestrator snapshots. No player inputs or district updates are involved in this check.
 

@@ -9,7 +9,7 @@ import { validNeighbors } from "../src/economy/neighbors";
 import { applyCommand } from "../src/partners/commands";
 import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
-import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, type SaveFile } from "../src/routes/game/saveFormat";
 
 const roots: VoidFunction[] = [];
 afterEach(() => roots.splice(0).forEach((dispose) => dispose()));
@@ -28,7 +28,7 @@ function setup() {
   progression.addMetric(ProgressionMetric.Handwork, 30);
   progression.advanceFrontier(ProgressionNode.Entrepreneur);
   const command = (group: string, method: string, ...args: unknown[]) => applyCommand(game, { group, method, args });
-  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/5" });
+  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: saveFormat });
   const valid = (file: SaveFile) => validSave(file, shape);
   const neighbors = () => d.state().neighbors;
   const firm = () => neighbors().firms.riverside;

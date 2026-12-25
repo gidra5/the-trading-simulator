@@ -163,7 +163,7 @@ try {
   await pin("Settings");
   await select("Work");
   await active("Work");
-  // The first shop starts freight and reveals all five goods in Freeport.
+  // Freeport shows five counts on the toolbar and all eight goods in Inventory.
   await tab("City");
   await page.locator(".blueprints .plan").first().tap();
   const lot = page.locator('[data-cell="274"]');
@@ -189,7 +189,11 @@ try {
     await page.getByRole("button", { name: "Inventory", exact: true }).tap();
     const details = page.locator(".stock-details");
     await details.waitFor();
-    assert.deepEqual(await details.locator("b").allInnerTexts(), stats.counts);
+    const inventory = await details.locator("b").allInnerTexts();
+    assert.equal(inventory.length, 8);
+    assert.deepEqual(inventory.slice(0, 5), stats.counts);
+    assert.match(await page.locator(".stockbar button").innerText(), /\+3/);
+    assert.match(await details.innerText(), /Stone[\s\S]*Iron ore[\s\S]*Native copper/);
     assert.match(await details.innerText(), /storage per item/);
     const box = await details.boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height);

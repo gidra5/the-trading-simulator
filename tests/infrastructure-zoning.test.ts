@@ -12,7 +12,7 @@ import { energizedCells, zoning } from "../src/economy/zoning";
 import { applyCommand, recordCommands, type Command } from "../src/partners/commands";
 import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
-import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, type SaveFile } from "../src/routes/game/saveFormat";
 
 const { Food, Medicine, Commodities, Tools } = Resource;
 const seed = 17;
@@ -212,6 +212,8 @@ test.each(["farm", "mill", "forge"] as const)(
 test("snow delays unpaved carts, winter raises timber quotes and households choose blankets first", () => {
   const { d, time, ops, change, c } = start();
   const quote = () => d.quoteTrade(Commodities, 1, "sale").price;
+  time(12);
+  expect(d.event().good).not.toBe(Commodities);
   const normal = quote();
   const snow = front("snow");
   expect(ops.transit(274, 277).cycles).toBe(1);
@@ -220,7 +222,8 @@ test("snow delays unpaved carts, winter raises timber quotes and households choo
   d.pave(275);
   d.pave(276);
   expect(ops.transit(274, 277).cycles).toBe(1);
-  time(180); // Same demand event as cycle zero.
+  time(180);
+  expect(d.event().good).not.toBe(Commodities);
   expect(quote()).toBeCloseTo(normal * 1.12, 2);
   change((s) => {
     for (const item of ["blanket", "bread"] as const) s.fabrication.lots[item] = { units: 10, grade: 10, made: 10 };
@@ -307,7 +310,7 @@ test("save validation requires integral wear and multiplayer replays the same ma
   d.manage(274, "upgrade");
   change((s) => (s.plots[274].wear = 100));
   const snapshot = game.snapshot();
-  const save: SaveFile = { ...structuredClone(snapshot), format: "capital-city/5" };
+  const save: SaveFile = { ...structuredClone(snapshot), format: saveFormat };
   expect(validSave(save, snapshot)).toBe(true);
   for (const wear of [-1, 0.5, 101, NaN, undefined]) {
     Object.assign(save.district.plots[274], { wear });

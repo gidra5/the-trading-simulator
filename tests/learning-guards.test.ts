@@ -27,6 +27,34 @@ test("gathering only covers goods that need no ingredients", () => {
   for (const good of goods) expect(isRawGood(good), good).toBe(Object.keys(handRecipes[good]).length === 0);
 });
 
+test("stone paving requires both skills and spends one stone only on an empty lot", () => {
+  const { game, inventory, district, progression } = setup(N.Roads);
+  const pave = (i: number) => applyCommand(game, { group: "district", method: "paveStone", args: [i] });
+  inventory.addResource(Resource.Stone, 2);
+  expect(pave(274)).toBe(false);
+  progression.grant(N.Quarrying);
+  district.build(275, "farm");
+  const cash = inventory.resources().Money;
+  expect(pave(275)).toBe(false);
+  expect(pave(274)).toBe(true);
+  expect(pave(274)).toBe(false);
+  expect(district.state().roads).toEqual([274]);
+  expect(inventory.resources()).toMatchObject({ Stone: 1, Money: cash });
+  district.pave(274);
+  expect(inventory.resources().Stone).toBe(1);
+  expect(pave(274)).toBe(true);
+  expect(pave(276)).toBe(false);
+  expect(progression.metrics().Builds).toBe(1);
+});
+
+test("an early quarry can have mineral demand before the other industries open", () => {
+  const { district, game } = setup(N.Quarrying);
+  game.settings.setSeed(2);
+  expect(district.unlocked(Resource.Medicine)).toBe(false);
+  expect(district.event()).toEqual({ name: "masonry", good: Resource.Stone });
+  expect(district.unlocked(Resource.Iron)).toBe(false);
+});
+
 test("replacing the free starter shop keeps the waiver but earns no additional building credit", () => {
   const { game, district, progression, inventory } = setup(N.Entrepreneur);
   district.build(274, "farm");
@@ -135,6 +163,51 @@ test("the last street sale opens Wholesale without also inflating wholesale turn
   expect(progression.metrics()).toMatchObject({ FoodSales: 30, Sales: 2, Trades: 0, Banking: 0 });
 });
 
+test("the mining queue needs successful harvests of each preceding material", () => {
+  const { game, inventory, progression } = setup(N.Crafting);
+  const { economy } = game;
+  progression.scheduler.scheduleLast(N.CopperMining);
+  for (const [skill, input, total, output] of [
+    [N.Quarrying, Resource.Food, 24, Resource.Stone],
+    [N.Prospecting, Resource.Stone, 20, Resource.Iron],
+    [N.CopperMining, Resource.Iron, 16, Resource.Copper],
+  ] as const) {
+    for (let i = 1; i < total; i++) {
+      if (game.actor.needs.needs().Stress < economy.craftCost()) economy.rest(0, economy.breakMs, false);
+      economy.makeResource(input);
+    }
+    expect(progression.isComplete(skill)).toBe(false);
+    expect(applyCommand(game, { group: "economy", method: "makeResource", args: [output] })).toBe(false);
+    economy.rest(0, economy.breakMs, false);
+    economy.makeResource(input);
+    expect(progression.isComplete(skill)).toBe(true);
+  }
+  const copper = inventory.circulation.state().plots.Copper;
+  expect(applyCommand(game, { group: "economy", method: "makeResource", args: [Resource.Copper] })).toBe(true);
+  expect(copper - inventory.circulation.state().plots.Copper).toBeCloseTo(inventory.resources().Copper);
+  inventory.circulation.update({ plots: { ...inventory.circulation.state().plots, Copper: 0 } });
+  economy.makeResource(Resource.Copper);
+  expect(progression.metrics()).toMatchObject({ Crafts: 61, Stone: 20, Iron: 16, Copper: 1 });
+});
+
+test("buying minerals supplies engine assembly without earning extraction credit", () => {
+  const { game, inventory, district, progression } = setup(N.Engineering);
+  progression.grant(N.CopperMining);
+  progression.grant(N.Wholesale);
+  for (const g of [Resource.Stone, Resource.Iron, Resource.Copper]) {
+    district.trade(g, 2, "purchase");
+    expect(inventory.resources()[g]).toBe(2);
+  }
+  inventory.addResource(Resource.Tools, 2);
+  game.economy.makeResource(Resource.Engines);
+  expect(inventory.resources().Engines).toBe(0);
+  progression.grant(N.Machining);
+  game.economy.makeResource(Resource.Engines);
+  expect(inventory.resources().Engines).toBeGreaterThan(0);
+  expect(inventory.resources()).toMatchObject({ Iron: 0, Copper: 1, Tools: 0 });
+  expect(progression.metrics()).toMatchObject({ Sales: 3, Stone: 0, Iron: 0, Copper: 0, Crafts: 1 });
+});
+
 test("handmade materials, finished tools and workshop batches are separate achievements", () => {
   const { game, inventory, district, progression } = setup(N.Smithing);
   const { makeResource } = game.economy;
@@ -142,7 +215,21 @@ test("handmade materials, finished tools and workshop batches are separate achie
   expect(progression.metrics().Crafts).toBe(0);
   for (let i = 0; i < 5; i++) makeResource(Resource.Commodities);
   makeResource(Resource.Tools);
-  expect(progression.metrics()).toMatchObject({ Crafts: 6, Timber: 5, Tools: 1, Medicine: 0, Batches: 0, Handwork: 0 });
+  expect(progression.metrics().Tools).toBe(0);
+  for (let i = 0; i < 3; i++) makeResource(Resource.Stone);
+  const { Commodities, Stone } = inventory.resources();
+  makeResource(Resource.Tools);
+  expect(inventory.resources().Stone).toBeCloseTo(Stone - 1);
+  expect(inventory.resources().Commodities).toBeCloseTo(Commodities - 1);
+  expect(progression.metrics()).toMatchObject({
+    Crafts: 9,
+    Timber: 5,
+    Stone: 3,
+    Tools: 1,
+    Medicine: 0,
+    Batches: 0,
+    Handwork: 0,
+  });
   expect(district.academy().points).toBe(0);
   expect(inventory.resources().Tools).toBeGreaterThan(0);
 });

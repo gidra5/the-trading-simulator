@@ -1,3 +1,4 @@
+import { saveFormat } from "../src/routes/game/saveFormat";
 import { trainSeat } from "./trainSeat";
 import { batch, createRoot } from "solid-js";
 import { afterEach, expect, test } from "vitest";
@@ -503,7 +504,7 @@ test("imported and online Trade Desk rules keep priority, fill privately and con
     lifetime: 20,
   } as const;
   expect(game.district.auction.desk.place(rule, null)).toBe(true);
-  const snapshot = { ...structuredClone(game.snapshot()), format: "capital-city/5" } as const;
+  const snapshot = { ...structuredClone(game.snapshot()), format: saveFormat } as const;
   const w = openWorld(snapshot, "Morgan", 17)!;
   expect(w).toBeTruthy();
   expect(joinWorld(w, "blue", "Lee")).toBe(true);

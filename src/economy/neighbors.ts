@@ -1,3 +1,4 @@
+import { emptyGoods } from "./circulation";
 import { batch } from "solid-js";
 import { createRng } from "../rng";
 import { Resource, type InventoryState } from "./inventory";
@@ -64,7 +65,7 @@ export const newNeighbors = () => ({
   last: null as { borough: Borough; decision: Decision; amount: number } | null,
   visits: 0,
   cooldown: 0,
-  flow: { Food: 0, Commodities: 0, Medicine: 0, Tools: 0, Engines: 0 },
+  flow: emptyGoods(),
 });
 type Neighbors = ReturnType<typeof newNeighbors>;
 type Context = {

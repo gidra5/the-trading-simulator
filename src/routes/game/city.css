@@ -383,6 +383,34 @@ button:focus-visible {
   font-size: 12px;
   gap: 7px;
 }
+@media (max-width: 1680px) {
+  .stockbar.stock-many {
+    gap: 2px 8px;
+    padding: 6px 12px;
+    justify-content: space-between;
+  }
+  .stock-many > .stock-item {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0 5px;
+    justify-items: center;
+    font-size: clamp(11px, 1.15vw, 13px);
+  }
+  .stock-many > .stock-item span {
+    grid-column: span 2;
+    grid-row: 2;
+  }
+}
+@media (max-width: 1240px) {
+  .stock-many .stock-ticker {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .stock-many > .stock-item span {
+    display: none;
+  }
+}
 .navigation {
   overflow-x: auto;
   min-width: 0;

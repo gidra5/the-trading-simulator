@@ -2,7 +2,7 @@ import { Resource } from "../src/economy/inventory";
 import { expect, test, vi } from "vitest";
 import { openBrowserSlots } from "../src/storage/browserSlots";
 import { actor, district, restore, snapshot } from "../src/routes/game/state";
-import { validSave, versionedStore, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, versionedStore, type SaveFile } from "../src/routes/game/saveFormat";
 import { createOriginPrivateFileSystemStore } from "../src/storage/originPrivateFileSystem";
 import { createWebFileSystemStore } from "../src/storage/webFileSystem";
 import { binarySerializer, jsonSerializer } from "../src/storage/serializers";
@@ -11,7 +11,7 @@ import { ProgressionNode } from "../src/progression/data";
 const initial = snapshot();
 
 test("corrupt nested values are rejected before imported progress can affect play", () => {
-  const file = (): SaveFile => ({ ...structuredClone(initial), format: "capital-city/5" });
+  const file = (): SaveFile => ({ ...structuredClone(initial), format: saveFormat });
   expect(validSave(file(), initial)).toBe(true);
   const corrupt = (edit: (save: SaveFile) => void) => {
     const data = file();

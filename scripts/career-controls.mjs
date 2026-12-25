@@ -37,6 +37,11 @@ export function controls(page) {
   };
   // Batch quality varies. Use the actual stock counters to decide when
   // to gather more materials, instead of assuming a fixed yield.
+  const inputs = {
+    Medicine: { Food: 2 },
+    Tools: { Timber: 1, Stone: 1 },
+    Engines: { Tools: 2, Iron: 2, Copper: 1 },
+  };
   const make = async (item, target) => {
     const crafting = page.locator(".workspace .crafting");
     const good = item === "Timber" ? "Commodities" : item;
@@ -45,19 +50,16 @@ export function controls(page) {
     const open = async () => {
       if (!(await crafting.isVisible())) await tab("Crafting");
       if (await row.isVisible()) return;
-      if (item === "Food" || item === "Timber") return tab("Gathering");
+      if (!inputs[item]) return tab("Gathering");
       await tab("Workshop");
       const materials = crafting.getByRole("radio", { name: "Materials", exact: true });
       if (await materials.isVisible()) await materials.click();
     };
     await open();
     while ((await stock()) < target) {
-      if (item === "Medicine") await make("Food", 10);
-      if (item === "Tools") await make("Timber", 10);
-      if (item === "Engines") {
-        await make("Tools", 2);
-        await make("Medicine", 1);
-      }
+      const actions = row.locator(".make-batch button");
+      const batches = item === "Engines" || (await actions.count()) === 1 ? 1 : 5;
+      for (const [ingredient, amount] of Object.entries(inputs[item] ?? {})) await make(ingredient, batches * amount);
       if ((await meter("Calm")) < 50) {
         await tab("After hours");
         await click("Take a break");
@@ -65,8 +67,7 @@ export function controls(page) {
       }
       await open();
       const before = await stock();
-      const actions = row.locator(".make-batch button");
-      await (item === "Engines" ? actions.first() : actions.last()).click();
+      await (batches === 1 ? actions.first() : actions.last()).click();
       assert.ok((await stock()) > before, "No progress making " + item);
     }
   };

@@ -4,7 +4,7 @@ import { sampleMarket, percentile } from "../scripts/market-statistics";
 import { createDistributions } from "../src/distributions";
 import { createRng } from "../src/rng";
 import { createGame } from "../src/routes/game/createGame";
-import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, type SaveFile } from "../src/routes/game/saveFormat";
 import { archivePresets } from "../src/simulation/archivePresets";
 import { createSimulationCapitalState } from "../src/simulation/capital";
 import { createOrchestrator } from "../src/simulation/orchestrator";
@@ -101,7 +101,7 @@ test("a strict save resumes the same order stream with live excitation", () =>
       for (let i = 0; i < 125; i++) game.economy.tick(simulationTickTime, () => {});
     };
     advance();
-    const save: SaveFile = JSON.parse(JSON.stringify({ ...game.snapshot(), format: "capital-city/5" }));
+    const save: SaveFile = JSON.parse(JSON.stringify({ ...game.snapshot(), format: saveFormat }));
     expect(Math.abs(save.simulation.institution)).toBe(1);
     expect(save.orchestrator.regime).toBe("turbulent");
     const damaged = structuredClone(save);

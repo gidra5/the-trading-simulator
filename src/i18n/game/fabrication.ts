@@ -23,7 +23,8 @@ export const fabrication = {
   "bench.use.weekly": "Read the paper",
   "bench.use.photobook": "Browse an album",
   "bench.materials": "Materials",
-  "bench.materialsHelp": "Gather food and timber, then turn them into medicine and tools here. Engines use both.",
+  "bench.materialsHelp":
+    "Make medicine from food. Combine timber and stone for tools. Engines need tools, iron ore and native copper.",
   "bench.explore": "For more recipes, explore {{ name }} in Career.",
   "bench.discover": "Discover more recipes at the Institute in Career. Try studying {{ name }}.",
   "bench.marketHint": "Sell part of a lot in {{ goods }} → {{ wholesale }}.",
@@ -55,7 +56,7 @@ export const fabrication = {
   "bench.blanket": "Quilted blanket",
   "bench.overalls": "Work overalls",
   "bench.belt": "Drive belts",
-  "bench.ore": "Iron ore",
+  "bench.ore": "Iron concentrate",
   "bench.sand": "Silica sand",
   "bench.charcoal": "Charcoal",
   "bench.ingot": "Iron ingots",

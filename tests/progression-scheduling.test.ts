@@ -10,7 +10,7 @@ import {
 import { canProduce } from "../src/progression/actions";
 import { createProgression } from "../src/progression/interface";
 import { createGame } from "../src/routes/game/createGame";
-import { validSave } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave } from "../src/routes/game/saveFormat";
 import { Resource } from "../src/economy/inventory";
 import { applyCommand } from "../src/partners/commands";
 
@@ -65,7 +65,7 @@ test.each([N.Handwork, N.Crafting])("%s is an exclusive first choice, not a perm
 test("large totals in one discipline never buy unrelated skills", () => {
   for (const [origin, metric, available] of [
     [N.Handwork, M.Handwork, [N.Freight, N.Duty, N.Library]],
-    [N.Crafting, M.Crafts, [N.Forestry, N.Apothecary, N.BatchCraft]],
+    [N.Crafting, M.Crafts, [N.Forestry, N.Quarrying, N.Apothecary, N.BatchCraft]],
   ] as const) {
     const p = fresh();
     p.advanceFrontier(origin);
@@ -143,7 +143,7 @@ test("a saved plan resumes mid-lesson and rejects duplicates and missing parents
   p.advanceFrontier(N.Handwork);
   p.scheduler.scheduleFirst(N.Futures);
   p.addMetric(M.FoodSales, 10);
-  const file = { ...structuredClone(g.snapshot()), format: "capital-city/5" as const };
+  const file = { ...structuredClone(g.snapshot()), format: saveFormat };
   expect(validSave(file, shape)).toBe(true);
   g.resetProgress();
   g.restore(file);
@@ -161,7 +161,7 @@ test("saves reject missing or negative milestone counters", () => {
   const g = game();
   const shape = g.snapshot();
   g.actor.progression.advanceFrontier(N.Handwork);
-  const file = { ...structuredClone(g.snapshot()), format: "capital-city/5" as const };
+  const file = { ...structuredClone(g.snapshot()), format: saveFormat };
   const metrics = file.actor.progression.metrics;
   metrics.FoodSales = -1;
   expect(validSave(file, shape)).toBe(false);

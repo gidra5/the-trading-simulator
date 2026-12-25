@@ -188,6 +188,9 @@ export function createGame() {
   const craftCost = () => (wellness() ? 2 : 3) - Number(skill(ProgressionNode.Stewardship));
   const handProducts: Partial<Record<Good, ProgressionMetric>> = {
     Commodities: ProgressionMetric.Timber,
+    Stone: ProgressionMetric.Stone,
+    Iron: ProgressionMetric.Iron,
+    Copper: ProgressionMetric.Copper,
     Tools: ProgressionMetric.Tools,
     Medicine: ProgressionMetric.Medicine,
   };

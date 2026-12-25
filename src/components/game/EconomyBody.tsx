@@ -26,6 +26,9 @@ import {
   Pill,
   Wrench,
   Cog,
+  Mountain,
+  Pickaxe,
+  Gem,
   Wallet,
   TrendingUp,
 } from "lucide-solid";
@@ -46,13 +49,22 @@ const CityMap = lazy(() => import("../../ui-kit/CityMap").then(({ CityMap }) => 
 const trained = actor.progression.isComplete;
 const { state, production } = district;
 const { resources } = actor.inventory;
-const icons = { Food: Wheat, Commodities: TreePine, Medicine: Pill, Tools: Wrench, Engines: Cog };
+export const goodIcons = {
+  Food: Wheat,
+  Commodities: TreePine,
+  Medicine: Pill,
+  Tools: Wrench,
+  Engines: Cog,
+  Stone: Mountain,
+  Iron: Pickaxe,
+  Copper: Gem,
+};
 export function Stock(props: { cargo: Cargo }) {
   return (
     <div class="stock">
       <For each={goods}>
         {(g) => {
-          const Icon = icons[g];
+          const Icon = goodIcons[g];
           return (
             <Show when={props.cargo[g]}>
               <span title={t(`resource.${g}`)} classList={{ met: resources()[g] >= props.cargo[g]! }}>
@@ -73,11 +85,14 @@ export function StockBar(props: { mobile: boolean }) {
   const market = () => state().contracts.length || district.engineer() || district.management();
   const remaining = createMemo(() => Math.ceil((district.untilTide() * cycleMs - time.time()) / 1000));
   const [open, setOpen] = createSignal(false);
-  const items = createMemo(() => goods.filter((g) => district.unlocked(g) && (market() || resources()[g] > 0)));
-  const stock = () => (
-    <For each={items()}>
+  // A partner can deliver goods before the founder can trade them locally.
+  const items = createMemo(() => goods.filter((g) => resources()[g] > 0 || (market() && district.unlocked(g))));
+  const summary = createMemo(() => items().slice(0, 5));
+  const extra = () => items().length - summary().length;
+  const stock = (list: typeof items) => (
+    <For each={list()}>
       {(g) => {
-        const Icon = icons[g];
+        const Icon = goodIcons[g];
         return (
           <span
             class="stock-item"
@@ -85,7 +100,7 @@ export function StockBar(props: { mobile: boolean }) {
               "in-demand": !!market() && district.event().good === g,
               "at-capacity": resources()[g] >= district.capacity(),
             }}
-            title={t("city.storage", { count: district.capacity() })}
+            title={t(`resource.${g}`) + " · " + t("city.storage", { count: district.capacity() })}
           >
             <Icon size={16} aria-hidden="true" />
             <span>{t(`resource.${g}`)}</span>
@@ -104,7 +119,10 @@ export function StockBar(props: { mobile: boolean }) {
     </Show>
   );
   return (
-    <div class="stock stockbar" classList={{ "stock-compact": props.mobile }}>
+    <div
+      class="stock stockbar"
+      classList={{ "stock-compact": props.mobile, "stock-many": !props.mobile && extra() > 0 }}
+    >
       <span class="money">
         <Wallet size={18} />
         {formatMoney(resources().Money)}
@@ -113,7 +131,7 @@ export function StockBar(props: { mobile: boolean }) {
         when={props.mobile && items().length}
         fallback={
           <>
-            {stock()}
+            {stock(items)}
             {ticker()}
           </>
         }
@@ -130,13 +148,14 @@ export function StockBar(props: { mobile: boolean }) {
               aria-label={t("market.transfer.inventory")}
               onClick={() => setOpen(!open())}
             >
-              {stock()}
+              {stock(summary)}
+              <Show when={extra()}>+{extra()}</Show>
               <ChevronDown size={16} aria-hidden="true" />
             </Button>
           }
         >
           <strong>{t("market.transfer.inventory")}</strong>
-          {stock()}
+          {stock(items)}
           <small>{t("city.storage", { count: district.capacity() })}</small>
           {ticker()}
         </Popover>
@@ -544,6 +563,28 @@ export function EconomyBody(props: { initial: number | null }) {
                     <Hint label={constructionLabel()}>{constructionHelp()}</Hint>
                   </strong>
                   <div class="layout-options">
+                    <Show
+                      when={
+                        trained(N.Roads) &&
+                        trained(N.Quarrying) &&
+                        !district.builder() &&
+                        !editing() &&
+                        selected() !== null &&
+                        isOpen(selected()!) &&
+                        !road()
+                      }
+                    >
+                      <Button
+                        size="sm"
+                        disabled={resources().Stone < 1}
+                        onClick={() => {
+                          district.paveStone(selected()!);
+                          clear();
+                        }}
+                      >
+                        {t("plan.paveStone")}
+                      </Button>
+                    </Show>
                     <Show when={trained(N.Roads) && road()}>
                       <Button
                         size="sm"

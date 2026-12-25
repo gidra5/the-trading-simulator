@@ -154,7 +154,7 @@ test("the same households compare both founders' stores and respect each reserve
 test("private saves, scenarios and client controls cannot overwrite a joined founder", (t) => {
   const { call, id, sync, act } = city(t);
   const original = sync("a").city.player;
-  const snapshot = { ...original, format: "capital-city/5" };
+  const snapshot = { ...original, format: "capital-city/6" };
   for (const mode of ["builder", "rush"]) {
     snapshot.district.campaign.mode = mode;
     assert.equal(call("a", { op: "open", name: "Test", snapshot }).error, "invalid");

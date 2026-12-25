@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "vitest";
 import { actor, district, resetProgress, snapshot, restore } from "../src/routes/game/state";
-import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, type SaveFile } from "../src/routes/game/saveFormat";
 import { createJobs, shiftStudy } from "../src/economy/jobs";
 import { masteryCost, program, research, techs, tracks } from "../src/economy/knowledge";
 import { Need } from "../src/economy/needs";
@@ -67,7 +67,7 @@ test("planning needs the Institute and save validation rejects incorrect paths a
   start(Handwork);
   planResearch("apprentices");
   expect(academy().plan).toEqual([]);
-  const data: SaveFile = { ...structuredClone(snapshot()), format: "capital-city/5" };
+  const data: SaveFile = { ...structuredClone(snapshot()), format: saveFormat };
   const a = data.district.academy;
   expect(validSave(data, snapshot())).toBe(true);
   a.plan = ["automation", "machining"];
@@ -94,7 +94,7 @@ test.each(careerPaths)(
       specialize(path, track === "specialist" ? "mentor" : "specialist");
       expect(academy().mastery[path]).toBe(track);
       expect(academy().points).toBe(masteryCost);
-      expect(validSave({ ...structuredClone(snapshot()), format: "capital-city/5" }, snapshot())).toBe(true);
+      expect(validSave({ ...structuredClone(snapshot()), format: saveFormat }, snapshot())).toBe(true);
     }
   },
 );

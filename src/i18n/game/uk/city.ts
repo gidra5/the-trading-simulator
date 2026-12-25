@@ -51,6 +51,7 @@ export default {
   "desk.output": "Вироблено тут за минулий цикл · {{ count }}",
   "plan.title": "План забудови",
   "plan.draw": "Спланувати забудову",
+  "plan.paveStone": "Прокласти дорогу · 1 камінь",
   "plan.lift": "Прибрати дорогу",
   "plan.undo": "Скасувати останню ділянку",
   "plan.commit": "Збудувати {{ count }} · {{ price }}",
@@ -236,6 +237,9 @@ export default {
   "city.news.fever": "Збір припасів для лікарні",
   "city.news.expedition": "Розширення метро",
   "city.news.regatta": "Оновлення автопарку",
+  "city.news.masonry": "Укріплення набережної",
+  "city.news.steel": "Розширення сталеливарного заводу",
+  "city.news.wiring": "Заміна проводки",
   "city.premium": "Попит · {{ item }} +65% · {{ seconds }} с",
   "city.sentiment": "Настрої на ринку вантажів CFX · {{ value }}%",
   "city.influence":

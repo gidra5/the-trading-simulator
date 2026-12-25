@@ -34,6 +34,21 @@ function setup() {
   return { inv, c, d, check };
 }
 
+test("yard restocking and hand mining draw on the same limited deposits", () =>
+  city(({ c, d, check }) => {
+    c.update({ plots: { ...c.state().plots, Stone: 0, Iron: 0, Copper: 0 } });
+    c.move(Resource.Copper, -15, "factory");
+    d.advance(4 * cycleMs);
+    expect(c.state().plots).toMatchObject({ Stone: 22, Iron: 16, Copper: 0 });
+    expect(c.available(Resource.Copper)).toBe(c.target(Resource.Copper) - 5);
+    expect(c.harvest(Resource.Copper, 1, "wallet")).toBe(false);
+    d.advance(8 * cycleMs);
+    expect(c.state().plots).toMatchObject({ Stone: 44, Iron: 32, Copper: 5 });
+    expect(c.available(Resource.Copper)).toBe(c.target(Resource.Copper));
+    expect(c.state().supplied.Copper).toBe(15);
+    check();
+  }));
+
 test("a purchase or barter order cannot take stock the yard no longer owns", () =>
   city(({ inv, c, d, check }) => {
     const opening = c.state().stock.Food;

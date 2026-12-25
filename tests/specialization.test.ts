@@ -4,7 +4,7 @@ import { plans } from "../src/economy/district";
 import { Resource } from "../src/economy/inventory";
 import { masteryCost } from "../src/economy/knowledge";
 import { careerPaths, ProgressionMetric, ProgressionNode } from "../src/progression/data";
-import { validSave } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave } from "../src/routes/game/saveFormat";
 import { actor, district, economy, resetProgress, restore, snapshot } from "../src/routes/game/state";
 
 const { inventory, progression } = actor;
@@ -55,7 +55,7 @@ test("training and mastering Handwork raise wages without spending cash", () => 
   expect(district.academy().points).toBe(0);
   expect(office.pay("papers")).toBeCloseTo(trained * 1.5, 2);
   const file = structuredClone(snapshot());
-  expect(validSave({ ...file, format: "capital-city/5" }, snapshot())).toBe(true);
+  expect(validSave({ ...file, format: saveFormat }, snapshot())).toBe(true);
   resetProgress();
   restore(file);
   expect(district.academy().mastery.Handwork).toBe("specialist");

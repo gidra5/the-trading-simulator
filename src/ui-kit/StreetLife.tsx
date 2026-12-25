@@ -80,6 +80,9 @@ const cargoPaint = {
   Medicine: "#32b897",
   Tools: "#458bbc",
   Engines: "#e44e3a",
+  Stone: "#a7adb7",
+  Iron: "#83544c",
+  Copper: "#df7748",
 };
 const linePaint = {
   commute: "#b7ffea",

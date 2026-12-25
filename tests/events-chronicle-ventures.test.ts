@@ -12,7 +12,7 @@ import { seats, type Seat } from "../src/partners/seats";
 import { joinWorld, openWorld, removeFounder, simulateWorld, viewWorld } from "../src/partners/world";
 import { ProgressionNode } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
-import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, type SaveFile } from "../src/routes/game/saveFormat";
 
 const roots: VoidFunction[] = [];
 afterEach(() => roots.splice(0).forEach((dispose) => dispose()));
@@ -37,7 +37,7 @@ function setup(seed: number) {
     game.time.advance(cycleMs * n);
     d.advance(game.time.time());
   };
-  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/5" });
+  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: saveFormat });
   const check = () => {
     const args = [c.state(), d.state(), inv.resources().Money, game.actor.account.portfolio().Money] as const;
     expect(validCirculation(...args)).toBe(true);
@@ -298,7 +298,7 @@ test("a founder with no deliveries can save an open and resolved shared event", 
   const peerSave = () => {
     const { player } = viewWorld(world, "blue");
     expect(player.district.deliveries).toBe(0);
-    expect(validSave({ ...player, format: "capital-city/5" }, shape)).toBe(true);
+    expect(validSave({ ...player, format: saveFormat }, shape)).toBe(true);
     return player.district.civicEvent;
   };
   trainSeat(viewWorld(world, "red").player, ProgressionNode.Crisis);

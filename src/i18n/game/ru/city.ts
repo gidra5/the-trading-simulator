@@ -51,6 +51,7 @@ export default {
   "desk.output": "Произведено здесь за прошлый цикл · {{ count }}",
   "plan.title": "План застройки",
   "plan.draw": "Спланировать застройку",
+  "plan.paveStone": "Проложить дорогу · 1 камень",
   "plan.lift": "Убрать дорогу",
   "plan.undo": "Отменить последний участок",
   "plan.commit": "Построить {{ count }} · {{ price }}",
@@ -241,6 +242,9 @@ export default {
   "city.news.fever": "Сбор припасов для больницы",
   "city.news.expedition": "Расширение метро",
   "city.news.regatta": "Обновление автопарка",
+  "city.news.masonry": "Укрепление набережной",
+  "city.news.steel": "Расширение сталелитейного завода",
+  "city.news.wiring": "Замена проводки",
   "city.premium": "Спрос · {{ item }} +65% · {{ seconds }} с",
   "city.sentiment": "Настроения на рынке грузов CFX · {{ value }}%",
   "city.influence":

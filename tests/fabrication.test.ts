@@ -158,6 +158,17 @@ const industrial = () => {
   return state;
 };
 
+test("the foundry and rail works plan their mineral inputs across intermediate batches", () => {
+  const { b, inv } = industrial();
+  const targets = { sand: 3, ingot: 2, coil: 2 };
+  const { cost, steps } = b.plan(targets);
+  expect(cost).toEqual({ Stone: 4, Food: 1, Iron: 7, Commodities: 4, Copper: 4 });
+  const before = inv.resources();
+  for (const step of steps) b.craft(step);
+  expect(b.plan(targets).steps).toEqual([]);
+  for (const good of goods) expect(before[good] - inv.resources()[good]).toBe(cost[good] ?? 0);
+});
+
 test("a bill of materials reuses leftovers across products and exactly matches every real stock debit", () => {
   const { b, inv } = industrial();
   b.craft("cotton");

@@ -52,7 +52,10 @@ function play(origin: N.Crafting | N.Handwork, pace: typeof normal) {
     seconds += duration;
     advance(Math.round(duration * 1000));
   };
-  const goals = origin === N.Handwork ? [N.Duty, N.Wholesale, N.Entrepreneur] : [N.Forestry, N.Smithing, N.Handwork];
+  const goals =
+    origin === N.Handwork
+      ? [N.Duty, N.Wholesale, N.Entrepreneur]
+      : [N.Quarrying, N.Forestry, N.Smithing, N.Prospecting, N.CopperMining, N.Handwork];
   const times = [];
   for (const goal of goals) {
     const from = seconds;
@@ -81,13 +84,20 @@ function play(origin: N.Crafting | N.Handwork, pace: typeof normal) {
           advance(economy.breakMs, true);
         }
         let made = 0;
-        const good = goal === N.Smithing ? Resource.Commodities : Resource.Food;
+        const gathering = () => {
+          if (goal === N.Smithing) return progression.metrics().Timber < 35 ? Resource.Commodities : Resource.Stone;
+          if (goal === N.Prospecting) return Resource.Stone;
+          if (goal === N.CopperMining) return Resource.Iron;
+          return Resource.Food;
+        };
+        const good = gathering();
         while (made < 10 && needs.needs().Stress >= economy.craftCost() && !progression.isComplete(goal)) {
           economy.makeResource(good);
           made++;
+          if (gathering() !== good) break;
         }
         spend(made / pace.taps);
-        if (goal === N.Forestry && inventory.resources().Food >= 5) {
+        if ((goal === N.Quarrying || goal === N.Forestry) && inventory.resources().Food >= 5) {
           spend(pace.navigate);
           for (let i = 0; i < 5; i++) district.trade(Resource.Food, 1, "sale");
           spend(5 / pace.taps);
@@ -140,6 +150,9 @@ test("a grower can reach the workshop within starter storage without unlocking t
   for (const [resource, count] of [
     [Resource.Food, 40],
     [Resource.Commodities, 35],
+    // At low Calm the twelve attempts for Smithing can yield fewer than
+    // eight units. Gather through the Prospecting milestone to cover Tools.
+    [Resource.Stone, 20],
     [Resource.Tools, 8],
   ] as const) {
     for (let i = 0; i < count; i++) {
@@ -147,6 +160,6 @@ test("a grower can reach the workshop within starter storage without unlocking t
       economy.makeResource(resource);
     }
   }
-  expect([...progression.completed()]).toEqual([N.Crafting, N.Forestry, N.Smithing, N.Engineering]);
-  expect(progression.metrics()).toMatchObject({ Crafts: 83, Timber: 35, Tools: 8, FoodSales: 0 });
+  expect([...progression.completed()]).toEqual([N.Crafting, N.Forestry, N.Quarrying, N.Smithing, N.Engineering]);
+  expect(progression.metrics()).toMatchObject({ Crafts: 103, Timber: 35, Stone: 20, Tools: 8, FoodSales: 0 });
 });

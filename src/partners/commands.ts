@@ -221,6 +221,7 @@ function registry(game: Game) {
       manage: [cell, one(["pause", "upgrade", "remove"])],
       move: [cell, cell],
       pave: [cell],
+      paveStone: [cell],
       sketch: [cell, one([...buildings, "road"])],
       unplan: [cell],
       discard: [],

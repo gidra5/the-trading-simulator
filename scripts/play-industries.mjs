@@ -54,6 +54,7 @@ try {
     ["Food", 9],
     ["Timber", 6],
     ["Tools", 3],
+    ["Iron ore", 1],
   ]) {
     const card = page
       .locator(".commodity")

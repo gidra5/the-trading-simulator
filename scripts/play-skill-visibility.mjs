@@ -68,9 +68,7 @@ try {
     await click("Export");
     return JSON.parse(await readFile(await (await file).path(), "utf8"));
   };
-  const study = async (...nodes) => {
-    const save = await snapshot();
-    trainSeat(save, ...nodes);
+  const load = async (save) => {
     const chooser = page.waitForEvent("filechooser");
     await click("Import");
     await (
@@ -84,6 +82,21 @@ try {
     await page.getByText("Save imported.").waitFor();
     await tab("Work");
   };
+  const study = async (...nodes) => {
+    const save = await snapshot();
+    trainSeat(save, ...nodes);
+    await load(save);
+  };
+  // A delivery from another founder is visible even with no local copper market.
+  const delivery = await snapshot();
+  trainSeat(delivery, "Neighbors");
+  delivery.actor.inventory.resources.Copper = 2;
+  await load(delivery);
+  const copper = page.locator(".stockbar .stock-item").filter({ hasText: "Native copper" });
+  assert.equal(await copper.locator("b").innerText(), "2");
+  await tab("Goods");
+  await page.locator(".commodity").first().waitFor();
+  await absent(page.locator(".commodity").filter({ hasText: "Native copper" }));
   const road = page.locator(".plan-road");
   const layout = button("Plan layout");
   const priceAlerts = page.locator(".broker-permit > button").filter({ hasText: "Price Alerts" });

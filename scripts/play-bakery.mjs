@@ -11,25 +11,30 @@ const page = await browser.newPage({
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.setDefaultTimeout(15000);
-const { click, button, tab, cash, repeat, make, milestone, meter } = controls(page);
+const { click, button, tab, cash, repeat, make, milestone } = controls(page);
 const queue = async (branch, node) => {
   await page.locator(".catalogue-controls select").first().selectOption(branch);
   await page.locator(`article[data-node=${node}] .license-actions button`).last().click();
 };
-const gather = async (good, n) => {
-  await repeat(page.locator(`[data-good=${good}] .make-batch button`).first(), n);
-  await tab("After hours");
-  await click("Take a break");
-  await page.locator("dialog[aria-modal=true]").waitFor({ state: "hidden" });
-  await tab("Crafting");
-};
 const row = (good) => page.locator(`.hand-item[data-good=${good}]`);
+const stock = async (good) => Number(await row(good).locator(":scope > b > span").innerText());
+const spent = async (good, before, amount) =>
+  assert.equal(await stock(good), Number((before - amount).toFixed(2)), good);
+const gather = async (good, count) => {
+  for (let remaining = count; remaining > 0; remaining -= 10) {
+    await repeat(row(good).locator(".make-batch button").first(), Math.min(10, remaining));
+    await tab("After hours");
+    await click("Take a break");
+    await page.locator("dialog[aria-modal=true]").waitFor({ state: "hidden" });
+    await tab("Crafting");
+  }
+};
 const card = (name) => page.locator(".bench-card").filter({ hasText: name + " ·" });
 const absent = async (control) => assert.equal(await control.count(), 0, String(control));
 const visible = (control) => control.waitFor({ state: "visible" });
 const overflow = async () => {
   const clipped = await page
-    .locator(".workspace, .bench-plan, .bench-target, .bench-card, .workshop-market, [data-product]")
+    .locator(".workspace, .hand-item, .bench-plan, .bench-target, .bench-card, .workshop-market, [data-product]")
     .evaluateAll((nodes) => nodes.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.className));
   assert.deepEqual(clipped, []);
 };
@@ -46,16 +51,32 @@ try {
   await click("Start crafting");
   await click("Pause");
   await tab("Career");
+  await queue("Crafting", "Quarrying");
   await queue("Engineering", "BatchPlanning");
   await tab("Crafting");
-  for (const n of [10, 10, 10, 10]) await gather("Food", n);
-  for (const n of [10, 10, 10, 5]) await gather("Commodities", n);
+  await gather("Food", 23);
+  await absent(row("Stone"));
+  await gather("Food", 1);
+  await visible(row("Stone"));
+  await absent(row("Iron"));
+  await gather("Food", 16);
+  await gather("Commodities", 35);
+  await gather("Stone", 11);
+  assert.deepEqual(await milestone("Stone"), { value: 11, max: 12 });
+  await absent(page.getByRole("radio", { name: "Workshop", exact: true }));
+  await gather("Stone", 1);
+  const timber = await stock("Commodities");
+  const stone = await stock("Stone");
   await absent(row("Tools"));
   await tab("Workshop");
   await visible(row("Tools"));
   await absent(row("Food"));
   await absent(page.locator(".bench-grid"));
   await repeat(row("Tools").locator(".make-batch button").first(), 8);
+  await tab("Gathering");
+  await spent("Commodities", timber, 8);
+  await spent("Stone", stone, 8);
+  await tab("Workshop");
   await tab("Bakery");
   assert.deepEqual(await milestone("Batches"), { value: 0, max: 4 });
   const flour = card("Milled flour");
@@ -93,7 +114,9 @@ try {
   await repeat(button("Remove one batch of Bakery loaves"), 7);
   await tab("Gathering");
   await visible(row("Food"));
+  await visible(row("Stone"));
   await absent(row("Tools"));
+  await overflow();
   await tab("Workshop");
   assert.match(await plan.innerText(), /Batch plan · 3\/10/i);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -117,35 +140,45 @@ try {
   const before = await cash();
   await listed.locator('button[data-quantity="3"]').click();
   assert.ok((await cash()) > before);
+  const rocks = page.locator(".commodity").filter({ has: page.getByRole("heading", { name: /^Stone/ }) });
+  const beforeStone = await cash();
+  await rocks.locator("button.sale").first().click();
+  assert.ok((await cash()) > beforeStone);
   await page.setViewportSize({ width: 320, height: 640 });
   await overflow();
   await page.setViewportSize({ width: 1440, height: 900 });
   await tab("Crafting");
+  await spent("Stone", stone, 9);
+  await absent(row("Iron"));
+  await gather("Stone", 8);
+  await visible(row("Iron"));
+  await gather("Iron", 15);
+  await absent(row("Copper"));
+  await gather("Iron", 1);
+  await gather("Copper", 10);
+  await make("Stone", 10);
+  const iron = await stock("Iron");
+  const copper = await stock("Copper");
   await tab("Workshop");
   await tab("Bakery");
   assert.match(await bread.innerText(), /×13/);
   await tab("Materials");
-  await visible(row("Medicine"));
+  await absent(row("Medicine"));
   await absent(row("Engines"));
-  await make("Food", 24);
-  await make("Timber", 19);
-  for (let rests = 0; (await meter("Calm")) < 65; rests++) {
-    assert.ok(rests < 3, "Three breaks should be enough to recover Calm");
-    await tab("After hours");
-    await click("Take a break");
-    await page.locator("dialog[aria-modal=true]").waitFor({ state: "hidden" });
-    await tab("Crafting");
-  }
-  await tab("Workshop");
-  await tab("Materials");
-  await repeat(row("Medicine").locator(".make-batch button").first(), 10);
   await repeat(row("Tools").locator(".make-batch button").first(), 8);
   await visible(row("Engines"));
+  const tools = await stock("Tools");
   await row("Engines").locator(".make-batch button").first().click();
-  assert.ok(Number(await row("Engines").locator(":scope > b > span").innerText()) > 0);
+  assert.ok((await stock("Engines")) > 0);
+  await spent("Tools", tools, 2);
+  await tab("Gathering");
+  await spent("Iron", iron, 2);
+  await spent("Copper", copper, 1);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await overflow();
   assert.deepEqual(errors, []);
   console.log(
-    "Gathering → Tools → bakery, both planning tiers, mixed batches, market sales, research hint and engine production passed.",
+    "Stone tools, both baking plans, mixed batches, bread and stone sales, research hints and engine assembly from iron and copper passed.",
   );
 } catch (error) {
   console.error(errors, (await page.locator("body").innerText()).slice(0, 1250));

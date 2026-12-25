@@ -9,7 +9,7 @@ import { applyCommand } from "../src/partners/commands";
 import { joinWorld, openWorld, simulateWorld, viewWorld } from "../src/partners/world";
 import { ProgressionNode } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
-import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, type SaveFile } from "../src/routes/game/saveFormat";
 
 const roots: VoidFunction[] = [];
 afterEach(() => roots.splice(0).forEach((dispose) => dispose()));
@@ -45,7 +45,7 @@ function setup(mode: "builder" | "classic") {
     });
   };
   const command = (method: string, ...args: unknown[]) => applyCommand(game, { group: "district", method, args });
-  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/5" });
+  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: saveFormat });
   const valid = (file: SaveFile) => validSave(file, shape);
   const check = () => {
     const args = [

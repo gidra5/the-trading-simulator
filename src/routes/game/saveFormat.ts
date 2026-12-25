@@ -38,8 +38,8 @@ import type { GameSnapshot } from "./state";
 
 // A save is a data file from outside the game. Check its structure before touching
 // the live simulation, including values used to drive loops and index recipes.
-const format = "capital-city/5";
-export type SaveFile = GameSnapshot & { format: typeof format };
+export const saveFormat = "capital-city/6";
+export type SaveFile = GameSnapshot & { format: typeof saveFormat };
 
 const matchesShape = (value: unknown, example: unknown): boolean => {
   if (example === null) return value !== undefined;
@@ -353,7 +353,7 @@ const validMarket = ({ market, simulation, actor: { account }, orchestrator, tim
 };
 
 export const validSave = (data: SaveFile, shape: GameSnapshot): boolean => {
-  if (data?.format !== format || !matchesShape(data, shape)) return false;
+  if (data?.format !== saveFormat || !matchesShape(data, shape)) return false;
   const { actor, settings, time } = data;
   return (
     settings.priceAlerts.length <= maxPriceAlerts &&
@@ -413,6 +413,6 @@ export const validSave = (data: SaveFile, shape: GameSnapshot): boolean => {
 };
 
 export const versionedStore = (store: Store<SaveFile>): Store<GameSnapshot> => ({
-  save: (data) => store.save({ ...data, format }),
+  save: (data) => store.save({ ...data, format: saveFormat }),
   load: store.load,
 });

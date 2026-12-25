@@ -2,7 +2,7 @@ import { createRoot } from "solid-js";
 import { createGame } from "../../src/routes/game/createGame";
 import { ProgressionNode } from "../../src/progression/data";
 import { readFileSync, existsSync } from "node:fs";
-import { validSave } from "../../src/routes/game/saveFormat";
+import { saveFormat, validSave } from "../../src/routes/game/saveFormat";
 import { validOpeningBook } from "../../src/partners/exchange";
 import assert from "node:assert/strict";
 
@@ -17,7 +17,7 @@ createRoot((dispose) => {
   for (const unlocked of [false, true]) {
     if (unlocked) game.actor.progression.advanceFrontier(ProgressionNode.Trading);
     assert.equal(game.actor.progression.isComplete(ProgressionNode.Trading), unlocked);
-    const save = { ...game.snapshot(), format: "capital-city/5" };
+    const save = { ...game.snapshot(), format: saveFormat };
     console.log({
       unlocked,
       bytes: bytes(save),

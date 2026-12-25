@@ -185,8 +185,9 @@ export default function GamePage() {
     if (next) setActiveTab(next);
     if (next === "crafting") {
       const materials = [ProgressionNode.Smithing, ProgressionNode.Apothecary, ProgressionNode.Machining].includes(key);
-      workshop.view[1](key === ProgressionNode.Crafting ? "hand" : "bench");
-      workshop.station[1](materials ? "materials" : "bakery");
+      const bench = materials || actor.progression.graph[key].branch === ProgressionNode.Engineering;
+      workshop.view[1](bench ? "bench" : "hand");
+      if (bench) workshop.station[1](materials ? "materials" : "bakery");
     }
     if (key === ProgressionNode.Wholesale) goodsView[1]("wholesale");
   };

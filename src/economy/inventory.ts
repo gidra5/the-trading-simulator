@@ -1,4 +1,4 @@
-import { createCirculation, type CirculationSnapshot, type Sector } from "./circulation";
+import { createCirculation, emptyGoods, type CirculationSnapshot, type Sector } from "./circulation";
 import { batch, createSignal } from "solid-js";
 
 export enum Resource {
@@ -7,6 +7,9 @@ export enum Resource {
   Medicine = "Medicine",
   Tools = "Tools",
   Engines = "Engines",
+  Stone = "Stone",
+  Iron = "Iron",
+  Copper = "Copper",
   Money = "Money",
 }
 export const resourceValues = Object.values(Resource) as Resource[];
@@ -18,11 +21,7 @@ export type InventorySnapshot = {
 };
 
 const createEmptyInventory = (): Inventory => ({
-  [Resource.Commodities]: 0,
-  [Resource.Food]: 0,
-  [Resource.Medicine]: 0,
-  [Resource.Tools]: 0,
-  [Resource.Engines]: 0,
+  ...emptyGoods(),
   [Resource.Money]: 0,
 });
 

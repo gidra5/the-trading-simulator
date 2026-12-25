@@ -13,7 +13,7 @@ import { applyCommand } from "../src/partners/commands";
 import { joinWorld, openWorld, simulateWorld, viewWorld } from "../src/partners/world";
 import { ProgressionNode } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
-import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, type SaveFile } from "../src/routes/game/saveFormat";
 
 const { Money, Food, Medicine, Tools, Engines, Commodities } = Resource;
 const { Entrepreneur, Science, Ordinances, Wonders, Renovations, Blueprints } = ProgressionNode;
@@ -39,7 +39,7 @@ function city(mode: "builder" | "classic") {
     modify(s);
     d.restore(s);
   };
-  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/5" });
+  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: saveFormat });
   const check = () => {
     const { held, issued } = accounts(
       inv.circulation.state(),

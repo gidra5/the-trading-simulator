@@ -6,7 +6,7 @@ import { Resource } from "../src/economy/inventory";
 import { Need } from "../src/economy/needs";
 import { ProgressionNode } from "../src/progression/data";
 import { actor, district, resetProgress, restore, snapshot, time } from "../src/routes/game/state";
-import { validSave, versionedStore, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, versionedStore, type SaveFile } from "../src/routes/game/saveFormat";
 
 const { Government, Management, Investment } = ProgressionNode;
 const { council, bank } = district;
@@ -261,7 +261,7 @@ test("funded public appointments train shopkeepers and give workers care without
   expect(served.consumed.Medicine).toBe(before.consumed.Medicine);
   expect(served.printed).toBe(40);
   const save = structuredClone(snapshot());
-  expect(validSave({ ...save, format: "capital-city/5" }, snapshot())).toBe(true);
+  expect(validSave({ ...save, format: saveFormat }, snapshot())).toBe(true);
   advance(10);
   expect(council.served("labor", "health")).toBe(false);
   restore(save);

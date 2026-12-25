@@ -8,7 +8,7 @@ import { boroughs } from "../src/economy/metropolis";
 import { applyCommand, recordCommands, type Command } from "../src/partners/commands";
 import { ProgressionNode } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
-import { validSave } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave } from "../src/routes/game/saveFormat";
 
 const setup = (licensed = true) =>
   createRoot(() => {
@@ -59,7 +59,7 @@ test("four options and four futures, independent close, liquidation and simultan
   expect(balance()).toBe(open);
   check();
   const save = structuredClone(game.snapshot());
-  expect(validSave({ ...save, format: "capital-city/5" }, game.snapshot())).toBe(true);
+  expect(validSave({ ...save, format: saveFormat }, game.snapshot())).toBe(true);
   expect(validInvestment({ ...open, options: [open.options[0], open.options[0]] })).toBe(false);
   const id = open.futures[2].id;
   bank.closeFuture(id);
@@ -98,7 +98,7 @@ for (const market of predictionMarkets)
       expect(cash()).toBe(initial - 5);
       expect(district.state().ledger[0]).toMatchObject({ kind: "equity", amount: -5 });
       const save = structuredClone(game.snapshot());
-      expect(validSave({ ...save, format: "capital-city/5" }, game.snapshot())).toBe(true);
+      expect(validSave({ ...save, format: saveFormat }, game.snapshot())).toBe(true);
       game.restore(save);
       expect(validInvestment({ ...balance(), predictions: [{ ...ticket, stake: 1 as never }] })).toBe(false);
       expect(validInvestment({ ...balance(), predictions: [{ ...ticket, target: NaN }] })).toBe(false);

@@ -795,7 +795,12 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
     batch(() => {
       for (let i = 0; i < quantity && canCraft(g); i++) props.make(g);
     });
-    setCrafted(t("ops.made", { amount: (stock()[g] - start).toFixed(2), item: t(`resource.${g}`) }));
+    setCrafted(
+      t(props.gathering ? "ops.gathered" : "ops.made", {
+        amount: (stock()[g] - start).toFixed(2),
+        item: t(`resource.${g}`),
+      }),
+    );
   };
   const batchCraft = () => progression.isComplete(ProgressionNode.BatchCraft);
   const wholesale = () => progression.isComplete(ProgressionNode.Wholesale);
@@ -855,24 +860,15 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
                   <b>
                     {label()} <span>{Number(stock()[g].toFixed(2))}</span>
                   </b>
-                  <Show
-                    when={!props.gathering}
-                    fallback={
-                      <small>
-                        {t(g === Resource.Food ? "common.harvest" : "common.forest", {
-                          amount: Math.floor(
-                            inventory.circulation.state().plots[
-                              g === Resource.Food ? Resource.Food : Resource.Commodities
-                            ],
-                          ),
-                        })}
-                      </small>
-                    }
-                  >
+                  {isRawGood(g) ? (
+                    <small>
+                      {t(`common.source.${g}`, { amount: Math.floor(inventory.circulation.state().plots[g]) })}
+                    </small>
+                  ) : (
                     <div class="hand-inputs" aria-label={t("ops.recipe")}>
                       <Stock cargo={recipes[g]} />
                     </div>
-                  </Show>
+                  )}
                   <div class="make-batch">
                     <Button size="sm" disabled={!canCraft(g)} onClick={() => make(g, 1)}>
                       {t(`economy.needs.make.${g}`)}
@@ -882,7 +878,7 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
                         size="sm"
                         disabled={!canCraft(g)}
                         onClick={() => make(g, 5)}
-                        aria-label={t("ops.multiple", { item: label() })}
+                        aria-label={t(props.gathering ? "ops.multipleGather" : "ops.multiple", { item: label() })}
                       >
                         ×5
                       </Button>

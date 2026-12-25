@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "vitest";
 import { actor, district, resetProgress, snapshot, restore } from "../src/routes/game/state";
-import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, type SaveFile } from "../src/routes/game/saveFormat";
 import { createJobs, shiftStudy } from "../src/economy/jobs";
 import { cycleMs } from "../src/economy/district";
 import { newHousehold, validHousehold } from "../src/economy/household";
@@ -110,7 +110,7 @@ test("build a home using local goods, select one permanent project and carry sup
   expect(resources().Commodities).toBe(0);
   const data = structuredClone(snapshot());
   data.time.time = data.district.cycle * cycleMs;
-  expect(validSave({ ...data, format: "capital-city/5" }, snapshot())).toBe(true);
+  expect(validSave({ ...data, format: saveFormat }, snapshot())).toBe(true);
   home.improve("garden");
   home.improve("well");
   const stock = resources().Food;
@@ -120,7 +120,7 @@ test("build a home using local goods, select one permanent project and carry sup
   home.improve("well");
   shifts(7);
   expect(home.read()).toMatchObject({ water: 21, wear: 1, improvement: "well" });
-  const corrupt: SaveFile = { ...data, format: "capital-city/5" };
+  const corrupt: SaveFile = { ...data, format: saveFormat };
   corrupt.district.work.household.water = 200;
   expect(validSave(corrupt, snapshot())).toBe(false);
   expect(validHousehold({ ...newHousehold(), improvement: "well" })).toBe(false);

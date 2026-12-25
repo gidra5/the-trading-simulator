@@ -124,6 +124,13 @@ async function check(locale, scenario) {
       await tab(city["tabs.goods"]);
       await page.locator(".commodity").first().locator("button.purchase").last().tap();
       await tab(workshop["tabs.crafting"]);
+      for (const mineral of ["Stone", "Iron", "Copper"]) {
+        const row = page.locator(`[data-good="${mineral}"]`);
+        const reserve = await row.locator("small").innerText();
+        await row.locator(".make-batch button").first().tap();
+        assert.notEqual(await row.locator("small").innerText(), reserve);
+      }
+      await desk("mining", '[data-good="Copper"]');
       await tab(workshop["craft.view.bench"]);
       await tab(workshop["bench.materials"]);
       await desk("materials", '[data-good="Engines"]');
@@ -172,6 +179,14 @@ async function check(locale, scenario) {
       }
       await tab((await strings("fabrication"))["tabs.crafting"]);
       await desk("crafting", ".hand-workshop");
+      await page.locator('[data-good="Stone"] .make-batch button').last().tap();
+      await tab(common["tabs.economy"]);
+      const road = page.locator('[data-cell="276"]');
+      await road.tap();
+      await desk("stone-road", ".layout-options");
+      await click(city["plan.paveStone"]);
+      await road.tap();
+      await page.getByRole("button", { name: city["plan.lift"] }).waitFor();
       await tab(city["tabs.goods"]);
       await desk("goods", ".wholesale");
       await tab(residents["hall.view.people"]);

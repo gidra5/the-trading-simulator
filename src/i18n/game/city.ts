@@ -48,6 +48,7 @@ export const city = {
   "desk.output": "{{ count }} made here last cycle",
   "plan.title": "Site plan",
   "plan.draw": "Plan layout",
+  "plan.paveStone": "Pave road · 1 stone",
   "plan.lift": "Remove road",
   "plan.undo": "Undo last site",
   "plan.commit": "Build {{ count }} · {{ price }}",
@@ -230,6 +231,9 @@ export const city = {
   "city.news.fever": "Hospital supply drive",
   "city.news.expedition": "Subway expansion",
   "city.news.regatta": "Fleet renewal",
+  "city.news.masonry": "Stonework for the quay",
+  "city.news.steel": "Steel mill expansion",
+  "city.news.wiring": "Grid rewiring",
   "city.premium": "{{ item }} demand +65% · {{ seconds }}s",
   "city.sentiment": "CFX freight sentiment {{ value }}%",
   "city.influence":

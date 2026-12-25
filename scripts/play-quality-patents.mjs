@@ -58,7 +58,7 @@ try {
   await page.locator(".plan").filter({ hasText: "Market garden" }).click();
   await garden.click();
   await tab("Goods");
-  for (const name of ["Food", "Timber", "Tools"]) {
+  for (const name of ["Food", "Timber", "Tools", "Iron ore"]) {
     const card = page
       .locator(".commodity")
       .filter({ has: page.getByRole("heading", { name: new RegExp("^" + name) }) });

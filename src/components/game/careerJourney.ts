@@ -31,6 +31,10 @@ export const skillTabs: Partial<Record<ProgressionNode, Tab>> = {
   PersonalDevelopment: "life",
   Handwork: "work",
   Crafting: "crafting",
+  Forestry: "crafting",
+  Quarrying: "crafting",
+  Prospecting: "crafting",
+  CopperMining: "crafting",
   Wholesale: "goods",
   Neighbors: "neighbors",
 };

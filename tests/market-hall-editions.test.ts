@@ -7,7 +7,7 @@ import { newBrand, opening, signatures, terms, validBrand, visit } from "../src/
 import { techs } from "../src/economy/knowledge";
 import { applyCommand } from "../src/partners/commands";
 import { createGame } from "../src/routes/game/createGame";
-import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, type SaveFile } from "../src/routes/game/saveFormat";
 
 const roots: VoidFunction[] = [];
 afterEach(() => roots.splice(0).forEach((dispose) => dispose()));
@@ -30,7 +30,7 @@ function setup() {
     game.time.restore({ time });
     district.advance(time);
   };
-  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/5" });
+  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: saveFormat });
   const valid = (file: SaveFile) => validSave(file, shape);
   const check = () => {
     const { held, issued } = accounts(

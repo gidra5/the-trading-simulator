@@ -137,6 +137,7 @@ export function gateActions({ actor, district: d, economy: e }: Game) {
       manage: (_, op) => (op === "upgrade" ? N.Renovations : N.Entrepreneur),
       move: N.Roads,
       pave: N.Roads,
+      paveStone: () => (ready(N.Quarrying) ? N.Roads : null),
       sketch: (_, kind) => blueprint(kind),
       unplan: N.Blueprints,
       discard: N.Blueprints,

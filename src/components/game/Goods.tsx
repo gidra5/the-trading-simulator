@@ -9,14 +9,9 @@ import {
   Store,
   UsersRound,
   ChevronDown,
-  Cog,
   Flame,
-  Pill,
   Snowflake,
-  TreePine,
   Truck,
-  Wheat,
-  Wrench,
 } from "lucide-solid";
 import { cycleMs, goods, type Good } from "../../economy/district";
 import { items, type Item } from "../../economy/fabrication";
@@ -31,6 +26,7 @@ import { Radio } from "../../ui-kit/Radio";
 import { DispatchOffice } from "./Workplace";
 import { MarketHall } from "./MarketHall";
 import { TradeDesk } from "./TradeDesk";
+import { goodIcons } from "./EconomyBody";
 import { knownProduct } from "./workshop";
 import { Panel } from "../../ui-kit/Panel";
 import { formatMoney, formatPriceChange } from "./format";
@@ -38,7 +34,6 @@ import "./operations.css";
 
 const trained = actor.progression.isComplete;
 const { resources } = actor.inventory;
-const symbols = { Food: Wheat, Commodities: TreePine, Medicine: Pill, Tools: Wrench, Engines: Cog };
 const routeSize = () => district.depots() * district.exportRate();
 function Route(props: { good: Good }) {
   const g = props.good;
@@ -114,7 +109,7 @@ function createReceipt() {
 
 function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) => void }) {
   const g = props.good;
-  const Icon = symbols[g];
+  const Icon = goodIcons[g];
   const stock = () => Math.floor(resources()[g]);
   const hot = () => district.event().good === g;
   const bid = createMemo(() =>

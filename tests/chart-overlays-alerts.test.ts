@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { computeBollinger, computeEma, computeSma, selectChartLevels } from "../src/components/chartIndicators";
 import { createSettings, type SettingsSnapshot } from "../src/settings/settings";
-import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, type SaveFile } from "../src/routes/game/saveFormat";
 import { snapshot } from "../src/routes/game/state";
 
 function candles(count: number, start: number, step: number) {
@@ -116,7 +116,7 @@ test("chart options and fired alerts survive a save without re-announcing", () =
   s.addPriceAlert("below", 8);
   s.checkPriceAlerts(12);
   const shape = snapshot();
-  const file: SaveFile = JSON.parse(JSON.stringify({ ...shape, format: "capital-city/5", settings: s.snapshot() }));
+  const file: SaveFile = JSON.parse(JSON.stringify({ ...shape, format: saveFormat, settings: s.snapshot() }));
   expect(validSave(file, shape)).toBe(true);
   const restored = createSettings(() => true);
   restored.restore(file.settings);
@@ -134,7 +134,7 @@ test("strict save validation rejects malformed chart settings and alerts", () =>
     triggered: false,
   };
   const valid = (overrides: Record<string, unknown>) =>
-    validSave({ ...shape, format: "capital-city/5", settings: { ...shape.settings, ...overrides } }, shape);
+    validSave({ ...shape, format: saveFormat, settings: { ...shape.settings, ...overrides } }, shape);
   expect(valid({ priceAlerts: [alert] })).toBe(true);
   for (const key of ["isEmaEnabled", "isSmaEnabled", "isBollingerEnabled", "showChartLevels"]) {
     expect(valid({ [key]: 1 })).toBe(false);

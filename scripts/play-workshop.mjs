@@ -62,7 +62,7 @@ try {
   await tab("Institute");
   for (const points of [28, 110, 120]) await click("Study · " + points + " pts");
   await tab("Crafting");
-  for (let i = 0; i < 4; i++) await click("Craft up to five batches of Timber");
+  for (let i = 0; i < 4; i++) await click("Gather up to five batches of Timber");
   await tab("Workshop");
   await make(recipe("Fruit preserves"), 3).click();
   await tab("Laboratory");

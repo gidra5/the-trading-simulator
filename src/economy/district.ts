@@ -2,13 +2,13 @@ import { createEvents, newCivicEvent, tickEvent } from "./events";
 import { headline, newChronicle, sampleCity } from "./chronicle";
 import type { VentureKind } from "../partners/contracts";
 import { createResidents, type Storefront } from "./residents";
-import { averageProsperity, type Sector } from "./circulation";
+import { averageProsperity, emptyGoods, type Sector } from "./circulation";
 import { createFabrication, items, newFabrication, recipes } from "./fabrication";
 import { createLogistics, newNetwork, warehouseLimit } from "./logistics";
 import { newWork } from "./jobs";
 import { nightLineDemand } from "./story";
 import { newCouncil, createCouncil } from "./council";
-import { careerPaths, ProgressionNode, type CareerPath } from "../progression/data";
+import { careerPaths, handSkills, ProgressionNode, type CareerPath } from "../progression/data";
 import { energizedCells, zoning } from "./zoning";
 import { forecast, seasonAt, weatherOutput } from "./weather";
 import { validCell } from "./world";
@@ -52,10 +52,14 @@ import { clamp } from "../utils";
 import { createRng } from "../rng";
 import { Resource, type InventoryState } from "./inventory";
 
-const { Food, Commodities, Medicine, Tools, Engines, Money } = Resource;
-export const goods = [Food, Commodities, Medicine, Tools, Engines] as const;
+const { Food, Commodities, Medicine, Tools, Engines, Stone, Iron, Copper, Money } = Resource;
+// Freight yards order goods that can be supplied by a staffed building.
+const freightGoods = [Food, Commodities, Medicine, Tools, Engines] as const;
+export const goods = [...freightGoods, Stone, Iron, Copper] as const;
 export type Good = (typeof goods)[number];
-export const isRawGood = (g: Good) => g === Food || g === Commodities;
+export const rawGoods = [Food, Commodities, Stone, Iron, Copper] as const;
+export type RawGood = (typeof rawGoods)[number];
+export const isRawGood = (g: Good): g is RawGood => rawGoods.some((raw) => raw === g);
 export type Cargo = Partial<Record<Good, number>>;
 export const buildings = [
   "farm",
@@ -107,19 +111,40 @@ export const plans: Record<Building, Recipe> = {
   office: { unlock: 9, cost: 960, inputs: {}, output: null, units: 0 },
   works: { unlock: 7, cost: 480, inputs: { Tools: 2, Medicine: 1 }, output: Engines, units: 1 },
 };
-export const handRecipes = {
+export const handRecipes: Record<Good, Cargo> = {
   Food: plans.farm.inputs,
   Commodities: plans.mill.inputs,
   Medicine: plans.clinic.inputs,
-  Tools: plans.forge.inputs,
-  Engines: plans.works.inputs,
+  Stone: {},
+  Iron: {},
+  Copper: {},
+  Tools: { Commodities: 1, Stone: 1 },
+  Engines: { Tools: 2, Iron: 2, Copper: 1 },
 };
 
 export const charters = ["maker", "merchant", "broker"] as const;
 export type Charter = (typeof charters)[number];
-export const basePrice = { Food: 3, Commodities: 5, Medicine: 12, Tools: 18, Engines: 80 };
+export const basePrice = {
+  Food: 3,
+  Commodities: 5,
+  Medicine: 12,
+  Tools: 18,
+  Engines: 80,
+  Stone: 2,
+  Iron: 7,
+  Copper: 9,
+};
 export const baseValue = (cargo: Cargo) => goods.reduce((v, g) => v + (cargo[g] ?? 0) * basePrice[g], 0);
-const events = ["picnic", "repairs", "fever", "expedition", "regatta"] as const;
+const events = {
+  Food: "picnic",
+  Commodities: "repairs",
+  Medicine: "fever",
+  Tools: "expedition",
+  Engines: "regatta",
+  Stone: "masonry",
+  Iron: "steel",
+  Copper: "wiring",
+} as const;
 const towns = ["orchard", "quarry", "station"] as const;
 type Town = (typeof towns)[number];
 type Contract = { town: Town; cargo: Cargo; reward: number; due: number };
@@ -185,7 +210,7 @@ const initial = () => ({
   plots: {} as Record<number, Facility>,
   contracts: [] as Contract[],
   routes: {} as Partial<Record<Good, Sale>>,
-  pressure: { Food: 0, Commodities: 0, Medicine: 0, Tools: 0, Engines: 0 },
+  pressure: emptyGoods(),
   ledger: [] as Ledger[],
   trucks: { orchard: 0, quarry: 0, station: 0 },
   relationships: { orchard: 0, quarry: 0, station: 0 },
@@ -537,12 +562,14 @@ export const createDistrict = (
     engineer() ||
     trader() ||
     management() ||
+    (isRawGood(g) && trained(handSkills[g])) ||
     buildings.some((b) => plans[b].output === g && plans[b].unlock <= permits());
   const tide = createMemo(() => Math.floor(state().cycle / cyclesPerTide));
   const event = createMemo(() => {
     const available = goods.filter(unlocked);
     const index = ((seed() % available.length) + tide()) % available.length;
-    return { name: events[index], good: goods[index] };
+    const good = available[index];
+    return { name: events[good], good };
   });
   const untilTide = () => (tide() + 1) * cyclesPerTide;
   const company = () => state().company;
@@ -726,7 +753,7 @@ export const createDistrict = (
       return { town, cargo: food ? { Food: 12 } : { Commodities: 8 }, reward: food ? 60 : 66, due: 0 };
     }
     const rng = createRng(seed() + cycle + deliveries * 197 + expired * 53 + towns.indexOf(town) * 117);
-    const pool = goods.filter(unlocked);
+    const pool = freightGoods.filter(unlocked);
     const favorite = pool[(towns.indexOf(town) + deliveries) % pool.length];
     const g = rng.sample() < 0.5 ? favorite : pool[Math.floor(rng.sample() * pool.length)];
     const cargo: Cargo = { [g]: Math.ceil(((25 + Math.min(deliveries, 24) * 8) * (1 + rng.sample())) / basePrice[g]) };
@@ -848,6 +875,14 @@ export const createDistrict = (
     });
   const residents = createResidents(inventory, state, council, (amount) => log("retail", amount), fabrication.take);
   const roadCost = () => (builder() ? 0 : 3);
+  const placeRoad = (i: number) => set((s) => ({ ...s, roads: [...s.roads, i] }));
+  const paveStone = (i: number) =>
+    batch(() => {
+      if (builder() || streets().includes(i) || !isOpen(i) || state().plots[i] || resources().Stone < 1) return;
+      removeResource(Stone, 1);
+      circulation.note("wallet", "land", Stone, 1);
+      placeRoad(i);
+    });
   const pave = (i: number) =>
     batch(() => {
       if (streets().includes(i)) {
@@ -856,7 +891,7 @@ export const createDistrict = (
       }
       if (!isOpen(i) || state().plots[i] || resources().Money < roadCost()) return;
       log("street", -roadCost());
-      set((s) => ({ ...s, roads: [...s.roads, i] }));
+      placeRoad(i);
     });
   const first = () => !Object.keys(state().plots).length && state().deliveries === 0;
   const buildPrice = (kind: Building, borough: Borough) =>
@@ -1522,6 +1557,7 @@ export const createDistrict = (
     discard,
     construct,
     pave,
+    paveStone,
     links,
     roadCost,
     canDispatch,

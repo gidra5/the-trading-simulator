@@ -9,7 +9,7 @@ import { validNeighbors } from "../src/economy/neighbors";
 import { applyCommand, recordCommands, type Command } from "../src/partners/commands";
 import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
-import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, type SaveFile } from "../src/routes/game/saveFormat";
 
 const roots: VoidFunction[] = [];
 afterEach(() => roots.splice(0).forEach((dispose) => dispose()));
@@ -35,7 +35,7 @@ function setup() {
     game.time.advance(n * cycleMs);
     d.advance(game.time.time());
   };
-  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/5" });
+  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: saveFormat });
   const valid = (file: SaveFile) => validSave(file, shape);
   const check = () => {
     const args = [c.state(), state(), inv.resources().Money, game.actor.account.portfolio().Money] as const;

@@ -72,7 +72,8 @@ test("every distinct pair settles with the displayed inputs, barter spreads and 
     for (const take of [Money, ...goods]) {
       const { inv, desk, city, book, stock, advance } = start();
       city.restore({ ...city.state(), stage: 3 });
-      for (const g of goods) inv.addResource(g, 40);
+      // Trading for one engine at the standard spread costs 44 stone.
+      for (const g of goods) inv.addResource(g, 50);
       const before = stock();
       const ticket = { give, take, units: 1 };
       const q = desk.quote(ticket);

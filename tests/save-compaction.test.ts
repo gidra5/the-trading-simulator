@@ -4,7 +4,7 @@ import { accounts } from "../src/economy/circulation";
 import { validOpeningBook } from "../src/partners/exchange";
 import { ProgressionNode } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
-import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave, type SaveFile } from "../src/routes/game/saveFormat";
 
 test("a pre-Trading save folds the tape without changing orders, owners or funding", { timeout: 30_000 }, () => {
   const { game, dispose } = createRoot((dispose) => ({ game: createGame(), dispose }));
@@ -21,7 +21,7 @@ test("a pre-Trading save folds the tape without changing orders, owners or fundi
     const orders = structuredClone(market.orderBook());
     const simulation = game.simulation.snapshot();
     const revision = market.revision();
-    const saved = JSON.stringify({ ...game.snapshot(), format: "capital-city/5" });
+    const saved = JSON.stringify({ ...game.snapshot(), format: saveFormat });
     const data: SaveFile = JSON.parse(saved);
     expect(validSave(data, shape)).toBe(true);
     expect(Buffer.byteLength(saved)).toBeLessThan(Buffer.byteLength(JSON.stringify({ ...data, market: full })) / 3);

@@ -1,7 +1,6 @@
 import type { recipes } from "./fabrication";
-import type { Resource } from "./inventory";
 import { createSignal } from "solid-js";
-import type { DistrictSnapshot, Good } from "./district";
+import type { DistrictSnapshot, Good, RawGood } from "./district";
 
 const deposits = {
   bank: 1500000,
@@ -48,8 +47,27 @@ type Transfer = {
   item: Good | "Money" | (typeof comfortGoods)[number];
   amount: number;
 };
-const provisions = { Food: 210, Commodities: 180, Medicine: 110, Tools: 95, Engines: 60 };
-const empty = () => ({ Food: 0, Commodities: 0, Medicine: 0, Tools: 0, Engines: 0 });
+const provisions: Record<Good, number> = {
+  Food: 210,
+  Commodities: 180,
+  Medicine: 110,
+  Tools: 95,
+  Engines: 60,
+  Stone: 160,
+  Iron: 120,
+  Copper: 90,
+};
+export const reserves: Record<RawGood, number> = { Food: 600, Commodities: 480, Stone: 400, Iron: 300, Copper: 200 };
+export const emptyGoods = (): Record<Good, number> => ({
+  Food: 0,
+  Commodities: 0,
+  Medicine: 0,
+  Tools: 0,
+  Engines: 0,
+  Stone: 0,
+  Iron: 0,
+  Copper: 0,
+});
 const household = (i: number) => ({
   cash: [15, 18, 21, 32, 40, 65][i],
   food: 1 + (i % 2),
@@ -79,11 +97,11 @@ const initial = () => ({
   },
   residents: families.map((_, i) => household(i)),
   stock: { ...provisions },
-  supplied: empty(),
-  consumed: empty(),
-  shortage: empty(),
-  plots: { Food: 600, Commodities: 480 },
-  delivery: empty(),
+  supplied: emptyGoods(),
+  consumed: emptyGoods(),
+  shortage: emptyGoods(),
+  plots: { ...reserves },
+  delivery: emptyGoods(),
   strike: null as number | null,
   walkouts: 0,
   influence: 0,
@@ -140,8 +158,7 @@ export function validCirculation(s: CirculationSnapshot, d: DistrictSnapshot, wa
     finite(s.payday) &&
     (s.strike === null || (count(s.strike) && !!d.network.shops[s.strike] && !d.plots[s.strike]?.paused)) &&
     sectors.every((id) => finite(s.balances[id])) &&
-    finite(s.plots.Food) &&
-    finite(s.plots.Commodities) &&
+    (Object.keys(reserves) as RawGood[]).every((g) => finite(s.plots[g]) && s.plots[g] <= reserves[g]) &&
     [s.stock, s.supplied, s.consumed, s.shortage, s.delivery].every((v) => goods.every((g) => finite(v[g]))) &&
     s.history.length <= 64 &&
     s.history.every(
@@ -218,7 +235,7 @@ export function createCirculation() {
     update: (change: Partial<CirculationSnapshot>) => set((s) => ({ ...s, ...change })),
     wage: (cash: number) => set((s) => ({ ...s, payday: s.payday + cash })),
     target: (g: Good) => provisions[g],
-    harvest: (g: Resource.Food | Resource.Commodities, units: number, to: Owner) => {
+    harvest: (g: RawGood, units: number, to: Owner) => {
       const s = state();
       if (units <= 0 || s.plots[g] < units) return false;
       set({

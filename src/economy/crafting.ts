@@ -1,19 +1,13 @@
 import { createSignal } from "solid-js";
-import { Resource } from "./inventory";
+import { type Resource, resourceValues } from "./inventory";
 
 type ResourceQualities = Record<Resource, { mean: number; stddev: number }>;
 export type CraftingSnapshot = {
   skills: ResourceQualities;
 };
 
-const createDefaultResourceQualities = (): ResourceQualities => ({
-  [Resource.Commodities]: { mean: 1, stddev: 0.1 },
-  [Resource.Food]: { mean: 1, stddev: 0.1 },
-  [Resource.Medicine]: { mean: 1, stddev: 0.1 },
-  [Resource.Tools]: { mean: 1, stddev: 0.1 },
-  [Resource.Engines]: { mean: 1, stddev: 0.1 },
-  [Resource.Money]: { mean: 1, stddev: 0.1 },
-});
+const createDefaultResourceQualities = () =>
+  Object.fromEntries(resourceValues.map((g) => [g, { mean: 1, stddev: 0.1 }])) as ResourceQualities;
 
 type CraftingOptions = {
   sampleQuality: (mean: number, standardDeviation: number) => number;

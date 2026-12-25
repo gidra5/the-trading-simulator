@@ -1,3 +1,4 @@
+import { saveFormat, type SaveFile } from "../routes/game/saveFormat";
 import { batch, createSignal } from "solid-js";
 import type { Game, GameSnapshot } from "../routes/game/createGame";
 import { recordCommands, type Command } from "./commands";
@@ -273,8 +274,8 @@ async function enter(m: Message) {
     start(false);
   }
 }
-const opening = (existing: boolean) =>
-  existing ? { ...game.snapshot(), ...compactExchange(game), format: "capital-city/5" as const } : null;
+const opening = (existing: boolean): SaveFile | null =>
+  existing ? { ...game.snapshot(), ...compactExchange(game), format: saveFormat } : null;
 async function handshake(work: (engine: Direct) => unknown, entering = false) {
   if (busy() || starting()) return;
   if (entering) start(true);

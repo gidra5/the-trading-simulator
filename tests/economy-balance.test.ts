@@ -6,13 +6,16 @@ import { items, rawBatchCost, recipes } from "../src/economy/fabrication";
 import { expressCost } from "../src/economy/logistics";
 import { progressionGraph } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
-import { validSave } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave } from "../src/routes/game/saveFormat";
 
 test("raw costs allocate intermediate batches per unit", () => {
   expect(items).toHaveLength(41);
   expect(rawBatchCost("flour")).toBe(9);
   expect(rawBatchCost("bread")).toBe(7.5);
-  expect(rawBatchCost("belt")).toBeCloseTo(18.5);
+  expect(rawBatchCost("ore")).toBe(21);
+  expect(rawBatchCost("belt")).toBeCloseTo(17.375);
+  expect(rawBatchCost("plate")).toBe(33);
+  expect(rawBatchCost("coil")).toBe(58);
   expect(rawBatchCost("tram")).toBeCloseTo(675);
 });
 
@@ -56,7 +59,7 @@ test.each(["rush", "winter", "freeport", "commons"] as const)("%s starts valid a
       game.settings.setSeed(17);
       district.found(mode, "June");
       expect(district.state().campaign.mode).toBe(mode);
-      expect(validSave({ ...game.snapshot(), format: "capital-city/5" }, shape)).toBe(true);
+      expect(validSave({ ...game.snapshot(), format: saveFormat }, shape)).toBe(true);
       for (let cycle = 0; cycle <= 6; cycle++) {
         if (cycle) {
           time.advance(cycleMs);
