@@ -1,5 +1,23 @@
 # Career playtests
 
+## 2026-12-25 · Milestone 19 · Reaching the next action on a phone
+
+We replayed the opening, Merchant Freeport and an established city in Chromium with touch emulation. Measurements use CSS pixels. Device safe areas, font metrics and the on-screen keyboard can change the available space.
+
+### First payday
+
+On a 320 × 568 phone the job board started below the arrival illustration. The bottom of **Take a shift** fell 125 px below the workspace in English, 172 px in Ukrainian and 144 px in Russian. The revised 44 px button fits with 29, 26 and 29 px to spare respectively. The [career walkthrough](../scripts/play-localized-career.mjs) taps the same point four times. After shift three unlocks automatic duty, the fourth tap still pays the founder and leaves duty off.
+
+### Switching tasks
+
+In the Riverside example save, the wallet and five goods took 83 px at 320 × 568 and 88 px at 390 × 844. The compact strip takes 44 px at both sizes. Tapping the icons shows the same five quantities with labels, capacity and demand. The nine-entry **All** sheet previously required 106 px of scrolling at 320 × 568 in Ukrainian and Russian. It now fits without scrolling. The [navigation walkthrough](../scripts/play-mobile-navigation.mjs) also checks that Account and Settings stay reachable beside Career after scrolling to the last tab.
+
+### Goods and trading
+
+In Merchant Freeport with seed 17 at 320 × 680, the [Goods](../scripts/play-localized-city.mjs) selector shrank from 108 to 52 px. The visible portion of the wholesale price board grew from 24 to 236 px in Ukrainian and from 21 to 215 px in Russian. With five views unlocked in Riverside, the selector shrank from 148 to 52 px. The test visits Logistics from the bottom of the order editor and opens a sale history from Wholesale.
+
+With an open position at 320 × 568, the buy and sell controls started over 900 px below the visible workspace. The [Exchange walkthrough](../scripts/play-localized-exchange.mjs) reaches the ticket in one tap, returns to the chart and checks that the direction and draft size survived. At 844 × 390, opening a position used to leave 10 px of plot in Ukrainian and none in Russian. The revised plot retains 140 px in both languages.
+
 ## 2026-12-25 · Milestones 17 and 18 · Phone navigation and languages
 
 In Merchant Freeport, players had to reach over the map to change screens. Seven destinations took three rows at 320 px and two at 390 px. The [touch walkthrough](../scripts/play-mobile-navigation.mjs) measures the workspace at an 844 px viewport height in Chromium, with the same scenario and clock paused.

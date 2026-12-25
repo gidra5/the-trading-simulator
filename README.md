@@ -88,7 +88,9 @@ Use **Map layers** next to zoom to find suitable farmland, woodland and iron. **
 
 ### Controls and saves
 
-- On a phone, swipe the bottom row to reach more tabs. Open **All** (**Усі** / **Все**) and tap the pin next to a destination to bring it to the front. Tap the active tab to return to the top. When you switch back to Goods or Crafting, the last subpage is still open.
+- On a phone, swipe the bottom row to reach more tabs. Open **All** (**Усі** / **Все**) to pin destinations, including Account and Settings. Your two newest pins stay visible as you swipe. Tap the active tab to return to the top. When you switch back to Goods or Crafting, the last subpage is still open.
+- Tap the inventory icons beside your wallet for names, quantities, storage limits and current demand. In Goods, the view buttons stay visible as you scroll. Tap a commodity’s price to see its history.
+- On a phone, use **Cash transfer** or **Order ticket** on the Exchange quote board, then **Chart** on the ticket to jump back. These shortcuts preserve your draft.
 - In the Exchange, type fractional amounts with either a period or a comma. For example, `0.05` and `0,05` place the same quantity.
 
 - Press **/** or choose the magnifying glass to pause and find an unlocked tab or a control on the current page. Arrow keys move through results. Enter opens a tab or focuses a control so you can check the price first. Escape closes search.
