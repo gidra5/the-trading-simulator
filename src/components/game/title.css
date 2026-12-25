@@ -145,6 +145,16 @@ form.city-program {
   background: #243e4d;
   box-shadow: inset 3px 0 #ffc55d;
 }
+.mode-pick .mode-deadline,
+.city-program .scenario-best {
+  color: #97e4c2;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  font-size: 13px;
+}
+.city-program .scenario-best:empty {
+  display: none;
+}
 .founder-fields {
   display: grid;
   grid-template-columns: 1fr 1fr auto;

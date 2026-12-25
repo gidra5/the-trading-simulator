@@ -17,7 +17,7 @@ import { orderKindValues, orderSideValues, type OrderKind } from "./types";
 import { openOffers } from "../../partners/exchange";
 import { online } from "../../partners/online";
 import { alertDirections, maxPriceAlerts, validAlertPrice, type AlertDirection } from "../../settings/settings";
-import { actor, district, market, settings, simulation, time } from "../../routes/game/state";
+import { actor, market, settings, simulation, time } from "../../routes/game/state";
 import { ProgressionNode } from "../../progression/data";
 import { ChallengeProgress } from "./ChallengeProgress";
 import "./exchange.css";
@@ -325,9 +325,7 @@ export const MarketSidebar: Component = () => {
   });
   return (
     <div class="broker-desk grid gap-3 p-3">
-      <Show when={district.state().campaign.mode === "freeport"}>
-        <ChallengeProgress />
-      </Show>
+      <ChallengeProgress />
       <Panel
         title={
           <>

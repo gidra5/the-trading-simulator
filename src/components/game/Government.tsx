@@ -832,9 +832,7 @@ function Chamber(props: { ticket: Bloc }) {
 export function Government() {
   return (
     <div class="city-page operations city-hall">
-      <Show when={district.state().campaign.mode === "commons"}>
-        <ChallengeProgress />
-      </Show>
+      <ChallengeProgress />
       <Show when={office().ticket} keyed fallback={<Ballot />}>
         {(ticket) => <Chamber ticket={ticket} />}
       </Show>

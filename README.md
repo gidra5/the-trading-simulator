@@ -12,7 +12,12 @@ On Debian or Ubuntu, the **capital-city-amd64.deb** installer adds a Capital Cit
 
 - **First Avenue** starts with $0. Deliver papers in **Work**. Three shifts open steady work and the freight yard. Freight pays more and costs calm. The library opens at six shifts and **Career** at ten. The clock waits until you clock in or choose a license. Daily needs stay covered for the first 20 cycles after you choose a career.
 - **Rail Rush** gives you a different shared seed each UTC day. Try to make 20 deliveries within 96 production cycles for a $2,500 prize. The city stays open after the race.
+- **Hard Winter** opens with $45 and Entrepreneurship. Deliver freight, then set aside the materials for two Exchange Tower stages by cycle 72. The first 36 cycles are snowy.
+- **Merchant Freeport** opens with $120 and access to both City and Exchange. Reach $1,500 in net worth by cycle 60. Moving money between your wallet and broker leaves that total unchanged.
+- **People’s Charter** starts you in City Hall with $33 of public debt. Win two elections and reach 70 average prosperity by cycle 120. Try funding three public works jobs in the second term.
 - **Open City** starts with Entrepreneurship, all four districts, rail freight, free construction and upgrades, and $100,000. The rest of the economy still runs.
+
+Each timed scenario shows the next move, remaining cycles and gross prize. The clock pauses when you reach the final playable cycle. Take your last actions, then resume to continue the city. After a win or miss, **Retry same seed** starts fresh and preserves your checkpoint. Best finishes stay on this device, with a separate record for each Rail Rush day.
 
 **Crafting** and **After hours** are available immediately. Grow food, gather timber, eat or rest. Learn Engineering or finish three freight orders to open **Crafting → Workshop**. Sell the finished goods or keep bread, preserves, soap and first aid kits for **After hours**. Higher quality restores more.
 
@@ -114,6 +119,8 @@ pnpm exec playwright install chromium
 pnpm build
 pnpm serve --host 127.0.0.1 --port 4182 --strictPort
 ```
+
+After building, `pnpm test:challenge-guide` and `pnpm test:challenge-retry` serve the build on their own ports. They cover all four challenges, a cycle 40 Charter win, a last-cycle pause and restoring a checkpoint after retry.
 
 Run these in a second terminal against the preview server. Browser scripts accept a game URL as their first argument and save screenshots under `test-results/capital-city/`.
 

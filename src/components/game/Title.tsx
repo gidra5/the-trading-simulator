@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, BookOpen, Dices, Map, Play, UsersRound } from "lucide-solid";
 import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
-import { modes, type Mode } from "../../economy/campaign";
+import { challenges, modes, type Mode } from "../../economy/campaign";
 import { t } from "../../i18n/game";
 import { createRngSeed } from "../../rng";
 import { district, settings } from "../../routes/game/state";
@@ -9,9 +9,21 @@ import { confirmAction } from "../../ui-kit/confirmAction";
 import { CityPoster, Skyline } from "../../ui-kit/CityPoster";
 import { Field } from "../../ui-kit/Field";
 import { TextInput } from "../../ui-kit/TextInput";
+import { bestFinish } from "./challengeRecords";
+import { formatAmount } from "./format";
 import "./title.css";
 
 const campaign = () => district.state().campaign;
+const rule = (mode: Mode) => {
+  const goal = challenges[mode];
+  if (!goal) return t(`home.rule.${mode}`);
+  return t(`home.rule.${mode}`, {
+    target: goal.target,
+    snow: challenges.winter.snow,
+    prosperity: challenges.commons.prosperity,
+    worth: formatAmount(challenges.freeport.target),
+  });
+};
 
 export function Title(props: {
   worlds: () => void;
@@ -101,7 +113,14 @@ export function Title(props: {
                   {(m) => (
                     <Button type="button" class="mode-pick" aria-pressed={mode() === m} onClick={() => select(m)}>
                       <b>{t(`home.mode.${m}`)}</b>
-                      <span>{t(`home.rule.${m}`)}</span>
+                      <span>{rule(m)}</span>
+                      <Show when={challenges[m]}>
+                        {(goal) => (
+                          <span class="mode-deadline">
+                            {t("home.terms", { cycles: goal().cycles, prize: formatAmount(goal().prize) })}
+                          </span>
+                        )}
+                      </Show>
                     </Button>
                   )}
                 </For>
@@ -131,6 +150,11 @@ export function Title(props: {
                 </Button>
               </div>
               <small>{t("home.seedHint")}</small>
+              <div class="scenario-best" aria-live="polite">
+                <Show when={challenges[mode()] && bestFinish(mode(), Number(chosen()))}>
+                  {(cycle) => t("home.best", { cycle: cycle() })}
+                </Show>
+              </div>
               <Button type="submit" class="play-city" variant="primary" disabled={Number(chosen()) > 0xffffffff}>
                 {t("home.open")}
                 <ArrowRight size={17} />

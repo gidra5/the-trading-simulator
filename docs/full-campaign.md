@@ -1,5 +1,22 @@
 # Full city campaign
 
+## 2026-12-25 · Milestone 15 · Timed scenarios
+
+Each cell gives the cycle when the prize was paid. All 12 runs started with the scenario’s normal cash and licenses. No extra goods, research or money were added. Each run checked cash conservation and advanced two more cycles to check for duplicate awards.
+
+| Scenario | Seed 17 | Seed 42 | Seed 1729 | Last playable cycle |
+| --- | ---: | ---: | ---: | ---: |
+| Rail Rush | 62 | 74 | 68 | 96 |
+| Hard Winter | 32 | 36 | 34 | 72 |
+| Merchant Freeport | 36 | 33 | 28 | 60 |
+| People’s Charter | 40 | 40 | 40 | 120 |
+
+The [three commercial routes](../tests/scenario-journeys.test.ts) made at most one decision per six seconds. Rail Rush used fixed seeds to make the experiment repeatable. Selling surplus throughout the race and running Motor works without a cap finished on cycles 81, 87 and 90. Stopping wholesale once Motor works opened and capping Engines at 20 left Tools and Medicine available for orders and saved 19, 13 and 22 cycles respectively. Hard Winter saved materials after deliveries 3 and 7. Freeport put $50 in brokerage and sold surplus in batches of ten.
+
+The [Charter route](../tests/peoples-charter.test.ts) won both Workers elections by cycle 18. With no public jobs, all three cities finished below 70 prosperity. Funding three jobs during the second term won all three. No scenario targets, prizes or starting funds changed.
+
+Reproduce with `pnpm exec vitest run tests/scenario-journeys.test.ts tests/peoples-charter.test.ts`. After `pnpm build`, run `pnpm test:challenge-guide` and `pnpm test:challenge-retry` for the desktop and phone controls, including keeping a checkpoint through a retry.
+
 ## 2026-12-24 · Economy Balance & Player Journey
 
 All 18 matched campaigns finished all four landmarks, won three public works and earned three fair golds. Both runs made their first deliveries on cycle 2 and recorded zero strikes and zero missed fairs. Cash reconciled on every cycle. Across the matrix, finish cycles totaled 8,262 → 8,255, freight deliveries 2,942 → 2,937, expired offers 367 → 368 and production 861,068 → 862,155 units. The largest improvement was 13 cycles for the 48-site Merchant on seed 1729. The 60-site Merchant on seed 17 took eight more cycles.

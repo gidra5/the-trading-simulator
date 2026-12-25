@@ -1,6 +1,7 @@
 import { online } from "../../partners/online";
 import { careerPaths } from "../../progression/data";
 import type { createJobs } from "../../economy/jobs";
+import { challenges } from "../../economy/campaign";
 import { thresholds } from "../../economy/knowledge";
 import { boroughs, levelOf } from "../../economy/metropolis";
 import { createEffect, createSignal, on, onCleanup } from "solid-js";
@@ -127,6 +128,14 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
   createEffect(
     on(district.state, (s, prev) => {
       if (!prev || gameSaves.busy() || prev.legacy !== s.legacy || prev.cycle > s.cycle) return announce("");
+      const challenge = challenges[s.campaign.mode];
+      if (challenge && !prev.campaign.finish && !online.seat()) {
+        if (s.campaign.finish)
+          return announce(t("home.won", { cycles: s.campaign.finish, prize: formatMoney(challenge.prize) }));
+        if (prev.cycle < challenge.cycles && s.cycle === challenge.cycles) return announce(t("home.lastChance"));
+        if (prev.cycle === challenge.cycles && s.cycle > challenge.cycles)
+          return announce(t("home.lost", { prize: formatMoney(challenge.prize) }));
+      }
       if (s.civicEvent.active && !prev.civicEvent.active)
         return announce(t("civic.alert", { title: t(`civic.${s.civicEvent.active}`) }));
       if (!s.civicEvent.active && prev.civicEvent.active) return announce("");

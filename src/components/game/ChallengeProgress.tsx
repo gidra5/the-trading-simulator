@@ -1,52 +1,54 @@
-import { Flag } from "lucide-solid";
-import { Show } from "solid-js";
-import { challenges } from "../../economy/campaign";
+import { Flag, RotateCcw } from "lucide-solid";
+import { createMemo, Show } from "solid-js";
 import { t } from "../../i18n/game";
-import { district } from "../../routes/game/state";
+import { game } from "../../routes/game/state";
+import { Button } from "../../ui-kit/Button";
 import { Panel } from "../../ui-kit/Panel";
-import { formatMoney } from "./format";
-
-const { state } = district;
-const progress = () => {
-  const {
-    campaign: { mode },
-    deliveries,
-    stage,
-    council,
-  } = state();
-  if (mode === "classic" || mode === "builder") return;
-  const { target } = challenges[mode];
-  return t(`home.progress.${mode}`, {
-    target,
-    sent: deliveries,
-    stage,
-    wins: council.wins,
-    average: Math.floor(district.prosperity()),
-    goal: mode === "commons" ? challenges.commons.prosperity : formatMoney(target),
-    worth: formatMoney(district.netWorth()),
-  });
-};
+import { challengeGuide } from "./challengeGuide";
+import { bestFinish } from "./challengeRecords";
+import "./challenge.css";
 
 export function ChallengeProgress() {
-  const campaign = () => state().campaign;
+  const guide = createMemo(() => challengeGuide(game));
   return (
-    <Show when={challenges[campaign().mode]}>
-      {(goal) => (
-        <Panel class="challenge-progress" bodyClass="grid gap-1">
-          <div class="kicker">
-            <Flag size={15} />
-            {t(`home.mode.${campaign().mode}`)}
+    <Show when={guide()}>
+      {(run) => (
+        <Panel
+          class={`challenge-progress challenge-${run().outcome ?? (run().urgent ? "urgent" : "active")}`}
+          bodyClass="challenge-body"
+        >
+          <div
+            class="challenge-heading"
+            id="challenge-heading"
+            tabIndex={-1}
+            aria-describedby="challenge-status challenge-step"
+          >
+            <div class="kicker">
+              <Flag size={14} aria-hidden="true" />
+              {t(`home.mode.${run().mode}`)}
+            </div>
+            <span>
+              {t(run().outcome ? "home.cycle" : "home.deadline", { cycle: run().cycle, deadline: run().deadline })}
+            </span>
           </div>
-          <Show when={!campaign().finish && state().cycle <= goal().cycles}>
-            <b>{progress()}</b>
-          </Show>
-          <span classList={{ met: !!campaign().finish }}>
-            {campaign().finish
-              ? t("home.won", { cycles: campaign().finish, prize: formatMoney(goal().prize) })
-              : state().cycle > goal().cycles
-                ? t("home.lost")
-                : t("home.remaining", { cycles: goal().cycles - state().cycle, prize: formatMoney(goal().prize) })}
-          </span>
+          <b>{run().outcome ? t("home.live", { progress: run().progress }) : run().progress}</b>
+          <div class="challenge-status" id="challenge-status">
+            {run().status}
+          </div>
+          <div class="challenge-step" id="challenge-step">
+            {run().step}
+          </div>
+          <div class="challenge-actions">
+            <Show when={bestFinish(run().mode, game.settings.seed())}>
+              {(cycle) => <span>{t("home.best", { cycle: cycle() })}</span>}
+            </Show>
+            <Show when={run().outcome}>
+              <Button size="sm" onClick={() => window.dispatchEvent(new Event("retry-challenge"))}>
+                <RotateCcw size={14} aria-hidden="true" />
+                {t("home.retry")}
+              </Button>
+            </Show>
+          </div>
         </Panel>
       )}
     </Show>

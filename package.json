@@ -33,6 +33,8 @@
     "test:quality": "node scripts/play-quality-patents.mjs dist",
     "test:workshop": "node scripts/play-workshop.mjs",
     "test:logistics": "node scripts/play-logistics.mjs",
+    "test:challenge-guide": "node scripts/play-challenge-guide.mjs dist",
+    "test:challenge-retry": "node scripts/play-challenge-retry.mjs dist",
     "test:scenarios": "node scripts/play-scenarios-logistics.mjs dist",
     "test:feedback": "node scripts/play-feedback.mjs",
     "test:lifetimes": "node scripts/play-lifetimes.mjs",

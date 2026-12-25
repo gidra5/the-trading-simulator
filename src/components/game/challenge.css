@@ -1,0 +1,64 @@
+.challenge-progress {
+  --signal: #ffcd7c;
+  background: linear-gradient(120deg, #1d384b, #152b3c);
+  border-color: #445f70;
+  border-left: 3px solid var(--signal);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.city-side .challenge-progress {
+  padding: 0;
+  margin: 12px 12px 0;
+}
+.challenge-progress.challenge-urgent {
+  --signal: #ffb476;
+  background: linear-gradient(120deg, #453130, #242e39);
+}
+.challenge-progress.challenge-won {
+  --signal: #8be5ba;
+}
+.challenge-progress.challenge-lost {
+  --signal: #ffc2b3;
+}
+.challenge-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+.challenge-heading,
+.challenge-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: #c9dce5;
+}
+.challenge-heading .kicker,
+.challenge-status {
+  color: var(--signal);
+}
+.challenge-heading .kicker {
+  letter-spacing: 1px;
+  gap: 6px;
+}
+.challenge-status {
+  font-size: 13px;
+  font-weight: 650;
+}
+.challenge-step {
+  font-size: 13px;
+  color: #d3e2ea;
+}
+.challenge-actions:empty {
+  display: none;
+}
+.challenge-actions button {
+  min-height: 36px;
+  padding-inline: 10px;
+}

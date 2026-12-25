@@ -97,7 +97,20 @@
     font-size: 12px;
   }
 }
+@media (min-width: 801px) {
+  .topbar .game-tools > .challenge-shortcut {
+    display: none;
+  }
+}
 @media (max-width: 800px) {
+  .topbar .game-tools > .challenge-shortcut {
+    width: auto;
+    gap: 4px;
+    padding: 0 6px;
+    color: var(--key);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
   .topbar .navigation [role="radiogroup"]:has(:nth-child(9)) {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -106,6 +119,11 @@
 @media (max-width: 610px) {
   .topbar .navigation [role="radiogroup"]:has(:nth-child(9)) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 380px) {
+  .challenge-shortcut span {
+    display: none;
   }
 }
 @media (max-width: 355px) {

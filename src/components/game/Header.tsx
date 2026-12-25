@@ -1,6 +1,6 @@
 import { online } from "../../partners/online";
 import { Skyline } from "../../ui-kit/CityPoster";
-import { ChartColumn, FastForward, Gauge, Search, Pause, Play, Settings } from "lucide-solid";
+import { ChartColumn, FastForward, Flag, Gauge, Search, Pause, Play, Settings } from "lucide-solid";
 import { createMemo, createSignal, For, Show, type Component } from "solid-js";
 import { t } from "../../i18n/game";
 import { parseSimulationDuration } from "../../simulation/time";
@@ -9,7 +9,8 @@ import { Field } from "../../ui-kit/Field";
 import { Popover } from "../../ui-kit/Popover";
 import { Radio } from "../../ui-kit/Radio";
 import { TextInput } from "../../ui-kit/TextInput";
-import { settings } from "../../routes/game/state";
+import { challenges } from "../../economy/campaign";
+import { district, settings } from "../../routes/game/state";
 import "./header.css";
 
 type HeaderProps = {
@@ -50,6 +51,12 @@ export const Header: Component<HeaderProps> = (props) => {
   const speedLabel = createMemo(() =>
     settings.isSimulationPaused() ? t("header.paused") : `${settings.simulationSpeed()}x`,
   );
+  const challenge = createMemo(() => challenges[district.state().campaign.mode]);
+  const showChallenge = () => {
+    const heading = document.getElementById("challenge-heading");
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "center" });
+  };
   const submitTimeSkip = (): void => {
     const duration = timeSkipDuration();
     if (duration === null) return;
@@ -68,6 +75,16 @@ export const Header: Component<HeaderProps> = (props) => {
         <Radio options={tabs()} value={props.activeTab} onChange={props.onTabChange} />
       </nav>
       <div class="game-tools flex items-center justify-end gap-1">
+        <Show when={props.activeTab !== "settings" && challenge()}>
+          {(goal) => (
+            <Button class="challenge-shortcut" variant="icon" aria-label={t("home.locate")} onClick={showChallenge}>
+              <Flag size={17} aria-hidden="true" />
+              <Show when={!district.state().campaign.finish && district.state().cycle <= goal().cycles}>
+                <span>{goal().cycles - district.state().cycle}</span>
+              </Show>
+            </Button>
+          )}
+        </Show>
         <Button
           variant="icon"
           aria-label={t("find.title")}

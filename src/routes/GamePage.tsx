@@ -6,7 +6,9 @@ import { ActionReceipt } from "../components/game/ActionReceipt";
 import { Work, TimeCard } from "../components/game/Work";
 import { Title } from "../components/game/Title";
 import { FamilyAlbum, Postcard, Successor } from "../components/game/Family";
-import type { Mode } from "../economy/campaign";
+import { ChallengeProgress } from "../components/game/ChallengeProgress";
+import { recordFinish } from "../components/game/challengeRecords";
+import { challenges, type Mode } from "../economy/campaign";
 import { metropolisComplete } from "../economy/metropolis";
 import { createRngSeed } from "../rng";
 import { useCitySound } from "./game/sound";
@@ -43,12 +45,13 @@ import { Resource } from "../economy/inventory";
 import { t } from "../i18n/game";
 import { ProgressionNode } from "../progression/data";
 import { stages } from "../economy/district";
-import { useGameSaves } from "./game/saves";
+import { gameSaves, useGameSaves } from "./game/saves";
 import { Career, Crafting, Life } from "../components/game/Career";
 import { StockBar } from "../components/game/EconomyBody";
 import { formatMoney } from "../components/game/format";
 import "./game/city.css";
 import { Button } from "../ui-kit/Button";
+import { confirmAction } from "../ui-kit/confirmAction";
 import { ConfirmHost } from "../ui-kit/ConfirmDialog";
 import { Dialog } from "../ui-kit/Dialog";
 import { createThrottledMemo, promiseYield } from "../utils";
@@ -209,8 +212,10 @@ export default function GamePage() {
     if (!district.builder()) economy.office.award(ProgressionNode.Entrepreneur);
     showSuccession(true);
   };
+  const [run, setRun] = createSignal(0);
   const start = (seed: number, initialize: () => void) =>
     batch(() => {
+      setRun((id) => id + 1);
       settings.setSeed(seed);
       settings.setIsSimulationPaused(false);
       settings.setSimulationSpeed(1);
@@ -240,6 +245,21 @@ export default function GamePage() {
     }
     start(seed, initialize);
   };
+  createEffect(
+    on([createMemo(() => district.state().campaign), settings.seed, online.seat], ([campaign, seed, seat]) => {
+      if (!seat && campaign.finish) recordFinish(campaign.mode, seed, campaign.finish);
+    }),
+  );
+  onMount(() => {
+    const retry = async () => {
+      const { campaign, cycle } = district.state();
+      const goal = challenges[campaign.mode];
+      if (!goal || (!campaign.finish && cycle <= goal.cycles) || online.seat() || gameSaves.busy()) return;
+      if (await confirmAction(t("home.retryConfirm"), true)) found(campaign.mode, settings.seed(), campaign.name);
+    };
+    window.addEventListener("retry-challenge", retry);
+    onCleanup(() => window.removeEventListener("retry-challenge", retry));
+  });
   const mainTabs = createMemo(
     () => {
       const tabs: Tab[] = ["work", "crafting", "life"];
@@ -277,6 +297,16 @@ export default function GamePage() {
   const accountState = createAccountGameState();
   const marketState = createMarketGameState({ market, time: time.time, active: () => activeTab() === "market" });
 
+  // The deadline itself is playable. Stop only on entry so an explicit resume can move past it.
+  const advanceCity = (dt: number) => {
+    const previous = district.state().cycle;
+    economy.tick(dt, saves.remember);
+    const { cycle, campaign } = district.state();
+    if (previous === cycle || campaign.finish || cycle !== challenges[campaign.mode]?.cycles) return false;
+    settings.setIsSimulationPaused(true);
+    return true;
+  };
+
   const timeSkip = (durationMs: number, rest: "none" | "break" | "comfort" = "none"): void => {
     if (online.seat() || isTimeSkipRunning()) return;
     const runId = timeSkipRunId + 1;
@@ -290,8 +320,9 @@ export default function GamePage() {
         let elapsed = 0;
         while (!actor.needs.dead() && elapsed < durationMs && runId === timeSkipRunId) {
           const dt = Math.min(timeSkipChunkMs, durationMs - elapsed);
-          economy.tick(dt, saves.remember);
+          const lastChance = advanceCity(dt);
           if (rest !== "none") economy.rest(elapsed, dt, rest === "comfort");
+          if (lastChance) break;
           elapsed += dt;
           await promiseYield();
         }
@@ -383,7 +414,7 @@ export default function GamePage() {
         !settings.isSimulationPaused() &&
         !isTimeSkipRunning()
       ) {
-        economy.tick(Math.min(250, elapsed) * settings.simulationSpeed(), saves.remember);
+        advanceCity(Math.min(250, elapsed) * settings.simulationSpeed());
       }
 
       animationFrameId = requestAnimationFrame(tick);
@@ -460,7 +491,7 @@ export default function GamePage() {
                 </div>
               </Match>
               <Match when={activeTab() === "economy" && gates.city()}>
-                <Show keyed when={settings.seed() + 1}>
+                <Show keyed when={`${settings.seed()}-${run()}`}>
                   {(_legacy) => {
                     const initial = selectedSite;
                     selectedSite = null;
@@ -528,6 +559,11 @@ export default function GamePage() {
                   (activeTab() !== "settings" && !gates.city())
                 }
               >
+                <Show when={activeTab() !== "government" && challenges[district.state().campaign.mode]}>
+                  <div class="p-3 pb-0">
+                    <ChallengeProgress />
+                  </div>
+                </Show>
                 <TimeCard
                   office={economy.office}
                   career={chooseCareer}
