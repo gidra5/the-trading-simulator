@@ -639,7 +639,7 @@ export default function GamePage() {
                 />
               </Match>
               <Match when={activeTab() === "settings"}>
-                <SettingsBody />
+                <SettingsBody worlds={() => showWorlds(true)} />
               </Match>
             </Switch>
           </main>
@@ -673,12 +673,7 @@ export default function GamePage() {
                       <ChallengeProgress />
                     </div>
                   </Show>
-                  <TimeCard
-                    journey={journey}
-                    office={economy.office}
-                    inCareer={activeTab() === "skills"}
-                    succeed={legacy}
-                  />
+                  <TimeCard journey={journey} office={economy.office} succeed={legacy} />
                 </Match>
                 <Match
                   when={["economy", "goods", "crafting", "life", "company", "neighbors", "invest"].includes(

@@ -62,12 +62,6 @@
   padding-inline: 5px;
   min-height: 34px;
 }
-.bench-summary {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 18px;
-}
 .bench-slot {
   scroll-margin-block: 14px;
 }

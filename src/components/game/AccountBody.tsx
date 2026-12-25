@@ -34,6 +34,7 @@ export const AccountBody = () => {
   const city = district.state;
   const finance = () => city().finance;
   const stakes = () => city().metro.open.filter((b) => finance().holdings[b] > 0);
+  const position = () => account.portfolio().Stock;
   return (
     <div class="account-folio">
       <header class="account-worth">
@@ -53,7 +54,9 @@ export const AccountBody = () => {
       >
         <div class="account-figures">
           <Metric label={t("exchange.cash")} value={exchangeMoney(cash())} tone="accent" />
-          <Metric label={t("work.paid")} value={formatMoney(city().work.income)} />
+          <Show when={city().work.income}>
+            <Metric label={t("work.paid")} value={formatMoney(city().work.income)} />
+          </Show>
           <Show when={city().deliveries || city().earned}>
             <Metric label={t("exchange.earned")} value={formatMoney(city().earned)} />
             <Metric label={t("exchange.delivery")} value={formatAmount(city().deliveries)} />
@@ -81,11 +84,19 @@ export const AccountBody = () => {
               value={exchangeMoney(account.profit())}
             />
             <Metric label={t("account.metrics.balance")} value={exchangeMoney(account.portfolio().Money)} />
-            <Metric label={t("exchange.position")} value={formatAmount(account.portfolio().Stock)} />
-            <Metric label={t("exchange.value")} value={exchangeMoney(account.netWorth() - account.portfolio().Money)} />
-            <Metric label={t("exchange.deposits")} value={exchangeMoney(account.netDeposits())} />
-
-            <Metric label={t("exchange.fills")} value={formatAmount(progression.metrics().Trades)} />
+            <Show when={position()}>
+              <Metric label={t("exchange.position")} value={formatAmount(position())} />
+              <Metric
+                label={t("exchange.value")}
+                value={exchangeMoney(account.netWorth() - account.portfolio().Money)}
+              />
+            </Show>
+            <Show when={account.netDeposits()}>
+              <Metric label={t("exchange.deposits")} value={exchangeMoney(account.netDeposits())} />
+            </Show>
+            <Show when={progression.metrics().Trades}>
+              <Metric label={t("exchange.fills")} value={formatAmount(progression.metrics().Trades)} />
+            </Show>
             <Show when={progression.isComplete(ProgressionNode.LimitOrders)}>
               <Metric
                 label={t("account.metrics.activeOrders")}
@@ -96,25 +107,28 @@ export const AccountBody = () => {
                 }
               />
             </Show>
-            <Show when={progression.isComplete(ProgressionNode.TradingLeverage)}>
+            <Show when={position() && progression.isComplete(ProgressionNode.TradingLeverage)}>
               <Metric
                 label={t("exchange.exposure")}
                 tone={account.leverage() > 1 ? "warning" : "neutral"}
                 value={account.leverage().toFixed(2) + "×"}
               />
-              <Metric
-                label={t("account.metrics.liquidationPrice")}
-                value={
-                  account.liquidationPrice() === null
-                    ? t("common.none")
-                    : formatNumber(account.liquidationPrice()!, digits)
-                }
-              />
+              <Show when={account.liquidationPrice() !== null}>
+                <Metric
+                  label={t("account.metrics.liquidationPrice")}
+                  value={formatNumber(account.liquidationPrice()!, digits)}
+                />
+              </Show>
             </Show>
           </div>
         </Panel>
       </Show>
-      <Show when={progression.isComplete(ProgressionNode.Journaling)}>
+      <Show
+        when={
+          progression.isComplete(ProgressionNode.Journaling) &&
+          (fills().length || position() || account.fees() || account.realized())
+        }
+      >
         <Panel
           class="account-statement"
           title={t("exchange.analytics")}
@@ -158,7 +172,12 @@ export const AccountBody = () => {
           </Show>
         </Panel>
       </Show>
-      <Show when={city().company.name || district.investor()}>
+      <Show
+        when={
+          (city().company.name || district.investor()) &&
+          (stakes().length || finance().debt || finance().income || district.bank.invested())
+        }
+      >
         <Panel
           class="account-statement"
           title={
@@ -169,18 +188,20 @@ export const AccountBody = () => {
           }
         >
           <div class="account-figures">
-            <Metric label={t("exchange.companyShares")} value={formatMoney(district.bank.stockValue())} />
+            <Show when={stakes().length}>
+              <Metric label={t("exchange.companyShares")} value={formatMoney(district.bank.stockValue())} />
+            </Show>
             <Metric
               label={t("exchange.dividend")}
               value={formatMoney(finance().income)}
               tone={finance().income < 0 ? "danger" : "success"}
             />
-            <Metric label={t("exchange.bond")} value={formatMoney(district.bank.invested())} />
-            <Metric
-              label={t("exchange.debt")}
-              value={formatMoney(finance().debt)}
-              tone={finance().debt ? "warning" : "neutral"}
-            />
+            <Show when={district.bank.invested()}>
+              <Metric label={t("exchange.bond")} value={formatMoney(district.bank.invested())} />
+            </Show>
+            <Show when={finance().debt}>
+              <Metric label={t("exchange.debt")} value={formatMoney(finance().debt)} tone="warning" />
+            </Show>
           </div>
           <For each={stakes()}>
             {(b) => (

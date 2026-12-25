@@ -28,7 +28,6 @@ export const residents = {
   "people.yard": "Yard price · {{ amount }}",
   "people.sold": "{{ count }} sold · {{ cash }} gross",
   "people.fridge": "Food {{ food }} · Meals {{ meals }} · Visits {{ care }}",
-  "people.ready": "Needs met",
   "people.short": "Missed a meal or care",
   "people.school": "Trained",
   "people.prosperity": "Prosperity",

@@ -189,21 +189,23 @@ function Invitation(props: WorkProps) {
 export function Work(props: WorkProps) {
   const { office, journey } = props;
   const duty = () => state().work.duty;
-  const stamp = () => state().work.income;
+
   return (
     <div class="workplace">
       <Show when={!online.seat() && trained(ProgressionNode.Story) && office.story.visible()}>
         <NightLine guide={office.story} plan={journey.openSkill} />
       </Show>
       <div class="job-board">
-        <div class="line">
-          <h2>{t(district.employed() ? "deals.myShift" : "work.board")}</h2>
-          <Show when={journey.licenses().length > 1}>
-            <Button class="career-shortcut" size="sm" onClick={() => reveal("career-focus")}>
-              {t("work.focus")}
-            </Button>
-          </Show>
-        </div>
+        <Show when={district.employed() || journey.licenses().length > 1 || trained(ProgressionNode.Freight)}>
+          <div class="line">
+            <h2>{t(district.employed() ? "deals.myShift" : "work.board")}</h2>
+            <Show when={journey.licenses().length > 1}>
+              <Button class="career-shortcut" size="sm" onClick={() => reveal("career-focus")}>
+                {t("work.focus")}
+              </Button>
+            </Show>
+          </div>
+        </Show>
         <LearningProgress journey={journey} />
         <Invitation office={office} journey={journey} />
         <Show when={!district.employed()} fallback={<ContractShift />}>
@@ -263,7 +265,6 @@ export function Work(props: WorkProps) {
               <BriefcaseBusiness size={19} />
               <b>{duty() ? t("work.clocked", { job: t(`work.job.${duty()!}`) }) : t("work.auto")}</b>
               <Hint label={t("work.auto")}>{t("work.time")}</Hint>
-              <span class="wages-total">{formatMoney(stamp())}</span>
             </div>
           </Show>
         </Show>
@@ -292,10 +293,10 @@ function CareerFocus(props: WorkProps) {
     <section class="career-focus" id="career-focus" tabIndex={-1} aria-label={t("work.focus")}>
       <div class="kicker">
         <BriefcaseBusiness size={16} />
-        {t("work.focus")}
+        {licenses().length > 1 ? t("work.focus") : title(focus())}
         <Show when={journey.step(focus()).next}>{(next) => <Hint label={title(focus())}>{next().hint}</Hint>}</Show>
       </div>
-      <Show when={licenses().length > 1} fallback={<h3>{title(focus())}</h3>}>
+      <Show when={licenses().length > 1}>
         <Select
           aria-label={t("work.focus")}
           value={focus()}
@@ -413,45 +414,46 @@ function CareerFocus(props: WorkProps) {
   );
 }
 
-export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => void }) {
+export function TimeCard(props: WorkProps & { succeed: () => void }) {
   const shifts = props.office.progress;
   const pay = () => formatMoney(state().work.income);
   const home = props.office.household;
-  const completed = props.journey.licenses;
+  const { active, licenses: completed } = props.journey;
+  const showRecord = () => active() === "work" || active() === "skills";
   const alternate = () =>
     progression.origin() === ProgressionNode.Handwork ? ProgressionNode.Crafting : ProgressionNode.Handwork;
   const planned = () => progression.scheduler.nodes()[0];
+  const showFocus = () => {
+    if (props.journey.pending().length) return true;
+    if (!showRecord() && active() !== "government") return false;
+    if (completed().length > 1 || trained(ProgressionNode.Negotiation)) return true;
+    const step = props.journey.step(props.journey.focus());
+    return step.progress >= step.goal || (active() === "skills" && step.progress > 0) || step.unlock;
+  };
+  const goals = createMemo(() =>
+    completed().filter(
+      (id) =>
+        (trained(ProgressionNode.Honors) &&
+          (active() === "skills" || (active() === "work" && id === props.journey.focus()))) ||
+        (!state().work.honors.includes(id) && props.office.earned[id]() >= props.office.targets[id]),
+    ),
+  );
   const duty = () => state().work.duty;
   return (
     <div class="work-record">
-      <Show when={learning() && !props.inCareer}>
+      <Show
+        when={learning() && (active() === "work" || active() === "crafting") && (planned() || !trained(alternate()))}
+      >
         <section class="orientation">
-          <div class="line">
-            <div class="kicker">
-              <BookOpen size={16} aria-hidden="true" />
-              {t("planner.points")} · {progression.points()}
-            </div>
-            <Hint label={t("planner.points")}>{t("opening.how", { goal: practiceGoal })}</Hint>
-          </div>
-          <Show
-            when={planned()}
-            fallback={
-              <Show when={!trained(alternate())}>
-                <Button size="sm" onClick={() => props.journey.openSkill(alternate())}>
-                  {t("opening.unlock", { title: t(`progression.node.title.${alternate()}`) })}
-                </Button>
-              </Show>
-            }
-          >
-            {(node) => (
-              <Button size="sm" onClick={() => props.journey.openSkill(node())}>
-                {t("opening.next", { title: t(`progression.node.title.${node()}`) })}
-              </Button>
-            )}
-          </Show>
+          <Button size="sm" onClick={() => props.journey.openSkill(planned() ?? alternate())}>
+            {planned()
+              ? t("opening.next", { title: t(`progression.node.title.${planned()}`) })
+              : t("opening.unlock", { title: t(`progression.node.title.${alternate()}`) })}
+          </Button>
+          <Hint label={t("planner.points")}>{t("opening.how", { goal: practiceGoal })}</Hint>
         </section>
       </Show>
-      <Show when={trained(ProgressionNode.Handwork)}>
+      <Show when={showRecord() && trained(ProgressionNode.Handwork) && shifts() > 0}>
         <section class="time-card">
           <header>
             <span>{t("work.timecard")}</span>
@@ -470,27 +472,25 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
               <b>{district.academy().points}</b>
             </div>
           </Show>
-          <Show when={trained(ProgressionNode.Housing) && home.visible()}>
-            <small class="home-notice">
-              <Show when={home.read().house} fallback={t("house.offer")}>
-                {home.remaining() ? housingStatus() : t("house.empty")}
-              </Show>
-            </small>
+          <Show when={trained(ProgressionNode.Housing) && home.read().house}>
+            <small class="home-notice">{home.remaining() ? housingStatus() : t("house.empty")}</small>
           </Show>
         </section>
       </Show>
       <Show when={!trained(ProgressionNode.Handwork)}>
         <Invitation office={props.office} journey={props.journey} />
       </Show>
-      <Show when={completed().length}>
+      <Show when={completed().length && showFocus()}>
         <CareerFocus journey={props.journey} office={props.office} />
+      </Show>
+      <Show when={goals().length}>
         <section>
           <div class="kicker">
             <BadgeCheck size={18} />
             {t("work.stamps")}
             <Hint label={t("work.stamps")}>
               <p>{t(online.seat() ? "deals.career" : district.builder() ? "work.practice" : "work.mission")}</p>
-              <For each={completed()}>
+              <For each={goals()}>
                 {(id) => (
                   <p>
                     <strong>{title(id)}</strong>
@@ -506,7 +506,7 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
               {t("work.retire", { grant: formatMoney(50 * district.nextLegacy()) })}
             </Button>
           </Show>
-          <For each={completed()}>
+          <For each={goals()}>
             {(id) => {
               const done = () => state().work.honors.includes(id);
               const goal = props.office.targets[id];
@@ -554,7 +554,7 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
           </For>
         </section>
       </Show>
-      <Show when={duty()}>
+      <Show when={active() !== "work" && duty()}>
         {(job) => (
           <section>
             <div class="kicker">

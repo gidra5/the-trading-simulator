@@ -107,6 +107,7 @@ async function check(locale, other) {
     assert.ok(await page.getByRole("button", { name: ops["ops.action.Food"], exact: true }).isEnabled());
     await tab(city["tabs.skills"]);
     await page.locator(".catalogue-controls select").first().selectOption("Crafting");
+    await page.locator('[data-node="Crafting"] .skill-details').click();
     const craft = page.locator('[data-node="Crafting"] .license-actions button');
     assert.ok(await craft.first().isDisabled());
     await craft.last().tap();
@@ -115,6 +116,7 @@ async function check(locale, other) {
     await page.locator(".practice-strip").tap();
     assert.equal(await page.locator(".catalogue-controls select").first().inputValue(), "Crafting");
     assert.equal(await craft.last().getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator('[data-node="Crafting"] .skill-details').getAttribute("aria-expanded"), "true");
 
     await click(home["home.menu"]);
     await click(home["home.new"]);

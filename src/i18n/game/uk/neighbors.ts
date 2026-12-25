@@ -11,8 +11,7 @@ export default {
     "Кожні 4 цикли фірма платить тобі $6 і виробляє на 1 одиницю більше. Перша ліцензія дає +1 до довіри.",
   "neighbor.chooseBook": "Обери посібник",
   "tabs.neighbors": "Сусіди",
-  "neighbor.openLetters":
-    "Місцеві фірми почнуть писати тобі після 3 доставок вантажів або коли опануєш інвестування чи менеджмент.",
+  "neighbor.openLetters": "Пропозиції відкриються після 3 доставок, інвестування чи менеджменту.",
   "neighbor.invoice.owner": "Отримати платіж чи оскаржити рахунок може лише {{ name }}.",
   "city.ledger.neighbor": "Місцева поставка",
   "neighbor.riverside.name": "Марісоль Вега",
@@ -162,7 +161,6 @@ export default {
   "neighbor.stock": "У запасі · {{ count }}",
   "neighbor.regulars": "Завсідників · {{ count }}",
   "neighbor.requests": "Підтримано проєктів · {{ count }}",
-  "neighbor.rival": "Місцевий конкурент",
   "neighbor.incoming": "Сировина",
   "neighbor.outgoing": "Продукція",
   "neighbor.impact": "Місцева ціна {{ change }}%",

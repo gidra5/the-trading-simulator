@@ -91,10 +91,7 @@ type Learn = (node: ProgressionNode) => void;
 function PointMeter() {
   const remaining = createMemo(() => Math.round(((1 - progression.progress()) * progression.interval()) / 1000));
   return (
-    <Show
-      when={progression.completed().size < nodes.length}
-      fallback={<strong class="met">{t("planner.done")}</strong>}
-    >
+    <Show when={progression.completed().size < nodes.length}>
       <div class="point-meter">
         <div class="point-bank">
           <span>{t("planner.points")}</span>
@@ -189,25 +186,28 @@ function Queue(props: { inspect: Learn }) {
   );
 }
 
-function Purchase(props: { node: ProgressionNode; learn: Learn }) {
+function Purchase(props: { node: ProgressionNode; learn: Learn; details: boolean }) {
   const node = props.node;
   const queued = () => scheduler.getNodeOrder(node);
   const count = createMemo(() => scheduler.additions(node));
   return (
     <>
-      <Button
-        size="sm"
-        variant="secondary"
-        disabled={progression.getStatus(node) !== "available"}
-        aria-label={t("ops.enroll", { title: title(node), price: cost(node) })}
-        onClick={() => props.learn(node)}
-      >
-        {t("city.learn")} · {cost(node)}
-      </Button>
+      <Show when={props.details || progression.getStatus(node) === "available"}>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={progression.getStatus(node) !== "available"}
+          aria-label={t("ops.enroll", { title: title(node), price: cost(node) })}
+          onClick={() => props.learn(node)}
+        >
+          {t("city.learn")} · {cost(node)}
+        </Button>
+      </Show>
       <Button
         size="sm"
         variant="ghost"
         aria-pressed={!!queued()}
+        aria-description={queued() ? t("ops.queued", { n: queued()! }) : t("planner.add", { count: count() })}
         aria-label={
           queued() ? t("planner.remove", { title: title(node) }) : t("ops.planLicense", { title: title(node) })
         }
@@ -222,8 +222,7 @@ function Purchase(props: { node: ProgressionNode; learn: Learn }) {
             </>
           }
         >
-          <X size={14} aria-hidden="true" />
-          {t("ops.queued", { n: queued()! })}
+          <X size={14} aria-hidden="true" />#{queued()}
         </Show>
       </Button>
     </>
@@ -338,7 +337,7 @@ function Specialties(props: { journey: CareerJourney; inspect: Learn }) {
 }
 
 type CourseActions = { learn: Learn; visit: Learn; inspect: Learn };
-function Course(props: CourseActions & { node: ProgressionNode; tree: boolean }) {
+function Course(props: CourseActions & { node: ProgressionNode; mode: "tree" | "target" | "list" }) {
   const { node } = props;
   const { branch, requirements } = graph[node];
   const next = nodes.filter((key) => graph[key].requirements.includes(node));
@@ -347,9 +346,15 @@ function Course(props: CourseActions & { node: ProgressionNode; tree: boolean })
   const status = createMemo(() => progression.getStatus(node));
   const complete = () => status() === "complete";
   const [expanded, setExpanded] = createSignal(false);
+  createEffect(() => {
+    if (props.mode === "target") setExpanded(true);
+  });
+  const details = () => props.mode === "tree" || expanded();
   const heading = () => (
     <span>
-      <small>{t(`progression.status.${status()}`)}</small>
+      <Show when={details()}>
+        <small>{t(`progression.status.${status()}`)}</small>
+      </Show>
       {title(node)}
     </span>
   );
@@ -383,19 +388,22 @@ function Course(props: CourseActions & { node: ProgressionNode; tree: boolean })
       data-node={node}
       data-branch={branch}
       data-status={status()}
-      classList={{ earned: complete() }}
+      classList={{ earned: complete(), compact: !details() && status() !== "available" }}
     >
       <div class="license-seal" aria-hidden="true">
         <div>
           <Show when={!complete()} fallback={<Check size={22} />}>
-            <Icon size={22} strokeWidth={1.8} />
+            <Show when={status() === "inaccessible"} fallback={<Icon size={22} strokeWidth={1.8} />}>
+              <LockKeyhole size={18} aria-hidden="true" />
+            </Show>
           </Show>
         </div>
       </div>
       <h3 class="license-copy">
-        <Show when={!props.tree} fallback={heading()}>
+        <Show when={props.mode !== "tree"} fallback={heading()}>
           <Button
             class="skill-details"
+            aria-description={t(`progression.status.${status()}`)}
             variant="ghost"
             aria-expanded={expanded()}
             onClick={() => setExpanded(!expanded())}
@@ -405,7 +413,7 @@ function Course(props: CourseActions & { node: ProgressionNode; tree: boolean })
           </Button>
         </Show>
       </h3>
-      <Show when={!props.tree}>
+      <Show when={props.mode !== "tree" && expanded()}>
         <Button
           class="inspect-skill"
           variant="icon"
@@ -417,44 +425,46 @@ function Course(props: CourseActions & { node: ProgressionNode; tree: boolean })
           <Network size={20} aria-hidden="true" />
         </Button>
       </Show>
-      <Show when={props.tree || expanded()}>
+      <Show when={details()}>
         <p>{description(node)}</p>
         {links(requirements, "require")}
         {links(next, "opens")}
       </Show>
-      <Show when={!complete()}>
+      <Show when={!complete() && (details() || status() === "accessible")}>
         <Milestones node={node} />
       </Show>
-      <div class="license-actions">
-        <Show
-          when={!complete()}
-          fallback={
-            <>
-              <Show when={license}>
-                {(id) => (
-                  <Button
-                    size="sm"
-                    aria-label={t("ops.visit", { place: t(`ops.visit.${id()}`) })}
-                    onClick={() => props.visit(node)}
-                  >
-                    <BadgeCheck size={16} aria-hidden="true" />
-                    {t(`ops.visit.${id()}`)}
+      <Show when={!complete() || details()}>
+        <div class="license-actions">
+          <Show
+            when={!complete()}
+            fallback={
+              <>
+                <Show when={license}>
+                  {(id) => (
+                    <Button
+                      size="sm"
+                      aria-label={t("ops.visit", { place: t(`ops.visit.${id()}`) })}
+                      onClick={() => props.visit(node)}
+                    >
+                      <BadgeCheck size={16} aria-hidden="true" />
+                      {t(`ops.visit.${id()}`)}
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Button>
+                  )}
+                </Show>
+                <Show when={node === Craft}>
+                  <Button size="sm" onClick={() => props.visit(node)}>
+                    {t("tabs.crafting")}
                     <ArrowRight size={14} aria-hidden="true" />
                   </Button>
-                )}
-              </Show>
-              <Show when={node === Craft}>
-                <Button size="sm" onClick={() => props.visit(node)}>
-                  {t("tabs.crafting")}
-                  <ArrowRight size={14} aria-hidden="true" />
-                </Button>
-              </Show>
-            </>
-          }
-        >
-          <Purchase node={node} learn={props.learn} />
-        </Show>
-      </div>
+                </Show>
+              </>
+            }
+          >
+            <Purchase node={node} learn={props.learn} details={details()} />
+          </Show>
+        </div>
+      </Show>
     </article>
   );
 }
@@ -505,7 +515,7 @@ function CareerGraph(props: CourseActions & { selected: ProgressionNode }) {
         <div class="career-inspector">
           <Show keyed when={props.selected}>
             {(node) => (
-              <Course node={node} learn={props.learn} visit={props.visit} inspect={props.inspect} tree={true} />
+              <Course node={node} learn={props.learn} visit={props.visit} inspect={props.inspect} mode="tree" />
             )}
           </Show>
         </div>
@@ -621,7 +631,13 @@ function Catalogue(
               <div class="license-list">
                 <For each={visible().filter((node) => graph[node].branch === key)}>
                   {(node) => (
-                    <Course node={node} learn={props.learn} visit={props.visit} inspect={props.inspect} tree={false} />
+                    <Course
+                      node={node}
+                      learn={props.learn}
+                      visit={props.visit}
+                      inspect={props.inspect}
+                      mode={node === props.target ? "target" : "list"}
+                    />
                   )}
                 </For>
               </div>
@@ -860,10 +876,9 @@ function Handcraft(props: CraftingProps) {
   const wholesale = () => progression.isComplete(ProgressionNode.Wholesale);
   return (
     <div class="hand-workshop" classList={{ professional: district.engineer() }}>
-      <div class="article-title">
-        <h2>{t(district.engineer() ? "ops.engineering" : "city.craft")}</h2>
+      <Show when={crafted()}>
         <output class="met">{crafted()}</output>
-      </div>
+      </Show>
       <div class="line flex-wrap">
         <small class="craft-cost">
           {t("opening.batch", { cost: cost() })}
@@ -1070,27 +1085,24 @@ export function Life(props: {
   return (
     <div class="city-page operations after-hours" ref={room}>
       <div class="article-title">
-        <h2>
-          {t("ops.condition")}
-          <Hint label={t("ops.condition")}>
-            <p>{t("ops.health")}</p>
-            <For each={Object.values(Need)}>
-              {(need) => (
-                <p>
-                  <b>{t(`ops.action.${need}`)}</b> · {effects(need)}
-                </p>
-              )}
-            </For>
-            <Show when={noMeal()}>
-              <p>{t(growsFood() ? "craft.meal" : "work.hint.papers")}</p>
-            </Show>
-          </Hint>
-        </h2>
         <b classList={{ met: props.pay >= 100, "text-warning": props.pay < 100 }}>
           {personal()
             ? t("ops.payBonus", { pay: Math.round(props.pay * 1.2), percent: props.pay })
             : t("ops.pay", { percent: props.pay })}
         </b>
+        <Hint label={t("ops.condition")}>
+          <p>{t("ops.health")}</p>
+          <For each={Object.values(Need)}>
+            {(need) => (
+              <p>
+                <b>{t(`ops.action.${need}`)}</b> · {effects(need)}
+              </p>
+            )}
+          </For>
+          <Show when={noMeal()}>
+            <p>{t(growsFood() ? "craft.meal" : "work.hint.papers")}</p>
+          </Show>
+        </Hint>
       </div>
       <div class="night-counter">
         <For each={[Need.Food, Need.Health, Need.Sleep, Need.Stress]}>

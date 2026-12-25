@@ -133,9 +133,7 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
             <Landmark size={26} />
           </span>
           <div>
-            <small>
-              {t("exchange.board")} · {t("exchange.symbol")}
-            </small>
+            <small>{t("exchange.symbol")}</small>
             <h2>{t("exchange.name")}</h2>
           </div>
         </div>
@@ -231,9 +229,11 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
         </div>
       </div>
       <div class="exchange-guide font-body-primary-sm-rg text-text-secondary">
-        <Show when={progression.metrics().Trades > 0}>
+        <Show when={account.profitablePositions() || account.exitEstimate()}>
           <div class="exchange-course mb-1">
-            <strong>{t("exchange.wins", { count: account.profitablePositions(), goal: tradingTarget })}</strong>
+            <Show when={account.profitablePositions()}>
+              <strong>{t("exchange.wins", { count: account.profitablePositions(), goal: tradingTarget })}</strong>
+            </Show>
             <Show when={account.exitEstimate()}>
               {(exit) => (
                 <>
@@ -276,6 +276,9 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
             <p>{t(account.portfolio().Stock ? "exchange.hold" : "exchange.watch")}</p>
             <p>{t("exchange.followHint")}</p>
             <p>{t("exchange.profitHint")}</p>
+            <Show when={!account.profitablePositions()}>
+              <p>{t("exchange.wins", { count: 0, goal: tradingTarget })}</p>
+            </Show>
             <Show when={district.state().charter === "broker"}>
               <p>{t("exchange.broker")}</p>
             </Show>

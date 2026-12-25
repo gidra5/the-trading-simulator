@@ -232,9 +232,11 @@ function Staff() {
         <h2>
           {t("firm.team")} <Hint label={t("firm.team")}>{t("firm.payHint")}</Hint>
         </h2>
-        <b classList={{ reward: true, "text-warning": resources().Money < payroll() }}>
-          {t("firm.pay", { amount: formatMoney(payroll()) })}
-        </b>
+        <Show when={payroll()}>
+          <b classList={{ reward: true, "text-warning": resources().Money < payroll() }}>
+            {t("firm.pay", { amount: formatMoney(payroll()) })}
+          </b>
+        </Show>
       </div>
       <div class="staff-directory">
         <For each={roles}>
@@ -292,6 +294,7 @@ function ContractCrew() {
           <Hint label={t("crew.title")}>
             <p>{t("crew.info")}</p>
             <p>{t("crew.again")}</p>
+            <p>{t("crew.net", { amount: formatMoney(company().crew.net) })}</p>
           </Hint>
         </h2>
         <b class="reward">{t("crew.places", { active: crew.active(), capacity: crew.capacity() })}</b>
@@ -315,7 +318,9 @@ function ContractCrew() {
                       <em>{t("crew.rush")}</em>
                     </Show>
                   </h3>
-                  <p>{t("crew.pay", { amount: formatMoney(offer().payment), seconds: duration() })}</p>
+                  <Show when={!current()}>
+                    <p>{t("crew.pay", { amount: formatMoney(offer().payment), seconds: duration() })}</p>
+                  </Show>
                   <Show when={company().crew.completed[role]}>
                     <small class="met">
                       {t("crew.experience", { amount: Math.min(5, company().crew.completed[role]) * 10 })}
@@ -353,7 +358,6 @@ function ContractCrew() {
         </For>
       </div>
       <div class="staff-foot">
-        <b class="met">{t("crew.net", { amount: formatMoney(company().crew.net) })}</b>
         <span>
           {crew.capacity() === 3
             ? t("crew.max", { count: crew.completed() })
@@ -428,7 +432,8 @@ function Projects() {
                         </h3>
                         <div class="project-timing">
                           <small>
-                            {t("firm.won", { count: company().wins[id] })} · {(offer().cycles * cycleMs) / 1000}s
+                            <Show when={company().wins[id]}>{t("firm.won", { count: company().wins[id] })} · </Show>
+                            {(offer().cycles * cycleMs) / 1000}s
                           </small>
                           <b class="reward">{formatMoney(offer().payment)}</b>
                         </div>

@@ -28,7 +28,6 @@ export default {
   "people.yard": "Оптовая цена · {{ amount }}",
   "people.sold": "Продано {{ count }} · Выручка {{ cash }}",
   "people.fridge": "Еда {{ food }} · Обеды {{ meals }} · Визиты {{ care }}",
-  "people.ready": "Потребности закрыты",
   "people.short": "Без еды или лечения",
   "people.school": "Обучение пройдено",
   "people.prosperity": "Благосостояние",

@@ -373,7 +373,13 @@ function Directory(props: Visit) {
   const selected = () => firm(picked());
   const license = () => district.academy().licenses[picked()];
   const plan = () => neighborsByBorough[picked()];
-  const move = (g: Good) => signedPercent(neighborPrice(neighborhood(), g) - 1);
+  const impact = (good: () => Good) => (
+    <Show when={neighborPrice(neighborhood(), good()) - 1}>
+      {(change) => (
+        <b classList={{ discount: change() < 0 }}>{t("neighbor.impact", { change: signedPercent(change()) })}</b>
+      )}
+    </Show>
+  );
   const localAreas = () => district.state().metro.open;
   return (
     <section class="neighbor-directory">
@@ -405,8 +411,10 @@ function Directory(props: Visit) {
         </For>
       </div>
       <div class="neighbor-stats">
-        <span>{t("neighbor.regulars", { count: residents(neighborhood(), picked()) })}</span>
-        <span>{t("neighbor.requests", { count: selected().gifts })}</span>
+        <Show when={residents(neighborhood(), picked())}>
+          {(count) => <span>{t("neighbor.regulars", { count: count() })}</span>}
+        </Show>
+        <Show when={selected().gifts}>{(count) => <span>{t("neighbor.requests", { count: count() })}</span>}</Show>
         <Show when={selected().trust}>
           <b>{t("neighbor.premium", { percent: selected().trust * 3, item: item(plan().request) })}</b>
         </Show>
@@ -420,10 +428,9 @@ function Directory(props: Visit) {
       <BoardSeat borough={picked()} />
       <div class="neighbor-business">
         <div>
-          <small>
-            {t("neighbor.rival")} · {t("neighbor.level", { level: selected().level })}
-          </small>
-          <h3>{rival(picked())}</h3>
+          <h3>
+            {rival(picked())} · {t("neighbor.level", { level: selected().level })}
+          </h3>
           <Show when={actor.progression.isComplete(ProgressionNode.Entrepreneur) && stateSite()}>
             {(s) => (
               <Button
@@ -438,17 +445,19 @@ function Directory(props: Visit) {
               </Button>
             )}
           </Show>
-          <p>
-            {t(`neighbor.action.${selected().action}`, {
-              amount: selected().quantity,
-              input: item(plan().input),
-              output: item(plan().output),
-            })}
-          </p>
+          <Show when={selected().action !== "waiting"}>
+            <p>
+              {t(`neighbor.action.${selected().action}`, {
+                amount: selected().quantity,
+                input: item(plan().input),
+                output: item(plan().output),
+              })}
+            </p>
+          </Show>
           <small>
-            {t("neighbor.sold", { count: formatAmount(selected().sold) })} ·{" "}
-            {t("neighbor.deals", { count: selected().deals })} ·{" "}
             {t("neighbor.funds", { amount: formatMoney(selected().cash) })}
+            <Show when={selected().sold}> · {t("neighbor.sold", { count: formatAmount(selected().sold) })}</Show>
+            <Show when={selected().deals}> · {t("neighbor.deals", { count: selected().deals })}</Show>
           </small>
           <Show when={neighborhood().invoice}>
             {(bill) => {
@@ -466,9 +475,7 @@ function Directory(props: Visit) {
             <small>{t("neighbor.incoming")}</small>
             <strong>{item(plan().input)}</strong>
             <span>{t("neighbor.stored", { amount: selected().raw })}</span>
-            <b classList={{ discount: neighborPrice(neighborhood(), plan().input) < 1 }}>
-              {t("neighbor.impact", { change: move(plan().input) })}
-            </b>
+            {impact(() => plan().input)}
           </div>
           <ArrowRight size={15} />
           <Factory size={26} />
@@ -477,9 +484,7 @@ function Directory(props: Visit) {
             <small>{t("neighbor.outgoing")}</small>
             <strong>{item(plan().output)}</strong>
             <span>{t("neighbor.stored", { amount: selected().stock })}</span>
-            <b classList={{ discount: neighborPrice(neighborhood(), plan().output) < 1 }}>
-              {t("neighbor.impact", { change: move(plan().output) })}
-            </b>
+            {impact(() => plan().output)}
           </div>
         </div>
       </div>

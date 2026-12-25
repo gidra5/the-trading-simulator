@@ -69,11 +69,12 @@ async function verify(lang) {
     assert.ok(spare >= 0, lang + " mobile filters below fold by " + -spare);
     await search.fill(names["progression.node.title.Futures"]);
     assert.equal(await card("Futures").count(), 1);
-    assert.ok(await card("Futures").locator(".license-actions button").first().isDisabled());
+    assert.equal(await card("Futures").locator(".license-actions button").count(), 1);
     await inspect("search", ".catalogue-controls");
     const details = card("Futures").locator(".skill-details");
     await details.tap();
     assert.equal(await card("Futures").locator("p").first().innerText(), names["progression.node.description.Futures"]);
+    assert.ok(await card("Futures").locator(".license-actions button").first().isDisabled());
     await inspect("details", ".skill-details");
     await details.tap();
     assert.equal(await details.getAttribute("aria-expanded"), "false");

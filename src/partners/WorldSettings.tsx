@@ -229,6 +229,9 @@ export function WorldSettings() {
             <p>{t(active() ? "partners.clone" : "partners.blank")}</p>
           </Show>
           <p>{t(direct() ? "partners.directHelp" : "partners.help")}</p>
+          <Show when={available || direct()}>
+            <p>{t(direct() ? "partners.directPrivacy" : "partners.privacy")}</p>
+          </Show>
         </Hint>
       }
     >
@@ -397,9 +400,6 @@ export function WorldSettings() {
             </Button>
           </>
         )}
-      </Show>
-      <Show when={available || direct()}>
-        <small class="text-text-secondary">{t(direct() ? "partners.directPrivacy" : "partners.privacy")}</small>
       </Show>
       <Show when={online.error()}>
         {(error) => (

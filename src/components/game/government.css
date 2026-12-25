@@ -75,17 +75,9 @@
 .ward-promise {
   flex-grow: 1;
   padding: 10px 0;
-  margin-top: 10px;
-  border-top: 1px solid #48616e;
-}
-.ward-promise b {
-  color: var(--bloc);
-  font-size: 13px;
 }
 .ward-promise p {
-  margin-top: 3px;
   line-height: 1.45;
-  min-height: 4.35em;
 }
 .ward-tickets .ward-join {
   flex: 1;
@@ -278,9 +270,6 @@
   .ward-tickets,
   .ward-ledger {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .ward-promise p {
-    min-height: auto;
   }
   .ward-ledger .line {
     justify-content: start;

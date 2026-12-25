@@ -249,13 +249,24 @@ export function Fabrication() {
       <div class="article-title bench-row">
         <h2>
           <Dynamic component={icons[trade()]} size={20} />
-          {t("bench.title")}
-          <Hint label={t("bench.title")}>
-            <p>{t("bench.hint")}</p>
+          {t(`bench.rank.${f.mastery(trade())}`)}
+          <Hint label={t(`bench.${trade()}`)}>
+            <p>{t("bench.status", { count: f.batches(trade()), designs: f.designs(trade()) })}</p>
+            <p>{t(`bench.progress.${f.mastery(trade())}`)}</p>
+            <Show when={!f.bench().specialty}>
+              <p>{t("bench.practice")}</p>
+            </Show>
+            <Show when={f.bench().tools < 3}>
+              <p>{t("bench.toolTip", { count: tools() })}</p>
+            </Show>
+            <p>{t("bench.storage", { count: f.stockLimit() })}</p>
             <p>{t("bench.personal")}</p>
+            <p>{f.canAutomate() ? t("bench.autoHelp", { count: f.speed() }) : t("bench.machine")}</p>
           </Hint>
         </h2>
-        <span>{t("bench.cash", { units: f.bench().sold, amount: formatMoney(f.bench().revenue) })}</span>
+        <Show when={f.bench().sold}>
+          <span>{t("bench.cash", { units: f.bench().sold, amount: formatMoney(f.bench().revenue) })}</span>
+        </Show>
         <Button size="sm" active={project() === "order"} onClick={orderButton}>
           <ClipboardList size={16} />
           {t("bench.guild", { amount: formatMoney(f.commission().pay) })}
@@ -267,42 +278,27 @@ export function Fabrication() {
           {t("opening.unlock", { title: t(`progression.node.title.${workshopSkills[trade()]}`) })}
         </Button>
       </Show>
-      <div class="bench-summary">
-        <div class="bench-row">
-          <strong class="reward">{t(`bench.rank.${f.mastery(trade())}`)}</strong>
-          <small>{t("bench.status", { count: f.batches(trade()), designs: f.designs(trade()) })}</small>
-          <Hint label={t(`bench.${trade()}`)}>
-            <p>{t(`bench.progress.${f.mastery(trade())}`)}</p>
-            <Show when={!f.bench().specialty}>
-              <p>{t("bench.practice")}</p>
+      <div class="bench-row">
+        <b>{t("bench.level", { level: f.bench().tools })}</b>
+        <Show when={f.bench().tools < 3}>
+          <Button size="sm" disabled={resources().Tools < tools()} onClick={f.tune}>
+            <Wrench size={15} />
+            {t("bench.tools", { count: tools() })}
+          </Button>
+        </Show>
+        <Show
+          when={f.bench().specialty}
+          fallback={
+            <Show when={f.batches(trade()) >= 8}>
+              <Button size="sm" onClick={() => f.specialize(trade())}>
+                <Award size={16} />
+                {t("bench.master", { name: t(`bench.${trade()}`) })}
+              </Button>
             </Show>
-            <Show when={f.bench().tools < 3}>
-              <p>{t("bench.toolTip", { count: tools() })}</p>
-            </Show>
-          </Hint>
-        </div>
-        <div class="bench-row">
-          <b>{t("bench.level", { level: f.bench().tools })}</b>
-          <Show when={f.bench().tools < 3}>
-            <Button size="sm" disabled={resources().Tools < tools()} onClick={f.tune}>
-              <Wrench size={15} />
-              {t("bench.tools", { count: tools() })}
-            </Button>
-          </Show>
-          <Show
-            when={f.bench().specialty}
-            fallback={
-              <Show when={f.batches(trade()) >= 8}>
-                <Button size="sm" onClick={() => f.specialize(trade())}>
-                  <Award size={16} />
-                  {t("bench.master", { name: t(`bench.${trade()}`) })}
-                </Button>
-              </Show>
-            }
-          >
-            {(s) => <strong>{t("bench.chosen", { name: t(`bench.${s()}`) })}</strong>}
-          </Show>
-        </div>
+          }
+        >
+          {(s) => <strong>{t("bench.chosen", { name: t(`bench.${s()}`) })}</strong>}
+        </Show>
       </div>
       <Show when={f.editions.hasBrand()}>
         <Editions prepare={(item, units) => choose({ item, units })} clearPlan={() => select(null)} />
@@ -423,20 +419,22 @@ export function Fabrication() {
         </For>
       </div>
       <Show when={locked().length}>
-        <Panel title={t("bench.locked", { count: locked().length })} bodyClass="bench-locked">
-          <For each={locked()}>
-            {(i) => (
-              <div class="bench-row">
-                <strong>{itemName(i)}</strong>
-                <BatchMargin item={i} />
-                <small>{t("bench.unlock", { name: t(`school.tech.${f.requiredTech(i)!}`) })}</small>
-                <Button size="sm" onClick={() => choose(batchOf(i))}>
-                  {t("bench.plan")}
-                </Button>
-              </div>
-            )}
-          </For>
-        </Panel>
+        <Collapse title={t("bench.locked", { count: locked().length })}>
+          <div class="bench-locked">
+            <For each={locked()}>
+              {(i) => (
+                <div class="bench-row">
+                  <strong>{itemName(i)}</strong>
+                  <BatchMargin item={i} />
+                  <small>{t("bench.unlock", { name: t(`school.tech.${f.requiredTech(i)!}`) })}</small>
+                  <Button size="sm" onClick={() => choose(batchOf(i))}>
+                    {t("bench.plan")}
+                  </Button>
+                </div>
+              )}
+            </For>
+          </div>
+        </Collapse>
       </Show>
       <Show when={f.bench().installed.length}>
         <Collapse title={t("bench.upgrades", { count: f.bench().installed.length })}>
@@ -450,30 +448,19 @@ export function Fabrication() {
           </For>
         </Collapse>
       </Show>
-      <Panel
-        title={t("bench.automatic")}
-        actions={
-          <Hint label={t("bench.automatic")}>
-            {f.canAutomate() ? t("bench.autoHelp", { count: f.speed() }) : t("bench.machine")}
-          </Hint>
-        }
-        bodyClass="bench-recipe"
-      >
-        <small>{t("bench.storage", { count: f.stockLimit() })}</small>
-        <Show when={f.bench().line}>
-          {(i) => (
-            <div class="bench-row">
-              <b>{t("bench.active", { product: itemName(i()), next: itemName(f.next(i())) })}</b>
-              <Show when={!f.possible(f.next(i())) || !f.canAutomate() || f.full(i())}>
-                <span class="text-warning">{t("bench.needs")}</span>
-              </Show>
-              <Button size="sm" onClick={() => f.assign(i())}>
-                {t("bench.off")}
-              </Button>
-            </div>
-          )}
-        </Show>
-      </Panel>
+      <Show when={f.bench().line}>
+        {(i) => (
+          <div class="bench-row bench-equipment">
+            <b>{t("bench.active", { product: itemName(i()), next: itemName(f.next(i())) })}</b>
+            <Show when={!f.possible(f.next(i())) || !f.canAutomate() || f.full(i())}>
+              <span class="text-warning">{t("bench.needs")}</span>
+            </Show>
+            <Button size="sm" onClick={() => f.assign(i())}>
+              {t("bench.off")}
+            </Button>
+          </div>
+        )}
+      </Show>
     </div>
   );
 }

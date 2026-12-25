@@ -123,6 +123,7 @@ try {
   await plan(a, "Market garden", 274);
   const before = await money(a);
   await settings(a);
+  await a.button("Multiplayer").click();
   await a.page.getByLabel("Your name", { exact: true }).fill("Arden");
   await a.photo("settings");
   const city = await a.act(() => a.button("Open this world").click());

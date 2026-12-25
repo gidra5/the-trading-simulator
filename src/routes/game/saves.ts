@@ -105,18 +105,17 @@ const saveResume = async () => {
 
 const autosave = async () => !ready() || !settings.autosaveEnabled() || saveResume();
 
-const reset = async (initialize: () => void = () => {}) => {
+const reset = async (initialize: () => void) => {
   if (online.seat()) return false;
   batch(() => {
     clearTimeline();
     resetProgress();
+    setMessage("");
     initialize();
     settings.setLastSaveAt(null);
     setDamaged(false);
   });
-  const saved = await saveResume();
-  setMessage(saved ? "settings.saveLoad.resetSaved" : "settings.saveLoad.resetDone");
-  return saved;
+  return saveResume();
 };
 
 const transfer = async (operation: () => Promise<Notice>) => {
@@ -178,7 +177,10 @@ export const gameSaves = {
   warning: () => notice(warning()),
   checkpoint,
   save,
-  reset,
+  reset: async () => {
+    const saved = await reset(() => {});
+    setMessage(saved ? "settings.saveLoad.resetSaved" : "settings.saveLoad.resetDone");
+  },
   load: () =>
     transfer(async () => {
       const store = checkpoint();

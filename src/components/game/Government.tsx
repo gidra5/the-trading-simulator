@@ -89,10 +89,9 @@ function Ballot() {
               <article data-bloc={b}>
                 <h3>
                   <Icon size={22} />
-                  {bloc(b)}
+                  {name(pledges[b])}
                 </h3>
                 <div class="ward-promise">
-                  <b>{name(pledges[b])}</b>
                   <p>{effect(pledges[b], council.promise(b))}</p>
                 </div>
                 <div class="flex items-center gap-2">

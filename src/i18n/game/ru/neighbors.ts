@@ -11,8 +11,7 @@ export default {
     "Каждые 4 цикла фирма платит тебе $6 и производит на 1 единицу больше. Первая лицензия даёт +1 к доверию.",
   "neighbor.chooseBook": "Выбери пособие",
   "tabs.neighbors": "Соседи",
-  "neighbor.openLetters":
-    "Местные фирмы начнут писать тебе после 3 доставок грузов или когда освоишь инвестирование или менеджмент.",
+  "neighbor.openLetters": "Предложения откроются после 3 доставок, инвестирования или менеджмента.",
   "neighbor.invoice.owner": "Получить платёж или оспорить счёт может только {{ name }}.",
   "city.ledger.neighbor": "Местная поставка",
   "neighbor.riverside.name": "Марисоль Вега",
@@ -166,7 +165,6 @@ export default {
   "neighbor.stock": "В запасе · {{ count }}",
   "neighbor.regulars": "Завсегдатаев · {{ count }}",
   "neighbor.requests": "Поддержано проектов · {{ count }}",
-  "neighbor.rival": "Местный конкурент",
   "neighbor.incoming": "Сырьё",
   "neighbor.outgoing": "Продукция",
   "neighbor.impact": "Местная цена {{ change }}%",

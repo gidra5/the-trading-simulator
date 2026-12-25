@@ -35,9 +35,6 @@
 .bank-stake button {
   padding-inline: 12px;
 }
-.bank-stake b {
-  font-size: 14px;
-}
 .city-page .bank-short {
   color: #ffd27c;
 }
@@ -94,20 +91,8 @@
   border-radius: 50%;
   transform: rotate(-8deg);
 }
-.bank-certificate .bank-seal + div {
-  text-align: center;
-}
-.city-page .bank-certificate small,
-.city-page .bank-notes > small {
-  display: block;
-  font-size: 11px;
-  margin-bottom: 5px;
-  text-transform: uppercase;
-  letter-spacing: 1.6px;
-  font-weight: 750;
-  color: #457368;
-}
 .bank-certificate h3 {
+  text-align: center;
   font-size: clamp(23px, 3cqw, 30px);
 }
 .city-page .bank-certificate p {
@@ -129,8 +114,11 @@
   box-shadow: inset 0 4px #b87150;
 }
 .city-page .bank-notes > small {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.6px;
+  font-weight: 750;
   color: #ffc365;
-  margin-bottom: 0;
 }
 .bank-notes h3 {
   color: #ffebbe;

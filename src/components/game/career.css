@@ -442,6 +442,24 @@
 .career-license > :is(p, .course-goal, .skill-links, .license-actions) {
   grid-column: 1/-1;
 }
+.career-license.compact {
+  gap: 2px 8px;
+  padding-block: 7px;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+}
+.career-license.compact .license-actions {
+  grid-column: 3;
+  grid-row: 1;
+}
+.career-license.compact .license-actions button {
+  font-size: 13px;
+  padding-inline: 7px;
+  gap: 5px;
+  min-height: 44px;
+}
+.career-license.compact .course-goal {
+  margin-left: 40px;
+}
 .career-license p {
   font-size: 13px;
   line-height: 1.45;
@@ -618,12 +636,12 @@
 .license-actions button {
   padding: 4px 12px;
 }
-.license-actions button:first-child:enabled {
+.license-actions button:first-child:enabled:not([aria-pressed]) {
   background: #594328;
   border-color: #bc8d47;
   color: #ffdc95;
 }
-.license-actions button:first-child:enabled:hover {
+.license-actions button:first-child:enabled:not([aria-pressed]):hover {
   background: #71542d;
   color: #fff1cf;
   border-color: #f5c46e;

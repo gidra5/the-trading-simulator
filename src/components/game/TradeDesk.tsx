@@ -76,7 +76,7 @@ function PairMarket(props: { rule: Instruction; useLot: (units: number) => void 
           </Show>
         </span>
       </div>
-      <Show when={points().length > 1} fallback={<small>{t("desk.noHistory")}</small>}>
+      <Show when={points().length > 1}>
         <PriceTrace
           label={t("desk.trace", { name: title() })}
           points={points()}
@@ -92,7 +92,6 @@ function PairMarket(props: { rule: Instruction; useLot: (units: number) => void 
       </div>
       <Show when={expanded()}>
         <div class="desk-depth">
-          <small>{t("desk.load")}</small>
           <div>
             <span>{asset(unit())}</span>
             <span>{t("desk.average")}</span>
@@ -397,6 +396,10 @@ export function TradeDesk(props: { sell: Good | null }) {
             {editing() === null ? t("desk.new") : t("desk.editing", { id: editing()! })}
             <Hint label={t("hall.view.desk")}>
               <p>{t(online.seat() ? "desk.shared" : "desk.hint")}</p>
+              <p>{t("desk.load")}</p>
+              <Show when={book().samples.length < 2}>
+                <p>{t("desk.noHistory")}</p>
+              </Show>
               <p>
                 {t(barter() ? "desk.barter" : selling() ? "desk.sale" : "desk.purchase", {
                   seconds: (district.auction.swapCycles() * cycleMs) / 1000,
@@ -546,13 +549,15 @@ export function TradeDesk(props: { sell: Good | null }) {
           </Show>
         </Show>
         <div class="desk-place">
-          <span classList={{ met: shown() === "ready" }}>
-            {standing() && full()
-              ? t("desk.limitReached", { count: orderLimit })
-              : stale()
-                ? t("desk.editingEnded")
-                : status(rule(), shown())}
-          </span>
+          <Show when={standing() || shown() !== "ready"}>
+            <span classList={{ met: shown() === "ready" }}>
+              {standing() && full()
+                ? t("desk.limitReached", { count: orderLimit })
+                : stale()
+                  ? t("desk.editingEnded")
+                  : status(rule(), shown())}
+            </span>
+          </Show>
           <Button variant="primary" type="submit" disabled={!canSubmit()}>
             {t(!standing() ? "desk.manual" : editing() === null ? "desk.place" : "desk.replace")}
           </Button>

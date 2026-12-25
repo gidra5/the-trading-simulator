@@ -15,29 +15,33 @@ export const SettingsSidebar: Component = () => (
     <Panel title={t("saves.district")}>
       <div class="grid gap-2">
         <SideValue label={t("saves.earned")} value={formatMoney(district.state().earned)} />
-        <SideValue label={t("saves.delivered")} value={formatAmount(district.state().deliveries)} />
-        <SideValue label={t("saves.built")} value={formatAmount(Object.keys(district.state().plots).length)} />
+        <Show when={district.state().deliveries || Object.keys(district.state().plots).length}>
+          <SideValue label={t("saves.delivered")} value={formatAmount(district.state().deliveries)} />
+          <SideValue label={t("saves.built")} value={formatAmount(Object.keys(district.state().plots).length)} />
+        </Show>
         <SideValue label={t("saves.cycle")} value={formatAmount(district.state().cycle)} />
         <SideValue label={t("saves.worldSeed")} value={String(settings.seed())} />
       </div>
     </Panel>
     <Show when={!online.seat()}>
-      <Panel
-        title={t("time.rewind")}
-        actions={<Hint label={t("time.rewind")}>{t("time.rewindHint")}</Hint>}
-        bodyClass="grid gap-3"
-      >
-        <For each={gameSaves.history()} fallback={<small>{t("time.wait")}</small>}>
-          {(frame) => (
-            <Button disabled={gameSaves.busy()} onClick={() => void gameSaves.rewind(frame)}>
-              {t("time.return", {
-                cycle: frame.district.cycle,
-                amount: formatMoney(frame.actor.inventory.resources.Money * 0.95),
-              })}
-            </Button>
-          )}
-        </For>
-      </Panel>
+      <Show when={gameSaves.history().length}>
+        <Panel
+          title={t("time.rewind")}
+          actions={<Hint label={t("time.rewind")}>{t("time.rewindHint")}</Hint>}
+          bodyClass="grid gap-3"
+        >
+          <For each={gameSaves.history()}>
+            {(frame) => (
+              <Button disabled={gameSaves.busy()} onClick={() => void gameSaves.rewind(frame)}>
+                {t("time.return", {
+                  cycle: frame.district.cycle,
+                  amount: formatMoney(frame.actor.inventory.resources.Money * 0.95),
+                })}
+              </Button>
+            )}
+          </For>
+        </Panel>
+      </Show>
       <FamilyAlbum />
     </Show>
   </div>

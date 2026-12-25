@@ -46,6 +46,7 @@ try {
   assert.ok((await cash()) > 0);
   await page.locator(".practice-strip").click();
   await page.locator(".catalogue-controls select").first().selectOption("Handwork");
+  await page.locator('[data-node="Handwork"] .skill-details').click();
   const wage = page.locator('[data-node="Handwork"] .license-actions button');
   assert.ok(await wage.first().isDisabled());
   await wage.last().click();

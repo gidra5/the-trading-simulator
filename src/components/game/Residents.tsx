@@ -41,7 +41,11 @@ function Storefront() {
           </Hint>
         </span>
       }
-      actions={<b class="reward">{t("people.sold", { count: till().sales, cash: formatMoney(till().revenue) })}</b>}
+      actions={
+        <Show when={till().sales}>
+          <b class="reward">{t("people.sold", { count: till().sales, cash: formatMoney(till().revenue) })}</b>
+        </Show>
+      }
     >
       <div class="retail-controls">
         <For each={staples}>
@@ -128,13 +132,15 @@ function Households(props: { trace: (id: string) => void }) {
                   <Show when={h().skilled}>
                     <GraduationCap size={17} aria-label={t("people.school")} />
                   </Show>
-                  <strong classList={{ "text-warning": !!h().short }}>
-                    {t(h().short ? "people.short" : "people.ready")}
-                  </strong>
+                  <Show when={h().short}>
+                    <strong class="text-warning">{t("people.short")}</strong>
+                  </Show>
                 </div>
-                <div class="home-budget">
-                  {t("people.funds", { earned: formatMoney(h().income), spent: formatMoney(h().spent) })}
-                </div>
+                <Show when={h().income || h().spent}>
+                  <div class="home-budget">
+                    {t("people.funds", { earned: formatMoney(h().income), spent: formatMoney(h().spent) })}
+                  </div>
+                </Show>
                 <div class="comfort">
                   <b class="lifestyle">{t(`people.tier.${lifestyleTier(h().prosperity)}`)}</b>
                   <meter min={0} max={100} value={h().prosperity} aria-label={t("people.prosperity")} />
@@ -291,7 +297,7 @@ function Holdings() {
           </For>
         </div>
       </Panel>
-      <Panel title={t("people.inventory")}>
+      <Panel>
         <div class="city-supplies">
           <div>
             <span></span>
@@ -340,7 +346,6 @@ export function Residents(props: { inspect: (i: number) => void }) {
       </Show>
       <Show when={view() === "ledgerBook"}>
         <div class="article-title">
-          <h2>{t("people.history")}</h2>
           <Select
             aria-label={t("people.history")}
             value={focus()}

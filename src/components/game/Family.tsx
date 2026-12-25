@@ -7,6 +7,7 @@ import type { Technology } from "../../economy/knowledge";
 import { t } from "../../i18n/game";
 import { district, settings } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
+import { Hint } from "../../ui-kit/Hint";
 import { Dialog } from "../../ui-kit/Dialog";
 import { Field } from "../../ui-kit/Field";
 import { Panel } from "../../ui-kit/Panel";
@@ -142,26 +143,39 @@ export function FamilyAlbum() {
         {(ending) => <small>{t("night.album", { ending: t(`night.ending.${ending()}`) })}</small>}
       </Show>
       <div class="grid gap-2">
-        <h3 class="reward">{t("crest.title")}</h3>
-        <small class="text-text-secondary">{t("crest.hint")}</small>
-        <For each={crests}>
-          {(id) => {
-            const active = () => district.crests().includes(id);
-            return (
-              <div class="grid gap-1 border-t border-border pt-2">
-                <div class="line" classList={{ reward: active() }}>
-                  <b class="flex items-center gap-2">
-                    <Show when={active()} fallback={<Shield size={16} />}>
-                      <ShieldCheck size={16} />
-                    </Show>
-                    {t(`crest.${id}`)}
-                  </b>
-                  <small>{t(active() ? "crest.active" : "crest.locked")}</small>
-                </div>
-                <small>{t(`crest.${id}.detail`)}</small>
-              </div>
-            );
-          }}
+        <div class="flex items-center gap-2">
+          <h3 class="reward">
+            {t("crest.title")} · {district.crests().length}/{crests.length}
+          </h3>
+          <Hint label={t("crest.title")}>
+            <small class="text-text-secondary">{t("crest.hint")}</small>
+            <For each={crests}>
+              {(id) => {
+                const active = () => district.crests().includes(id);
+                return (
+                  <div class="grid gap-1 border-t border-border pt-2">
+                    <div class="line" classList={{ reward: active() }}>
+                      <b class="flex items-center gap-2">
+                        <Show when={active()} fallback={<Shield size={16} />}>
+                          <ShieldCheck size={16} />
+                        </Show>
+                        {t(`crest.${id}`)}
+                      </b>
+                      <small>{t(active() ? "crest.active" : "crest.locked")}</small>
+                    </div>
+                    <small>{t(`crest.${id}.detail`)}</small>
+                  </div>
+                );
+              }}
+            </For>
+          </Hint>
+        </div>
+        <For each={district.crests()}>
+          {(id) => (
+            <b class="reward flex items-center gap-2">
+              <ShieldCheck size={16} /> {t(`crest.${id}`)}
+            </b>
+          )}
         </For>
       </div>
       <Postcard />

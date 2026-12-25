@@ -259,6 +259,9 @@ button.neighbor-pass {
   font-size: 13px;
   gap: 8px 18px;
 }
+.neighbor-stats:empty {
+  display: none;
+}
 .neighbor-stats b,
 .neighbor-business p,
 .neighbor-flow b {

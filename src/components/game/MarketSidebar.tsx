@@ -427,9 +427,11 @@ export const MarketSidebar: Component = () => {
         }
         actions={
           <>
-            <span class="font-mono-primary-xs-rg">
-              {t("exchange.position")} {formatAmount(account.portfolio().Stock)}
-            </span>
+            <Show when={account.portfolio().Stock}>
+              <span class="font-mono-primary-xs-rg">
+                {t("exchange.position")} {formatAmount(account.portfolio().Stock)}
+              </span>
+            </Show>
             <Button
               class="exchange-jump"
               size="sm"
@@ -530,12 +532,12 @@ export const MarketSidebar: Component = () => {
               <p class="font-body-primary-xs-rg text-warning">{t("exchange.iocEmpty")}</p>
             </Show>
             <Show when={order().size > 0}>
-              <div class="flex justify-between font-body-primary-sm-rg">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-1 font-body-primary-sm-rg">
                 <span>{t(`exchange.total.${side()}`)}</span>
                 <span class="font-mono-primary-sm-rg">{exchangeMoney(order().total)}</span>
-              </div>
-              <div class="font-body-primary-xs-rg text-text-secondary">
-                {t("exchange.fee", { fee: exchangeMoney(order().fee) })}
+                <span class="font-body-primary-xs-rg text-text-secondary">
+                  {t("exchange.fee", { fee: exchangeMoney(order().fee) })}
+                </span>
               </div>
               <Show when={order().size < parseDecimal(size())}>
                 <p class="font-body-primary-xs-rg text-warning">
@@ -557,7 +559,10 @@ export const MarketSidebar: Component = () => {
             >
               {(issue) => (
                 <p class="font-body-primary-xs-rg text-warning">
-                  {issue() === "cash" && !account.withdrawable() && cash() > 0
+                  {(issue() === "cash" || issue() === "margin") &&
+                  !account.portfolio().Money &&
+                  !account.portfolio().Stock &&
+                  cash() > 0
                     ? t("exchange.depositFirst")
                     : issue() === "shares" && !account.portfolio().Stock
                       ? t("exchange.flat")

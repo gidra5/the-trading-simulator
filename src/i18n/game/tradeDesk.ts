@@ -28,7 +28,7 @@ export const tradingDesk = {
   "desk.trend.freshLow": "New low",
   "desk.depth": "Compare lots",
   "desk.hide": "Hide lots",
-  "desk.load": "Choose a lot to set the size and price limit on the ticket.",
+  "desk.load": "Pick a lot to set size and limit.",
   "desk.average": "Per unit",
   "desk.gross": "Proceeds",
   "desk.total": "Total cost",
@@ -88,7 +88,7 @@ export const tradingDesk = {
   "desk.manual": "Trade now",
   "desk.help":
     "Each six-second cycle fills the first eligible order. Pausing an order keeps its original expiry. Orders never borrow money or stock.",
-  "desk.goodUntil": "This ticket runs for {{ seconds }}s, including time skips.",
+  "desk.goodUntil": "Expires in {{ seconds }}s",
   "desk.limitReached": "All {{ count }} slots are in use. Cancel an order to free a slot.",
   "desk.editingEnded": "That order has closed. Start a new ticket to trade again.",
   "desk.placed": "Order #{{ id }} is in the queue.",

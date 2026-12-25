@@ -43,9 +43,6 @@
 .operations .market-surge {
   color: var(--key);
 }
-.operations .trading-post small {
-  color: #b6e4d1;
-}
 .operations .wholesale-lot {
   display: flex;
   align-items: center;

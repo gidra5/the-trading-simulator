@@ -90,12 +90,12 @@ export const AccountSidebar: Component<AccountSidebarProps> = (props) => {
               {t("account.sidebar.ordersHistory")}
             </>
           }
-          actions={<small class="text-text-secondary">{t("exchange.activity")}</small>}
+          actions={<small class="text-text-secondary">{props.orderHistory.length}</small>}
         >
           <HistoryList entries={props.orderHistory} />
         </Panel>
       </Show>
-      <Show when={gates.liquidations()}>
+      <Show when={gates.liquidations() && props.liquidations.length}>
         <Panel
           bodyClass="p-0"
           title={
@@ -114,36 +114,31 @@ export const AccountSidebar: Component<AccountSidebarProps> = (props) => {
 
 const HistoryList: Component<{ entries: OrderHistoryEntry[] }> = (props) => {
   return (
-    <Show
-      fallback={<p class="font-body-secondary-sm-rg p-3 text-text-secondary">{t("exchange.empty")}</p>}
-      when={props.entries.length > 0}
-    >
-      <div class="broker-history grid">
-        <For each={props.entries}>
-          {(entry) => (
-            <div class="broker-entry grid gap-1 border-b border-border px-3 py-2 last:border-b-0">
-              <div class="flex items-center justify-between gap-2">
-                <strong class={entry.side === "buy" ? "text-success" : "text-danger"}>
-                  {t(`order.side.${entry.side}`)} {formatAmount(entry.size)}
-                </strong>
-                <span>{t(`order.history.kind.${entry.kind}`)}</span>
-              </div>
-              <div class="flex items-center justify-between gap-2 text-text-secondary">
-                <span>
-                  {t("account.history.orderId", { id: entry.orderId })} ·{" "}
-                  {t("exchange.time", { seconds: Math.floor(entry.timestamp / 1000) })}
-                </span>
-                <Show when={entry.price !== null}>
-                  <span>{t("account.history.price", { price: formatNumber(entry.price!, digits) })}</span>
-                </Show>
-              </div>
-              <Show when={entry.cost > 0}>
-                <span class="text-text-secondary">{t("exchange.notional", { amount: exchangeMoney(entry.cost) })}</span>
+    <div class="broker-history grid">
+      <For each={props.entries}>
+        {(entry) => (
+          <div class="broker-entry grid gap-1 border-b border-border px-3 py-2 last:border-b-0">
+            <div class="flex items-center justify-between gap-2">
+              <strong class={entry.side === "buy" ? "text-success" : "text-danger"}>
+                {t(`order.side.${entry.side}`)} {formatAmount(entry.size)}
+              </strong>
+              <span>{t(`order.history.kind.${entry.kind}`)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-text-secondary">
+              <span>
+                {t("account.history.orderId", { id: entry.orderId })} ·{" "}
+                {t("exchange.time", { seconds: Math.floor(entry.timestamp / 1000) })}
+              </span>
+              <Show when={entry.price !== null}>
+                <span>{t("account.history.price", { price: formatNumber(entry.price!, digits) })}</span>
               </Show>
             </div>
-          )}
-        </For>
-      </div>
-    </Show>
+            <Show when={entry.cost > 0}>
+              <span class="text-text-secondary">{t("exchange.notional", { amount: exchangeMoney(entry.cost) })}</span>
+            </Show>
+          </div>
+        )}
+      </For>
+    </div>
   );
 };

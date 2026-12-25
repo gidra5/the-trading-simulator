@@ -534,6 +534,7 @@ export function EconomyBody(props: { initial: number | null }) {
                   <strong>
                     <Hammer size={17} />
                     {constructionLabel()}
+                    <Show when={district.builder()}> · {t("city.freeCost")}</Show>
                     <Hint label={constructionLabel()}>{constructionHelp()}</Hint>
                   </strong>
                   <div class="layout-options">
@@ -634,7 +635,9 @@ export function EconomyBody(props: { initial: number | null }) {
                           </svg>
                           <span>
                             {t(`building.${kind}`)}
-                            <b>{priceLabel(kind)}</b>
+                            <Show when={!district.builder()}>
+                              <b>{priceLabel(kind)}</b>
+                            </Show>
                           </span>
                         </Button>
                       </Show>
@@ -650,7 +653,9 @@ export function EconomyBody(props: { initial: number | null }) {
                     <Route size={26} />
                     <span>
                       {t("map.road")}
-                      <b>{priceLabel("road")}</b>
+                      <Show when={!district.builder()}>
+                        <b>{priceLabel("road")}</b>
+                      </Show>
                     </span>
                   </Button>
                 </div>

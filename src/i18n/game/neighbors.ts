@@ -10,8 +10,7 @@ export const neighbors = {
   "neighbor.terms": "Every 4 cycles the firm pays you $6 and makes 1 extra unit. First license adds 1 trust.",
   "neighbor.chooseBook": "Choose a handbook",
   "tabs.neighbors": "Neighbors",
-  "neighbor.openLetters":
-    "Local firms start writing to you after 3 freight deliveries or when you learn Investment or Management.",
+  "neighbor.openLetters": "Offers unlock after 3 deliveries, Investment or Management.",
   "neighbor.invoice.owner": "Only {{ name }} can collect or dispute this invoice.",
   "city.ledger.neighbor": "Local supply deal",
   "neighbor.riverside.name": "Marisol Vega",
@@ -166,7 +165,6 @@ export const neighbors = {
   "neighbor.stock": "{{ count }} in stock",
   "neighbor.regulars": "{{ count }} regulars",
   "neighbor.requests": "Projects backed · {{ count }}",
-  "neighbor.rival": "Local competitor",
   "neighbor.incoming": "Input",
   "neighbor.outgoing": "Output",
   "neighbor.impact": "{{ change }}% local price",

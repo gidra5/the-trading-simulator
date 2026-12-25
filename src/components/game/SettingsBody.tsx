@@ -3,7 +3,7 @@ import { LanguagePicker } from "./LanguagePicker";
 import { Chronicle } from "./Chronicle";
 import { WorldSettings } from "../../partners/WorldSettings";
 import { online } from "../../partners/online";
-import { Download, FolderOpen, RotateCcw, Save, Upload } from "lucide-solid";
+import { Download, FolderOpen, RotateCcw, Save, Upload, UsersRound } from "lucide-solid";
 import { For, Show, type Component } from "solid-js";
 import { locale, t } from "../../i18n/game";
 import { priceScaleKinds, quotePriceKinds, type PriceScaleKind, type QuotePriceKind } from "../../market";
@@ -38,7 +38,7 @@ const setEncoding = (encoding: StoreEncoding) => {
   settings.setAutosaveFileName((name) => name.replace(/\.(json|bin)$/, "") + "." + extensions[encoding]);
 };
 
-export const SettingsBody: Component = () => {
+export const SettingsBody: Component<{ worlds: () => void }> = (props) => {
   const lastSaved = () => {
     const date = settings.lastSaveAt();
     return date ? new Date(date).toLocaleString(locale()) : t("settings.saveLoad.neverSaved");
@@ -55,32 +55,32 @@ export const SettingsBody: Component = () => {
     <div class="h-full overflow-auto p-4">
       <div class="mx-auto grid max-w-5xl gap-4">
         <div class="line flex-wrap">
-          <h2>{t("settings.language.label")}</h2>
           <LanguagePicker />
+          <Show when={!online.seat()}>
+            <Button onClick={props.worlds} aria-haspopup="dialog">
+              <UsersRound size={17} aria-hidden="true" />
+              {t("partners.title")}
+            </Button>
+          </Show>
         </div>
-        <WorldSettings />
-        <Chronicle />
+        <Show when={online.seat()}>
+          <WorldSettings />
+        </Show>
         <Show when={!online.seat()}>
-          <Panel title={t("saves.title")} bodyClass="grid gap-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center gap-1">
-                <strong>{t("saves.checkpoint")}</strong>
-                <Hint label={t("saves.checkpoint")}>{t("saves.checkpointHint")}</Hint>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <Button
-                  variant="primary"
-                  onClick={gameSaves.save}
-                  disabled={!gameSaves.checkpoint() || gameSaves.busy()}
-                >
-                  <Save aria-hidden="true" class="h-4 w-4" />
-                  {t("settings.saveLoad.save")}
-                </Button>
-                <Button onClick={gameSaves.load} disabled={!gameSaves.checkpoint() || gameSaves.busy()}>
-                  <FolderOpen aria-hidden="true" class="h-4 w-4" />
-                  {t("settings.saveLoad.load")}
-                </Button>
-              </div>
+          <Panel
+            title={t("saves.checkpoint")}
+            bodyClass="grid gap-4"
+            actions={<Hint label={t("saves.checkpoint")}>{t("saves.checkpointHint")}</Hint>}
+          >
+            <div class="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={gameSaves.save} disabled={!gameSaves.checkpoint() || gameSaves.busy()}>
+                <Save aria-hidden="true" class="h-4 w-4" />
+                {t("settings.saveLoad.save")}
+              </Button>
+              <Button onClick={gameSaves.load} disabled={!gameSaves.checkpoint() || gameSaves.busy()}>
+                <FolderOpen aria-hidden="true" class="h-4 w-4" />
+                {t("settings.saveLoad.load")}
+              </Button>
             </div>
             <div class="flex flex-wrap items-center gap-4 rounded bg-surface-secondary p-3">
               <Field label={t("settings.features.autosave")} class={checkboxFieldClass}>
@@ -283,16 +283,15 @@ export const SettingsBody: Component = () => {
             </div>
           </Panel>
         </Show>
+        <Chronicle />
         <Show when={!online.seat()}>
-          <Panel title={t("saves.reset")}>
-            <div class="flex flex-wrap items-center justify-between gap-4">
-              <p class={help}>{t("saves.resetHint")}</p>
-              <Button variant="danger" onClick={reset} disabled={gameSaves.busy()}>
-                <RotateCcw aria-hidden="true" class="h-4 w-4" />
-                {t("settings.saveLoad.reset")}
-              </Button>
-            </div>
-          </Panel>
+          <div class="flex items-center gap-2">
+            <Button variant="danger" onClick={reset} disabled={gameSaves.busy()}>
+              <RotateCcw aria-hidden="true" class="h-4 w-4" />
+              {t("settings.saveLoad.reset")}
+            </Button>
+            <Hint label={t("saves.reset")}>{t("saves.resetHint")}</Hint>
+          </div>
         </Show>
       </div>
     </div>

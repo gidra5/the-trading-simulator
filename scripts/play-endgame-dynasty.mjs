@@ -109,7 +109,9 @@ try {
   await click("Settings");
   await page.locator(".chronicle").getByText("Transcontinental Terminal opened stage 1").waitFor();
   const album = page.locator(".family-album");
-  assert.equal(await album.getByText("Upcoming", { exact: true }).count(), 4);
+  await album.locator(".hint-trigger").click();
+  assert.equal(await page.locator(".hint-sheet").getByText("Upcoming", { exact: true }).count(), 4);
+  await page.keyboard.press("Escape");
   await tab("City");
   await click("Landmarks");
   await page.getByRole("button", { name: /Found a new city/ }).click();
@@ -118,7 +120,9 @@ try {
   await click("Pause");
   await tab("Career");
   await album.getByText("Morgan · Generation 2").waitFor();
-  assert.equal(await album.getByText("Inherited", { exact: true }).count(), 4);
+  await album.locator(".hint-trigger").click();
+  assert.equal(await page.locator(".hint-sheet").getByText("Inherited", { exact: true }).count(), 4);
+  await page.keyboard.press("Escape");
   for (const name of names) await album.getByText(name, { exact: true }).waitFor();
   const heir = await exportSave();
   assert.equal(heir.district.campaign.ancestors.length, 1);

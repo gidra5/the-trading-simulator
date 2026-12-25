@@ -244,19 +244,17 @@ function Wholesale(props: { inspectBid: (good: Good) => void }) {
   return (
     <>
       <div class="trading-post">
-        <div>
-          <b>
-            <Flame size={16} aria-hidden="true" />
-            {t(`city.news.${district.event().name}`)}
-            <Hint label={t("city.goods")}>
-              <p>{t("city.demand")}</p>
-              <Show when={trained(N.Exports) && district.depots()}>
-                <p>{t("ops.route", { count: routeSize() })}</p>
-              </Show>
-            </Hint>
-          </b>
-          <small>{t("city.premium", { item: t(`resource.${district.event().good}`), seconds: seconds() })}</small>
-        </div>
+        <b>
+          <Flame size={16} aria-hidden="true" />
+          {t("city.premium", { item: t(`resource.${district.event().good}`), seconds: seconds() })}
+          <Hint label={t("city.goods")}>
+            <strong>{t(`city.news.${district.event().name}`)}</strong>
+            <p>{t("city.demand")}</p>
+            <Show when={trained(N.Exports) && district.depots()}>
+              <p>{t("ops.route", { count: routeSize() })}</p>
+            </Show>
+          </Hint>
+        </b>
         <Field label={t("ops.lot")} class="wholesale-lot">
           <TextInput
             ref={lot}
@@ -284,25 +282,27 @@ function Wholesale(props: { inspectBid: (good: Good) => void }) {
           )}
         </For>
       </div>
-      <div class="market-journal">
-        <div class="article-title">
-          <h2>{t("city.activity")}</h2>
-          <Show when={district.state().ledger.length > 5}>
-            <Button size="sm" variant="ghost" aria-expanded={expanded()} onClick={() => setExpanded(!expanded())}>
-              {t(expanded() ? "ops.recent" : "ops.older")} <ChevronDown size={16} aria-hidden="true" />
-            </Button>
-          </Show>
+      <Show when={district.state().ledger.length}>
+        <div class="market-journal">
+          <div class="article-title">
+            <h2>{t("city.activity")}</h2>
+            <Show when={district.state().ledger.length > 5}>
+              <Button size="sm" variant="ghost" aria-expanded={expanded()} onClick={() => setExpanded(!expanded())}>
+                {t(expanded() ? "ops.recent" : "ops.older")} <ChevronDown size={16} aria-hidden="true" />
+              </Button>
+            </Show>
+          </div>
+          <For each={district.state().ledger.slice(0, expanded() ? 30 : 5)}>
+            {(entry) => (
+              <div class="entry">
+                <small>#{entry.cycle}</small>
+                <span>{t(`city.ledger.${entry.kind}`)}</span>
+                <b classList={{ met: entry.amount > 0 }}>{formatMoney(entry.amount)}</b>
+              </div>
+            )}
+          </For>
         </div>
-        <For each={district.state().ledger.slice(0, expanded() ? 30 : 5)} fallback={<p>{t("city.empty")}</p>}>
-          {(entry) => (
-            <div class="entry">
-              <small>#{entry.cycle}</small>
-              <span>{t(`city.ledger.${entry.kind}`)}</span>
-              <b classList={{ met: entry.amount > 0 }}>{formatMoney(entry.amount)}</b>
-            </div>
-          )}
-        </For>
-      </div>
+      </Show>
     </>
   );
 }
@@ -381,7 +381,7 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
                 {t("desk.summary", { count: outstanding() })}
               </Button>
             </Show>
-            <Show when={district.state().auction.live}>
+            <Show when={!hall() && district.state().auction.live}>
               {(live) => (
                 <small class="reward">
                   {t("hall.live", {

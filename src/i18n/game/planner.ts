@@ -22,7 +22,7 @@ export const plannerEn = {
   "planner.require": "Requires",
   "planner.opens": "Leads to",
   "planner.first": "Up next",
-  "planner.add": "Queue path · +{{ count }}",
+  "planner.add": "Queue +{{ count }}",
   "planner.queue": "Queue · {{ count }}",
   "planner.running":
     "Skills unlock in order when you have the points and experience. Removing a prerequisite removes skills that need it too.",
@@ -54,7 +54,7 @@ export const plannerUk = {
   "planner.require": "Потрібно",
   "planner.opens": "Відкриває",
   "planner.first": "Далі",
-  "planner.add": "Увесь шлях · +{{ count }}",
+  "planner.add": "У чергу +{{ count }}",
   "planner.queue": "Черга · {{ count }}",
   "planner.running":
     "Навички відкриваються за чергою, коли вистачає очок і досвіду. Якщо вилучити навичку, з черги зникнуть і всі залежні від неї.",
@@ -86,7 +86,7 @@ export const plannerRu = {
   "planner.require": "Требуется",
   "planner.opens": "Открывает",
   "planner.first": "Далее",
-  "planner.add": "Весь путь · +{{ count }}",
+  "planner.add": "В очередь +{{ count }}",
   "planner.queue": "Очередь · {{ count }}",
   "planner.running":
     "Навыки открываются по очереди, когда хватает очков и опыта. При удалении навыка из очереди исчезнут и все зависимые от него навыки.",

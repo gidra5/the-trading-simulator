@@ -338,9 +338,14 @@ function Barter() {
         <Show when={!["invalid", "same", "closed"].includes(terms().status)}>
           <b>{summary()}</b>
         </Show>
-        <small classList={{ met: terms().status === "ready" }}>
-          {t(`hall.status.${terms().status}`, { item: t(`resource.${give()}`), seconds: remaining(record().nextSwap) })}
-        </small>
+        <Show when={terms().status !== "ready"}>
+          <small>
+            {t(`hall.status.${terms().status}`, {
+              item: t(`resource.${give()}`),
+              seconds: remaining(record().nextSwap),
+            })}
+          </small>
+        </Show>
       </output>
     </div>
   );
@@ -354,9 +359,12 @@ export function MarketHall() {
         <strong>
           {t("hall.patronage")} · {t("hall.progress", { count: auction.patronage(), total: products.length })}
         </strong>
-        <small classList={{ met: auction.patronage() === products.length }}>
-          {auction.patronage() === products.length ? t("hall.bonus") : t("hall.goal")}
-        </small>
+        <Show
+          when={auction.patronage() === products.length}
+          fallback={<Hint label={t("hall.patronage")}>{t("hall.goal")}</Hint>}
+        >
+          <small class="met">{t("hall.bonus")}</small>
+        </Show>
       </div>
       <Show when={record().live} fallback={<Catalog />}>
         <Bidding />

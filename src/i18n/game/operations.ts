@@ -89,7 +89,7 @@ export const operations = {
   "ops.action.Stress": "Take a break",
   "ops.effect.Food": "1 food · +25 food, +2 calm and +1 health",
   "ops.meal": "1 food · +40 food, +6 calm and +3 health",
-  "ops.moreFood": "Need {{ count }} more food for a meal.",
+  "ops.moreFood": "Short {{ count }} Food",
   "ops.healthy":
     "Healthy cycles left · {{ count }}. Stay awake with all four needs at 80% or higher. Rest preserves your progress.",
   "ops.recover": "Bring these needs back to 80% to resume earning healthy cycles · {{ needs }}.",
@@ -109,7 +109,7 @@ export const operations = {
   "ops.warmth": "1 timber · +55 calm and +5 health",
   "ops.fire": "Fireside break · 12s",
   "ops.craft": "Each batch costs {{ cost }} calm. Use ×5 to make up to five batches.",
-  "ops.tired": "Low calm cuts your yield. Take a break to recover.",
+  "ops.tired": "Low Calm · reduced yield",
   "ops.recipe": "Materials for one batch",
   "common.harvest": "Allotment · {{ amount }} ripe",
   "common.forest": "Woodlot · {{ amount }} standing",

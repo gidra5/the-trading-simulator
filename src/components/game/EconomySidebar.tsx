@@ -282,7 +282,6 @@ export function EconomySidebar(props: {
               when={actor.progression.isComplete(ProgressionNode.Charters)}
               fallback={<PlanSkill skill={ProgressionNode.Charters} />}
             >
-              <p>{t("city.choice")}</p>
               <For each={charters}>
                 {(k) => (
                   <Button class="specialty" onClick={() => district.choose(k)}>
@@ -295,39 +294,37 @@ export function EconomySidebar(props: {
           </section>
         </Show>
         <section>
-          <div class="line flex-wrap">
-            <h2 class="freight-title">
-              <Truck size={19} />
-              {t("city.orders")}
-              <Hint label={t("city.orders")}>
-                <Show when={nextStep()}>
-                  {(step) => (
-                    <p class="journey-step">
-                      {t(`journey.step.${step()}`, {
-                        deliveries: state().deliveries,
-                        stage: state().stage,
-                        landmarks: completedLandmarks(state()),
-                      })}
-                    </p>
-                  )}
-                </Show>
-                <Show when={district.builder() && !Object.keys(state().plots).length}>
-                  <p>{t("home.free")}</p>
-                </Show>
-                <Show when={!district.permits()}>
-                  <p>{t(shipments() ? "city.firstReady" : state().contracts.length ? "city.wait" : "city.welcome")}</p>
-                </Show>
-                <Show when={state().campaign.mode === "classic" && state().deliveries === 1}>
-                  <p>{t(`city.mentor.${firstStaff()}`)}</p>
-                </Show>
-                <p>{t("city.ordersHint")}</p>
-              </Hint>
-            </h2>
+          <h2 class="freight-title flex-wrap">
+            <Truck size={19} />
+            <Show when={!desksUnlocked()}>{t("city.orders")}</Show>
             <small>{t("city.delivered", { count: state().deliveries })}</small>
-          </div>
-          <Show when={!state().contracts.length}>
-            <small>{t("city.first")}</small>
-          </Show>
+            <Hint label={t("city.orders")}>
+              <Show when={nextStep()}>
+                {(step) => (
+                  <p class="journey-step">
+                    {t(`journey.step.${step()}`, {
+                      deliveries: state().deliveries,
+                      stage: state().stage,
+                      landmarks: completedLandmarks(state()),
+                    })}
+                  </p>
+                )}
+              </Show>
+              <Show when={district.builder() && !Object.keys(state().plots).length}>
+                <p>{t("home.free")}</p>
+              </Show>
+              <Show when={!district.permits()}>
+                <Show when={!state().contracts.length}>
+                  <p>{t("city.first")}</p>
+                </Show>
+                <p>{t(shipments() ? "city.firstReady" : state().contracts.length ? "city.wait" : "city.welcome")}</p>
+              </Show>
+              <Show when={state().campaign.mode === "classic" && state().deliveries === 1}>
+                <p>{t(`city.mentor.${firstStaff()}`)}</p>
+              </Show>
+              <p>{t("city.ordersHint")}</p>
+            </Hint>
+          </h2>
           <Show
             when={
               state().campaign.mode === "classic" &&
@@ -484,7 +481,6 @@ export function EconomySidebar(props: {
             </strong>
             <small>
               {t("borough.homes", {
-                count: state().metro.population[area()],
                 amount: Math.ceil(
                   Math.min(district.housing(area()), state().metro.population[area()] + district.arrivals()) / 8,
                 ),
@@ -534,7 +530,7 @@ export function EconomySidebar(props: {
         <section>
           <div class="kicker">
             <Newspaper size={16} />
-            {t("desk.wire")} · {t("city.day", { day: Math.floor(state().cycle / 96) + 1 })}
+            {t("city.day", { day: Math.floor(state().cycle / 96) + 1 })}
           </div>
           <h2>{t(`city.news.${district.event().name}`)}</h2>
           <div class="met">

@@ -160,10 +160,11 @@
   color: #c5d6e0;
   font-size: 14px;
 }
-.wages-total {
-  margin-left: auto;
-  color: var(--key);
-  font-weight: 700;
+.workspace:has(> aside > .work-record:only-child:empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.workspace > aside:has(> .work-record:only-child:empty) {
+  display: none;
 }
 .work-record {
   padding: clamp(16px, 1.75vw, 30px);
@@ -217,12 +218,6 @@
   border-radius: 8px;
   background: linear-gradient(120deg, #213e4d, #182f3d);
   grid-template-columns: minmax(0, 1fr);
-}
-.career-focus h3 {
-  font:
-    bold 22px/1.1 Georgia,
-    serif;
-  color: #ffedc5;
 }
 .career-focus .kicker {
   display: flex;
@@ -446,10 +441,12 @@
   flex: 1 1 160px;
 }
 .work-record .orientation {
-  padding: 14px 16px;
-  gap: 8px;
-  background: color-mix(in srgb, currentColor 4%, transparent);
-  border-radius: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.work-record .orientation button {
+  min-height: 44px;
 }
 .settling-clock {
   font-variant-numeric: tabular-nums;

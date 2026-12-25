@@ -28,7 +28,6 @@ export default {
   "people.yard": "Гуртова ціна · {{ amount }}",
   "people.sold": "Продано {{ count }} · Виторг {{ cash }}",
   "people.fridge": "Їжа {{ food }} · Обіди {{ meals }} · Візити {{ care }}",
-  "people.ready": "Потреби задоволено",
   "people.short": "Без їжі або лікування",
   "people.school": "Навчання пройдено",
   "people.prosperity": "Добробут",
