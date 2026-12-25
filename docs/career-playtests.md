@@ -1,5 +1,23 @@
 # Career playtests
 
+## 2026-12-25 · Milestone 22 · Keeping the next action in view
+
+We repeated the [phone walkthrough](../scripts/play-hints.mjs) in Chromium at 320 × 568 CSS pixels with English text and touch emulation. The baseline was milestone 21. Counts include words and numbers in the workspace's rendered text, including content below the fold and native select options reported by Chromium. A count is a measure of how much text the screen contains, not the number of words visible at once.
+
+| First Avenue screen | Previous count | New count | Previous height | New height |
+|---|---:|---:|---:|---:|
+| First choice | 16 | 16 | 517 px | 517 px |
+| Work | 50 | 16 | 848 px | 388 px |
+| After hours | 71 | 29 | 1,140 px | 409 px |
+| Career | 207 | 112 | 2,360 px | 1,129 px |
+| Settings | 223 | 70 | 2,719 px | 1,305 px |
+
+The opening Work screen fits in the 388 px workspace. The first shift button ends 169 px below the top, compared with 203 px before. Pay, practice count, time to the next point and the alternate trade are available immediately. The first shift reveals the time card. Before that shift there is no empty wage record, invitation tracker or honors list.
+
+The skill list shows Queue and the number of new entries on a longer route. Expanding an ineligible skill reveals the disabled Learn button, cost and requirements. Direct links open the target row. Settings keeps empty reports out of the way. We tested the checkpoint hint, crest requirements and the multiplayer lobby from a solo save, including dismissal back to Settings.
+
+The planner walkthrough checked all 94 skills in English, Ukrainian and Russian. Queueing Futures added nine unique entries in every language. In both Ukrainian and Russian, the first shift left 219 px below the button on a 320 px phone. The localized career walkthrough returned to the queued skill with its description open. The city walkthrough checked shifts, freight, charters, landmarks, blueprints and batch margins at 390 and 1,440 px.
+
 ## 2026-12-25 · Milestone 21 · Reading help on demand
 
 The [hints walkthrough](../scripts/play-hints.mjs) opened First Avenue in Chromium with English text, touch input and a 320 × 568 CSS pixel viewport. We repeated the same steps on milestone 20 and the new build. The counts include every run of letters or digits in the workspace, including content below the fold. They exclude the header, footer, navigation and unopened explanations. Heights are the workspace's full scroll height. These are emulated phone measurements.

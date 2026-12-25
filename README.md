@@ -27,7 +27,7 @@ Each timed scenario shows remaining cycles and the gross prize. Tap **?** beside
 
 ### Plan your skills
 
-Open **Career** after choosing your first path. Search for a skill or filter by branch. Tap a skill name to see its effects, requirements and what it unlocks. **Queue path** adds all missing prerequisites once. Move an urgent goal up the queue or remove a prerequisite to drop the skills that depend on it. If the first goal needs experience, the queue waits and you keep the points you earned.
+Open **Career** after choosing your first path. Search for a skill or filter by branch. Tap a skill name for details or to open it in the tree. **Queue** adds the skill and any missing prerequisites. **Queue +3** means three new entries in total. **Learn** appears when you qualify. Move an urgent goal up the queue or remove a prerequisite to drop the skills that depend on it. If the first goal needs experience, the queue waits and you keep the points you earned.
 
 - Take six successful actions and spend about five in-game minutes awake to earn a learning point. Both bars must fill. Each new skill costs one point, including the other starting path. The next interval adjusts between four and six minutes based on your last unlock.
 - As a worker, deliver papers six times and queue **Standing shift**. Clock in and each paid shift gives practice while you attend to other things.

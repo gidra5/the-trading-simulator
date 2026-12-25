@@ -1,6 +1,6 @@
 # Capital City • Game design document
 
-**Implemented rules · 25 December 2026 · Milestone 21 · revision `79d9b33` · save format `capital-city/5`**
+**Implemented rules · 25 December 2026 · Milestone 22 · revision `d359518` · save format `capital-city/5`**
 
 Capital City is a real-time career, trading and city-building game for one founder or a shared city of up to four. A founder starts by delivering papers for wages or growing food. They can turn that experience into a profession, a business, a portfolio or political power. The city keeps running as the founder changes jobs. A missed shipment can hurt the Exchange, a wage law can make a factory unprofitable, and a family business can finance a different career in the next generation.
 
@@ -170,6 +170,8 @@ A founder can build a lifetime around any of nine professions. A shift earns cas
 
 ### 2.1 Work and the time card
 
+The first job shows its pay beside the action. Its question mark explains the periodic food or timber bonus or the study award. On Work and Career, show the time card once the founder has at least one credited shift. Keep the next queued skill or a shortcut to the other starting path beside Work and Crafting while available.
+
 **Take a shift** resolves immediately. It has no timer and can be repeated while on duty. Require the job skill and use the cumulative Handwork metric for eligibility, including any starting credits. Keep separate counters for actual paper, freight and library shifts. A shift requires the employers sector to cover the full wage and the founder to be free of employment by another player.
 
 | Job | Shifts required | Wage factor | Base study | Cost and goods |
@@ -299,7 +301,9 @@ A first-generation founder on First Avenue sees just two offers before play begi
 
 #### Planning a route
 
-Search titles and effects or filter by branch and status. Group results under branch headings only when several branches can appear. Tap a skill name to expand its effect, prerequisites and follow-on skills in place. Tap again to collapse it. Milestone counters and learning or queue controls stay available in either state. The network button opens the tree with the skill selected and its details visible. The queue accepts an unmet distant goal. Visit prerequisites in listed order, depth first, then append the goal. Skip learned skills and keep each entry once. Rebuild that order after a move. Moving to the front brings prerequisites with the skill. Sending a prerequisite to the back takes its dependents with it. Removing an entry also removes all later entries that depend on it, leaving independent entries in order.
+Search titles and effects or filter by branch and status. Group results under branch headings only when several branches can appear. Use a check mark for learned skills, a padlock for missing prerequisites and a branch symbol for skills the founder can work toward. Show practice counters for the latter and make Learn visible as soon as the purchase is possible. Queue stays available for any unlearned skill. A number after Queue counts the new entries including the chosen skill.
+
+Tap a skill name to show its status, effect, prerequisites, follow-on skills, all milestone counters and cost or destination. Tap again to collapse it. A shortcut to a specific skill scrolls to the row and opens it. The network button inside the expanded row opens the tree with the same skill selected. The queue accepts an unmet distant goal. Visit prerequisites in listed order, depth first, then append the goal. Skip learned skills and keep each entry once. Rebuild that order after a move. Moving to the front brings prerequisites with the skill. Sending a prerequisite to the back takes its dependents with it. Removing an entry also removes all later entries that depend on it, leaving independent entries in order.
 
 Spend saved LP on consecutive eligible entries from the front. Stop at the first missing requirement. The player can move a different goal ahead, learn an eligible skill manually or fulfill the missing milestone. For a blocked action the skill notice can take the player to the relevant entry in Career. Save the exact order, learned skills in acquisition order, current interval, both time counters, practice, lifetime counters and unspent points. The first learned skill determines the founder's starting path after a reload.
 
@@ -475,7 +479,7 @@ See [skill data](../src/progression/data.ts), [learning and scheduling](../src/p
 
 ### 2.5 Career invitations, honors and advanced practice
 
-**Career focus.** As soon as a founder has a license, the time card replaces orientation with a [career guide](../src/components/game/careerJourney.ts). It stays available after the protected opening ends. Picking a license, answering a letter or choosing a practice path sets the focus. Without an explicit selection prefer the first pending invitation, then the first licensed path without an honor, then the first license. Preserve the choice across tabs and a challenge victory. Reset it on a new founder, a restored solo city or a change of room or seat. It is local interface state.
+**Career focus.** A pending letter brings up the [career guide](../src/components/game/careerJourney.ts). Work, Career and City Hall also show it for a founder with several licenses, Negotiation, an invitation threshold met or a related skill to unlock. A single career with some invitation progress is visible in Career. After learning Professional honors, Career lists every licensed track and Work shows the focused one. A claimable honor or its missing skill appears even without that focus. Picking a license, answering a letter or choosing a practice path sets the focus. Without an explicit selection prefer the first pending invitation, then the first licensed path without an honor, then the first license. Preserve the choice across tabs and a challenge victory. Reset it on a new founder, a restored solo city or a change of room or seat. It is local interface state.
 
 Display the sender, capped invitation progress and a route to the next action. Use fills for the Trading invitation and profitable closed positions for its honor. Show the check or partnership received after a reply. Continue advising toward the honor, with a shortcut to Training after replying and a library shift when study is needed and the founder can work. Opening Training or the Institute pins the selected path so a new letter cannot change the purchase. Show the chosen mastery once trained. The honor cards below retain their own counters.
 
@@ -1832,7 +1836,7 @@ new wallet grant = $50 × new legacy
 
 A first-generation founder with the Tower, Science and Entrepreneurship honors, one other completed landmark and two medals leaves 5 legacy points, or $250. A selected apprenticeship grants the chosen skill and its prerequisites. A family handbook grants its technology immediately, even without the research chain, but does not count as a publication. The grant does not depend on cash at retirement.
 
-The album prepends a record and keeps the newest 20 ancestors. Record name, generation, world seed, floored operating revenue, delivery count, completed landmarks, medals, collected honors, Night Line ending and shift income rounded to cents. Recompute the following **once per crest**, using totals in that rolling window, excluding the current player. A crest can disappear when the qualifying record ages out.
+The album shows the number of earned crests and lists active ones. Open its question mark to see all four requirements, effects and current status. The album prepends a record and keeps the newest 20 ancestors. Record name, generation, world seed, floored operating revenue, delivery count, completed landmarks, medals, collected honors, Night Line ending and shift income rounded to cents. Recompute the following **once per crest**, using totals in that rolling window, excluding the current player. A crest can disappear when the qualifying record ages out.
 
 | Crest | Combined threshold | Effect |
 |---|---|---|
@@ -1841,7 +1845,9 @@ The album prepends a record and keeps the newest 20 ancestors. Record name, gene
 | Civic Laureate | 1 gold medal | ×1.10 freight reward before rounding |
 | Golden Lineage | 40 deliveries | +20 storage per basic good before the Vault multiplier |
 
-**Settings → City Chronicle** takes one sample on every cycle divisible by 4 and retains the last 48 in chronological order across generations. Store generation, cycle, gross revenue, current Exchange mid, apartment population summed over boroughs, mean prosperity and cumulative money printed. Plot the first four economic readings as separate sparklines with latest values. Printed money is recorded without its own chart. Keep the 24 newest headlines in reverse order, stamped by generation and cycle. Triggers are landmark stages, megaproject stages, gold medals, election results, civic event choices and succession. The family postcard is a local snapshot of the current run.
+Show the rewind panel once a snapshot exists. In a solo game, the Multiplayer button opens the same lobby as the title screen. Shared games put the active room controls directly in Settings.
+
+**Settings → City Chronicle** appears with the first reading or event. Show the timeline only after the first milestone. The city takes one sample on every cycle divisible by 4 and retains the last 48 in chronological order across generations. Store generation, cycle, gross revenue, current Exchange mid, apartment population summed over boroughs, mean prosperity and cumulative money printed. Plot the first four economic readings as separate sparklines with latest values. Printed money is recorded without its own chart. Keep the 24 newest headlines in reverse order, stamped by generation and cycle. Triggers are landmark stages, megaproject stages, gold medals, election results, civic event choices and succession. The family postcard is a local snapshot of the current run.
 
 **Implementation references** · [Night Line](../src/economy/story.ts) · [chapter text and endings](../src/i18n/game/story.ts) · [landmarks](../src/economy/metropolis.ts) · [funding and succession](../src/economy/district.ts) · [crests](../src/economy/campaign.ts) · [family UI](../src/components/game/Family.tsx) · [Chronicle](../src/economy/chronicle.ts) · [dynasty checks](../tests/metropolis-endgame-dynasty.test.ts)
 
