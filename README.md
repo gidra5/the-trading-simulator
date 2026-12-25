@@ -8,6 +8,8 @@ The [game design document](docs/game-design.md) covers the core loop, unlocks, c
 
 Play [in your browser](https://vmi3395973.contaboserver.net/game) or open **Capital City.html** offline in a recent Chromium browser. For desktop play, extract the entire archive and launch **Capital City.exe** on Windows or **capital-city** on Linux. F11 toggles fullscreen. The unsigned x64 builds are release candidates.
 
+Choose **English**, **Українська** or **Русский** below the title menu or in **Settings** during play. The game follows your browser’s language until you choose one. Your choice stays on this device, separate from the city save.
+
 On Debian or Ubuntu, the **capital-city-amd64.deb** installer adds a Capital City shortcut to the applications menu. The portable Linux archive also works without installation. On desktops that restrict unprivileged user namespaces, the portable launcher opens the included game in the system browser. If a browser does not open automatically, open **resources/app/index.html** directly. Use Export and Import to move between browser and desktop profiles.
 
 - **First Avenue** starts with $0. Deliver papers in **Work**. Three shifts open steady work and the freight yard. Freight pays more and costs calm. The library opens at six shifts and **Career** at ten. The clock waits until you clock in or choose a license. Daily needs stay covered for the first 20 cycles after you choose a career.
@@ -86,9 +88,12 @@ Use **Map layers** next to zoom to find suitable farmland, woodland and iron. **
 
 ### Controls and saves
 
+- On a phone, swipe the bottom row to reach more tabs. Open **All** (**Усі** / **Все**) and tap the pin next to a destination to bring it to the front. Tap the active tab to return to the top. When you switch back to Goods or Crafting, the last subpage is still open.
+- In the Exchange, type fractional amounts with either a period or a comma. For example, `0.05` and `0,05` place the same quantity.
+
 - Press **/** or choose the magnifying glass to pause and find an unlocked tab or a control on the current page. Arrow keys move through results. Enter opens a tab or focuses a control so you can check the price first. Escape closes search.
 
-- Use the clock to pause, run at 1× to 8× or advance up to two minutes. Space pauses outside interactive controls. Number keys open visible tabs in order. Select the skyline to return to the title.
+- Use the clock to pause, run at 1× to 8× or advance up to two minutes. Space pauses outside interactive controls. Number keys open unlocked tabs in desktop order. Select the skyline to return to the title.
 - Open **After hours** or select a need in the status bar. Meals, sleep, medicine and breaks keep you healthy. At critical levels, work pays half. Recovery at the infirmary costs 10% of the cash you carry.
 - **Settings → Save** keeps a separate checkpoint. **Load** returns to it. Autosave normally updates the resume slot every 30 seconds. A new game replaces that slot and keeps the checkpoint.
 - After the introductory period, leaving a running game for at least a minute lets you catch up by up to five minutes on return. Catch-up advances wages, markets, needs, freight deadlines and payroll. Rewind to one of the last three one-minute snapshots in the current session for 5% of the cash held at that point.
@@ -123,6 +128,8 @@ pnpm serve --host 127.0.0.1 --port 4182 --strictPort
 ```
 
 After building, `pnpm test:challenge-guide` and `pnpm test:challenge-retry` serve the build on their own ports. They cover all four challenges, a cycle 40 Charter win, a last-cycle pause and restoring a checkpoint after retry.
+
+The built game also has phone and language walkthroughs. Run `pnpm test:mobile` for pinning and scroll restoration, `pnpm test:languages` for language changes and saves, and `pnpm test:localized-career`, `pnpm test:localized-city` and `pnpm test:localized-exchange` for localized journeys. Each starts its own local preview.
 
 Run these in a second terminal against the preview server. Browser scripts accept a game URL as their first argument and save screenshots under `test-results/capital-city/`.
 

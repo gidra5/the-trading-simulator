@@ -1,5 +1,24 @@
 # Career playtests
 
+## 2026-12-25 · Milestones 17 and 18 · Phone navigation and languages
+
+In Merchant Freeport, players had to reach over the map to change screens. Seven destinations took three rows at 320 px and two at 390 px. The [touch walkthrough](../scripts/play-mobile-navigation.mjs) measures the workspace at an 844 px viewport height in Chromium, with the same scenario and clock paused.
+
+| Viewport width | Previous workspace height | New workspace height | Extra space |
+|---|---:|---:|---:|
+| 320 px | 599 px | 664 px | 65 px |
+| 390 px | 639 px | 664 px | 25 px |
+
+The new header takes 50 px. Each tab is 50 px tall and its center is 28 px from the bottom in the tested viewports. The run pinned Career, reopened the city, switched between Work and the Trade desk, returned to the previous scroll position and switched to desktop controls at 1440 px. The walkthrough uses touch emulation. Real devices can add safe area padding.
+
+The [language walkthrough](../scripts/play-localization.mjs) starts with an unsupported browser locale and opens all six scenario choices in Russian and Ukrainian. A founder takes three shifts in Ukrainian and creates a checkpoint, then changes to Russian and English without starting over. It also checks browser preferences, storage denial and an unavailable web translation. The standalone HTML includes both packs. The web build downloads each on demand, about 78 kB compressed per language. The [catalog test](../tests/game-languages.test.ts) checks all 3,117 entries in each against English, including template arguments, currency signs and percentages.
+
+- [Work and Career](../scripts/play-localized-career.mjs) cover the first license, invitation and skill graph at 320 and 390 px, including a live language change.
+- [City and Goods](../scripts/play-localized-city.mjs) cover 52 combinations of game state, language and phone width. The tests include selected dropdown text, budget figures, inventory and the order editor.
+- [Exchange and Account](../scripts/play-localized-exchange.mjs) cover 18 combinations at 320, 390 and 1440 px. Opening a position used to leave 0–9 px of chart height on the two phones. The same view now has about 246 px. The run also types decimal commas in transfers, orders, alerts and chart controls.
+
+We measured the cost of formatting dollar amounts before reusing a formatter. Each Chromium run formatted 3,000 positive and negative values with the same currency options. Median times over three runs were 525 ms versus 8.8 ms in English, 202 ms versus 3.7 ms in Ukrainian and 550 ms versus 3.1 ms in Russian. This isolated test measures number formatting on a shared host. It does not measure frame rate.
+
 ## 2026-12-25 · Milestone 16 · Following several careers
 
 The [career walkthrough](../scripts/play-career-journey.mjs) began with ten paper shifts and the Handwork license. After 24 library shifts and a Personal development license, the founder let orientation expire with two letters waiting. The Work shortcut focused the selected offer. Switching to Local 27 and accepting a partnership opened Training, where the founder spent 60 points on Journeyman.

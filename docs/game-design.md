@@ -1,6 +1,6 @@
 # Capital City • Game design document
 
-**Implemented rules · 25 December 2026 · Milestone 16 · revision `d6dfd68` · save format `capital-city/4`**
+**Implemented rules · 25 December 2026 · Milestone 18 · revision `142986b` · save format `capital-city/4`**
 
 Capital City is a real-time career, trading and city-building game for one founder or a shared city of up to four. A founder starts by selling their labor. They can turn the proceeds into a profession, a business, a portfolio or political power. The city keeps running as the founder changes jobs. A missed shipment can hurt the Exchange, a wage law can make a factory unprofitable, and a family business can finance a different career in the next generation.
 
@@ -88,7 +88,7 @@ The [local record](../src/components/game/challengeRecords.ts) is the smallest p
 
 ### 1.3 Navigation and discovery
 
-The top tabs appear in this order as gates open. A permit normally means one completed freight delivery. A paid freight shift does **not** earn a permit.
+The table gives the desktop and keyboard order as destinations unlock. The mobile bar can put favorite destinations first. A permit normally means one completed freight delivery. A paid freight shift does **not** earn a permit.
 
 | Destination | Visible when | Main activity |
 |---|---|---|
@@ -105,7 +105,13 @@ The top tabs appear in this order as gates open. A permit normally means one com
 | Neighbors | Shared seat, ≥ 3 permits, Investment or Management | Rivals, supply tenders and founder contracts |
 | Settings | Gear icon, always | Time history, saves, sound, multiplayer and preferences |
 
-Home is City with Entrepreneurship, otherwise City Hall in People's Charter, otherwise Work. Acquiring a license directly normally opens its destination. Science stays in Career. The Work card guides the first 3, 6 and 10 shifts and then shows career goals. With a city, the side panel gives access to the freight and landmark loop from other management screens. The main panel and sidebar scroll back to the top when switching tabs.
+Home is City with Entrepreneurship, otherwise City Hall in People's Charter, otherwise Work. Acquiring a license directly normally opens its destination. Science stays in Career. The Work card guides the first 3, 6 and 10 shifts and then shows career goals. With a city, the side panel gives access to the freight and landmark loop from other management screens. On desktop the main panel and sidebar scroll back to the top when switching tabs.
+
+**Phone navigation.** At a viewport width of 800 CSS pixels or less, move the destination tabs below the footer. Use one horizontally scrolling row of 50 px buttons with an icon above each label. Leave room for the bottom safe area. Keep **All** at the right edge. Selecting a destination brings its button into view. Tapping the active tab scrolls to the top. On a return through the bar or header, restore the previous vertical position for ordinary tabs within the current city. Career opens at the top. Goods and Crafting remember the selected subpage. These positions are temporary.
+
+**All** opens a sheet and pauses the solo clock. List every unlocked destination, plus Settings and, with Trading, Account. Selecting an entry closes the sheet. The pin beside a main destination toggles its priority without opening it. Keep the last destination pinned first. With more than four tabs or any stored pins, put unlocked pins first, followed by any remaining Work, City, Goods, Exchange, City Hall, Invest and Company tabs, then the others in the table order. Otherwise use table order. Store the pin list under `capital-city:pinned-tabs` on this device. A pin cannot unlock a destination. Account and Settings stay accessible from both the sheet and the header.
+
+See the [mobile navigation](../src/components/game/MobileTabs.tsx), [bar and sheet layout](../src/components/game/mobile-tabs.css) and [touch walkthrough](../scripts/play-mobile-navigation.mjs).
 
 ### 1.4 Time and settlement order
 
@@ -1853,10 +1859,16 @@ See [command registry](../src/partners/commands.ts), [client synchronization](..
 
 Open `/` or `/game` for the title and solo game. The illustrated arrival by train, First Avenue work scene and skyline postcard establish an American city in the Art Deco era. **Play together** opens the shared lobby at `/partners`. On joining, the address changes to `/game`. The development server also provides the Exchange lab at `/simulation` and the component gallery at `/ui-kit`. The [public preview](../scripts/preview/Caddyfile) routes the root address to `/game` and also serves `/partners`. The two development routes stay local. The offline HTML and desktop packages have their own storage profiles. F11 toggles desktop fullscreen. Moving cities between profiles requires Export and Import.
 
+**Language.** Offer English (`en`), Українська (`uk`) and Русский (`ru`) on the title screen and in Settings. On startup prefer a supported choice saved under `capital-city:language`. Otherwise take the first supported base language in the browser preference list, defaulting to English. Persist explicit choices on this device, independently of saves and shared cities. Without storage the choice lasts for the session. A switch updates the interface and document language in place, preserving the existing founder name, balances and simulation state. A new founder starts with the translated suggested name. Web builds load Ukrainian and Russian on demand. A failed download leaves the previous language in use and shows an alert. Offline editions include all three. The two development routes use English.
+
+Keep amounts denominated in US dollars. Format wallet values to two decimals, fractional brokerage amounts below one dollar to two through four decimals and those below one cent to two through six. Use the selected locale’s grouping and decimal separators. Exchange tickets, transfers, price alerts and the chart interval and zoom fields accept either a comma or a period as the decimal mark. Do not treat either as a grouping mark in these inputs. Keep the price precision used by the order book.
+
+[Language selection](../src/i18n/game/index.tsx) · [English messages](../src/i18n/game/en.ts) · [Ukrainian](../src/i18n/game/uk/index.ts) · [Russian](../src/i18n/game/ru/index.ts) · [Number formatting](../src/components/game/format.ts) · [Catalog checks](../tests/game-languages.test.ts) · [Language walkthrough](../scripts/play-localization.mjs)
+
 Use the same UI kit for the title, management screens, dialogs and controls. The game fills the dynamic viewport height. Use dark color scheme, 15 px system type with 1.5 line height and tabular digits, ink #101e2b, panel #1a3041, edge #344957, paper #fff6e2, secondary text #b4c6cf and gold #ffc55d for key actions. Keyboard focus gets a 2 px gold outline with a 2 px offset. Controls transition over 150 ms. Honor reduced motion.
 
-- **Top.** Show the skyline menu, unlocked destinations from §1.3, action search, solo time controls, Account when available and Settings. Include the stock bar and a news slot. Format wallet dollars with two decimals. Floor visible units of physical stock. Show unlocked positive holdings and retain empty stock readouts when freight orders, Engineering or Management make inventory management relevant. Give the player the demand countdown.
-- **Workspace.** On wide screens the main view and right sidebar scroll independently. Size the sidebar to `clamp(340px, 26vw, 412px)`, falling to 315 px at widths up to 1,000 px. At 800 px and below stack the panels, scroll the page vertically, scroll navigation horizontally and give the Exchange main view 540 px of height.
+- **Top.** Show the skyline menu, desktop destinations from §1.3, action search, solo time controls, Account when available and Settings. Include the stock bar and a news slot. Format wallet dollars with two decimals. Floor visible units of physical stock. Show unlocked positive holdings and retain empty stock readouts when freight orders, Engineering or Management make inventory management relevant. Give the player the demand countdown.
+- **Workspace.** On wide screens the main view and right sidebar scroll independently. Size the sidebar to `clamp(340px, 26vw, 412px)`, falling to 315 px at widths up to 1,000 px. At 800 px and below stack the panels, scroll the page vertically, place navigation at the bottom and let the Exchange grow vertically. Reserve a minimum chart height of 32% of the dynamic viewport height, clamped to 210–300 px, including when a position adds guidance.
 - **Map.** Draw isometric lots and buildings with SVG. Animate travel, including deliveries and commutes. For lighting use cycle modulo 96, with day 0–40, sunset 41–55, night 56–80 and dawn 81–95. The seasonal clock in §3.4 runs independently. See §3.1 for navigation, selection and map tools.
 - **City sidebar.** Once there are two permits or a civic event to show, expose Freight, Landmarks and City wire. Direct the founder toward a first building, then deliveries one and two, a charter, another borough at four permits, the tower and remaining landmarks. Suppress the next-milestone guide in Open City and after victory.
 - **Career.** The expandable **Active build & bonuses** summary groups standing (charter, rating, bills, ordinances, wonders and honors), personal benefits (crests, home, pay, routines and mastery), industry (research, gear, policies, benefits and express lines) and markets (collection perks, directives, licenses, slots and courses). This is a way to audit the bonuses included in a displayed result.
@@ -1868,7 +1880,7 @@ See the [title](../src/components/game/Title.tsx), [header](../src/components/ga
 
 | Input | Response |
 |---|---|
-| Click a destination or press 1–9, then 0 for the tenth | Open that position among currently visible tabs. Positions change as tabs unlock. |
+| Press 1–9, then 0 for the tenth destination | Open that position in the unlocked table order from §1.3. Phone pins leave numeric shortcuts unchanged. |
 | Space | Toggle solo pause outside a focused button. Direct actions remain possible while paused. |
 | / or ? or the magnifier | Open action search. Hold the normal solo clock. Include available destinations, Account when accessible, Settings and the visible enabled buttons of the current workspace. |
 | Type in search | Match every whitespace-separated term, ignoring case, against label and hint. The order of terms is immaterial. |
