@@ -27,19 +27,20 @@ Each timed scenario shows remaining cycles and the gross prize. Tap **?** beside
 
 ### Plan your skills
 
-Your first skill is free. Every **180 practice** earns one learning point (LP) immediately. Extra practice carries over. Each new skill costs 1 LP, including the other starting path. You can earn points while the solo clock is paused. Waiting alone earns nothing.
+Your first livelihood is free. Choose paid work or grow food. A worker can buy a seed kit for **$160** to start crafting. A grower can deliver **30 Food** to start paid work. You confirm that purchase or delivery yourself, even if you queued the skill.
 
-Tap the practice bar to open **Career**. Each locked skill lists what you still need. Tap its name to see the checklist. A green check means that part is done. If you see **6/6 shifts** and **0/1 LP**, you still need a learning point. The checklist shows how much practice remains. Tap **?** for the rewards or use **Next step** to reach the activity.
+Open **Career** and tap a skill for its checklist. **Next step** takes you to the first missing prerequisite or activity. Progress is cumulative. Learning a skill leaves your achievements intact.
 
-**Queue** adds a goal and its missing prerequisites. **Queue +3** means three new entries. **Full path** counts the LP for every unlearned skill on the route, including any you already queued. If the first skill is blocked, **Up next** shows what to do. Your points stay banked until you qualify or spend them elsewhere. You can move another goal ahead or remove a prerequisite to drop its dependent skills.
+- Queue **Standing shift** and complete 180 paid shifts. Clock in for automatic shifts once you qualify. Only actual shifts count.
+- Queue **Forestry** and make 40 batches by hand. Then make 35 batches of timber to learn **Smithing**. Take a break when Calm runs low.
+- Sell one Food at a time from either opening. After 30 sales, learn **Wholesale**. **Enterprise** needs eight wholesale deals worth at least $100 in total. Both purchases and sales count.
+- **Futures** needs **Options** and **Advanced orders**, 24 Exchange fills and four borough stock deals. **Queue** adds the missing prerequisites in order, counting shared skills once.
 
-- As a worker, queue **Standing shift**. Each paid shift gives +1 practice. Six shifts meet the job requirement. If you only deliver papers, shift 180 earns your first point. Clock in to keep earning from automatic shifts.
-- As a grower, queue **Forestry** for timber or **Paid work** for wages. Each handmade batch gives +3 and each food sale gives +2. Take a break when Calm runs low. For example, 50 harvests and 15 sales earn one point.
-- A long-term goal can span several branches. **Futures** needs both **Options** and **Advanced orders**. Plan it on day one and work toward the banking and trading milestones as those skills open.
+The queue stops at the first unmet requirement. Move a ready skill ahead of it to learn that skill immediately. Removing a prerequisite also removes the goals that depend on it.
 
-The [opening playtests](docs/career-playtests.md) target roughly two minutes per skill including reading and planning. Faster play earns skills sooner. Study points fund technologies and professional specializations separately. See the [practice rewards](docs/game-design.md#experience-counters) and the [complete skill catalog](docs/game-design.md#complete-skill-catalog) for all 94 skills in 10 branches.
+The [opening playtests](docs/career-playtests.md) target roughly two minutes per skill including reading and planning. Faster play earns skills sooner. Study points fund Academy research, publishing and specialization. See the [skill catalog](docs/game-design.md#complete-skill-catalog) for all 94 skills.
 
-**Save compatibility.** This release uses `capital-city/5`. Start a fresh city or import a version 5 file. Earlier saves cannot resume in this build.
+**Save compatibility.** Use a fresh city or a `capital-city/5` save from the milestone-based build. Files with the previous shared learning balance lack the new activity counters.
 
 ### Play together
 
@@ -47,7 +48,7 @@ In the [browser game](https://vmi3395973.contaboserver.net/game), open **Setting
 
 Share your private code with up to three people you trust. Guests enter it under **Join world** and start with $0. The footer shows who is online. Click it to manage invitations, rotate the code, remove a participant or return to solo.
 
-- Each founder has their own practice bar, points and skill queue. Paid partner shifts and Exchange fills count toward the founder who earned them. Learn **Enterprise** to build. A founder owns the lots they develop. Everyone can use the roads and inspect neighboring businesses.
+- Each founder has their own milestones and skill queue. Paid partner shifts and Exchange fills count toward the founder who earned them. Learn **Enterprise** to build. A founder owns the lots they develop. Everyone can use the roads and inspect neighboring businesses.
 - Learning **Trade relations** opens Neighbors. Use **Post an offer** to bid on a job, buy stock or sell a product. With **Factory staffing** you can also hire another founder for a vacant workshop. For a live supply line, pick a workshop at either end. Price and capacity matter. Payment happens when goods leave, so a paid load still arrives if you end the contract.
 - Contract trucks can take streets built by any founder. For journeys beyond 192 blocks, either trading partner can study **Rail signals**. The **In transit** list shows the current leg and time remaining until the goods reach the buyer.
 - After learning Research and Publishing, open **Career → Institute** to research and publish a handbook. Other founders with Research, Trade relations and the prerequisite can buy it from **Neighbors**. Each study point saved pays the author $1.
@@ -64,7 +65,7 @@ For a working example, import **Riverside.json** through **Settings → Import**
 | Path | First move | Long-term goal |
 | --- | --- | --- |
 | Handwork | Deliver papers and learn Freight shifts | Complete 200 paid shifts |
-| Investment | Learn Savings after two wholesale deals and open a deposit | Earn $100 from investments |
+| Investment | Learn Savings after $150 in wholesale deals and open a deposit | Earn $100 from investments |
 | Management | Register a firm and send the crew on a free mail run | Complete 24 crew jobs |
 | Science | Work at the library, research apprenticeships and start publishing | Write five handbooks |
 | Engineering | Make tools in Crafting and auction finished inventions | Sell 12 inventions |

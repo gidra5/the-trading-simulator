@@ -1,4 +1,32 @@
 # Career playtests
+## 2026-12-25 · Milestone 25 · Skills earned through specific actions
+
+The [94-skill catalog](game-design.md#complete-skill-catalog) now uses 28 counters. The first livelihood is a free choice. Later skills check completed actions, prerequisites and, for the other livelihood, an explicit purchase or delivery. Learning preserves progress toward related goals. Academy study points pay for research, publishing and specialization.
+
+### Opening pace
+
+The [seed 42 simulation](../tests/learning-pace.test.ts) plays each route from an empty wallet. Times below are seconds since the previous unlock, including decisions, tab changes and progress checks.
+
+| Route and skill | Requirement | 4 taps/s | 4.5 taps/s | 5 taps/s | Focused 5 taps/s |
+|---|---|---:|---:|---:|---:|
+| Worker · Standing shift | 180 paid shifts | 125 | 120 | 116 | 50 |
+| Worker · Wholesale | 30 single Food sales | 94 | 93 | 92 | 24 |
+| Worker · Enterprise | 8 wholesale deals totaling at least $100 | 108 | 108 | 107 | 25 |
+| Grower · Forestry | 40 hand batches | 105 | 103 | 102 | 32 |
+| Grower · Smithing | 35 timber batches | 119 | 118 | 117 | 30 |
+| Grower · Paid work | Hand over 30 Food | 183 | 181 | 180 | 40 |
+
+At 4.5 taps per second the six unlocks averaged 120.5 seconds. The worker averaged 107 seconds and the grower 134. The delivery took longest because the grower sold surplus food and used breaks to restore Calm. A player who keeps the harvest can deliver sooner.
+
+The profiles estimate how players might spend their time. The regular profile allows 20 seconds to read, 12 to decide, 3 per navigation and 6 per progress check. The focused run uses 3, 2, 1 and 1 seconds respectively. The worker checks every 25 shifts and every five street sales, then places five-unit orders. The grower makes up to ten batches per burst and sells five Food between early harvests. Solo breaks advance 12 simulation seconds. No skill requires these reading or navigation delays.
+
+### Checks for accidental progression
+
+- [Isolation and plans](../tests/progression-scheduling.test.ts) · 10,000 shifts alone qualify the worker for Freight shifts, Standing shift and Library desk. 10,000 hand batches alone qualify a grower for Forestry, Herbal remedies and Batch work. Neither total pays for the other livelihood. Every goal expands into a plan ordered by prerequisites.
+- [Successful actions](../tests/learning-guards.test.ts) · The street sale that opens Wholesale earns no wholesale turnover. Unfilled orders, duplicate book publications, repeated free building placement and rejected recipes add nothing. Both the number and dollar value of deals matter.
+- [Opening paths](../tests/learning-pace.test.ts) · A worker can earn 8 Food in 32 paper shifts, eat, walk three times, read six times and spend 48 study points on Machine tools while paused. A grower can reach Workshop with 40 harvests, 35 timber batches and 8 tool batches within the initial 48-unit storage limit.
+- [Mobile planner](../scripts/play-skill-planner.mjs) · The nine-skill Futures plan lists Wholesale once. The checklist shows both 24 exchange fills and 4 local stock deals, and the next step opens the missing prerequisite. The same requirements appear in English, Ukrainian and Russian. At 320 px wide the strip opens Freight shifts after six paper deliveries and keeps it visible when it becomes available at 120.
+- [Localized openings](../scripts/play-localized-career.mjs) · A worker can sell food, queue Gathering, save $160 and confirm the kit purchase. The grower can harvest, sell and eat. The walkthrough also covers letter replies and switching languages with the career view open at phone widths.
 
 ## 2026-12-25 · Milestone 24 · Finding the missing skill requirement
 

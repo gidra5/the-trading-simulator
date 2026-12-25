@@ -1,6 +1,6 @@
 # Capital City • Game design document
 
-**Implemented rules · 25 December 2026 · Milestone 24 · build `3bc6e8d` · save format `capital-city/5`**
+**Implemented rules · 25 December 2026 · Milestone 25 · build `2217283` · save format `capital-city/5`**
 
 Capital City is a real-time career, trading and city-building game for one founder or a shared city of up to four. A founder starts by delivering papers for wages or growing food. They can turn that experience into a profession, a business, a portfolio or political power. The city keeps running as the founder changes jobs. A missed shipment can hurt the Exchange, a wage law can make a factory unprofitable, and a family business can finance a different career in the next generation.
 
@@ -39,7 +39,7 @@ The rules describe observable behavior, including exceptions to the UI summaries
 ### 1.1 The loop
 
 1. **Meet basic needs.** Choose paid work or gathering. Deliver papers for cash and food or grow food and sell the surplus. Eat, rest and manage Food, Sleep, Health and Calm. Manual shifts resolve immediately. A city cycle is six simulated seconds.
-2. **Practice and plan.** Queue a goal in Career. Every 180 practice earns a learning point. Spend it on a skill, including the other starting path. Branches also require experience such as completing a shipment or learning a technology. Reply to professional invitations for cash or an ongoing partnership, specialize and earn honors.
+2. **Choose a skill and follow its checklist.** Plan a route in Career. Delivering papers opens better jobs, harvesting opens recipes, and selling food opens wholesale trading. A founder can pursue several goals at once. Reply to professional invitations for cash or an ongoing partnership, specialize and earn honors.
 3. **Invest the surplus.** Spend cash, stock, study points and time on a workshop, a crew, research, a position in the market or a political program. The founder's wallet pays daily expenses. Cash deposited at the broker has to be withdrawn before it can buy a building.
 4. **Watch the consequences.** Read the receipt, check the next freight deadline and inspect payroll, shortages and public sentiment. A higher-value product can require an extra worker, two deliveries and a larger buffer of cash. A strike, weather front or change in demand can make a previously viable plan stall.
 5. **Choose the next horizon.** Fix the bottleneck, automate the job or specialize elsewhere. Deliveries open permits and districts. A career honor allows succession even without a city. Exchange Tower opens fairs and a victory screen. All four landmarks give the metropolitan ending. Both screens allow continued play.
@@ -48,13 +48,13 @@ The rules describe observable behavior, including exceptions to the UI summaries
 
 | Player goal | First decision | Repeatable loop | Longer-term payoff |
 |---|---|---|---|
-| Run a freight company | Learn Wholesale, complete a deal and learn Enterprise. Choose Food or Timber as the first output. | Meet a manifest, use its payment for the next site and solve shortages with routes or purchases. | Learn City charters at two deliveries. Build the first tower stage at three and the last at twelve if materials and cash are ready. |
+| Run a freight company | Sell 30 single portions of Food, learn Wholesale and complete at least eight orders worth $100 in total to learn Enterprise. Choose Food or Timber as the first output. | Meet a manifest, use its payment for the next site and solve shortages with routes or purchases. | Learn City charters at two deliveries. Build the first tower stage at three and the last at twelve if materials and cash are ready. |
 | Build a manufacturing business | Gather timber and unlock Workshop. Pick a Workshop product and inspect its ingredients. | Gather or buy inputs, craft a batch, then choose between cash now, better equipment and an order that needs more parts. | High-grade lots support editions. Successful auctions lead to the Engineering honor. |
-| Trade for a living | Take Trading and move only the stake to the broker. | Compare the spread and available sizes, open a position, manage it, then close and evaluate the result after costs. | Four fills, Limit orders and Trade journal qualify for Advanced orders. Eight profitable closed positions qualify for the Trading honor. |
-| Leave knowledge to the family | Work at the library and take Science. | Spend study on a subject, publish it, earn royalties and decide whether to teach, license or study another branch. | Five publications qualify for the Science honor. Pass one book to a child to unlock its subject at founding. |
+| Trade for a living | Take Trading and move only the stake to the broker. | Compare the spread and available sizes, open a position, manage it, then close and evaluate the result after costs. | Fifteen fills, Limit orders and Trade journal qualify for Advanced orders. Eight profitable closed positions qualify for the Trading honor. |
+| Leave knowledge to the family | Eat eight meals, take three walks and read six times to reach Research. The library provides another study source. | Spend study on a subject, publish it, earn royalties and decide whether to teach, license or study another branch. | Five publications qualify for the Science honor. Pass one book to a child to unlock its subject at founding. |
 | Run the council | Take Government and choose a constituency. | Win support, use favors and limited public funds, then face the electorate again. | Three wins qualify for the Government honor. Services and wage laws affect other businesses while the founder is in office. |
 
-**[Worked opening](#115-reference-playthrough-and-acceptance-tests).** A worker can queue Standing shift and earn it with 180 paper shifts. A grower can earn Forestry with 50 harvests and 15 one-unit food sales, or spend the point on Paid work. Either founder can queue a longer route immediately. See the [complete skill catalog](#complete-skill-catalog) for the exact prerequisites.
+**[Worked opening](#115-reference-playthrough-and-acceptance-tests).** A worker can queue Standing shift and earn it with 180 paper shifts. A grower can earn Forestry after 40 hand batches and deliver 30 Food to start Paid work. A worker can buy a $160 seed kit to start Gathering. Either founder can queue a longer route immediately. See the [complete skill catalog](#complete-skill-catalog) for the exact prerequisites.
 
 ### 1.2 Founding rules and goals
 
@@ -69,7 +69,7 @@ The title offers Start working or Continue, scenario setup, Play together and Ho
 | People's Charter (`commons`) | Government official, $0 personal cash, treasury $10, bond $33, all three legitimacy scores 38 | ≥ 2 election wins and mean prosperity ≥ 70 together by cycle 120 (12 min) | $1,800 |
 | Open City (`builder`) | $100,000, every skill, all boroughs, 48 effective permits, three starting orders, rail access, free building, roads and upgrades | Sandbox with normal production, expenses and landmark requirements. No succession | — |
 
-Timed scenarios start with Duty, Freight, BatchCraft and Crisis. People’s Charter adds Services, Treasury and Labor. The other three add Staffing, Charters, Clinics, Foundries, Warehousing, Roads, Renovations and Exports. Rail Rush also grants Factories. Merchant Freeport adds TradingAdvanced, PriceAlerts, Retail, Barter and TradeDesk. Open City grants the entire tree. Grants include prerequisite chains and the minimum experience for each step. They use Paid work as the starting path unless Gathering was chosen first. They cost no cash or LP and create no shift history or study.
+Timed scenarios start with Duty, Freight, BatchCraft and Crisis. People’s Charter adds Services, Treasury and Labor. The other three add Staffing, Charters, Clinics, Foundries, Warehousing, Roads, Renovations and Exports. Rail Rush also grants Factories. Merchant Freeport adds TradingAdvanced, PriceAlerts, Retail, Barter and TradeDesk. Open City grants the entire tree. Grants include prerequisite chains. They use Paid work as the starting path unless Gathering was chosen first. They bypass milestone checks and leave the founder’s action counters, stock and study unchanged.
 
 A challenge can finish once, in cycles 1 through its limit. Check at cycle end and on dispatch or tower investment. Freeport and Charter also react to wealth and prosperity changes between steps. Freeport sums the finance balance sheet and marked brokerage equity. Buildings and raw warehouse inventory do not count. Charter averages all six resident households before display rounding. Record the finish cycle only on successful payment from freight through the ordinary award ledger. The progress panel changes to a result, and the city continues after either outcome.
 
@@ -94,10 +94,10 @@ The table gives the desktop and keyboard order as destinations unlock. The mobil
 
 | Destination | Visible when | Main activity |
 |---|---|---|
-| Work | Paid work | Pick a shift, set duty, reply to letters, take a story assignment, collect honors |
+| Work | Paid work | Pick a shift, sell a portion of Food, set duty, reply to letters, take a story assignment, collect honors |
 | Crafting | Gathering | Gather, handcraft and unlock the Workshop |
 | After hours | Either starting path | Eat, heal, rest, manage a home or use crafted supplies |
-| Career | Either starting path | Spend learning points and queue skills, inspect active bonuses, use Training and the Institute |
+| Career | Either starting path | Inspect milestones, learn and queue skills, inspect active bonuses, use Training and the Institute |
 | City | Enterprise | Build, manage sites, use Freight, Landmarks and the city news desk |
 | Goods | Wholesale | Manage stock, retail, exports, the Trade desk, Market Hall and logistics |
 | Exchange | Spot trading | Place financial orders, monitor depth and prices. The separate chart icon opens Account Profile |
@@ -166,21 +166,21 @@ Transfers require a funded payer. A grant or infirmary fee transfers money to or
 
 [Contents](#reading-guide) · [Work and the time card](#21-work-and-the-time-card) · [Needs, recovery and exhaustion](#22-needs-recovery-and-exhaustion) · [The founder's home](#23-the-founders-home) · [Licenses, training and scheduling](#24-licenses-training-and-scheduling) · [Career invitations, honors and advanced practice](#25-career-invitations-honors-and-advanced-practice) · [Study and the Institute](#26-study-and-the-institute)
 
-A founder can build a lifetime around any of nine professions. A shift earns cash and study. Spend learning points on skills, then decide whether to use study for a career specialty, a research path or a book. A career can lead to succession without the founder owning land. For example, a scientist can publish five handbooks, collect the Science honor and pass on Science and one learned technology.
+A founder can build a lifetime around any of nine professions. Paid shifts earn cash and job qualifications. Library work and reading earn study points for a career specialty, a research path or a book. A career can lead to succession without the founder owning land. For example, a scientist can publish five handbooks, collect the Science honor and pass on Science and one learned technology.
 
 ### 2.1 Work and the time card
 
-The first job shows its pay beside the action. Its question mark explains the periodic food or timber bonus or the study award. On Work and Career, show the time card once the founder has at least one credited shift. Keep the next queued skill or a shortcut to the other starting path beside Work and Crafting while available.
+The first job shows its pay beside the action. Its question mark explains the periodic food or timber bonus or the study award. On Work and Career, show the time card once the founder has at least one credited shift. Keep the next queued skill or a relevant local milestone beside Work and Crafting while available.
 
-**Take a shift** resolves immediately. It has no timer and can be repeated while on duty. Require the job skill and use the cumulative Handwork metric for eligibility, including any starting credits. Keep separate counters for actual paper, freight and library shifts. A shift requires the employers sector to cover the full wage and the founder to be free of employment by another player.
+**Take a shift** resolves immediately. It has no timer and can be repeated while on duty. Require the job skill. The shift counts below qualify the founder to learn that skill. Scenario or family grants can open the same job immediately. Keep separate counters for actual paper, freight and library shifts. A shift requires the employers sector to cover the full wage and the founder to be free of employment by another player.
 
-| Job | Shifts required | Wage factor | Base study | Cost and goods |
+| Job | Paid shifts to qualify | Wage factor | Base study | Cost and goods |
 |---|---:|---:|---:|---|
-| Deliver papers (`papers`), `Handwork` | 0 | 1 | 1 | Every fourth paper shift transfers 1 food |
-| Unload boxcars (`freight`), `Freight` | 3 | 1.55 | 1 | Requires ≥5 Calm. Costs 1 Calm, or 0.5 with Personal development. Every fourth freight shift transfers 1 timber, or 2 after the second Express chapter |
-| Sort library books (`library`), `Library` | 6 | 0.85 | 4 | Science partnership raises base study to 8. No goods |
+| Deliver papers (`papers`), `Handwork` | 0 | 1 | 0 | Every fourth paper shift transfers 1 food |
+| Unload boxcars (`freight`), `Freight` | 120 | 1.55 | 0 | Requires ≥5 Calm. Costs 1 Calm, or 0.5 with Personal development. Every fourth freight shift transfers 1 timber, or 2 after the second Express chapter |
+| Sort library books (`library`), `Library` | 300 | 0.85 | 4 | Science partnership raises base study to 8. No goods |
 
-**Clock in** requires Standing shift, available after six shifts for 1 LP. Choose one job for one automatic shift per awake six-second cycle. Switch jobs directly or clock out. An unaffordable or ineligible automatic shift clears duty. Habits then attempts a separate papers shift even if papers is already on duty. The city sidebar's work button also runs a full paper shift. In a partner job, the contract panel replaces the regular board and accepting the hire clears duty. Each paid contractor batch adds its actual wage to cash and work income, one freight shift, one Handwork credit and one base study point directly. This bypasses ordinary shift costs, goods and home effects.
+**Clock in** requires Standing shift, available after 180 paid shifts. Choose one job for one automatic shift per awake six-second cycle. Switch jobs directly or clock out. An unaffordable or ineligible automatic shift clears duty. Habits then attempts a separate papers shift even if papers is already on duty. The city sidebar's work button also runs a full paper shift. In a partner job, the contract panel replaces the regular board and accepting the hire clears duty. Each paid contractor batch adds its actual wage to cash and work income, one freight shift, one Handwork credit and one FreightShifts credit. Apprenticeships adds 2 base study points per paid contract batch. This bypasses ordinary shift costs, goods and home effects.
 
 **Wage calculation.** Use current conditions before doing the job. The rush job gets ×1.2 for 12 cycles at a time, starting with freight at cycles 0–11, library at 12–23, papers at 24–35, then repeating. For a true flag use its listed multiplier, otherwise 1.
 
@@ -193,11 +193,11 @@ cents = round((Handwork partner ? 125 : 100) × wage × Journeyman (1.5)
               × job factor × rush factor + (supplied work coat ? 35 : 0))
 ```
 
-Bargaining lasts 24 cycles. The coat is a flat addition after multipliers. Pay `cents / 100` from employers to the wallet. Increment Handwork, then grant study. Double the **base** study with Apprenticeships. Add 2 for a supplied Library vest on any job. On library shifts also add 8 for Archivist, 2 for Distance learning, 2 for an active Main Street grant and 2 for the second Local chapter. Apply the study multiplier in §2.6 to the sum.
+Bargaining lasts 24 cycles. The coat is a flat addition after multipliers. Pay `cents / 100` from employers to the wallet. Increment Handwork and the applicable FreightShifts or LibraryShifts counter. Apprenticeships gives paper and freight shifts 2 base study and doubles library base study to 8 or 16. Add 2 for a supplied Library vest on any job. On library shifts also add 8 for Archivist, 2 for Distance learning, 2 for an active Main Street grant and 2 for the second Local chapter. Apply the study multiplier in §2.6 to the sum.
 
-Apply freight's Calm cost, then Mindful worker recovery. Transfer any fourth-shift goods from wholesale, capped by whole units available and free warehouse space. A missed bonus creates no debt. The first Local chapter also restores 6 Food on every fourth **total** shift. Apply household effects, then save the actual job count and wage total. The time card shows wages to date, study from six shifts, home status when eligible, current duty and career progress.
+Apply freight's Calm cost, then Mindful worker recovery. Transfer any fourth-shift goods from wholesale, capped by whole units available and free warehouse space. A missed bonus creates no debt. The first Local chapter also restores 6 Food on every fourth **total** shift. Apply household effects, then save the actual job count and wage total. The time card shows wages to date, study once the founder learns Library desk or Research, home status when eligible, current duty and career progress.
 
-**Opening pay.** Choose Paid work with full needs at cycle 0. Papers pay $1.10 each. Six shifts produce $6.60, 1 Food, 6 base study, 6 Handwork and 6/180 practice. This meets the shift requirement for Standing shift. Another 174 paid shifts earn the point to learn it if no other activity contributes.
+**Opening pay.** Choose Paid work with full needs at cycle 0. Papers pay $1.10 each. Six shifts produce $6.60, 1 Food and 6 Handwork. Study stays at zero. After 120 paper shifts the founder can learn Freight shifts. After 180, the founder can learn Standing shift. Learning either skill preserves the full shift count toward Library desk.
 
 **Awake cycle order.** After city settlement, apply the following once when the game step crossed a cycle boundary.
 
@@ -232,7 +232,7 @@ For physiology, use the strongest single penalty `p`. The recovery factor `Q` is
 | Take a break · R | 12 s | +30 Calm, or +45 with Personal development |
 | Fireside break | Warm hearth, 1 timber up front, 12 s | +55 Calm and +5 Health, or +70 Calm and +5 Health with Personal development |
 | Sleep · N | Nominally 60 s | Follow the sleep curve below |
-| Walk in the park | Personal development, 4 Sleep, 8 Food | +15 Health and +15 Calm. Requires either Health or Calm ≤99 |
+| Walk in the park | Personal development, 4 Sleep, 8 Food | +15 Health and +15 Calm. Available at full Health and Calm |
 | Read at the library | Independent study, 4 Sleep, 8 Calm | +8 base study |
 | Personal public service | Public services and one open seat in the relevant council program | Health care gives +25 Health and +12 Calm if either is below 100. Education gives +12 base study. Each has a 12-cycle personal cooldown and costs 2 legitimacy with every bloc |
 
@@ -290,221 +290,220 @@ See [household rules](../src/economy/household.ts), [home controls](../src/compo
 
 ### 2.4 Licenses, training and scheduling
 
-A first-generation founder on First Avenue sees just two offers before play begins. **Work for wages** gives Paid work and opens paper shifts. **Start crafting** gives Gathering and opens the food plot and one-unit food sales. Both choices open After hours for basic survival and Career for planning. The first choice costs nothing. Learning the other path later costs one learning point (LP), the same as every other skill. The founder keeps both. The nine professional invitations in §2.5 are separate from the ten branches below.
+A first-generation founder on First Avenue sees just two offers before play begins. **Work for wages** gives Paid work and opens paper shifts. **Start crafting** gives Gathering and opens the food plot. Either path enables one-unit Food sales, basic survival in After hours and planning in Career. The first choice is free. The nine professional invitations in §2.5 are separate from the ten branches below.
 
 #### How a skill is earned
 
-**Practice.** After choosing a starting skill, each completed activity contributes the amount in [Experience counters](#experience-counters). A paid shift adds 1, a handcraft adds 3 and a dispatched freight order adds 45. At 180, award a point immediately. For example, a dispatch at 170 practice leaves 35 toward the next point. A founder can work and learn while solo time is paused. Advancing time alone gives no practice. Qualifying work that finishes during a skip, such as a paid shift on duty, still counts.
+**Switching paths.** Open the other starting skill or put it first in the queue. A worker can buy a seed kit for $160, transferring the money to wholesale. A grower can deliver 30 Food for a lunch order, transferring the food from the wallet to the table. The action button stays disabled until the resources are available. Confirm the transaction once. The founder can then learn the skill and keep both livelihoods. Queuing a goal never authorizes a purchase or delivery.
 
-**Accounting.** For an event reporting a positive number of units, increment its cumulative metric by that many units. Apply the following calculation once, before the queue spends any points.
+**Milestones.** After choosing an origin, each successful action advances its named [counters](#milestone-counters). All goals that reference a counter see its full value, including goals outside the current plan. For example, the 40th food harvest qualifies for Forestry and leaves 40 of the 75 hand batches required for Herbal remedies. It adds nothing to paid shifts, wholesale orders or research. Producing timber by hand advances both Crafts and Timber. Failed attempts, navigation and idle time earn nothing. Paid shifts completed during a skip count like manual shifts.
 
-```text
-credit = units × practiceCredit[metric]
-if credit > 0 and metric ≠ Actions, increment Actions by 1
-remaining = 94 − number of learned skills
-total = practice + credit
-points = min(remaining, points + floor(total / 180))
-practice = 0 if points = remaining, otherwise total mod 180
-```
+**Eligibility.** Check every direct prerequisite and every listed threshold. Once all hold, the player can select **Learn** immediately, including while solo time is paused. Learning leaves all counters intact. The skill itself has no price. The underlying actions can still cost money, materials, study points, permits or time. Cash on hand cannot replace turnover from actual orders. Study points stay in the Academy until spent on knowledge or training. Only a completed technology advances Studies.
 
-The extra increment to Actions serves milestones only. A single shift adds 1 Handwork, 1 Actions and 1 practice. A blueprint that completes three eligible buildings adds 3 Builds, 1 Actions and 90 practice. Several technologies learned together can pay multiple points in one update. Once banked points cover the remaining skills, keep counting experience and discard surplus practice. Scenario and inheritance grants fill in missing prerequisites, raise each required metric to at least its threshold and clamp the bank to the new remaining count. Grants cost no points and give no practice.
+**Grants.** Scenarios and inheritance can give a skill and its prerequisite chain directly. Preserve the player's true action totals. A grant of Library desk opens the job even with zero previous shifts.
 
-**Eligibility.** To spend 1 LP, meet every prerequisite and cumulative milestone. A purchase leaves experience and any partial practice intact. Cash, materials, study points, permits and cooldowns still apply to the underlying actions. For example, learning a building skill gives permission to construct it, and the founder still needs the site and construction budget.
-
-**Pacing.** The opening design target is about two real minutes per skill for a player who reads the options, decides, changes tabs and checks results between bursts of 4–5 taps per second. A worker concentrating on 180 shifts can finish the inputs in 36–45 seconds. A grower makes fewer taps but needs Calm, storage and buyers. The reward calculation never reads these estimates or a player's speed. See the [career playtests](career-playtests.md) for the routes, assumptions and observed results.
+**Pacing.** The opening design target is about two real minutes per skill for a player who reads the options, decides, changes tabs and checks results between bursts of 4–5 taps per second. A worker concentrating on 180 shifts can finish the inputs in 36–45 seconds. A grower makes fewer taps but needs Calm, storage and buyers. Milestone thresholds are fixed. A player can complete the actions at any pace. See the [career playtests](career-playtests.md) for the routes, assumptions and observed results.
 
 #### Planning a route
 
-Search titles and effects or filter by branch and status. Group results under branch headings only when several branches can appear. A check mark identifies a learned skill, a padlock identifies missing prerequisites and a branch symbol identifies a skill with all prerequisites learned. Each blocked row names the missing direct prerequisites, unfinished actions with counts and any learning point shortfall. If only LP is missing, show the practice needed to earn the next point. The Exchange uses the same summary. Show Learn as soon as the purchase is possible.
+Search titles and effects or filter by branch and status. Group results under branch headings only when several branches can appear. A check mark identifies a learned skill, a padlock identifies missing prerequisites and a branch symbol identifies a skill with all prerequisites learned. Each blocked row names the missing direct prerequisites and unfinished actions with counts. The Exchange uses the same summary. Show Learn as soon as the skill is available.
 
-**Inspect a skill.** Tap its name for the effect, requirements checklist, controls and follow-on skills. A shortcut from a locked action opens this row. The network button selects the same skill in the tree. The [checklist](../src/components/game/SkillRequirements.tsx) shows the direct prerequisites as links, cumulative actions as current/required counts and the spendable LP up to the cost of this skill. Display leveraged exposure in whole seconds. Check off each fulfilled condition. With no LP, show `180 − practice` beside the point requirement and link the reward table through **?**. Tap the name again to collapse the row.
+**Inspect a skill.** Tap its name for the effect, requirements checklist, controls and follow-on skills. A shortcut from a locked action opens this row. The network button selects the same skill in the tree. The [checklist](../src/components/game/SkillRequirements.tsx) shows direct prerequisites as links and every action as a current/required count, capped at its goal. Check off each fulfilled condition. Display leveraged exposure in whole seconds and turnover and construction spending in whole dollars. Tap the name again to collapse the row.
 
-**Next step.** If the path has unlearned prerequisites, the shortcut selects the first one in learning order. Otherwise take the player to the activity for the first unfinished action. For example, a missing sale opens wholesale trading in Goods, a workshop requirement opens the Workshop in Crafting and a technology requirement opens the Institute. General activity or a missing LP alone leads to the starting trade. Hide the shortcut when all requirements are met. **Up next** displays only the unmet conditions for the first queued skill and updates when the order changes.
+**Next step.** If the path has unlearned prerequisites, the shortcut selects the first one in learning order. Otherwise take the player to the activity for the first unfinished action. For example, a missing sale opens wholesale trading in Goods, a workshop requirement opens the Workshop in Crafting and a technology requirement opens the Institute. The Food sales shortcut returns to the starting trade. An affordable seed kit or lunch order has its own action button. Hide the shortcut when all requirements are met. **Up next** displays only the unmet conditions for the first queued skill and updates when the order changes.
 
-**Plan ahead.** Queue accepts any unlearned skill. Visit prerequisites in listed order, depth first, then append the goal. Skip learned skills and keep each entry once. Full path sums the LP cost of this sequence before subtracting any banked points. The number after Queue counts only entries the current plan lacks. Rebuild that order after a move. Moving to the front brings prerequisites with the skill. Sending a prerequisite to the back takes its dependents with it. Removing an entry also removes all later entries that depend on it, leaving independent entries in order.
+**Plan ahead.** Queue accepts any unlearned skill. Visit prerequisites in listed order, depth first, then append the goal. Skip learned skills and keep each entry once. Full path counts the unlearned skills in this sequence. The number after Queue counts only entries the current plan lacks. Rebuild that order after a move. Moving to the front brings prerequisites with the skill. Sending a prerequisite to the back takes its dependents with it. Removing an entry also removes all later entries that depend on it, leaving independent entries in order.
 
-Spend saved LP on consecutive eligible entries from the front. Stop at the first missing requirement. The player can move a different goal ahead, learn an eligible skill manually or fulfill the missing milestone. A manual purchase removes that skill from the plan. For a blocked action the skill notice can take the player to the relevant entry in Career. A [saved plan](#114-reconstructing-a-city) keeps its exact order.
+Automatically learn consecutive eligible entries from the front. Stop at the first missing requirement. The player can move a different goal ahead, learn an eligible skill manually or fulfill the missing milestone. Learning a skill manually removes it from the plan. For a blocked action the skill notice can take the player to the relevant entry in Career. A [saved plan](#114-reconstructing-a-city) keeps its exact order.
 
-**Player feedback.** Work and Crafting show the current practice fraction and a bar. The shortcut reads **Plan skills** until the founder banks points, then shows the spendable LP count. Tapping it opens the first queued skill, or the skill list with an empty queue. Career shows banked points beside practice. Tap **?** by Learning points for the positive rewards and queue rules. The starting path hint gives the rates for shifts, handmade batches and food sales. When the bank covers every remaining skill, replace the bar with **All points earned**. Hide these meters after the last purchase.
+**Player feedback.** Work and Crafting show the next planned skill and a progress bar for its first unfinished milestone. For a seed kit or lunch order, show current cash or food against the cost. With an empty queue, show a local skill ready to learn first, otherwise suggest an unfinished local goal. Tapping the strip opens that skill. If the branch is complete, the shortcut opens the skill list. The question mark beside the Career controls explains how to earn skills and use the queue.
 
-**Example.** Queue Futures from either start. The nine entries are Wholesale, Investment, Equity, Trading, Options, LimitOrders, Journaling, TradingAdvanced and Futures. Wholesale appears once even though both finance and trading need it. Funding the account alone cannot qualify for Options. Complete two bank transactions to learn Equities and two fills to learn Options. Futures also needs Advanced orders and six fills. Move a different branch up while waiting for a fill.
+**Example.** Queue Futures from either start. The nine entries are Wholesale, Investment, Equity, Trading, Options, LimitOrders, Journaling, TradingAdvanced and Futures. Wholesale appears once even though both finance and trading need it. Funding the account alone cannot qualify for Options. After $150 turnover, learn Savings and make four bank transactions for Equities. Options needs 12 Exchange executions and two company share deals. Futures needs Advanced orders and cumulative totals of 24 executions and four share deals. Move a different branch up while waiting for a fill.
 
-#### Experience counters
+#### Milestone counters
 
-| Counter | Practice per unit | What counts as one unit |
-|---|---:|---|
-| Handwork | 1 | A paid paper, freight or library shift, including duty and Morning round. A partner job counts once per paid batch. |
-| Crafts | 3 | One successful hand gathering or manufacturing attempt, even for fractional yield. Batch work counts each successful attempt in the group. |
-| Sales | 2 | One completed wholesale purchase or sale of any lot size, including a one-unit Food sale through Gathering. |
-| Builds | 30 | Each paid building and the initial free building, individually or in a completed blueprint. Roads give zero. Demolishing and reusing the first-building waiver gives no further credit for free builds. |
-| Shipments | 45 | One manual freight dispatch, credited when the manifest leaves. |
-| Batches | 15 | One workshop batch made by hand, regardless of yield. |
-| Studies | 60 | Each new technology learned directly, through a research plan or from a shared handbook. Merely earning study points gives zero. |
-| Assignments | 15 | One successful crew assignment. |
-| Banking | 12 | Borrow, buy a bond or savings certificate, back a venture through the bank, buy or sell shares, buy an option, place a prediction or settle an eligible future. |
-| Trades | 3 | Each non-liquidation Exchange fill, including partial executions and resting orders. Deposits, cancellations and unfilled orders give zero. |
-| LeveragedTime | 0 | Simulated milliseconds with debt or a short position. This metric can satisfy a milestone. |
-| Council | 30 | Stand for office, sign a pact, fund a grant, commission or enroll in a service, hold an election, conduct a forum or pass a bill through a hearing. |
-| Actions | 6 | One of the direct tasks below. The automatic Actions increment from other rows earns no additional practice. |
+| Counter | What advances it |
+|---|---|
+| Handwork | One paid paper, freight or library shift, including duty and Morning round. A partner job counts once per paid batch. |
+| FreightShifts | Each paid freight shift, including a paid partner batch. |
+| LibraryShifts | Each paid library shift. |
+| Letters | Reply to a professional invitation after learning Negotiation. Either the check or the partnership qualifies. |
+| SeedKits | Buy the $160 seed kit from the Gathering checklist after starting with Paid work. |
+| LunchOrders | Deliver 30 Food from the Paid work checklist after starting with Gathering. |
+| Crafts | One successful hand gathering or manufacturing attempt, even for fractional yield. Batch work counts each successful attempt in the group. |
+| Timber | Hand gather one batch of timber. |
+| Tools | Handcraft one batch of tools. |
+| Medicine | Handcraft one batch of medicine. |
+| Meals | Eat one Food through the founder’s meal action. |
+| Walks | Complete a walk in After hours. |
+| Readings | Complete a reading session in After hours. |
+| FoodSales | Sell one Food through either starter before learning Wholesale. |
+| Sales | After learning Wholesale, complete a manual goods purchase or sale. Any lot size counts as one order, including a one-unit Food sale. |
+| Turnover | Add the absolute dollar value of each order counted by Sales. Round the cumulative amount to cents after each transaction. |
+| Builds | Count each newly paid building and the initial free building, individually or in a completed blueprint. Roads and reuse of the free waiver after demolition earn nothing. |
+| Construction | Add the actual dollar cost paid for each qualifying building. |
+| Shipments | Dispatch one manual freight order. Count it when the manifest leaves. |
+| Batches | Complete one manual Workshop batch, regardless of yield. |
+| Studies | Learn a technology directly, through a research plan or from a shared handbook. Count each subject in a group. |
+| Books | Publish one handbook. |
+| Assignments | Assign one job to a crew member. |
+| Banking | Borrow, buy a bond or savings certificate, back a venture through the bank, buy an option, place a prediction or settle an eligible future. |
+| StockDeals | Buy or sell company shares in Invest. Each successful transaction counts once. |
+| Trades | Each non-liquidation Exchange fill, including partial executions and resting orders. Deposits, cancellations and unfilled orders earn nothing. |
+| LeveragedTime | Accumulate simulated milliseconds while carrying debt or a short position. |
+| Council | Stand for office, sign a pact, fund a grant, commission or enroll in a service, hold an election, conduct a forum or make a hearing move. |
 
-**Direct tasks worth 6 practice each** must change district, inventory, circulation or needs state. The [action rules](../src/progression/actions.ts) apply the same checks to buttons, keyboard controls and room commands.
+**Futures.** Opening a contract gives zero. A manual close earns one Banking credit if its mark changed or at least one cycle has passed since opening. An immediate round trip at an unchanged price gives zero. Expiry and margin calls count once per settled contract.
 
-- **Personal.** Move house, refill water, buy or repair clothing, complete a home improvement or perform a routine such as walking or reading.
-- **City and company.** Maintain a site, fulfill a tender, invest in Exchange Tower, fund a wonder, bid for a public project, supply project goods or upgrade a production line.
-- **Community and science.** Lobby, provide relief, bargain, supply a neighbor, respond to a crisis, publish, conduct a field trial or teach. A declined neighbor offer and an empty project delivery both earn zero. The relevant inventory must decrease.
-- **Workshop and markets.** Sell a workshop product, deliver a commission, tune the bench, install equipment, launch an edition, answer a disclosure, list an auction lot, barter or complete a spot exchange at the Trade desk.
-
-**Futures.** Opening a contract gives zero. A manual close earns Banking credit if its mark changed or at least one cycle has passed since opening. An immediate round trip at an unchanged price gives zero. Expiry and margin calls award 12 per settled contract, grouped by bank tick.
-
-Disabled or failed actions, navigation, staffing toggles, eating, resting, ordinary automatic production and interest accrual give zero. A qualifying action can also complete another event. For example, a shift that finishes a planned technology earns both the shift and technology rewards.
+The [action rules](../src/progression/actions.ts) apply to buttons, keyboard controls and room commands. Passive income and automatic factory production leave these counters unchanged. A qualifying action can finish another event. For example, a library shift that pays for a planned technology advances Handwork, LibraryShifts and Studies.
 
 #### Complete skill catalog
 
-Each row lists the stable identifier, displayed name, direct prerequisites, cumulative thresholds and gameplay effect. All listed conditions apply together. A dash means no extra requirement in that column. Of the 94 skills, 49 have at least one prerequisite from another branch. Game rules apply to clicks, keyboard actions and shared commands. Automation checks its own authorizations. For example, an apprentice assigned to dressings must qualify for both the laboratory and the textile mill that makes yarn, even with yarn already in stock.
+Each row lists the stable identifier, displayed name, direct prerequisites, cumulative thresholds and gameplay effect. All listed conditions apply together. The two starting skills list the requirement for learning them later. Waive it for the initial choice. A dash means no prerequisite. Of the 94 skills, 47 have at least one prerequisite from another branch. All 28 named counters appear above. Game rules apply to clicks, keyboard actions and shared commands. Automation checks its own authorizations. For example, an apprentice assigned to dressings must qualify for both the laboratory and the textile mill that makes yarn, even with yarn already in stock.
 
 ##### Paid work · 10 skills
 
-| ID | Skill | Requires | Experience | Effect |
+| ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `Handwork` | Paid work | — | — | Deliver papers for wages and get food every fourth shift. |
-| `Freight` | Freight shifts | `Handwork` | Handwork 3 | Move freight for higher wages and timber. |
-| `Duty` | Standing shift | `Handwork` | Handwork 6 | Repeat a chosen job every waking cycle. |
-| `Library` | Library desk | `Handwork` | Handwork 6 | Earn extra research from library shifts. |
-| `HandworkProficiency` | Skilled hands | `Freight`, `Crafting` | Handwork 12, Crafts 6 | Double base wages and raise hand yield by 50%. |
-| `Hardworking` | Piece rates | `HandworkProficiency`, `Duty` | Handwork 40 | Add $1 per shift before pay modifiers. |
-| `Habits` | Morning round | `Duty`, `PersonalDevelopment` | Handwork 24 | Deliver papers each waking cycle alongside your regular shift. |
-| `Story` | Night Line | `Handwork` | Handwork 8 | Sign local and express railway assignments. |
-| `Negotiation` | Negotiation | — | Actions 12 | Accept career invitations for cash or a lasting partnership. |
-| `Honors` | Professional honors | `Negotiation` | Actions 40 | Claim career awards and pass skills to heirs. |
+| `Handwork` | Paid work | — | LunchOrders 1 | Deliver papers for wages and get food every fourth shift. |
+| `Freight` | Freight shifts | `Handwork` | Handwork 120 | Move freight for higher wages and timber. |
+| `Duty` | Standing shift | `Handwork` | Handwork 180 | Repeat a chosen job every waking cycle. |
+| `Library` | Library desk | `Handwork` | Handwork 300 | Earn extra research from library shifts. |
+| `HandworkProficiency` | Skilled hands | `Freight`, `Crafting` | FreightShifts 40, Crafts 60 | Double base wages and raise hand yield by 50%. |
+| `Hardworking` | Piece rates | `HandworkProficiency`, `Duty` | Handwork 600, FreightShifts 100 | Add $1 per shift before pay modifiers. |
+| `Habits` | Morning round | `Duty`, `PersonalDevelopment` | Handwork 420, Meals 20 | Deliver papers each waking cycle alongside your regular shift. |
+| `Story` | Night Line | `Freight` | FreightShifts 50 | Sign local and express railway assignments. |
+| `Negotiation` | Negotiation | `Freight` | FreightShifts 32 | Accept career invitations for cash or a lasting partnership. |
+| `Honors` | Professional honors | `Negotiation`, `Library` | LibraryShifts 80, Handwork 500 | Claim career awards and pass skills to heirs. |
 
 ##### Gathering · 7 skills
 
-| ID | Skill | Requires | Experience | Effect |
+| ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `Crafting` | Gathering | — | — | Gather food to eat or sell one portion at a time. |
-| `Forestry` | Forestry | `Crafting` | Crafts 4 | Harvest timber from the forest. |
-| `Apothecary` | Herbal remedies | `Crafting` | Crafts 6 | Turn two food into medicine by hand. |
-| `BatchCraft` | Batch work | `Crafting` | Crafts 12 | Make up to five batches with one tap. |
-| `Smithing` | Smithing | `Forestry` | Crafts 10 | Shape two timber into tools. |
-| `Machining` | Engine assembly | `Smithing`, `Apothecary`, `Engineering` | Crafts 24 | Combine tools and medicine to assemble engines. |
-| `Stewardship` | Conservation | `Forestry`, `PersonalDevelopment` | Crafts 30 | Spend one less calm per handmade batch. |
+| `Crafting` | Gathering | — | SeedKits 1 | Gather food to eat or sell one portion at a time. |
+| `Forestry` | Forestry | `Crafting` | Crafts 40 | Harvest timber from the forest. |
+| `Apothecary` | Herbal remedies | `Crafting` | Crafts 75 | Turn two food into medicine by hand. |
+| `BatchCraft` | Batch work | `Crafting` | Crafts 110 | Make up to five batches with one tap. |
+| `Smithing` | Smithing | `Forestry` | Timber 35 | Shape two timber into tools. |
+| `Machining` | Engine assembly | `Apothecary`, `Engineering` | Tools 16, Medicine 10 | Combine tools and medicine to assemble engines. |
+| `Stewardship` | Conservation | `Forestry`, `PersonalDevelopment` | Timber 25, Meals 12 | Spend one less calm per handmade batch. |
 
 ##### Self-care · 6 skills
 
-| ID | Skill | Requires | Experience | Effect |
+| ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `PersonalDevelopment` | Self-care | — | Actions 6 | Walk, earn 20% more and recover more from meals and breaks. |
-| `Reading` | Independent study | `PersonalDevelopment` | Actions 10 | Read for eight research points. |
-| `Hearth` | Warm hearth | `Forestry` | Crafts 8 | Burn timber to improve health and calm during breaks. |
-| `Housing` | Housekeeping | `PersonalDevelopment`, `Handwork` | Handwork 12 | Move house, refill water and manage household supplies. |
-| `Tailoring` | Tailoring | `Housing`, `Crafting` | Crafts 10 | Tailor work clothes for bonuses. |
-| `Renovation` | Renovation | `Housing`, `Smithing` | Handwork 36 | Build a permanent home improvement. |
+| `PersonalDevelopment` | Self-care | — | Meals 8 | Walk, earn 20% more and recover more from meals and breaks. |
+| `Reading` | Independent study | `PersonalDevelopment` | Walks 3 | Read for eight research points. |
+| `Hearth` | Warm hearth | `Forestry` | Timber 12 | Burn timber to improve health and calm during breaks. |
+| `Housing` | Housekeeping | `PersonalDevelopment`, `Handwork` | Handwork 240, Meals 15 | Move house, refill water and manage household supplies. |
+| `Tailoring` | Tailoring | `Housing`, `Crafting` | Crafts 90 | Tailor work clothes for bonuses. |
+| `Renovation` | Renovation | `Housing`, `Smithing` | Tools 12 | Build a permanent home improvement. |
 
 ##### Enterprise · 19 skills
 
-| ID | Skill | Requires | Experience | Effect |
+| ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `Wholesale` | Wholesale | — | Actions 6 | Buy and sell goods in bulk as supplies open up. |
-| `Entrepreneur` | Enterprise | `Wholesale` | Sales 1 | Open a district, build farms and mills, maintain and dispatch. |
+| `Wholesale` | Wholesale | — | FoodSales 30 | Buy and sell goods in bulk as supplies open up. |
+| `Entrepreneur` | Enterprise | `Wholesale` | Sales 8, Turnover $100 | Open a district, build farms and mills, maintain and dispatch. |
 | `Roads` | Road building | `Entrepreneur` | Builds 1 | Pave roads and relocate facilities. |
-| `Blueprints` | Blueprints | `Roads` | Builds 2 | Sketch and construct multiple sites together. |
-| `Clinics` | Community clinics | `Entrepreneur`, `Apothecary` | Builds 1 | Build clinics to produce medicine. |
-| `Foundries` | Industrial forge | `Entrepreneur`, `Smithing` | Builds 2 | Open forges for mass tool production. |
-| `Factories` | Engine works | `Foundries`, `Machining` | Shipments 5 | Build engine factories. |
-| `Warehousing` | Warehousing | `Entrepreneur` | Shipments 2 | Build depots and vaults and set stock limits. |
-| `Renovations` | Facility upgrades | `Entrepreneur` | Builds 2 | Upgrade a working facility. |
-| `Rail` | Rail yards | `Roads`, `Warehousing` | Shipments 4 | Build rail yards and connect supply lines. |
-| `Power` | Power network | `Engineering`, `Roads` | Builds 3 | Build turbines and substations. |
-| `CityPlanning` | City planning | `Roads`, `Government` | Shipments 3 | Build homes, parks and halls. Annex and fund boroughs. |
-| `Campus` | Campus design | `CityPlanning`, `Science` | Builds 5 | Build colleges and offices. |
+| `Blueprints` | Blueprints | `Roads` | Builds 3, Construction $65 | Sketch and construct multiple sites together. |
+| `Clinics` | Community clinics | `Entrepreneur`, `Apothecary` | Builds 1, Medicine 8 | Build clinics to produce medicine. |
+| `Foundries` | Industrial forge | `Entrepreneur`, `Smithing` | Builds 2, Tools 10 | Open forges for mass tool production. |
+| `Factories` | Engine works | `Foundries`, `Machining` | Shipments 5, Construction $400 | Build engine factories. |
+| `Warehousing` | Warehousing | `Entrepreneur` | Shipments 3 | Build depots and vaults and set stock limits. |
+| `Renovations` | Facility upgrades | `Entrepreneur` | Builds 2, Construction $30 | Upgrade a working facility. |
+| `Rail` | Rail yards | `Roads`, `Warehousing` | Shipments 7, Construction $240 | Build rail yards and connect supply lines. |
+| `Power` | Power network | `Engineering`, `Roads` | Builds 4, Construction $180 | Build turbines and substations. |
+| `CityPlanning` | City planning | `Roads`, `Government` | Shipments 6, Council 2 | Build homes, parks and halls. Annex and fund boroughs. |
+| `Campus` | Campus design | `CityPlanning`, `Science` | Builds 7, Studies 3 | Build colleges and offices. |
 | `Charters` | City charters | `Entrepreneur` | Shipments 2 | Choose a city charter and fund landmarks. |
-| `Wonders` | World wonders | `Charters`, `CityPlanning` | Shipments 8 | Fund metropolitan wonders. |
-| `Exports` | Export routes | `Entrepreneur` | Shipments 2 | Set automated sales with price floors. |
-| `Fairs` | Trade fairs | `Exports`, `Negotiation` | Sales 6 | Host fairs and fill tenders. |
-| `Retail` | Retail stand | `Wholesale` | Sales 3 | Set a stand price, reserve stock and offer crafted products. |
-| `Neighbors` | Trade relations | `Wholesale` | Sales 2 | Answer neighbors, settle invoices and trade with other players. |
+| `Wonders` | World wonders | `Charters`, `CityPlanning` | Shipments 12, Construction $800 | Fund metropolitan wonders. |
+| `Exports` | Export routes | `Entrepreneur` | Shipments 4, Turnover $300 | Set automated sales with price floors. |
+| `Fairs` | Trade fairs | `Exports`, `Negotiation` | Sales 32, Shipments 8 | Host fairs and fill tenders. |
+| `Retail` | Retail stand | `Wholesale` | Sales 15, Turnover $200 | Set a stand price, reserve stock and offer crafted products. |
+| `Neighbors` | Trade relations | `Wholesale` | Sales 5, Turnover $60 | Answer neighbors, settle invoices and trade with other players. |
 
 ##### Workshop · 10 skills
 
-| ID | Skill | Requires | Experience | Effect |
+| ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `Engineering` | Workshop | `Forestry` | Crafts 10 | Bake food, use provisions and sell workshop batches. |
-| `Laboratory` | Laboratory | `Engineering`, `Apothecary` | Batches 2 | Make laboratory recipes. |
-| `Textiles` | Textile mill | `Engineering` | Batches 2 | Process cotton, weave fabric and sew clothing. |
-| `Metalwork` | Metalwork | `Engineering`, `Smithing` | Batches 3 | Process ore, glass and precision parts. |
-| `Printing` | Print shop | `Engineering`, `Science` | Batches 3 | Make paper, prints and cameras. |
-| `Railshop` | Rail workshop | `Metalwork`, `Machining` | Batches 8 | Assemble electrical and mechanical equipment. |
-| `Tooling` | Machine installation | `Metalwork`, `Entrepreneur` | Batches 6 | Install machines and equip city workshops. |
-| `Artisan` | Artisan contracts | `Engineering` | Batches 6 | Choose a trade, tune equipment and fill commissions. |
-| `Editions` | Signature collections | `Artisan`, `Retail` | Batches 10 | Launch, discount and archive branded goods. |
-| `Auctions` | Auctioneer | `Engineering`, `Wholesale` | Sales 3 | List and close auctions. |
+| `Engineering` | Workshop | `Smithing` | Tools 8 | Bake food, use provisions and sell workshop batches. |
+| `Laboratory` | Laboratory | `Engineering`, `Apothecary` | Batches 4, Medicine 6 | Make laboratory recipes. |
+| `Textiles` | Textile mill | `Engineering` | Batches 3 | Process cotton, weave fabric and sew clothing. |
+| `Metalwork` | Metalwork | `Engineering` | Batches 6, Tools 12 | Process ore, glass and precision parts. |
+| `Printing` | Print shop | `Engineering`, `Science` | Batches 10, Studies 2 | Make paper, prints and cameras. |
+| `Railshop` | Rail workshop | `Metalwork`, `Machining` | Batches 22, Tools 20 | Assemble electrical and mechanical equipment. |
+| `Tooling` | Machine installation | `Metalwork`, `Entrepreneur` | Batches 15, Builds 3 | Install machines and equip city workshops. |
+| `Artisan` | Artisan contracts | `Engineering` | Batches 8 | Choose a trade, tune equipment and fill commissions. |
+| `Editions` | Signature collections | `Artisan`, `Retail` | Batches 18, Sales 25 | Launch, discount and archive branded goods. |
+| `Auctions` | Auctioneer | `Engineering`, `Wholesale` | Batches 5, Sales 10 | List and close auctions. |
 
 ##### Research · 8 skills
 
-| ID | Skill | Requires | Experience | Effect |
+| ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `Science` | Research | `Reading` | Actions 12 | Research technologies at the institute. |
+| `Science` | Research | `Reading` | Readings 6 | Research technologies at the institute. |
 | `ResearchPlan` | Study plans | `Science` | Studies 1 | Queue a chain of technologies. |
 | `Publishing` | Publishing | `Science` | Studies 2 | Publish research as books. |
-| `Patents` | Patent law | `Publishing`, `Neighbors` | Studies 3 | License patents to neighboring firms. |
-| `Trials` | Field trials | `Science`, `Engineering` | Batches 3 | Test prototypes to advance research. |
-| `Teaching` | Teaching | `Publishing`, `Neighbors` | Studies 3 | Teach neighbors and hire a tutor. |
-| `Mentoring` | Mentoring | `Negotiation`, `Science` | Actions 36 | Choose a mastery track for each qualified career. |
-| `Scholarships` | Scholarships | `Science` | Studies 2 | Choose institute perks. |
+| `Patents` | Patent law | `Publishing`, `Neighbors` | Studies 5, Books 2 | License patents to neighboring firms. |
+| `Trials` | Field trials | `Science`, `Engineering` | Studies 3, Batches 6 | Test prototypes to advance research. |
+| `Teaching` | Teaching | `Publishing`, `Neighbors` | Studies 3, Books 1 | Teach neighbors and hire a tutor. |
+| `Mentoring` | Mentoring | `Negotiation`, `Science` | Studies 6 | Choose a mastery track for each qualified career. |
+| `Scholarships` | Scholarships | `Science` | Studies 4 | Choose institute perks. |
 
 ##### Management · 7 skills
 
-| ID | Skill | Requires | Experience | Effect |
+| ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `Management` | Management | `Negotiation` | Actions 16 | Register a company and assign a crew. |
+| `Management` | Management | `Negotiation` | FreightShifts 80, Letters 1 | Register a company and assign a crew. |
 | `Hiring` | Recruiting | `Management` | Assignments 1 | Hire company specialists. |
-| `Benefits` | Employee benefits | `Hiring`, `PersonalDevelopment` | Assignments 4 | Offer benefits and share profits. |
-| `Projects` | Public projects | `Hiring`, `Wholesale` | Sales 4 | Bid for projects and supply materials. |
-| `Staffing` | Factory staffing | `Management`, `Entrepreneur` | Builds 2 | Recruit and employ workers and set wages. |
-| `Automation` | Automation | `Staffing`, `Engineering` | Builds 3 | Automate, tend and upgrade production lines. |
-| `Apprentices` | Workshop apprentices | `Hiring`, `Engineering` | Batches 6 | Assign a workshop recipe to an apprentice. |
+| `Benefits` | Employee benefits | `Hiring`, `PersonalDevelopment` | Assignments 5, Meals 16 | Offer benefits and share profits. |
+| `Projects` | Public projects | `Hiring`, `Wholesale` | Assignments 3, Sales 12 | Bid for projects and supply materials. |
+| `Staffing` | Factory staffing | `Management`, `Entrepreneur` | Builds 2, Assignments 2 | Recruit and employ workers and set wages. |
+| `Automation` | Automation | `Staffing`, `Engineering` | Builds 4, Batches 12 | Automate, tend and upgrade production lines. |
+| `Apprentices` | Workshop apprentices | `Hiring`, `Engineering` | Batches 9, Assignments 6 | Assign a workshop recipe to an apprentice. |
 
 ##### Savings · 9 skills
 
-| ID | Skill | Requires | Experience | Effect |
+| ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `Investment` | Savings | `Wholesale` | Sales 2 | Open deposits and buy bonds. |
-| `Credit` | Credit | `Investment` | Banking 1 | Borrow from the bank and renew deposits. |
-| `Equity` | Equities | `Investment` | Banking 2 | Trade shares in borough firms. |
-| `Venture` | Venture capital | `Investment`, `Neighbors` | Sales 5 | Back local firms and co-fund shared projects. |
-| `Listing` | Public offering | `Equity`, `Management` | Actions 36 | List your company and vote on policy. |
-| `Directors` | Boardroom | `Equity`, `Negotiation` | Banking 5 | Set board directives and respond to disclosures. |
-| `Options` | Options | `Equity`, `Trading` | Trades 2 | Buy calls and puts. |
-| `Futures` | Futures | `Options`, `TradingAdvanced` | Trades 6 | Open and close futures contracts. |
-| `Prediction` | Forecasting | `Investment`, `Science` | Studies 1 | Trade event predictions. |
+| `Investment` | Savings | `Wholesale` | Turnover $150 | Open deposits and buy bonds. |
+| `Credit` | Credit | `Investment` | Banking 2 | Borrow from the bank and renew deposits. |
+| `Equity` | Equities | `Investment` | Banking 4 | Trade shares in borough firms. |
+| `Venture` | Venture capital | `Investment`, `Neighbors` | Banking 6, Turnover $300 | Back local firms and co-fund shared projects. |
+| `Listing` | Public offering | `Equity`, `Management` | StockDeals 8, Assignments 4 | List your company and vote on policy. |
+| `Directors` | Boardroom | `Equity`, `Negotiation` | StockDeals 6 | Set board directives and respond to disclosures. |
+| `Options` | Options | `Equity`, `Trading` | Trades 12, StockDeals 2 | Buy calls and puts. |
+| `Futures` | Futures | `Options`, `TradingAdvanced` | Trades 24, StockDeals 4 | Open and close futures contracts. |
+| `Prediction` | Forecasting | `Investment`, `Science` | Studies 2, Banking 3 | Trade event predictions. |
 
 ##### Spot trading · 10 skills
 
-| ID | Skill | Requires | Experience | Effect |
+| ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `Trading` | Spot trading | `Wholesale` | Sales 2 | Fund a brokerage account and place market orders. |
-| `Journaling` | Trade journal | `Trading` | Trades 1 | Review your order history. |
-| `LimitOrders` | Limit orders | `Trading` | Trades 2 | Leave orders at a chosen price. |
-| `PriceAlerts` | Price alerts | `Journaling` | Trades 2 | Set alerts for price crossings. |
-| `TradingAdvanced` | Advanced orders | `LimitOrders`, `Journaling` | Trades 4 | Set post-only or immediate-or-cancel limits, split orders, protect exits and buy more slots. |
-| `TradingLeverage` | Margin trading | `TradingAdvanced`, `Investment` | Trades 10 | Borrow against capital to amplify exposure. |
-| `LiquidationJournaling` | Liquidation journal | `TradingLeverage` | Trades 15, LeveragedTime 30,000 | Review forced exits. |
-| `RecurringOrders` | Recurring orders | `TradingAdvanced`, `Habits` | Trades 8 | Schedule repeated exchange orders. |
-| `Barter` | Barter | `Trading` | Sales 4 | Swap cargo or trade directly at the desk. |
-| `TradeDesk` | Standing instructions | `Barter`, `LimitOrders` | Sales 8 | Create and manage conditional goods orders. |
+| `Trading` | Spot trading | `Wholesale` | Sales 12 | Fund a brokerage account and place market orders. |
+| `Journaling` | Trade journal | `Trading` | Trades 3 | Review your order history. |
+| `LimitOrders` | Limit orders | `Trading` | Trades 6 | Leave orders at a chosen price. |
+| `PriceAlerts` | Price alerts | `Journaling` | Trades 9 | Set alerts for price crossings. |
+| `TradingAdvanced` | Advanced orders | `LimitOrders`, `Journaling` | Trades 15 | Set post-only or immediate-or-cancel limits, split orders, protect exits and buy more slots. |
+| `TradingLeverage` | Margin trading | `TradingAdvanced`, `Investment` | Trades 30, Banking 3 | Borrow against capital to amplify exposure. |
+| `LiquidationJournaling` | Liquidation journal | `TradingLeverage` | Trades 40, LeveragedTime 30 s | Review forced exits. |
+| `RecurringOrders` | Recurring orders | `TradingAdvanced`, `Habits` | Trades 22 | Schedule repeated exchange orders. |
+| `Barter` | Barter | `Trading` | Sales 18, Trades 5 | Swap cargo or trade directly at the desk. |
+| `TradeDesk` | Standing instructions | `Barter`, `LimitOrders` | Sales 30, Trades 18 | Create and manage conditional goods orders. |
 
 ##### Public office · 8 skills
 
-| ID | Skill | Requires | Experience | Effect |
+| ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `Government` | Public office | `Negotiation` | Actions 18 | Run for office, hold public forums and call elections. |
+| `Government` | Public office | `Negotiation`, `Library` | LibraryShifts 40, Letters 1 | Run for office, hold public forums and call elections. |
 | `Outreach` | Public outreach | `Government` | Council 1 | Lobby, sign agreements and fund blocs. |
-| `Legislation` | Legislation | `Outreach` | Council 2 | Move laws and pass civic charters. |
-| `Ordinances` | Ordinances | `Legislation`, `CityPlanning` | Shipments 5 | Set borough ordinances. |
-| `Treasury` | Treasury | `Government`, `Investment` | Actions 30 | Issue money, restructure debt and sell bonds. |
-| `Services` | Public services | `Legislation` | Council 4 | Create public jobs, commission services and enroll residents. |
-| `Labor` | Labor relations | `Retail`, `Negotiation` | Sales 5 | Give relief, negotiate wages and settle strikes. |
-| `Crisis` | Crisis response | `Negotiation` | Actions 16 | Choose how to respond to city events. |
+| `Legislation` | Legislation | `Outreach` | Council 3 | Move laws and pass civic charters. |
+| `Ordinances` | Ordinances | `Legislation`, `CityPlanning` | Shipments 10, Council 6 | Set borough ordinances. |
+| `Treasury` | Treasury | `Government`, `Investment` | Council 4, Banking 5 | Issue money, restructure debt and sell bonds. |
+| `Services` | Public services | `Legislation` | Council 8 | Create public jobs, commission services and enroll residents. |
+| `Labor` | Labor relations | `Retail`, `Negotiation` | Sales 24 | Give relief, negotiate wages and settle strikes. |
+| `Crisis` | Crisis response | `Government` | Council 2 | Choose how to respond to city events. |
 
 See [skill data](../src/progression/data.ts), [learning and scheduling](../src/progression/interface.ts), [Career](../src/components/game/Career.tsx), [build ledger](../src/components/game/BuildLedger.tsx), [account metrics](../src/economy/account.ts), [pacing tests](../tests/learning-pace.test.ts) and [scheduling tests](../tests/progression-scheduling.test.ts).
 
@@ -526,7 +525,7 @@ Display the sender, capped invitation progress and a route to the next action. U
 | Personal development | Restore low needs or maintain healthy waking cycles |
 | Government | Chair access, ticket selection, hearings, countdown and voting |
 
-**Letters.** Work displays the focused invitation when available, otherwise the first eligible unanswered letter in license order. With multiple offers the player can switch letters before replying. **Read and reply** opens Work and moves keyboard focus to the letter. Each reply requires Negotiation, the corresponding license and the current threshold. Existing accomplishments count. Choose once per career per generation. Cash comes from employers and increases wages to date. Insufficient employer funds leave that decision open. Partnership grants the listed ongoing benefit. Either reply opens advanced practice. Honors have their own thresholds and require Professional honors, the license and the achievement. Use **Collect honor** on the time card to record each once.
+**Letters.** Work displays the focused invitation when available, otherwise the first eligible unanswered letter in license order. With multiple offers the player can switch letters before replying. **Read and reply** opens Work and moves keyboard focus to the letter. Each reply requires Negotiation, the corresponding license and the current threshold. Existing accomplishments count. Choose once per career per generation. Each reply increments Letters, including the first reply required for both Management and Public office. Cash comes from employers and increases wages to date. Insufficient employer funds leave that decision open. Partnership grants the listed ongoing benefit. Either reply opens advanced practice. Honors have their own thresholds and require Professional honors, the license and the achievement. Use **Collect honor** on the time card to record each once.
 
 | Path and sender | Invitation threshold | Check | Partnership | Honor threshold |
 |---|---|---:|---|---|
@@ -562,7 +561,7 @@ See [career decisions](../src/economy/jobs.ts), [mastery choices](../src/compone
 
 ### 2.6 Study and the Institute
 
-Study accumulates before the Institute opens. Research unlocks the Institute. Learn Study plans for automatic research and Publishing to write handbooks. Store points in eighths without discarding fractions. For every study award use
+Study points are the learning currency for research, publishing and advanced practice. They accumulate before the Institute opens. Research unlocks the Institute. Learn Study plans for automatic research and Publishing to write handbooks. Store points in eighths without discarding fractions. For every study award use
 
 ```text
 points gained = base × (1 + 0.5 × Observatory stage) × (House of Letters active ? 1.25 : 1)
@@ -571,7 +570,7 @@ points gained = base × (1 + 0.5 × Observatory stage) × (House of Letters acti
 | Source | Base points before this multiplier |
 |---|---|
 | Paid job | Shift formula in §2.1, plus the home's separate awards |
-| Basic handcraft | 1 per completed batch, 2 with Apprenticeships |
+| Basic handcraft | 2 per completed batch with Apprenticeships, otherwise 0 |
 | Workshop | 3 per manual batch with Guild instructor |
 | Read, public education, field trial | 8, 12, 60 respectively |
 | Active Institute building | 2 per cycle, +1 with Night school and +1 with Distance learning |
@@ -579,9 +578,9 @@ points gained = base × (1 + 0.5 × Observatory stage) × (House of Letters acti
 | Tutor | Pay $250 from the wallet to employers. +3 for the next 20 cycles, including the final one. Cannot overlap |
 | Training stipend | +2 every fourth cycle while enabled |
 | Expo bid, choice A | +15 on funding |
-| Partner room | +1 per paid contractor batch. +15 to each contributor on fully funding Exchange Hall |
+| Partner room | +2 per paid contractor batch with Apprenticeships. +15 to each contributor on fully funding Exchange Hall |
 
-**Automatic study.** Use the three-branch list or graph to inspect any subject, its prerequisite chain, total remaining cost, next unlocks and estimated library shifts. The estimate is the positive study shortfall divided by the current library shift award, rounded up. Learn a ready subject immediately or choose one target. Build its ordered list backwards through the single prerequisite chain, stopping at the first known subject. Buy from the beginning until funds run short, immediately and again on each positive district study award. Replacing or canceling a plan retains learned subjects. Manual study removes that subject from the plan. Partner payroll and venture credits add directly to points without running this purchase loop. The other career queue spends cash independently.
+**Automatic study.** Use the three-branch list or graph to inspect any subject, its prerequisite chain, total remaining cost, next unlocks and estimated library shifts. The estimate is the positive study shortfall divided by the current library shift award, rounded up. Learn a ready subject immediately or choose one target. Build its ordered list backwards through the single prerequisite chain, stopping at the first known subject. Buy from the beginning until funds run short, immediately and again on each positive district study award. Replacing or canceling a plan retains learned subjects. Manual study removes that subject from the plan. Partner payroll and venture credits add directly to points without running this purchase loop. The skill queue checks milestones independently. Each technology learned advances Studies.
 
 **All 27 research subjects** cost 4,149 points in total if purchased normally. An em dash marks a root. Each recipe named below lists its direct technology requirement. Fabrication also checks the technologies of every component recursively.
 
@@ -602,7 +601,7 @@ points gained = base × (1 + 0.5 × Observatory stage) × (House of Letters acti
 
 | Technology | Study | Prior ID | Effect or recipe access |
 |---|---:|---|---|
-| Apprenticeships (`apprentices`) | 36 | — | Doubles base shift and basic handcraft study |
+| Apprenticeships (`apprentices`) | 36 | — | Doubles base library study. Adds 2 base study per paper or freight shift, partner batch and basic handcraft |
 | Printing press (`library`) | 80 | `apprentices` | Publish any known subject and exchange local handbooks |
 | Investment trusts (`dividends`) | 180 | `library` | Multiply total local dividends by 1.5 and floor |
 | Commercial printing (`printing`) | 150 | `library` | Paper rolls, printing ink, The City Weekly and street atlas |
@@ -903,7 +902,7 @@ There are six inventory resources. **Money** pays for purchases and projects and
 | Tools | $18 | 95 | 2 | 2 Timber | Subway expansion |
 | Engines | $80 | 60 | 7 | 2 Tools + 1 Medicine | Fleet renewal |
 
-In **Crafting → Handcraft**, learn the skill for each recipe. Batch work enables ×5. Gathering allows a one-unit Food sale and Wholesale opens general trading. Each immediate attempt requires room for a positive amount, all ingredients, a nonempty common reserve for raw goods and 3 Calm. Self-care reduces the cost to 2 and Conservation to 1. Grant 1 base study point or 2 with Apprenticeships. Consume the full inputs even when storage caps the result. Draw the following **fractional** output for each attempt, then charge Calm.
+In **Crafting → Handcraft**, learn the skill for each recipe. Batch work enables ×5. Both starting paths allow one-unit Food sales. After 30 such sales learn Wholesale to open general trading. Each immediate attempt requires room for a positive amount, all ingredients, a nonempty common reserve for raw goods and 3 Calm. Self-care reduces the cost to 2 and Conservation to 1. Grant 2 base study points with Apprenticeships and zero otherwise. Consume the full inputs even when storage caps the result. Draw the following **fractional** output for each attempt, then charge Calm.
 
 - Compute `Z = sqrt(−2 ln(1−U₁)) × cos(2πU₂)`. Per-resource quality parameters start at 1 and 0.1. The lognormal sampler treats them as median and log volatility, yielding `exp(0.1Z)`.
 - Multiply by the lowest-meter pay factor (0.50 below 35, 0.80 below 70, 1 below 90, 1.10 otherwise), by 1.5 for an Engineering partnership and by 1.5 for Handwork Proficiency. Add 1 for an equipped Home Workbench. Cap at free space and, for raw goods, remaining common supply.
@@ -1424,7 +1423,7 @@ The Capital City Exchange trades one fractional security, the **Capital Freight 
 
 **Phone trading.** At widths up to 800 px, the quote board links directly to the cash transfer panel if the account has no position and no positive equity. Otherwise it links to the order ticket. **Chart** on the ticket brings the price plot back into view. These controls move focus to the section, preserve the draft and leave order placement to the player. See the [touch walkthrough](../scripts/play-localized-exchange.mjs).
 
-**Spot trading** unlocks the Exchange tab, Account profile and market settings. It requires Wholesale and two wholesale deals. Each permission costs 1 LP after prerequisites and experience. See the [full tree](#complete-skill-catalog).
+**Spot trading** unlocks the Exchange tab, Account profile and market settings. It requires Wholesale and 12 completed wholesale orders. Exchange permissions depend on fills and the listed prerequisites. See the [full tree](#complete-skill-catalog).
 
 | Permission | Actions |
 |---|---|
@@ -1441,7 +1440,7 @@ Each nonzero execution increments `Trades` once, including partial fills, schedu
 
 **Read the board.** Green Bid is the best price a seller can take. Red Ask is the best price a buyer can take. The depth strip shows the size of the first order on each side, the spread `ask − bid` and a bar with bid fraction `bidSize / (bidSize + askSize)`. A missing side shows a dash and zero depth, hides the spread and leaves no executable price there. Hide the bar when both sides are empty. Internal marks and chart history use `buy = ask` and `sell = bid`. Substitute `1.01 × bid` for a missing ask, `ask / 1.01` for a missing bid or 1.01 and 0.99 for an empty book. Mid is their arithmetic mean. A substitute never creates a fill.
 
-Before the third fill the guide directs a flat player to deposit if account equity is nonpositive, to watch the quotes once funded and to track the bid and prepare a sale when holding stock. Afterward it gives a broker charter tip, a work prompt if a suggested course remains and the player is off duty, or a chart tip. After one fill show wins against eight, break-even and the exit estimate for open stock, and progress and wallet price for the first unowned course in the sequence Journaling, Advanced Trading. The two purchases are independent. Merchant Freeport also shows campaign progress. The macro strip shows the city pressures described in chapter 8.
+Before the third fill the guide directs a flat player to deposit if account equity is nonpositive, to watch the quotes once funded and to track the bid and prepare a sale when holding stock. Afterward it gives a broker charter tip, a work prompt if a suggested course remains and the player is off duty, or a chart tip. After one fill show wins against eight, break-even and the exit estimate for open stock, and the outstanding milestones for the first unlearned course in the sequence Trade journal, Advanced orders. Advanced orders requires Trade journal and Limit orders. Merchant Freeport also shows campaign progress. The macro strip shows the city pressures described in chapter 8.
 
 ### 7.2 Cash, equity and the order ticket
 
@@ -1530,7 +1529,7 @@ Borrowing requires Trading Leverage, a market ticket, no resting orders and the 
 
 #### Protective exits
 
-Advanced Trading exposes a plan when stock is nonzero and no orders are resting. Choose **Fixed** or **Trailing** and 2%, 5% or 10%. The account accepts any percentage strictly between zero and 100. Arming cancels a schedule. While armed, all limits, ladders and new schedules are blocked. Market orders remain available. Disarm manually or close or reverse the position to clear it.
+Advanced orders exposes a plan when stock is nonzero and no orders are resting. Choose **Fixed** or **Trailing** and 2%, 5% or 10%. The account accepts any percentage strictly between zero and 100. Arming cancels a schedule. While armed, all limits, ladders and new schedules are blocked. Market orders remain available. Disarm manually or close or reverse the position to clear it.
 
 Use the current exit mark `m` at arming, bid for a long or ask for a short. Set the initial boundaries to `low = m(1 − p)` and `high = m(1 + p)`, with `p` expressed as a fraction. The entry price does not enter the calculation.
 
@@ -1946,7 +1945,7 @@ The server or direct host owns time and resolves conflicts in processing order. 
 5. On a crossed cycle, run the office and then a Habits papers shift only for founders who started the step awake, alive, present and outside a break, have a career or assigned duty and have no signed player job. This includes the ordinary $2 office payment from Employers while a hearing is pending. Publish each founder's city state before the next founder acts.
 6. After settling retail receipts, expire completed venture bonuses, unload paid partner cargo, then process vacancies, wages and new loads in posting order. Reconcile all money. An input arriving here can first enter production next cycle.
 
-**Personal skill plans.** Each seat owns its starting path, completed skills, ordered queue, metrics, banked LP and practice remainder. Use the same [practice calculation](#how-a-skill-is-earned) for live commands and events that update a stored seat. A resting order fill, partner wage or handbook can credit a founder outside their turn. Preserve that founder’s queue until the next activation of their own game state. Evaluate its head there, including any newly satisfied milestone. No other founder can spend the points.
+**Personal skill plans.** Each seat owns its starting path, completed skills, ordered queue and [milestone counters](#milestone-counters). A resting order fill, partner wage or handbook can credit a founder outside their turn. Preserve that founder’s queue until the next activation of their own game state. Evaluate its head there, including any newly satisfied milestone.
 
 Sleep requests 60 seconds. Sample its actual duration from a normal distribution with mean 60,000 ms and standard deviation 5,000 ms, floor at 1 ms and round to the nearest millisecond. A break lasts 12 seconds. Comfort costs 1 Timber. Apply the ordinary quadratic rest curve over actual elapsed time, for 30 Stress restored on a full ordinary break or 55 Stress and 5 Health with comfort. Personal Development adds 15 Stress recovery to either. Interrupting keeps accrued recovery. Sleep, breaks and death block ordinary inputs and deals for that founder. Recovery interrupts rest, removes 10% of wallet cash and sets Health to 100 and Food, Stress and Sleep to 90.
 
@@ -1960,7 +1959,7 @@ All founders trade the same instrument against one order book. The shared broker
 
 - Each founder can rest up to `min(purchased capacity, 72)` orders. At opening, every reconstructed order must have exactly one matching founder or market-maker owner by ID, side, quantity and price. If both sides exist, best bid must be below best ask.
 - Backing cash is the exchange balance less the value of peers' resting asks. Backing stock is 100,000 less all positive founder holdings and peers' open bid quantities. Floor both at zero. When testing a buy, deduct shares matched directly with peers before adding one's own reserved bids. For a sale, deduct proceeds matched with peers before adding one's own reserved asks. Other founders' short quantities and loans also consume room for new short sales and borrowing.
-- Attach peer orders to the matcher during every turn. A resting peer pays 0.01%, or 0.005% with the Trading partnership. Mentor halves that rate. The temporary peer account uses 5% maintenance, zero additional interest and an empty skill queue. Copy back the portfolio, orders, metrics, points and practice, keeping the owner's original queue. Each eligible partial or full execution gives the resting founder 3 practice. Personal interest and scheduled actions run on the owner's own turn.
+- Attach peer orders to the matcher during every turn. A resting peer pays 0.01%, or 0.005% with the Trading partnership. Mentor halves that rate. The temporary peer account uses 5% maintenance, zero additional interest and an empty skill queue. Copy back the portfolio, orders and metrics, keeping the owner's original queue. Each eligible partial or full execution gives the resting founder one Trades credit. Personal interest and scheduled actions run on the owner's own turn.
 - Retain all founder quotes. Walk each side from best price outward and retain at most 36 funded automated quotes per side, skipping ones that exceed available maker cash or stock. Recompute reserves. Rebuild a replay checkpoint by reversing the newest suffix of at most 96 tape entries containing at most 96 retained changes in total. Keep the latest six market parameter effects.
 
 See [multiplayer exchange](../src/partners/exchange.ts) and [account backing](../src/economy/account.ts).
@@ -1985,7 +1984,7 @@ The author may remove an offer. Either party may end a contract. Signed listings
 
 Taking a job clears ordinary duty, replaces the Work shift card and blocks normal shifts and clocking. The employer's shop starts at home, commutes, works for up to eight cycles, returns and repeats under ordinary logistics rules. Pausing sends a working crew home. Player jobs bypass the employer's local union strike and consume no local hire. The vacancy reservation blocks recruiting even before a bid is accepted.
 
-Only completed batches pay. Debit the employer during production at the higher of agreed pay and current legal minimum. In contract settlement, credit that amount directly to the worker's wallet, work income and earned revenue. Add one freight shift, 1 Handwork, 1 Actions and 1 practice to the worker. Grant 1 base study point, scaled by `(1 + 0.5 × Observatory level) × (1.25 with Scholar crest, otherwise 1)`. The job works even when the worker is away. Ordinary shift effects such as the fourth-shift goods award do not run.
+Only completed batches pay. Debit the employer during production at the higher of agreed pay and current legal minimum. In contract settlement, credit that amount directly to the worker's wallet, work income and earned revenue. Record one freight shift for the worker and increment both Handwork and FreightShifts. If the worker knows Apprenticeships, grant 2 base study points, scaled by `(1 + 0.5 × Observatory level) × (1.25 with Scholar crest, otherwise 1)`. The job works even when the worker is away. Ordinary shift effects such as the fourth-shift goods award do not run.
 
 A paid batch on the deadline counts before checking default. Each payment resets the deadline to current cycle + 24. Complete at the agreed batch count. Otherwise report paused, crew in transit, waiting for payment, waiting for production or running, in that priority. Ending the job removes crew trips for that shop, clears partner pay and returns the shift to vacant unless automated. The worker can choose a normal duty again.
 
@@ -2010,7 +2009,7 @@ See [board controls](../src/partners/Contracts.tsx), [contract settlement](../sr
 
 **Shared qualifications.** Contract actions require Trade relations. Posting a job also requires Factory staffing. Accepting a job requires Paid work. Forming or funding a joint venture requires Venture capital.
 
-**Published handbooks** appear under unfiltered Offers while the posting form is closed. With Research and Trade relations, select another founder's published technology. It must be unknown and its prerequisite must already be learned. Pay the author $1 per listed research point as tuition and royalties. Learn immediately without spending study points. The author keeps the publication. Rebuild the research queue toward its former last goal and buy successive affordable steps with saved study points. Credit the buyer once for the resulting group. A handbook plus two additional technologies adds 3 Studies, 1 Actions and 180 practice, earning 1 LP if the bank has room.
+**Published handbooks** appear under unfiltered Offers while the posting form is closed. With Research and Trade relations, select another founder's published technology. It must be unknown and its prerequisite must already be learned. Pay the author $1 per listed research point as tuition and royalties. Learn immediately without spending study points. The author keeps the publication. Rebuild the research queue toward its former last goal and buy successive affordable steps with saved study points. Add one Studies credit for every technology gained. A handbook plus two additional technologies advances Studies by three.
 
 **Founder Gazette** shows the cycle, presence, chair, revenue, deliveries, plots and books. Sort by earned revenue descending, deliveries descending, then normal seat order. **Founder Dispatch Notes** accepts trimmed, nonempty text up to 120 UTF-16 code units with no control characters. Keep the 12 newest notes, with seat and cycle.
 
@@ -2139,15 +2138,15 @@ A solo file has a `format` field equal to `capital-city/5` and the following eig
 | `actor` | Brokerage, crafting experience, inventory including circulation, name and birth date, needs, progression and sleep |
 | `district` | Scenario, clock and settlement progress, sites and routes, work and family, orders and towns, residents and firms, research, fabrication, city government, finance, history and goals |
 
-**Skill snapshot.** Store `actor.progression` as `{ completed, scheduler: { nodes }, metrics, points, practice }`. Preserve acquisition order in `completed` and planned order in `nodes`. Restore those values and the nonnegative cumulative metrics directly. The first completed entry must be `Handwork` or `Crafting` and determines the starting path. Before that choice, the queue, points and practice must all be empty or zero.
+**Skill snapshot.** Store `actor.progression` as `{ completed, scheduler: { nodes }, metrics }`. Preserve acquisition order in `completed` and planned order in `nodes`. Restore those values and the nonnegative cumulative metrics directly. The first completed entry must be `Handwork` or `Crafting` and determines the starting path. Before that choice, the queue must be empty and every counter zero. Store spendable study points separately in `district.academy.points`.
 
-Read the completed list followed by the queue as a single sequence. Every ID must exist, appear once and have all its prerequisites earlier in the sequence. A pending skill can still lack experience. Require nonnegative safe integers for points and practice, practice below 180, and `completed.length + points ≤ 94`. A partial bar cannot earn another point once the bank covers all remaining skills. No duration or timestamp contributes to a skill. After restoring, the queue can immediately spend banked points on eligible entries.
+Read the completed list followed by the queue as a single sequence. Every ID must exist, appear once and have all its prerequisites earlier in the sequence. A pending skill can still lack milestones. Scenario grants can also leave a completed skill below its normal thresholds. On restoration immediately learn consecutive eligible entries from the front of the queue.
 
 Keep market history bounded. When the history reaches 8,192 change sets, fold the oldest 4,096 into the checkpoint. Replaying all remaining changes from the checkpoint must reproduce the live book. Search text, focused controls, open dialogs, transient notices, rewind frames and the selected workspace are outside the file.
 
 Validate format and structure, settings ranges, progression, map bounds and occupation, resource and financial constraints, valid order fields and history. For each of the six event channels, sum the positive public-interest effects across all news including scheduled effects. Require nonnegative base and excitation and `base × exp(max(1, sum)) + excitation < 100,000`. The district cycle may differ from `floor(time / 6,000)` by at most one. Reconcile the money supply as in §1.5. After replay, gather the automated and player pending orders by ID. Reject duplicate IDs. Walk the two book sides, require the same ID, side, price and remaining size, and remove each matched record. Reject leftover or unowned orders before play resumes. This last check catches a truncated history that still parses.
 
-For exact field names and accepted ranges see [game state](../src/routes/game/createGame.ts), [founder state](../src/economy/actor.ts), [settings](../src/settings/settings.ts), [file validation](../src/routes/game/saveFormat.ts), [save operations](../src/routes/game/saves.ts), [browser slots](../src/storage/browserSlots.ts) and [serializers](../src/storage/serializers.ts). Version 5 requires the full lesson state and ordered skill plan in the actor record. Reject repeated nodes, missing prerequisites and previous format versions.
+For exact field names and accepted ranges see [game state](../src/routes/game/createGame.ts), [founder state](../src/economy/actor.ts), [settings](../src/settings/settings.ts), [file validation](../src/routes/game/saveFormat.ts), [save operations](../src/routes/game/saves.ts), [browser slots](../src/storage/browserSlots.ts) and [serializers](../src/storage/serializers.ts). Version 5 requires the complete milestone record and ordered skill plan in the actor record. Reject repeated nodes, missing prerequisites and previous format versions.
 
 ### 11.5 Reference playthrough and acceptance tests
 
@@ -2155,14 +2154,14 @@ For exact field names and accepted ranges see [game state](../src/routes/game/cr
 
 | Check | Worker | Grower |
 |---|---|---|
-| Start | Choose Paid work and queue Standing shift. Six paper shifts give $6.60, 1 Food and 6/180 practice. | Choose Gathering and grow food six times. Expect 82 Calm and 18/180 practice. Eat once, take a break and sell 1 Food. Expect 20/180. Queue Paid work, then Standing shift. |
-| Just short | Reach 179 total paper shifts. Advance 300 seconds without duty. Standing shift stays queued at 179/180. | Repeat two harvests and one sale 19 times. Break when Calm falls below 40. Breaks preserve practice. Grow twice more. Expect 178/180 and no Work tab. |
-| Immediate purchase | Deliver one paper shift. Learn Standing shift with 0 practice and 0 LP left. | Grow once more. The 47 harvests and 20 sales total 181 practice. Paid work opens with 1 practice and 0 LP left. |
-| Automation | Clock in for papers. Advance 120 seconds. Twenty automatic shifts bring Handwork to 200 and practice to 20. | Deliver 179 paper shifts to unlock Standing shift. Clock in for 12 seconds to earn 2 practice, then advance another 12 seconds off duty. Expect the same 2 practice. |
+| Start | Choose Paid work and queue Standing shift. Six paper shifts give $6.60, 1 Food, 6/180 shifts and zero study. | Choose Gathering and grow food six times. Expect 82 Calm and 6/40 batches. Eat once, take a break and sell 1 Food. Expect Meals 1, FoodSales 1 and Crafts 6. Queue Forestry, Standing shift and Library desk. |
+| Just short | Reach 179 total paper shifts. Advance 300 seconds without duty. Standing shift stays queued at 179/180. | Grow food 11 times and take a break. Repeat that sequence twice. Expect Crafts 39 and no Work tab. |
+| Immediate unlock | Deliver one paper shift. Standing shift opens with the full 180 shifts still counting toward Library desk. | Grow once more. Forestry opens. With at least 30 Food, deliver the lunch order explicitly. Paid work opens with zero paid shifts. |
+| Automation | Clock in for papers. Advance 120 seconds. Twenty automatic shifts bring Handwork to 200. | Deliver 180 paper shifts to unlock Standing shift. Clock in for 12 seconds to reach 182, then advance another 12 seconds off duty. Expect the same 182. At 300, take one library shift. Expect 301 Handwork, 1 LibraryShifts and 4 study points. |
 
-**A blocked plan.** In the [first business walkthrough](../scripts/play-opening.mjs), choose Paid work and queue Enterprise. After 180 paper shifts, Wholesale opens Goods. Earn another 180 practice through shifts. The founder has 1 LP but City stays closed because Sales is zero. Sell 1 Food. Enterprise unlocks, consuming the banked point and leaving 2 practice. The first Market garden adds 30 practice and dispatching the first freight order adds 45.
+**A blocked plan.** In the [first business walkthrough](../scripts/play-opening.mjs), choose Paid work and queue Enterprise. After 180 paper shifts, Wholesale still shows 0/30 Food sales. Sell 30 individual portions. Goods opens with zero orders and turnover. On the Goods screen, sell eight single portions of Food. The order requirement is complete while turnover remains below $100. Buy and sell 24-unit lots until turnover reaches $100. Enterprise opens City. After building the first free Market garden, expect Builds 1 and Construction $0. Dispatch the first freight order to reach Shipments 1. The second qualifies for City charters.
 
-**Timing and dependencies.** The [career playtests](career-playtests.md) compare normal and focused play along the first three skills from each origin. The [scheduler tests](../tests/progression-scheduling.test.ts) cover carryover, point limits, saved progress, blocked goals and the full prerequisite walk. The [planner walkthrough](../scripts/play-skill-planner.mjs) checks the interface across English, Ukrainian and Russian.
+**Timing and dependencies.** The [career playtests](career-playtests.md) compare normal and focused play along the first three skills from each origin. The [scheduler tests](../tests/progression-scheduling.test.ts) cover saved progress, blocked goals and the full prerequisite walk. The [planner walkthrough](../scripts/play-skill-planner.mjs) checks the interface across English, Ukrainian and Russian.
 
 **Clock cross-check.** Create two fresh games, set both seeds to 10 and use the simulation tick directly. Run 500 pairs of steps, 200 ms at normal activity for the first game and 4,000 ms at 1/20 activity for the other. The clocks now read 100 and 2,000 seconds. Both must be Turbulent with news still active, identical random states and identical orchestrator snapshots. No player inputs or district updates are involved in this check.
 
