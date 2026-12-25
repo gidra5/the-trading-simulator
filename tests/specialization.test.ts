@@ -22,30 +22,32 @@ const reconcile = () => {
 };
 function start() {
   district.found("classic", "Ella");
+  progression.grant(Handwork);
   for (let i = 0; i < 30; i++) office.shift("papers");
   reconcile();
 }
 
 afterEach(resetProgress);
 
-test("training and mastering Handwork cost less and pay more than collecting unrelated licenses", () => {
+test("training and mastering Handwork raise wages without spending cash", () => {
   start();
-  progression.advanceFrontier(Handwork);
+  progression.grant(Handwork);
   inventory.addResource(Resource.Money, 100);
   const first = structuredClone(snapshot());
   const base = office.pay("papers");
-  progression.advanceFrontier(PersonalDevelopment);
+  progression.grant(PersonalDevelopment);
   const remaining = cash();
-  progression.advanceFrontier(Entrepreneur);
-  progression.advanceFrontier(Science);
+  progression.grant(Entrepreneur);
+  progression.grant(Science);
   const generalist = office.pay("papers");
   expect(generalist).toBeGreaterThan(base);
   reconcile();
 
   restore(first);
-  progression.advanceFrontier(HandworkProficiency);
+  progression.grant(HandworkProficiency);
   expect(office.pay("papers")).toBeGreaterThan(generalist);
-  expect(cash()).toBeGreaterThan(remaining);
+  expect(cash()).toBe(remaining);
+  progression.grant(ProgressionNode.Mentoring);
   office.reply(Handwork, "partner");
   district.study(masteryCost - district.academy().points);
   const trained = office.pay("papers");
@@ -53,7 +55,7 @@ test("training and mastering Handwork cost less and pay more than collecting unr
   expect(district.academy().points).toBe(0);
   expect(office.pay("papers")).toBeCloseTo(trained * 1.5, 2);
   const file = structuredClone(snapshot());
-  expect(validSave({ ...file, format: "capital-city/4" }, snapshot())).toBe(true);
+  expect(validSave({ ...file, format: "capital-city/5" }, snapshot())).toBe(true);
   resetProgress();
   restore(file);
   expect(district.academy().mastery.Handwork).toBe("specialist");
@@ -65,33 +67,20 @@ test("training and mastering Handwork cost less and pay more than collecting unr
   reconcile();
 });
 
-test("trading skills cost less than branching out, and even the last license stays attainable", () => {
+test("a distant trading goal orders shared prerequisites once without spending cash", () => {
   start();
-  inventory.addResource(Resource.Money, 4000);
-  progression.advanceFrontier(Trading);
-  progression.addMetric(ProgressionMetric.Trades, 15);
-  progression.addMetric(ProgressionMetric.LeveragedTime, 30000);
-  const learnForLess = (skill: ProgressionNode) => {
-    expect(progression.price(skill).Money!).toBeLessThan(progression.price(Science).Money!);
-    progression.advanceFrontier(skill);
-    reconcile();
-  };
-  learnForLess(ProgressionNode.Journaling);
-  progression.advanceFrontier(Entrepreneur);
-  learnForLess(ProgressionNode.TradingAdvanced);
-  progression.advanceFrontier(PersonalDevelopment);
-  learnForLess(ProgressionNode.TradingLeverage);
-  progression.advanceFrontier(ProgressionNode.Engineering);
-  learnForLess(ProgressionNode.LiquidationJournaling);
-  for (const path of careerPaths.filter((path) => !progression.isComplete(path))) {
-    expect(progression.getStatus(path)).toBe("available");
-    progression.advanceFrontier(path);
-    reconcile();
-  }
-  expect(careerPaths.every(progression.isComplete)).toBe(true);
+  const wallet = cash();
+  progression.scheduler.toggle(ProgressionNode.LiquidationJournaling);
+  const plan = progression.scheduler.nodes();
+  expect(plan.filter((n) => n === ProgressionNode.Wholesale)).toHaveLength(1);
+  expect(plan.indexOf(Trading)).toBeLessThan(plan.indexOf(ProgressionNode.TradingAdvanced));
+  expect(plan.indexOf(ProgressionNode.Investment)).toBeLessThan(plan.indexOf(ProgressionNode.TradingLeverage));
+  expect(cash()).toBe(wallet);
+  reconcile();
 });
 
 function becomeContractor() {
+  [ProgressionNode.Mentoring, ProgressionNode.Blueprints, ProgressionNode.Renovations].forEach(progression.grant);
   district.setWork({ ...district.state().work, deals: { Entrepreneur: "cash" } });
   district.study(masteryCost);
   district.specialize(Entrepreneur, "specialist");
@@ -100,7 +89,7 @@ function becomeContractor() {
 test("contractor previews match the blueprint total after the free first building", () => {
   start();
   inventory.addResource(Resource.Money, 200);
-  progression.advanceFrontier(Entrepreneur);
+  progression.grant(Entrepreneur);
   becomeContractor();
   district.sketch(274, "farm");
   expect(district.pricePlan()).toBe(0);
@@ -124,7 +113,7 @@ test("contractor previews match the blueprint total after the free first buildin
 test("a contractor's discount carries through to upgrades and salvage uses the actual investment", () => {
   start();
   inventory.addResource(Resource.Money, 200);
-  progression.advanceFrontier(Entrepreneur);
+  progression.grant(Entrepreneur);
   district.build(274, "farm");
   const plot = () => district.state().plots[274];
   const regular = district.upgradeCost(plot(), 274);

@@ -1,3 +1,6 @@
+import { plannerUk } from "../planner";
+import { openingUk } from "../opening";
+import skills from "./skills";
 import campaign from "./campaign";
 import chronicle from "./chronicle";
 import city from "./city";
@@ -27,6 +30,9 @@ import work from "./work";
 export default {
   ...campaign,
   ...chronicle,
+  ...skills,
+  ...plannerUk,
+  ...openingUk,
   ...city,
   ...common,
   ...contracts,

@@ -13,6 +13,7 @@ test("a pre-Trading save folds the tape without changing orders, owners or fundi
     const shape = game.snapshot();
     game.settings.setSeed(42);
     district.found("classic", "Morgan");
+    actor.progression.advanceFrontier(ProgressionNode.Handwork);
     for (let n = 0; n < 10; n++) economy.office.shift("papers");
     for (let n = 0; n < 1500; n++) economy.tick(200, () => {});
 
@@ -20,7 +21,7 @@ test("a pre-Trading save folds the tape without changing orders, owners or fundi
     const orders = structuredClone(market.orderBook());
     const simulation = game.simulation.snapshot();
     const revision = market.revision();
-    const saved = JSON.stringify({ ...game.snapshot(), format: "capital-city/4" });
+    const saved = JSON.stringify({ ...game.snapshot(), format: "capital-city/5" });
     const data: SaveFile = JSON.parse(saved);
     expect(validSave(data, shape)).toBe(true);
     expect(Buffer.byteLength(saved)).toBeLessThan(Buffer.byteLength(JSON.stringify({ ...data, market: full })) / 3);
@@ -46,7 +47,7 @@ test("a pre-Trading save folds the tape without changing orders, owners or fundi
       actor.account.portfolio().Money,
     );
     expect(held).toBeCloseTo(issued, 6);
-    actor.progression.advanceFrontier(ProgressionNode.Trading);
+    actor.progression.grant(ProgressionNode.Trading);
     economy.tick(1000, () => {});
     const next = game.snapshot();
     expect(next.market.orderBook.history[0].revision).toBe(revision + 1);

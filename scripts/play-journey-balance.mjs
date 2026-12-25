@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { preview } from "vite";
+import { trainSeat } from "../server/partners/fixtures.mjs";
+import { startCity } from "./start-city.mjs";
 import { controls } from "./career-controls.mjs";
 
 const output = "test-results/capital-city/journey-balance";
@@ -62,24 +64,7 @@ async function load(save) {
 
 try {
   await page.goto("http://127.0.0.1:4318/game");
-  await click("Start working");
-  const strip = page.locator(".shift-progress");
-  for (const [count, goal, label, extra] of [
-    [0, 3, "Freight & automatic duty", 0],
-    [2, 3, "Freight & automatic duty", 2],
-    [3, 6, "Library & study", 1],
-    [6, 10, "First career license · $5", 3],
-    [10, 10, "First career license · $5", 4],
-  ]) {
-    if (extra) await shifts("papers", extra);
-    await strip.getByText(label, { exact: true }).waitFor();
-    assert.ok((await strip.innerText()).includes(count + "/" + goal + " shifts"));
-    assert.deepEqual(await strip.locator("progress").evaluate((el) => [el.value, el.max]), [count, goal]);
-    await checkScreens();
-    if (count === 2) await photo("work-onboarding");
-  }
-  await tab("Career");
-  await click("Learn Entrepreneurship · $5.00");
+  await startCity(page);
   await click("Pause");
   await step.getByText(/Build your first business/).waitFor();
   await plan("Market garden").click();
@@ -89,25 +74,38 @@ try {
     .waitFor();
   await click("Lot 275 · Vacant lot");
   await step.getByText(/first freight order.*Pharmacy/).waitFor();
-  await skip(12);
+  await skip(36);
   await click("Deliver");
   await step.getByText(/second order.*Tool shop/).waitFor();
-  await skip(30);
+  await skip(36);
   await page.locator(".manifest.ready button").first().click();
+  // A second delivery gives a permit. The Charter still needs a lesson.
+  assert.equal(await page.locator(".specialty").count(), 0);
+  await click("Plan City charters");
+  await page.locator(".skill-required button").first().click();
+  const charter = page.locator("article[data-node=Charters]");
+  await charter.locator(".license-actions button").last().click();
+  await shifts("papers", 6);
+  await checkScreens();
+  await photo("work-onboarding");
+  await tab("City");
+  for (const seconds of [120, 108]) await skip(seconds);
   await step.getByText(/Choose your City Charter/).waitFor();
   await page.locator(".specialty").filter({ hasText: "Manufacturer" }).click();
-  await step.getByText(/2\/4 deliveries.*ordinances/).waitFor();
+  await step.getByText(/2\/4 deliveries.*Ordinances/).waitFor();
   await checkScreens();
   await page.locator(".city-news [role=status] > div").waitFor({ state: "hidden" });
   await photo("city-milestone");
   await tab("Work");
-  assert.equal(await strip.count(), 0);
+  await page.locator(".practice-strip").waitFor();
 
   // Exercise later unlocks through a real export and import with a matching bank debit.
   await click("Settings");
   const download = page.waitForEvent("download");
   await click("Export");
   const save = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  assert.deepEqual(save.actor.progression.completed, ["Handwork", "Wholesale", "Entrepreneur", "Charters"]);
+  trainSeat(save, "Power", "Clinics");
   const { inventory } = save.actor;
   inventory.circulation.balances.bank -= 1200 - inventory.resources.Money;
   inventory.resources.Money = 1200;

@@ -3,7 +3,6 @@ import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { controls } from "./career-controls.mjs";
-import { beginWork } from "./start-city.mjs";
 
 const output = "test-results/capital-city/exchange-pro";
 await mkdir(output, { recursive: true });
@@ -46,30 +45,17 @@ async function walkthrough(width) {
   };
   try {
     await page.goto("http://127.0.0.1:4297/game");
-    await beginWork(page);
+    await click("Choose a scenario");
+    await page.locator('.founder-fields input[inputmode="numeric"]').fill("17");
+    await page.locator(".mode-pick").filter({ hasText: "Open City" }).click();
+    await click("Found this city");
     await click("Pause");
-    await click("Learn Trading · $5.00");
-    await tab("Work");
-    await page
-      .locator('[data-job="papers"] button')
-      .last()
-      .evaluate((b) => {
-        for (let i = 0; i < 200; i++) b.click();
-      });
     await tab("Exchange");
     await field("Amount").fill("10");
     await click("Deposit");
     await skip(18);
     await field("Size").fill("0.05");
     for (let i = 0; i < 4; i++) await place();
-    await tab("Career");
-    await tab("Training");
-    for (const name of ["Journaling", "Advanced Trading"]) {
-      const course = page.locator(".course").filter({ has: page.getByRole("heading", { name, exact: true }) });
-      await course.getByRole("button", { name: /^Learn/ }).click();
-      await course.getByText("Learned").waitFor();
-    }
-    await tab("Exchange");
     await tab("Limit");
     await tab("Post-only");
     await field("Size").fill("0.05");
@@ -143,8 +129,7 @@ async function walkthrough(width) {
     for (const text of ["Realized P&L", "Unrealized P&L", "Orders with fills", "Winning positions", "Fees paid"])
       await page.getByText(text, { exact: true }).waitFor();
     await check();
-    await tab("Career");
-    await click("Learn Investment · $12.00");
+    await tab("Invest");
     await skip(6);
     await click("Bonds, shares & derivatives");
     for (const name of [/^Call · /, /^Put · /, /^Long · /, /^Short · /])

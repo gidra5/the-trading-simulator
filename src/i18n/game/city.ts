@@ -1,10 +1,12 @@
 export const city = {
   "journey.next": "Next milestone",
   "journey.step.build": "Build your first business for free.",
-  "journey.step.first": "Deliver your first freight order to unlock the Pharmacy.",
-  "journey.step.second": "Deliver a second order to unlock the Tool shop and City Charter.",
+  "journey.step.first":
+    "Deliver your first freight order to earn the Pharmacy permit. Building it also takes the Community clinics skill.",
+  "journey.step.second": "Deliver a second order for the Tool shop permit. Learn City charters to choose a charter.",
   "journey.step.charter": "Choose your City Charter below.",
-  "journey.step.borough": "{{ deliveries }}/4 deliveries · Unlock borough expansion, ordinances and housing.",
+  "journey.step.borough":
+    "{{ deliveries }}/4 deliveries · Learn City planning for new boroughs and housing, and Ordinances for local laws.",
   "journey.step.tower":
     "Exchange Tower · {{ stage }}/3 stages. Finish the tower to open metropolitan megaprojects and the World’s Fair.",
   "journey.step.landmarks":
@@ -195,11 +197,12 @@ export const city = {
   "city.waiting": "Needs supplies",
   "city.recipe": "{{ amount }} {{ item }} every 6s",
   "city.rate": "Next cycle in {{ seconds }}s",
-  "city.next": "Next • {{ name }} at delivery {{ count }}",
+  "city.next": "Permit {{ count }} · {{ name }}",
   "city.intro": "Your first block",
   "city.welcome": "Pick a garden or sawmill, then choose any open land. Drag the map to explore.",
   "city.wait": "You run the first shop yourself. It makes a batch every six seconds. Your customer will wait.",
-  "city.firstReady": "Your first load is ready. Select Deliver below to collect $55 and meet a second customer.",
+  "city.firstReady":
+    "Your first load is ready. Select Deliver below to collect the listed reward and meet a second customer.",
   "city.nextOrder": "A second customer",
   "city.mentor.choice":
     "Keep supplying Union Station or open another business for West Side Yards. Both orders can wait. Timed work starts after the next delivery.",
@@ -237,7 +240,7 @@ export const city = {
   "city.broker": "Stockbroker",
   "city.perk.maker": "Gardens and sawmills make 1 extra unit per cycle.",
   "city.perk.merchant": "Earn 15% more on goods sales, including automatic exports.",
-  "city.perk.broker": "Unlock the exchange free. Goods prices track the stock index with a 12% premium.",
+  "city.perk.broker": "Goods prices track the stock index with a 12% premium.",
   "city.first": "Your first customer will take two batches of food or timber. Build a business to start.",
   "city.foundation": "Lay the foundations",
   "city.tradingFloor": "Raise the trading floor",

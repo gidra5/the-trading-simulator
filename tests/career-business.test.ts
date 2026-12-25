@@ -195,15 +195,17 @@ test("ten paper shifts fund a first investment and a saved crew returns alongsid
   };
   try {
     district.found("classic", "Jo");
+    actor.progression.grant(ProgressionNode.Handwork);
     for (let i = 0; i < 10; i++) work.shift("papers");
-    actor.progression.advanceFrontier(Investment);
-    expect(actor.inventory.resources().Money).toBe(0.5);
+    actor.progression.grant(Investment);
+    expect(actor.inventory.resources().Money).toBe(5.5);
     district.bank.save(0.5);
-    expect(actor.inventory.resources().Money).toBe(0);
+    expect(actor.inventory.resources().Money).toBe(5);
     next(12);
+    actor.progression.grant(ProgressionNode.Venture);
     district.bank.back("riverside", 0.5);
     for (let i = 0; i < 22; i++) work.shift("papers");
-    actor.progression.advanceFrontier(Management);
+    actor.progression.grant(Management);
     district.register("Tin Roof");
     district.crew.assign("dispatcher");
     next(1);

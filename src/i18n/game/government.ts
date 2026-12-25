@@ -10,9 +10,6 @@ export const government = {
     "Public coverage saves families a $6 Pharmacy visit or $10 Institute tuition. Without coverage, active private providers earn those fees.",
   "council.shared.budget": "Residents, businesses and sales taxes fund the budget. Unpaid bills cost votes and trust.",
   "tabs.government": "City Hall",
-  "progression.node.title.Government": "Government official",
-  "progression.node.description.Government":
-    "Run for city council. Build a coalition and set wages, taxes and public services.",
   "ops.visit.Government": "City Hall",
   "guide.Government": "Go to City Hall and choose a group to represent. Your first vote can wait.",
   "council.guide.wait": "Committee work takes three cycles. You earn $2 on each of the first two waking cycles.",

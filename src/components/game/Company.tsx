@@ -21,7 +21,8 @@ import { CityBanner } from "../../ui-kit/CityBanner";
 import { Field } from "../../ui-kit/Field";
 import { TextInput } from "../../ui-kit/TextInput";
 import { Stock } from "./EconomyBody";
-import { Finance } from "./Finance";
+import { ProgressionNode as N } from "../../progression/data";
+import { requireSkill } from "../../routes/game/state";
 import { formatMoney } from "./format";
 import "./operations.css";
 import "./company.css";
@@ -436,12 +437,12 @@ function Projects() {
 }
 
 export function Company() {
-  type Desk = "office" | "finance" | "crew";
+  type Desk = "office" | "crew";
   const [view, setView] = createSignal<Desk>(district.management() ? "crew" : "office");
   const choices = createMemo(() => {
     const desks: Desk[] = ["office"];
     if (district.management()) desks.unshift("crew");
-    if (!district.investor()) desks.push("finance");
+
     return desks.map((value) => ({ value, label: t(`ops.desk.${value}`) }));
   });
   return (
@@ -469,17 +470,25 @@ export function Company() {
         <Switch
           fallback={
             <>
-              <Staff />
-              <Benefits />
-              <Projects />
+              <For each={[N.Hiring, N.Benefits, N.Projects] as const}>
+                {(node) => (
+                  <Show
+                    when={actor.progression.isComplete(node)}
+                    fallback={
+                      <Button size="sm" onClick={() => requireSkill(node)}>
+                        {t("opening.unlock", { title: t(`progression.node.title.${node}`) })}
+                      </Button>
+                    }
+                  >
+                    {node === N.Hiring ? <Staff /> : node === N.Benefits ? <Benefits /> : <Projects />}
+                  </Show>
+                )}
+              </For>
             </>
           }
         >
           <Match when={view() === "crew" && district.management()}>
             <ContractCrew />
-          </Match>
-          <Match when={view() === "finance" && !district.investor()}>
-            <Finance />
           </Match>
         </Switch>
       </Show>

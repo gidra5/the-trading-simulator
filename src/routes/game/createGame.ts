@@ -1,12 +1,13 @@
+import { gateActions } from "../../progression/actions";
 import { assert, clamp } from "../../utils";
-import { type CareerPath, ProgressionMetric, ProgressionNode } from "../../progression/data";
+import { ProgressionMetric, ProgressionNode } from "../../progression/data";
 import { createRoutines } from "../../economy/routine";
 import { equipped } from "../../economy/household";
 import { createJobs } from "../../economy/jobs";
 import { Resource } from "../../economy/inventory";
 import { Need } from "../../economy/needs";
 import { handRecipes, goods, type Good } from "../../economy/district";
-import { batch, createMemo } from "solid-js";
+import { batch, createMemo, createSignal } from "solid-js";
 import { createMarketState, type MarketSnapshot } from "../../market";
 import { createTradingSimulationState, type TradingSimulationSnapshot } from "../../simulation";
 import { freightActivity } from "../../simulation/types";
@@ -33,7 +34,7 @@ export type GameSnapshot = {
 
 export type Game = ReturnType<typeof createGame>;
 export function createGame() {
-  const settings = createSettings();
+  const settings = createSettings((): boolean => actor.progression.isComplete(ProgressionNode.PriceAlerts));
   const currentRng = createMemo(() => createRng(settings.seed()));
   const rng = (): number => currentRng().sample();
   const distributions = createDistributions(rng);
@@ -76,12 +77,7 @@ export function createGame() {
     },
   });
 
-  const train = (path: CareerPath) => {
-    const { progression, inventory } = actor;
-    if (progression.metrics().Handwork < 10) progression.addMetric(ProgressionMetric.Handwork, 10);
-    inventory.transferCash("bank", progression.price(path).Money!);
-    progression.advanceFrontier(path);
-  };
+  const train = actor.progression.grant;
   const district = createDistrict(actor.inventory, settings.seed, market.midPrice, actor.progression.isComplete, {
     train,
     brokerage: actor.account.netWorth,
@@ -184,6 +180,7 @@ export function createGame() {
       100,
   );
   const office = createJobs(actor, district, clickValue);
+  const craftCost = () => (wellness() ? 2 : 3) - Number(skill(ProgressionNode.Stewardship));
   const makeResource = (resource: Good) =>
     batch(() => {
       const { circulation, resources, removeResource, addResource } = actor.inventory;
@@ -194,7 +191,7 @@ export function createGame() {
         room <= 0 ||
         !district.has(inputs) ||
         (raw && !circulation.state().plots[resource]) ||
-        actor.needs.needs().Stress < (wellness() ? 2 : 3)
+        actor.needs.needs().Stress < craftCost()
       )
         return;
       district.study(district.learned("apprentices") ? 2 : 1);
@@ -215,8 +212,9 @@ export function createGame() {
           }
         circulation.note("workbench", "wallet", resource, units);
       }
-      actor.needs.consumeNeed(Need.Stress, wellness() ? 2 : 3);
+      actor.needs.consumeNeed(Need.Stress, craftCost());
       addResource(resource, units);
+      actor.progression.addMetric(ProgressionMetric.Crafts, 1);
     });
   const eatFood = (): void => {
     const amount = 1;
@@ -244,6 +242,7 @@ export function createGame() {
     const previous = district.state().cycle;
     const awake = !actor.sleep.sleeping();
     simulation.tick(dt);
+    if (awake && !actor.needs.dead()) actor.progression.tick(dt);
     district.advance(time.time());
     const cycles = district.state().cycle - previous;
     if (awake && cycles > 0) office.tick();
@@ -274,9 +273,13 @@ export function createGame() {
     eatFood,
     useMedicine,
     makeResource,
+    craftCost,
     tick,
   };
-  return {
+  const [blockedSkill, requireSkill] = createSignal<ProgressionNode>();
+  const game = {
+    blockedSkill,
+    requireSkill,
     actor,
     economy,
     district,
@@ -290,4 +293,6 @@ export function createGame() {
     snapshot,
     time,
   };
+  gateActions(game);
+  return game;
 }

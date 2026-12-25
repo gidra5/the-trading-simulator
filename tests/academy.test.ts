@@ -11,8 +11,12 @@ import { cycleMs } from "../src/economy/district";
 const office = createJobs(actor, district, () => 1);
 const start = (node: ProgressionNode) => {
   district.found("classic", "Ella");
+  actor.progression.grant(Handwork);
+  actor.progression.grant(ProgressionNode.Duty);
+  actor.progression.grant(ProgressionNode.Mentoring);
+  if (node === Science) [ProgressionNode.ResearchPlan, ProgressionNode.Publishing].forEach(actor.progression.grant);
   for (let i = 0; i < 10; i++) office.shift("papers");
-  actor.progression.advanceFrontier(node);
+  actor.progression.grant(node);
 };
 const { academy, learned, planResearch, study, specialize } = district;
 const { Science, Handwork, Government, Investment, Management, Entrepreneur } = ProgressionNode;
@@ -63,7 +67,7 @@ test("planning needs the Institute and save validation rejects incorrect paths a
   start(Handwork);
   planResearch("apprentices");
   expect(academy().plan).toEqual([]);
-  const data: SaveFile = { ...structuredClone(snapshot()), format: "capital-city/4" };
+  const data: SaveFile = { ...structuredClone(snapshot()), format: "capital-city/5" };
   const a = data.district.academy;
   expect(validSave(data, snapshot())).toBe(true);
   a.plan = ["automation", "machining"];
@@ -90,7 +94,7 @@ test.each(careerPaths)(
       specialize(path, track === "specialist" ? "mentor" : "specialist");
       expect(academy().mastery[path]).toBe(track);
       expect(academy().points).toBe(masteryCost);
-      expect(validSave({ ...structuredClone(snapshot()), format: "capital-city/4" }, snapshot())).toBe(true);
+      expect(validSave({ ...structuredClone(snapshot()), format: "capital-city/5" }, snapshot())).toBe(true);
     }
   },
 );
@@ -128,7 +132,7 @@ test("mindful workers recover three calm per shift and personnel directors cut t
   const personal = ProgressionNode.PersonalDevelopment;
   start(personal);
   actor.inventory.addResource(Resource.Money, 100);
-  actor.progression.advanceFrontier(Management);
+  actor.progression.grant(ProgressionNode.Hiring);
   district.setWork({ ...district.state().work, deals: { PersonalDevelopment: "cash", Management: "cash" } });
   study(2 * masteryCost);
   specialize(personal, "specialist");
@@ -149,7 +153,7 @@ test("mindful workers recover three calm per shift and personnel directors cut t
 test("career benefits apply to both previews and the actual simulation", () => {
   start(Management);
   actor.inventory.addResource(Resource.Money, 2000);
-  for (const path of [Government, Entrepreneur, Investment]) actor.progression.advanceFrontier(path);
+  for (const path of [Government, Entrepreneur, Investment]) actor.progression.grant(path);
   district.setWork({
     ...district.state().work,
     deals: { Government: "cash", Entrepreneur: "cash", Investment: "cash", Management: "cash" },
@@ -169,6 +173,7 @@ test("career benefits apply to both previews and the actual simulation", () => {
   expect(district.crew.completed()).toBe(1);
   specialize(Entrepreneur, "specialist");
   district.build(274, "farm");
+  actor.progression.grant(ProgressionNode.Blueprints);
   district.sketch(299, "mill");
   expect(district.cost("mill", "riverside")).toBe(29);
   expect(district.pricePlan()).toBe(29);
@@ -176,6 +181,7 @@ test("career benefits apply to both previews and the actual simulation", () => {
 
 test("neighborhood book exchanges transfer knowledge once and update the remaining automatic study plan", () => {
   start(Science);
+  actor.progression.grant(ProgressionNode.Teaching);
   study(258);
   planResearch("library");
   planResearch("agronomy");

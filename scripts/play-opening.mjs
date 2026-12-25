@@ -1,23 +1,24 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { beginWork } from "./start-city.mjs";
+import { startCity } from "./start-city.mjs";
 const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, locale: "en-US" });
 try {
-  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.setDefaultTimeout(90000);
+  page.setDefaultTimeout(20000);
   await page.goto(process.argv[2] ?? "http://127.0.0.1:5173/game");
-  await beginWork(page);
-  await page.getByText("No time pressure").waitFor();
-  await page.waitForTimeout(1700);
-  assert.equal(await page.locator("footer time").textContent(), "00:00");
-  await page.getByRole("button", { name: "Learn Entrepreneurship · $5.00" }).click();
-  await page.locator(".city-map").waitFor();
-  await page.getByText(/before daily needs start/).waitFor();
-  await page.waitForFunction(() => document.querySelector("footer time").textContent !== "00:00");
+  await startCity(page);
+  await page.locator('[data-cell="274"]').click();
+  await page.locator(".plan").filter({ hasText: "Market garden" }).click();
+  const deliver = page.getByRole("button", { name: "Deliver", exact: true });
+  await deliver.click({ timeout: 60000 });
+  await page.getByText("1 delivered", { exact: true }).waitFor();
   assert.deepEqual(errors, []);
-  console.log("The clock held through training. First license started the city with needs covered.");
+  console.log("Paid work, Wholesale and Enterprise reached the first market garden and delivery through the queue.");
+} catch (error) {
+  console.error((await page.locator("body").innerText()).slice(0, 1150));
+  throw error;
 } finally {
   await browser.close();
 }

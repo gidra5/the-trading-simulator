@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { validBrokerage, validRecurring } from "../src/economy/account";
 import { validCirculation } from "../src/economy/circulation";
 import { Resource } from "../src/economy/inventory";
-import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
+import { ProgressionNode } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
 
 const trader = () =>
@@ -12,12 +12,8 @@ const trader = () =>
     game.settings.setSeed(42);
     const { inventory, progression, account } = game.actor;
     inventory.addResource(Resource.Money, 500);
-    progression.addMetric(ProgressionMetric.Handwork, 10);
-    progression.advanceFrontier(ProgressionNode.Trading);
-    progression.addMetric(ProgressionMetric.Trades, 10);
-    progression.advanceFrontier(ProgressionNode.Journaling);
-    progression.advanceFrontier(ProgressionNode.TradingAdvanced);
-    progression.advanceFrontier(ProgressionNode.TradingLeverage);
+    progression.grant(ProgressionNode.TradingLeverage);
+    progression.grant(ProgressionNode.RecurringOrders);
     account.addMoney(100);
     return { game, account, inventory, market: game.market, time: game.time };
   });

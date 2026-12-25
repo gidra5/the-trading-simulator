@@ -7,14 +7,14 @@ import { Resource } from "../src/economy/inventory";
 import { lifestyleTier } from "../src/economy/residents";
 import { applyCommand } from "../src/partners/commands";
 import { joinWorld, openWorld, simulateWorld, viewWorld } from "../src/partners/world";
-import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
+import { ProgressionNode } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
 import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
 
 const roots: VoidFunction[] = [];
 afterEach(() => roots.splice(0).forEach((dispose) => dispose()));
 
-function setup() {
+function setup(mode: "builder" | "classic") {
   const game = createRoot((dispose) => {
     roots.push(dispose);
     return createGame();
@@ -25,9 +25,7 @@ function setup() {
   } = game;
   const shape = game.snapshot();
   game.settings.setSeed(17);
-  d.found("builder", "June");
-  progression.addMetric(ProgressionMetric.Handwork, 10);
-  progression.advanceFrontier(ProgressionNode.Entrepreneur);
+  d.found(mode, "June");
   const step = (cycles: number) => {
     const time = (d.state().cycle + cycles) * cycleMs;
     game.time.restore({ time });
@@ -47,7 +45,7 @@ function setup() {
     });
   };
   const command = (method: string, ...args: unknown[]) => applyCommand(game, { group: "district", method, args });
-  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/4" });
+  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/5" });
   const valid = (file: SaveFile) => validSave(file, shape);
   const check = () => {
     const args = [
@@ -64,7 +62,7 @@ function setup() {
 }
 
 test("equipment follows the workshop, swaps atomically and returns on removal", () => {
-  const { d, stock, command, save, valid } = setup();
+  const { d, stock, command, save, valid } = setup("builder");
   d.build(274, "farm");
   d.build(275, "depot");
   const amount = d.production(274)!.amount;
@@ -102,7 +100,7 @@ test("equipment follows the workshop, swaps atomically and returns on removal", 
 });
 
 test.each(["forge", "works", "farm", "mill", "clinic"] as const)("a lathe boosts %s batches", (kind) => {
-  const { d, stock } = setup();
+  const { d, stock } = setup("builder");
   d.build(274, kind);
   const base = d.production(274)!.amount;
   stock("lathe", 1);
@@ -111,7 +109,7 @@ test.each(["forge", "works", "farm", "mill", "clinic"] as const)("a lathe boosts
 });
 
 test("meters halve wear at both levels and robots repair and enable only the equipped shop", () => {
-  const { d, inv, step, stock } = setup();
+  const { d, inv, step, stock } = setup("builder");
   d.build(274, "mill");
   d.build(275, "farm");
   d.manage(274, "upgrade");
@@ -140,7 +138,7 @@ test("meters halve wear at both levels and robots repair and enable only the equ
 });
 
 test("replacing a robot keeps a machine shift only with global automation", () => {
-  const { d, inv, stock, command } = setup();
+  const { d, inv, stock, command } = setup("builder");
   d.build(274, "mill");
   stock("robot", 1);
   stock("belt", 1);
@@ -172,7 +170,7 @@ test("lifestyle thresholds open cumulative catalogs", () => {
 });
 
 function market(prosperity: number) {
-  const city = setup();
+  const city = setup("builder");
   const { d, c } = city;
   d.residents.craftRetail(true);
   const residents = c.state().residents.map((h) => ({ ...h, cash: h.cash + 600, prosperity, food: 3, medicine: 1 }));
@@ -217,7 +215,7 @@ test("winter markets prioritize blankets", () => {
 });
 
 test("licensed firms pay for one extra unit every fourth cycle, with trust only once", () => {
-  const { d, inv, c, step, command, save, valid, check } = setup();
+  const { d, inv, c, step, command, save, valid, check } = setup("builder");
   d.study(500);
   d.planResearch("library");
   d.publish("library");
@@ -234,7 +232,7 @@ test("licensed firms pay for one extra unit every fourth cycle, with trust only 
   expect(d.state().ledger.some((e) => e.kind === "patent")).toBe(false);
   const wallet = inv.resources().Money;
   const bank = c.balance("bank");
-  const control = setup();
+  const control = setup("builder");
   const before = save();
   control.d.restore({ ...before.district, academy: { ...before.district.academy, licenses: {} } });
   control.inv.restore(before.actor.inventory);
@@ -260,7 +258,7 @@ test("licensed firms pay for one extra unit every fourth cycle, with trust only 
 });
 
 test("book and patent royalties both pay corporate tax and public shareholders", () => {
-  const { d, inv, step, check } = setup();
+  const { d, inv, step, check } = setup("builder");
   d.study(500);
   d.planResearch("library");
   d.publish("library");
@@ -280,14 +278,15 @@ test("book and patent royalties both pay corporate tax and public shareholders",
 });
 
 test("royalties reach the private license holder once even when another founder runs the public shift", () => {
-  const world = openWorld(null, "June", 17)!;
+  const { progression, save } = setup("classic");
+  progression.grant(ProgressionNode.Patents);
+  const world = openWorld(save(), "June", 17)!;
   joinWorld(world, "blue", "May");
   const host = world.players.red!;
   host.district.deliveries = 5;
   host.district.academy.tech = ["library"];
   host.district.academy.books = ["library"];
   host.district.neighbors.firms.riverside.active = true;
-  host.actor.progression.metrics.Handwork = 10;
   expect(
     simulateWorld(
       world,
@@ -321,7 +320,7 @@ test.each([
 ] as const)(
   "%s trials consume the kit and improve both trades for stocked goods",
   (branch, a, units, b, first, second, unrelated) => {
-    const { d, stock, step, command, valid, save } = setup();
+    const { d, stock, step, command, valid, save } = setup("builder");
     stock(first, 3, 148);
     stock(second, 2);
     stock(unrelated, 1);
@@ -353,7 +352,7 @@ test.each([
 );
 
 test("royalties stop when the firm runs out of cash and leave its outstanding invitation payable", () => {
-  const { d, c, step, save, valid, check } = setup();
+  const { d, c, step, save, valid, check } = setup("builder");
   d.study(500);
   d.planResearch("library");
   d.publish("library");
@@ -378,17 +377,17 @@ test("royalties stop when the firm runs out of cash and leave its outstanding in
 });
 
 test("trials require both disciplines and share the cooldown across branches", () => {
-  const { d, stock, command, progression } = setup();
+  const { d, stock, command, progression } = setup("classic");
   for (const item of ["solvent", "glass", "coil", "gear"] as const) stock(item, 1);
-  d.restore({ ...d.state(), campaign: { ...d.state().campaign, mode: "classic" }, deliveries: 3 });
-  expect(d.fabrication.unlocked()).toBe(true);
-  expect(command("fieldTrial", "coldStorage")).toBe(false);
-  d.restore({ ...d.state(), deliveries: 0 });
-  progression.advanceFrontier(ProgressionNode.Science);
+  d.restore({ ...d.state(), deliveries: 5 });
+  progression.grant(ProgressionNode.Science);
   expect(d.science()).toBe(true);
   expect(d.fabrication.unlocked()).toBe(false);
   expect(command("fieldTrial", "coldStorage")).toBe(false);
-  d.restore({ ...d.state(), deliveries: 5 });
+  progression.grant(ProgressionNode.Engineering);
+  expect(d.fabrication.unlocked()).toBe(true);
+  expect(command("fieldTrial", "coldStorage")).toBe(false);
+  progression.grant(ProgressionNode.Trials);
   expect(command("fieldTrial", "coldStorage")).toBe(true);
   expect(command("fieldTrial", "machining")).toBe(false);
   expect(d.fabrication.lot("coil").units).toBe(1);

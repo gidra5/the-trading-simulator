@@ -26,6 +26,7 @@ import { ChallengeProgress } from "./ChallengeProgress";
 import "./government.css";
 
 const { council } = district;
+const trained = actor.progression.isComplete;
 const office = () => district.state().council;
 const observing = () => !!online.seat() && !!online.chair() && online.seat() !== online.chair();
 const code = () => office().code;
@@ -680,15 +681,17 @@ function Hearing(props: { pact: number }) {
         <b>{t("council.reading", { n: hearing() + 1 })}</b>
       </div>
       <p>{t("council.rule")}</p>
-      <div class="ward-bills">
-        <For each={council.choices()}>
-          {(issue) => (
-            <For each={levels.filter((n) => Math.abs(n - code()[issue]) === 1)}>
-              {(level) => <Bill issue={issue} level={level} pact={props.pact} />}
-            </For>
-          )}
-        </For>
-      </div>
+      <Show when={trained(ProgressionNode.Legislation)}>
+        <div class="ward-bills">
+          <For each={council.choices()}>
+            {(issue) => (
+              <For each={levels.filter((n) => Math.abs(n - code()[issue]) === 1)}>
+                {(level) => <Bill issue={issue} level={level} pact={props.pact} />}
+              </For>
+            )}
+          </For>
+        </div>
+      </Show>
       <div class="ward-meeting">
         <Button size="sm" onClick={() => council.move("forum", 0)}>
           <Handshake size={17} />
@@ -697,10 +700,16 @@ function Hearing(props: { pact: number }) {
         <small>{t("council.forumHint")}</small>
       </div>
       <CityAccounts />
-      <Coalition />
-      <Currency />
-      <PublicServices />
-      <Grants />
+      <Show when={trained(ProgressionNode.Outreach)}>
+        <Coalition />
+        <Grants />
+      </Show>
+      <Show when={trained(ProgressionNode.Treasury)}>
+        <Currency />
+      </Show>
+      <Show when={trained(ProgressionNode.Services)}>
+        <PublicServices />
+      </Show>
     </>
   );
 }

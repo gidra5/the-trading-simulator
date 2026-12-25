@@ -12,7 +12,7 @@ import {
   type Borough,
   type Expansion,
 } from "../../economy/metropolis";
-import { lazy, Suspense, batch, createMemo, createEffect, createSignal, on, For, Show } from "solid-js";
+import { lazy, Suspense, createMemo, createEffect, createSignal, on, For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import {
   Trophy,
@@ -27,11 +27,10 @@ import {
   Mail,
   ChevronRight,
 } from "lucide-solid";
-import { charters, cycleMs, stages, type Charter } from "../../economy/district";
-import { Resource } from "../../economy/inventory";
+import { charters, cycleMs, stages } from "../../economy/district";
 import { ProgressionNode } from "../../progression/data";
 import { t } from "../../i18n/game";
-import { actor, district, time } from "../../routes/game/state";
+import { actor, district, requireSkill, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Panel } from "../../ui-kit/Panel";
 import { CityBanner } from "../../ui-kit/CityBanner";
@@ -43,19 +42,18 @@ import { formatMoney, signedPercent } from "./format";
 const NeighborNote = lazy(() => import("./Neighbors").then(({ NeighborNote }) => ({ default: NeighborNote })));
 const { state, has, canDispatch } = district;
 const { resources } = actor.inventory;
+function PlanSkill(props: { skill: ProgressionNode }) {
+  return (
+    <Button size="sm" onClick={() => requireSkill(props.skill)}>
+      {t("opening.unlock", { title: t(`progression.node.title.${props.skill}`) })}
+    </Button>
+  );
+}
+
 const desks = ["freight", "works", "wire"] as const;
 type Desk = (typeof desks)[number];
 const deskIcons = { freight: Truck, works: Landmark, wire: Newspaper };
 const stageIds = ["foundation", "tradingFloor", "skyline"] as const;
-const specialize = (charter: Charter) =>
-  batch(() => {
-    if (state().charter) return;
-    district.choose(charter);
-    if (charter === "broker" && !actor.progression.isComplete(ProgressionNode.Trading)) {
-      actor.inventory.addResource(Resource.Money, actor.progression.price(ProgressionNode.Trading).Money!);
-      actor.progression.advanceFrontier(ProgressionNode.Trading);
-    }
-  });
 
 function Ordinances(props: { area: Borough }) {
   const active = () => state().metro.ordinances[props.area];
@@ -202,7 +200,7 @@ export function EconomySidebar(props: {
       if (district.builder() || completedLandmarks(city) === boroughs.length) return;
       if (!city.deliveries) return Object.keys(city.plots).length ? "first" : "build";
       if (city.deliveries === 1) return "second";
-      if (!city.charter) return "charter";
+      if (!city.charter) return actor.progression.isComplete(ProgressionNode.Charters) ? "charter" : undefined;
       if (city.deliveries < 4) return "borough";
       return city.stage < stages.length ? "tower" : "landmarks";
     },
@@ -314,24 +312,34 @@ export function EconomySidebar(props: {
               <Truck size={15} />
               {t("city.nextOrder")}
             </div>
-            <p>{t(`city.mentor.${firstStaff()}`)}</p>
+            <Show
+              when={firstStaff() !== "vacant" || actor.progression.isComplete(ProgressionNode.Staffing)}
+              fallback={<PlanSkill skill={ProgressionNode.Staffing} />}
+            >
+              <p>{t(`city.mentor.${firstStaff()}`)}</p>
+            </Show>
           </section>
         </Show>
-        <Show when={desksUnlocked() && !state().charter}>
+        <Show when={district.permits() >= 2 && !state().charter}>
           <section>
             <h2>
               <Award size={20} />
               {t("city.charter")}
             </h2>
-            <p>{t("city.choice")}</p>
-            <For each={charters}>
-              {(k) => (
-                <Button class="specialty" onClick={() => specialize(k)}>
-                  <b>{t(`city.${k}`)}</b>
-                  <small>{t(`city.perk.${k}`)}</small>
-                </Button>
-              )}
-            </For>
+            <Show
+              when={actor.progression.isComplete(ProgressionNode.Charters)}
+              fallback={<PlanSkill skill={ProgressionNode.Charters} />}
+            >
+              <p>{t("city.choice")}</p>
+              <For each={charters}>
+                {(k) => (
+                  <Button class="specialty" onClick={() => district.choose(k)}>
+                    <b>{t(`city.${k}`)}</b>
+                    <small>{t(`city.perk.${k}`)}</small>
+                  </Button>
+                )}
+              </For>
+            </Show>
           </section>
         </Show>
         <Show
@@ -555,7 +563,7 @@ export function EconomySidebar(props: {
             </section>
           )}
         </Show>
-        <Show when={desksUnlocked()}>
+        <Show when={desksUnlocked() && actor.progression.isComplete(ProgressionNode.Neighbors)}>
           <Suspense>
             <NeighborNote onOpen={props.onNeighbors} />
           </Suspense>
@@ -589,12 +597,14 @@ export function EconomySidebar(props: {
           </section>
         </Show>
       </Show>
-      <div class="work">
-        <Button onClick={props.onWork}>
-          <BriefcaseBusiness size={17} />
-          {t("city.shift", { amount: formatMoney(props.wage) })}
-        </Button>
-      </div>
+      <Show when={actor.progression.isComplete(ProgressionNode.Handwork)}>
+        <div class="work">
+          <Button onClick={props.onWork}>
+            <BriefcaseBusiness size={17} />
+            {t("city.shift", { amount: formatMoney(props.wage) })}
+          </Button>
+        </div>
+      </Show>
     </div>
   );
 }

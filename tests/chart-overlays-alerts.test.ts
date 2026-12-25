@@ -67,7 +67,7 @@ test.each([1, -1])("fixed and trailing exits for stock %i show only active trigg
 });
 
 test("unavailable mid prices leave alerts armed in both directions", () => {
-  const settings = createSettings();
+  const settings = createSettings(() => true);
   settings.addPriceAlert("above", 11);
   settings.addPriceAlert("below", 9);
   for (const mid of [0, -1, NaN, Infinity, -Infinity]) {
@@ -77,7 +77,7 @@ test("unavailable mid prices leave alerts armed in both directions", () => {
 });
 
 test("four alerts maximum, each fires once at its inclusive threshold", () => {
-  const s = createSettings();
+  const s = createSettings(() => true);
   s.addPriceAlert("above", 0);
   s.addPriceAlert("above", 11);
   s.addPriceAlert("below", 9);
@@ -100,7 +100,7 @@ test("four alerts maximum, each fires once at its inclusive threshold", () => {
 });
 
 test("chart options and fired alerts survive a save without re-announcing", () => {
-  const s = createSettings();
+  const s = createSettings(() => true);
   expect(s.snapshot()).toMatchObject({
     isEmaEnabled: false,
     isSmaEnabled: false,
@@ -116,9 +116,9 @@ test("chart options and fired alerts survive a save without re-announcing", () =
   s.addPriceAlert("below", 8);
   s.checkPriceAlerts(12);
   const shape = snapshot();
-  const file: SaveFile = JSON.parse(JSON.stringify({ ...shape, format: "capital-city/4", settings: s.snapshot() }));
+  const file: SaveFile = JSON.parse(JSON.stringify({ ...shape, format: "capital-city/5", settings: s.snapshot() }));
   expect(validSave(file, shape)).toBe(true);
-  const restored = createSettings();
+  const restored = createSettings(() => true);
   restored.restore(file.settings);
   expect(restored.snapshot()).toEqual(s.snapshot());
   expect(restored.checkPriceAlerts(12)).toEqual([]);
@@ -134,7 +134,7 @@ test("strict save validation rejects malformed chart settings and alerts", () =>
     triggered: false,
   };
   const valid = (overrides: Record<string, unknown>) =>
-    validSave({ ...shape, format: "capital-city/4", settings: { ...shape.settings, ...overrides } }, shape);
+    validSave({ ...shape, format: "capital-city/5", settings: { ...shape.settings, ...overrides } }, shape);
   expect(valid({ priceAlerts: [alert] })).toBe(true);
   for (const key of ["isEmaEnabled", "isSmaEnabled", "isBollingerEnabled", "showChartLevels"]) {
     expect(valid({ [key]: 1 })).toBe(false);
@@ -163,4 +163,18 @@ test("strict save validation rejects malformed chart settings and alerts", () =>
     { extra: true },
   ])
     expect(valid({ priceAlerts: [{ ...alert, ...change }] })).toBe(false);
+});
+
+test("price alerts require training both to arm and to trigger after a founder change", () => {
+  let trained = false;
+  const settings = createSettings(() => trained);
+  settings.addPriceAlert("above", 11);
+  expect(settings.priceAlerts()).toEqual([]);
+  trained = true;
+  settings.addPriceAlert("above", 11);
+  trained = false;
+  expect(settings.checkPriceAlerts(12)).toEqual([]);
+  expect(settings.priceAlerts()[0].triggered).toBe(false);
+  trained = true;
+  expect(settings.checkPriceAlerts(12)).toHaveLength(1);
 });

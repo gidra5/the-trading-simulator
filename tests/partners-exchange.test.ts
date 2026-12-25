@@ -1,3 +1,4 @@
+import { trainSeat } from "./trainSeat";
 import { batch, createRoot } from "solid-js";
 import { afterEach, expect, test } from "vitest";
 import { accounts } from "../src/economy/circulation";
@@ -15,7 +16,7 @@ import {
   validOpeningBook,
 } from "../src/partners/exchange";
 import { openWorld, joinWorld, removeFounder, simulateWorld, viewWorld } from "../src/partners/world";
-import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
+import { ProgressionNode } from "../src/progression/data";
 import { createGame, type Game, type GameSnapshot } from "../src/routes/game/createGame";
 
 const roots = new Set<VoidFunction>();
@@ -34,12 +35,8 @@ const trader = () => {
   bindBroker(game, []);
   const { inventory, progression } = game.actor;
   inventory.addResource(Resource.Money, 51_000);
-  progression.addMetric(ProgressionMetric.Handwork, 10);
-  progression.advanceFrontier(ProgressionNode.Trading);
-  progression.addMetric(ProgressionMetric.Trades, 10);
-  progression.advanceFrontier(ProgressionNode.Journaling);
-  progression.advanceFrontier(ProgressionNode.TradingAdvanced);
-  progression.advanceFrontier(ProgressionNode.TradingLeverage);
+  progression.grant(ProgressionNode.TradingLeverage);
+  progression.grant(ProgressionNode.RecurringOrders);
   expect(applyBroker(game, "addMoney", [50_000])).toBe(true);
   return game;
 };
@@ -114,6 +111,53 @@ test("a server accepts only licensed, validated broker commands, including cance
   expect(account.portfolio()).toEqual({ Money: 50_000, Stock: 0 });
   expect(applyBroker(game, "addMoney", [-100])).toBe(true);
   expect(account.portfolio().Money).toBe(49_900);
+});
+
+test("solo and partner orders respect separate training for limits, automation and margin", () => {
+  const game = empty();
+  const { account, inventory, progression } = game.actor;
+  const send = (method: (typeof brokerMethods)[number], ...args: unknown[]) => applyBroker(game, method, args);
+  inventory.addResource(Resource.Money, 100);
+  game.market.makeOrder("sell", { price: 1, size: 200 });
+  game.market.makeOrder("buy", { price: 0.9, size: 200 });
+  expect(account.addMoney(100)).toBe(false);
+  expect(account.quote("buy", 1, null, "gtc").issue).toBe("locked");
+  expect(account.placeMarketOrder("buy", 1)).toBeNull();
+  expect(send("placeMarketOrder", "buy", 1)).toBe(false);
+
+  progression.grant(ProgressionNode.Trading);
+  expect(send("addMoney", 100)).toBe(true);
+  expect(send("placeMarketOrder", "buy", 1)).toBe(true);
+  expect(account.orderHistory()).toEqual([]);
+  expect(send("placeLimitOrder", "buy", 0.5, 1, "gtc")).toBe(false);
+  progression.grant(ProgressionNode.Journaling);
+  expect(send("placeMarketOrder", "buy", 1)).toBe(true);
+  expect(account.orderHistory()).toHaveLength(1);
+  expect(account.quote("buy", 1, 0.5, "gtc").issue).toBe("locked");
+
+  progression.grant(ProgressionNode.LimitOrders);
+  expect(send("placeLimitOrder", "buy", 0.5, 1, "gtc")).toBe(true);
+  expect(send("cancelActiveOrder", account.activeOrders()[0].id)).toBe(true);
+  for (const mode of ["postOnly", "ioc"]) expect(send("placeLimitOrder", "buy", 0.5, 1, mode)).toBe(false);
+  expect(send("placeLadderOrder", "buy", 0.4, 0.5, 1, 2)).toBe(false);
+  expect(send("buySlots", false)).toBe(false);
+  expect(send("watchPosition", 5, false)).toBe(false);
+
+  progression.grant(ProgressionNode.TradingAdvanced);
+  expect(send("watchPosition", 5, false)).toBe(true);
+  expect(send("watchPosition", null, false)).toBe(true);
+  expect(send("buySlots", false)).toBe(true);
+  expect(send("placeLimitOrder", "buy", 0.5, 1, "ioc")).toBe(true);
+  const plan = { side: "buy", lot: 1, limit: 1, budget: 10 };
+  expect(send("startRecurring", plan)).toBe(false);
+  expect(account.quote("buy", 90, null, "gtc").issue).toBe("cash");
+  progression.grant(ProgressionNode.RecurringOrders);
+  expect(send("startRecurring", plan)).toBe(true);
+  expect(send("cancelRecurring")).toBe(true);
+  expect(send("placeMarketOrder", "buy", 90)).toBe(false);
+  progression.grant(ProgressionNode.TradingLeverage);
+  expect(send("placeMarketOrder", "buy", 90)).toBe(true);
+  expect(account.portfolio().Money).toBeLessThan(0);
 });
 
 test("reconnected price-time priority and automatic purchases survive real market events", () => {
@@ -217,7 +261,9 @@ test("one shared price tape settles partial and complete fills with an offline f
   const spread = seller.market.marketPriceSpread();
   const price = (spread.buy + spread.sell) / 2;
   expect(applyBroker(seller, "placeLimitOrder", ["sell", price, 3, "gtc"])).toBe(true);
+  seller.actor.progression.scheduler.toggle(ProgressionNode.PriceAlerts);
   const sellerStore = { ...seller.snapshot(), ...compactExchange(seller) };
+  const beforePractice = sellerStore.actor.progression.practice;
   const original = sellerStore.actor.account;
   const order = original.activeOrders[0];
   const before = seller.actor.inventory.circulation.balance("exchange");
@@ -235,6 +281,8 @@ test("one shared price tape settles partial and complete fills with an offline f
   expect(applyBroker(buyer, "placeMarketOrder", ["buy", 2])).toBe(true);
   expect(sellerStore.actor.account.activeOrders).toEqual([]);
   expect(sellerStore.actor.account.portfolio.Stock).toBe(0);
+  expect(sellerStore.actor.progression.practice).toBe(beforePractice + 2);
+  expect(sellerStore.actor.progression.scheduler.nodes).toEqual([ProgressionNode.PriceAlerts]);
   expect(sellerStore.actor.account.portfolio.Money).toBeCloseTo(original.portfolio.Money + price * 3 * 0.9999, 8);
   expect(buyer.actor.account.portfolio().Stock).toBe(3);
   expect(buyer.actor.inventory.circulation.balance("exchange")).toBeCloseTo(before + price * 3 * 0.0002, 8);
@@ -327,22 +375,24 @@ test("two careers can earn shares, cross the room book, and leave without abando
   const world = openWorld(null, "May", 42)!;
   expect(joinWorld(world, "blue", "Lee")).toBe(true);
   const shift = { group: "office", method: "shift", args: ["papers"] };
-  const study = (skill: ProgressionNode) => ({ group: "progression", method: "advanceFrontier", args: [skill] });
   const broker = (method: (typeof brokerMethods)[number], ...args: unknown[]) => ({ group: "account", method, args });
   const act = (seat: "blue" | "red", ...commands: Command[]) =>
     expect(simulateWorld(world, 0, seat, { kind: "commands", commands }, ["blue", "red"])).toBe(true);
   for (const seat of ["red", "blue"] as const) {
-    act(seat, ...Array(38).fill(shift), study(ProgressionNode.Handwork), study(ProgressionNode.HandworkProficiency));
-    act(seat, study(ProgressionNode.Hardworking), study(ProgressionNode.Trading), ...Array(36).fill(shift));
-    act(seat, ...Array(40).fill(shift));
-    act(seat, ...Array(30).fill(shift), broker("addMoney", 40));
+    trainSeat(
+      viewWorld(world, seat).player,
+      ProgressionNode.Handwork,
+      ProgressionNode.HandworkProficiency,
+      ProgressionNode.Trading,
+    );
+    act(seat, ...Array(35).fill(shift), broker("addMoney", 40));
   }
   for (let i = 0; i < 4; i++) simulateWorld(world, 3000, "red", null, ["blue", "red"]);
   const player = (seat: "red" | "blue") => viewWorld(world, seat).player;
   const account = (seat: "red" | "blue") => player(seat).actor.account;
   act("blue", ...Array(4).fill(broker("placeMarketOrder", "buy", 1)));
   expect(account("blue").portfolio.Stock).toBe(4);
-  act("blue", study(ProgressionNode.TradingAdvanced));
+  trainSeat(player("blue"), ProgressionNode.LimitOrders);
   const game = empty();
   game.restore(player("red"));
   const { buy, sell } = game.market.marketPriceSpread();
@@ -431,8 +481,9 @@ test("imported and online Trade Desk rules keep priority, fill privately and con
   const game = empty();
   game.settings.setSeed(17);
   game.district.found("classic", "Morgan");
+  game.actor.progression.grant(ProgressionNode.Handwork);
+  game.actor.progression.grant(ProgressionNode.TradeDesk);
   for (let i = 0; i < 38; i++) game.economy.office.shift("papers");
-  game.actor.progression.advanceFrontier(ProgressionNode.Trading);
   const rule = {
     give: Resource.Money,
     take: Resource.Food,
@@ -447,7 +498,7 @@ test("imported and online Trade Desk rules keep priority, fill privately and con
     lifetime: 20,
   } as const;
   expect(game.district.auction.desk.place(rule, null)).toBe(true);
-  const snapshot = { ...structuredClone(game.snapshot()), format: "capital-city/4" } as const;
+  const snapshot = { ...structuredClone(game.snapshot()), format: "capital-city/5" } as const;
   const w = openWorld(snapshot, "Morgan", 17)!;
   expect(w).toBeTruthy();
   expect(joinWorld(w, "blue", "Lee")).toBe(true);
@@ -492,9 +543,9 @@ test("the shared market pays a peer for private visits, classes and one reserved
   expect(joinWorld(world, "blue", "Lee")).toBe(true);
   const peer = () => viewWorld(world, "blue").player;
   const host = () => viewWorld(world, "red").player;
+  trainSeat(peer(), ProgressionNode.Handwork, ProgressionNode.Clinics, ProgressionNode.Campus, ProgressionNode.Retail);
   const commands: Command[] = [
     ...Array(10).fill({ group: "office", method: "shift", args: ["papers"] }),
-    { group: "progression", method: "advanceFrontier", args: ["Entrepreneur"] },
     { group: "district", method: "build", args: [273, "farm"] },
   ];
   expect(simulateWorld(world, 0, "blue", { kind: "commands", commands }, ["blue"])).toBe(true);

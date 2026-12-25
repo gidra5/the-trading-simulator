@@ -1,3 +1,5 @@
+import { ProgressionNode } from "../src/progression/data";
+import { trainSeat } from "./trainSeat";
 import { createRoot } from "solid-js";
 import { afterEach, expect, test } from "vitest";
 import { cycleMs } from "../src/economy/district";
@@ -26,6 +28,7 @@ function room() {
     return createGame();
   });
   game.settings.setSeed(17);
+  const novice = game.actor.progression.snapshot();
   game.district.found("builder", "Cam");
   const base = structuredClone(game.snapshot());
   const create = (fn: (game: Game) => void) => {
@@ -61,11 +64,29 @@ function room() {
     }
   };
   const wallet = (p: GameSnapshot) => p.actor.inventory.resources;
-  return { act, red, blue, book, players, step, simulate, wallet };
+  return { act, red, blue, book, players, step, simulate, wallet, novice };
 }
 
 const job = { kind: "post", side: "hire", at: 275, good: Commodities, units: 4, cents: 175 } as const;
 const sale = { kind: "post", side: "sale", at: 274, good: Food, units: 18, cents: 250 } as const;
+test("co-op hiring requires trade relations on both sides, staffing to post and paid work to accept", () => {
+  const { red, blue, players, novice, book } = room();
+  players.red.actor.progression = novice;
+  players.blue.actor.progression = novice;
+  trainSeat(players.red, ProgressionNode.Staffing);
+  expect(red(job)).toBe(false);
+  players.red.actor.progression = novice;
+  trainSeat(players.red, ProgressionNode.Neighbors);
+  expect(red(job)).toBe(false);
+  expect(book.offers).toHaveLength(0);
+  trainSeat(players.red, ProgressionNode.Staffing);
+  expect(red(job)).toBe(true);
+  const accept = { kind: "accept", id: 1, at: null } as const;
+  trainSeat(players.blue, ProgressionNode.Crafting, ProgressionNode.Neighbors);
+  expect(blue(accept)).toBe(false);
+  trainSeat(players.blue, ProgressionNode.Handwork);
+  expect(blue(accept)).toBe(true);
+});
 test("contract trucks use an express street built by a third founder", () => {
   const { red, blue, book, simulate, step } = room();
   simulate("gold", (g) => {
@@ -129,6 +150,7 @@ test("a named employee commutes, earns real wages only on completed batches and 
   });
   expect(players.red.district.network.shops[275].shift).toBe("vacant");
   expect(red({ kind: "accept", id: 1, at: null })).toBe(false);
+  const previous = players.blue.actor.progression.metrics.Handwork;
   players.blue.district.work.duty = "papers";
   expect(blue({ kind: "accept", id: 1, at: null })).toBe(true);
   expect(players.blue.district.work.duty).toBe(null);
@@ -139,7 +161,7 @@ test("a named employee commutes, earns real wages only on completed batches and 
   step();
   expect(wallet(players.red).Money).toBeCloseTo(99998.25);
   expect(wallet(players.blue).Money).toBeCloseTo(100001.75);
-  expect(players.blue.actor.progression.metrics.Handwork).toBe(1);
+  expect(players.blue.actor.progression.metrics.Handwork).toBe(previous + 1);
   expect(players.blue.district.work.shifts.freight).toBe(1);
   expect(players.blue.district.work.income).toBeCloseTo(1.75);
   expect(book.offers[0].sent).toBe(1);
@@ -319,7 +341,7 @@ test("a paid handbook transfers the actual course price, credits its publisher a
 });
 
 test("handbooks require an actual publisher, Institute access, prerequisites and sufficient cash", () => {
-  const { players, blue, book, wallet } = room();
+  const { players, blue, book, wallet, novice } = room();
   const action = { kind: "read", author: "red", tech: "library" } as const;
   const d = players.blue.district;
   d.academy.tech = ["apprentices"];
@@ -335,11 +357,14 @@ test("handbooks require an actual publisher, Institute access, prerequisites and
   expect(blue(action)).toBe(false);
   wallet(players.blue).Money = 80;
   d.campaign.mode = "classic";
-  d.deliveries = 0;
+  players.blue.actor.progression = novice;
+  trainSeat(players.blue, ProgressionNode.Neighbors);
+  d.deliveries = 5;
   expect(blue(action)).toBe(false);
   expect(book.history).toEqual([]);
   expect(wallet(players.blue).Money).toBe(80);
-  d.deliveries = 5;
+  trainSeat(players.blue, ProgressionNode.Science);
+  d.deliveries = 0;
   expect(blue(action)).toBe(true);
   expect(wallet(players.blue).Money).toBe(0);
 });

@@ -274,7 +274,7 @@ async function enter(m: Message) {
   }
 }
 const opening = (existing: boolean) =>
-  existing ? { ...game.snapshot(), ...compactExchange(game), format: "capital-city/4" as const } : null;
+  existing ? { ...game.snapshot(), ...compactExchange(game), format: "capital-city/5" as const } : null;
 async function handshake(work: (engine: Direct) => unknown, entering = false) {
   if (busy() || starting()) return;
   if (entering) start(true);

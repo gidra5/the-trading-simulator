@@ -4,7 +4,6 @@ import { pledges } from "../../economy/council";
 import { goods, stages, type Cargo, type DistrictSnapshot } from "../../economy/district";
 import type { Inventory } from "../../economy/inventory";
 import { t } from "../../i18n/game";
-import { ProgressionNode, progressionGraph } from "../../progression/data";
 import type { Game } from "../../routes/game/createGame";
 import { formatMoney } from "./format";
 
@@ -22,7 +21,7 @@ const serviceable =
 
 function freight(game: Game) {
   const { district, actor } = game;
-  const { progression, inventory } = actor;
+  const { inventory } = actor;
   const { contracts, trucks, cycle, campaign, plots, deliveries } = district.state();
   const deadline = challenges[campaign.mode]!.cycles;
   if (campaign.mode !== "freeport") {
@@ -37,16 +36,6 @@ function freight(game: Game) {
     const target = campaign.mode === "rush" ? challenges.rush.target : stages[challenges.winter.target - 1].deliveries;
     if (deliveries + slots < target) return t("home.lateFreight");
   }
-  const license = ProgressionNode.Entrepreneur;
-  if (!progression.isComplete(license)) {
-    const done = progression.metrics().Handwork;
-    const total = progressionGraph[license].milestones.Handwork!;
-    if (done < total) return t("home.shifts", { done, total });
-    const fee = progression.price(license).Money!;
-    const gap = fee - inventory.resources().Money;
-    return gap > 0 ? t("home.fee", { gap: formatMoney(gap) }) : t("home.license", { fee: formatMoney(fee) });
-  }
-
   if (!contracts.length) return t("home.firstShop");
   // An untimed order can wait. Prefer a load we can send immediately, then
   // a truck that can return before its order is replaced.

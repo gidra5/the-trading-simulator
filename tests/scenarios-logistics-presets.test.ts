@@ -24,7 +24,7 @@ function setup(mode: Mode) {
   const shape = game.snapshot();
   game.settings.setSeed(17);
   d.found(mode, "June");
-  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/4" });
+  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/5" });
   const valid = (file: SaveFile) => validSave(file, shape);
   const checkCash = () => {
     const args = [inv.circulation.state(), state(), inv.resources().Money, account.portfolio().Money] as const;
@@ -169,6 +169,8 @@ test("caps pause local harvests without wear or reserve use and resume on a stoc
 
 test.each(["belt", "cash"])("express line paid in %s doubles the cart load and saves a cycle", (payment) => {
   const { game, d, state, inv, ops, step, save, valid, check } = setup("freeport");
+  game.economy.train(ProgressionNode.Rail);
+  game.economy.train(ProgressionNode.Automation);
   d.build(274, "farm");
   d.restore({ ...state(), deliveries: 1 });
   d.build(282, "clinic");

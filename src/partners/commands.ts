@@ -115,14 +115,8 @@ function registry(game: Game) {
   const { state, fabrication, council, bank } = d;
   const skill = progression.isComplete;
   const city = () => skill(ProgressionNode.Entrepreneur);
-  const skills = () => office.progress() >= 10;
-  const exchange = () =>
-    !!state().contracts.length ||
-    d.engineer() ||
-    d.management() ||
-    skill(ProgressionNode.Trading) ||
-    d.government() ||
-    (skill(ProgressionNode.Handwork) && office.progress() >= 30);
+  const skills = () => !!progression.origin();
+  const exchange = () => skill(ProgressionNode.Wholesale);
   const bindings = new Map<string, Binding>();
   // The first two orchard orders both have an open deadline. The town's
   // completed deliveries distinguish them even if the truck has returned.
@@ -194,18 +188,11 @@ function registry(game: Game) {
   register("economy", economy, {
     eatFood: { checks: [], execute: () => inventory.resources().Food >= 1 && economy.eatFood() },
     useMedicine: { checks: [], execute: () => inventory.resources().Medicine >= 1 && economy.useMedicine() },
-    makeResource: [
-      (v) => good(v) && (d.engineer() || (v !== Resource.Tools && v !== Resource.Engines && d.unlocked(v as Good))),
-    ],
+    makeResource: [good],
   });
-  register(
-    "progression",
-    progression,
-    {
-      advanceFrontier: [(v) => node(v) && progression.getStatus(v as ProgressionNode) === "available"],
-    },
-    skills,
-  );
+  register("progression", progression, {
+    advanceFrontier: [(v) => node(v) && progression.getStatus(v as ProgressionNode) === "available"],
+  });
   const pending: Check = (v) => node(v) && !skill(v as ProgressionNode);
   const index: Check = (v) => integer(0, progression.scheduler.nodes().length - 1)(v);
   const scheduled: Check = (v) => node(v) && progression.scheduler.nodes().includes(v as ProgressionNode);
@@ -216,8 +203,8 @@ function registry(game: Game) {
       toggle: [pending],
       move: [scheduled, one([-1, 1])],
       reorder: [index, index],
-      scheduleFirst: [scheduled],
-      scheduleLast: [scheduled],
+      scheduleFirst: [pending],
+      scheduleLast: [pending],
     },
     skills,
   );
@@ -248,18 +235,7 @@ function registry(game: Game) {
       startFair: [],
       deliverTender: [],
       invest: [],
-      choose: {
-        checks: [one(charters)],
-        execute: (charter: (typeof charters)[number]) => {
-          if (state().charter || d.permits() < 2) return;
-          const trading = ProgressionNode.Trading;
-          if (charter === "broker" && !skill(trading)) {
-            if (!skills() || !inventory.addResource(Resource.Money, progression.price(trading).Money!)) return;
-            progression.advanceFrontier(trading);
-          }
-          d.choose(charter);
-        },
-      },
+      choose: [one(charters)],
       dispatch: {
         checks: [contractKey],
         encode: ([contract]) => [contractId(contract as Contract)],
@@ -290,7 +266,7 @@ function registry(game: Game) {
     {
       trade: [good, (n) => integer(1, d.capacity())(n), one(["sale", "purchase"])],
     },
-    exchange,
+    () => exchange() || skill(ProgressionNode.Crafting),
   );
   register(
     "district",
@@ -329,7 +305,7 @@ function registry(game: Game) {
         },
       },
     },
-    () => d.permits() >= 3 || d.investor() || d.management(),
+    () => skill(ProgressionNode.Neighbors),
   );
   register("crew", d.crew, { assign: [one(roles)] }, d.management);
   register(
@@ -553,12 +529,7 @@ export function recordCommands(game: Game, emit: (command: Command) => void): ()
       if (depth || replaying.has(game)) return Reflect.apply(original, this, args);
       depth++;
       try {
-        // A broker license is included in the charter. Map focus effects
-        // also run on mount, even when the camera didn't move.
-        const broker =
-          action?.group === "progression" &&
-          args[0] === ProgressionNode.Trading &&
-          game.district.state().charter === "broker";
+        // Map focus effects can run even if the camera did not move.
         const stationary =
           action?.group === "district" && method === "center" && args[0] === game.district.state().metro.center;
         // A batched restore can finish a queued license after the outer
@@ -569,9 +540,7 @@ export function recordCommands(game: Game, emit: (command: Command) => void): ()
           game.actor.progression.isComplete(args[0] as ProgressionNode);
         // Capture the identity before the action replaces an order or offer.
         const command =
-          action && !broker && !stationary && !completed
-            ? { group: action.group, method, args: action.encode(args) }
-            : null;
+          action && !stationary && !completed ? { group: action.group, method, args: action.encode(args) } : null;
         const result = Reflect.apply(original, this, args);
         if (command) emit(command);
         return result;

@@ -7,7 +7,7 @@ export const campaign = {
   "time.rewind": "Turn back the clock",
   "time.rewindHint":
     "Every minute of city time while awake, a snapshot joins this session’s history. Rewind costs 5% of the cash you had then. Amounts below include the fee.",
-  "time.wait": "Complete a shift to start recording. Only the last three snapshots are kept.",
+  "time.wait": "Start a shift or craft a batch to begin recording. Only the last three snapshots are kept.",
   "time.rewindConfirm":
     "Return to this point and pay 5% of the cash held then? Later progress will be lost. Your manual checkpoint stays available.",
   "time.return": "Cycle {{ cycle }} · {{ amount }}",
@@ -42,23 +42,22 @@ export const campaign = {
   "home.rule.commons":
     "Take office with $33 in city debt. Win {{ target }} elections and reach {{ prosperity }} average prosperity.",
   "home.mode.builder": "Open City",
-  "home.rule.classic": "No cash or property. Work your way into a profession and build a life on your terms.",
+  "home.rule.classic": "Choose paid work or crafting. Start with one free skill and plan the rest in Career.",
   "home.rule.rush": "Deliver {{ target }} freight orders on a new daily map. The clock starts immediately.",
-  "home.rule.builder":
-    "All four districts, free construction and upgrades, $100,000 in cash. Experiment with a working city.",
+  "home.rule.builder": "Every skill, all four districts, free construction and upgrades, $100,000 in cash.",
   "home.guide.build": "Start with empty pockets",
   "home.guide.career": "Choose a life",
   "home.guide.work": "Keep the trucks moving",
   "home.guide.grow": "Change the neighborhood",
   "home.guide.keys": "Take your time",
   "home.help.build":
-    "Deliver papers for cash and food. At three shifts, clock in for steady pay. Ten shifts open Career. Pick a license to begin a path. You can add more as you earn.",
+    "On First Avenue, deliver papers for wages and food or grow your own food and sell the surplus. Your first skill is free. Buy the other later with a learning point.",
   "home.help.career":
-    "Start a crew, publish books, trade, invest or make inventions. Every career has a letter and an honor waiting in Work. Earn an honor to teach your child a trade.",
+    "Open Career to queue any skill with its prerequisites. Earn a learning point with six successful actions and about five minutes of play. Some skills also need experience in a related field.",
   "home.help.work":
-    "Learn Entrepreneurship to open the city. Drag to explore, scroll to zoom. Your first garden or sawmill is free. Plan layout lets you try a whole block before paying.",
+    "Learn Wholesale and make a deal. Learn Enterprise to open the city, then start with a free garden or sawmill. Build roads and plan entire blocks as you learn new skills.",
   "home.help.grow":
-    "Choose a specialty after two deliveries. Build a depot to export surplus. At four deliveries, open the city directory for development rights and Company to hire a crew.",
+    "Use negotiation to answer career invitations. Build a company, run for office, publish books or trade on the exchange. Collect a professional honor to pass your trade to the next generation.",
   "home.help.keys":
     "On a phone, swipe the bottom bar or open All to pin favorite tabs. Space pauses. Number keys open unlocked tabs. Escape returns to your job or city. Use Crafting to make supplies and After hours to eat and rest. Select the gear for saves or the skyline for this menu.",
   "home.title1": "Capital",

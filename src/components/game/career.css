@@ -9,15 +9,12 @@
 .study-path strong {
   color: #ffcd73;
 }
-.training,
 .hand-bench {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(20px, 4cqw, 42px);
 }
 .specialty-note,
-.course-title,
-.course-actions,
 .course-goal,
 .need-reading,
 .need-reading h3,
@@ -28,11 +25,6 @@
   align-items: center;
   gap: 10px;
 }
-.course-actions,
-.course-title {
-  flex-wrap: wrap;
-}
-.course-title,
 .need-reading h3,
 .hand-item b {
   justify-content: space-between;
@@ -49,92 +41,12 @@
 .specialty-note > span {
   color: #f1ddba;
 }
-.training ol {
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.training .course {
-  display: grid;
-  position: relative;
-  grid-template-columns: 39px minmax(0, 1fr);
-  gap: 14px;
-  padding-bottom: 22px;
-}
-.course:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  top: 37px;
-  bottom: 0;
-  left: 19px;
-  width: 1px;
-  background: #405e73;
-}
-.course-stamp {
-  display: grid;
-  justify-content: center;
-  align-items: center;
-  height: 39px;
-  border-radius: 50%;
-  color: #d5e0e5;
-  background: #213d50;
-  border: 3px double #547285;
-}
-.course[data-status="available"] .course-stamp {
-  color: #ffd585;
-  background: #553f2a;
-  border-color: #d6a959;
-}
-.course[data-status="complete"] .course-stamp {
-  background: #194c48;
-  color: #99eecb;
-  border-color: #57b89c;
-}
-.course[data-status="inaccessible"] .course-stamp {
-  color: #98b2c2;
-  background: transparent;
-}
-.course[data-status="inaccessible"] h3 {
-  color: #a7bfcb;
-}
-.course[data-status="complete"]::before {
-  background: #559b8c;
-}
-.training h3,
 .after-hours h3 {
   font-size: 15px;
   line-height: 1.35;
 }
-.course-title {
-  margin: 2px 0 3px;
-  gap: 4px;
-}
-.course-title .met,
-.course-goal span,
-.prerequisite {
-  font-size: 12px;
-}
-.prerequisite {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  color: var(--light);
-}
-.course p {
-  font-size: 13px;
-}
-.course-actions {
-  gap: 4px 8px;
-  margin-top: 10px;
-}
-.course-actions button {
-  padding: 5px 12px;
-}
-.course-actions button[aria-pressed="true"] {
-  color: var(--key);
-}
 .course-goal {
-  margin-top: 9px;
+  font-size: 12px;
   color: #aabfca;
 }
 .course-gauge,
@@ -262,9 +174,6 @@
   font-size: 13px;
 }
 @container (max-width: 700px) {
-  .training {
-    grid-template-columns: 1fr;
-  }
   .need-row {
     grid-template-columns: minmax(0, 1fr) 150px;
     padding: 13px;
@@ -317,7 +226,7 @@
   .need-scale i {
     transition: width 0.25s ease-out;
   }
-  .course[data-status="complete"] .course-stamp {
+  .career-license.earned .license-seal {
     animation: ops-stamp 0.32s ease-out both;
   }
   @keyframes ops-stamp {
@@ -334,42 +243,324 @@
     }
   }
 }
-.career .course-picker h2 {
+.point-meter,
+.training-agenda {
+  background: linear-gradient(120deg, #203e51, #142d3e);
+  border: 1px solid #416176;
+  border-radius: 7px;
+  padding: 14px;
+}
+.point-meter {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 18px;
+  font-variant-numeric: tabular-nums;
+}
+.point-meter > div {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  align-items: end;
+  gap: 3px;
+  font-size: 13px;
+  color: #c1d8dd;
+}
+.point-meter .point-bank {
+  border-right: 1px solid #497080;
+  color: #ffda8b;
+}
+.point-bank strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font:
-    bold 22px/1.14 Georgia,
+    bold 26px/1.1 Georgia,
     serif;
-  color: #ffedc5;
+}
+.point-meter b {
+  color: #eef4ed;
+  font-size: 16px;
+}
+.point-meter progress {
+  width: 100%;
+  height: 7px;
+  display: block;
+  accent-color: #84d9b8;
+}
+.point-meter small {
+  grid-column: 1/-1;
+}
+.training-agenda,
+.agenda-next,
+.queue-item,
+.queue-controls,
+.skill-links {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+}
+.training-agenda,
+.agenda-next,
+.skill-links {
+  flex-wrap: wrap;
+}
+.training-agenda {
+  justify-content: space-between;
+  background: #193444;
+  padding-block: 9px;
+}
+.agenda-next {
+  flex: 1 1 200px;
+}
+.career .agenda-title {
+  color: #a7eaff;
+  padding: 3px;
+  text-align: left;
+}
+.agenda-toggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.skill-queue {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+  margin-top: 6px;
+}
+.queue-list {
+  overflow: auto;
+  scrollbar-color: #547487 #102530;
+  max-height: min(45dvh, 360px);
+}
+.queue-item {
+  margin-bottom: 3px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: #112839;
+}
+.queue-skill {
+  flex: 1;
+  gap: 12px;
+  color: #dfedf2;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 3px;
+}
+.queue-skill b {
+  color: #9edff4;
+  font-variant-numeric: tabular-nums;
+}
+.queue-controls {
+  gap: 2px;
+}
+.queue-controls button {
+  min-height: 36px;
+  min-width: 36px;
+}
+.queue-controls button:last-child {
+  color: #ffb59a;
+}
+.tree-controls,
+.catalogue-controls,
+.skill-map,
+.skill-catalogue {
+  display: grid;
+  gap: 10px;
+}
+.skill-catalogue {
+  gap: 22px;
+}
+.catalogue-controls {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.7fr);
+}
+.tree-controls {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.career :is(.catalogue-controls, .tree-controls) :is(select, input) {
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 .license-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 3px double #cda86d66;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 324px), 1fr));
   column-gap: clamp(16px, 3cqw, 38px);
 }
 .career-license {
   --stamp-color: #92533f;
   --stamp-ink: #ffd4a5;
   display: grid;
-  grid-template-columns: 66px minmax(0, 1fr);
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 15px;
+  align-content: start;
+  gap: 8px 12px;
   padding: 15px 0;
   border-bottom: 1px solid #446071;
+  overflow-wrap: anywhere;
 }
-.career-license[data-license="Trading"],
-.career-license[data-license="Science"] {
+.career-license:focus {
+  outline: 2px solid #ffcd73;
+  outline-offset: 4px;
+}
+.license-copy small {
+  color: var(--stamp-ink);
+}
+.career-license[data-branch="Trading"],
+.career-license[data-branch="Science"] {
   --stamp-color: #285c70;
   --stamp-ink: #b8ebfb;
 }
-.career-license[data-license="Handwork"],
-.career-license[data-license="Investment"] {
+.career-license[data-branch="Handwork"],
+.career-license[data-branch="Investment"] {
   --stamp-color: #836537;
   --stamp-ink: #ffe296;
 }
-.career-license[data-license="Engineering"],
-.career-license[data-license="PersonalDevelopment"] {
+.career-license[data-branch="Engineering"],
+.career-license[data-branch="PersonalDevelopment"] {
   --stamp-color: #24665d;
   --stamp-ink: #a9f3d9;
+}
+.career-license[data-status="inaccessible"] {
+  --stamp-color: #253d4d;
+  --stamp-ink: #a5bcca;
+}
+.career-license[data-status="available"] {
+  --stamp-color: #624121;
+  --stamp-ink: #ffcd73;
+}
+.career-license > :is(p, .course-goal, .skill-links, .license-actions) {
+  grid-column: 1/-1;
+}
+.career-license p {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.career .inspect-skill {
+  color: #90d9f3;
+  background: #18384b;
+  min-width: 40px;
+  min-height: 40px;
+}
+.skill-links {
+  gap: 4px;
+}
+.career .skill-links button {
+  padding: 3px 7px;
+  text-align: left;
+  gap: 4px;
+  color: #a7def0;
+  border-color: #315268;
+  line-height: 1.3;
+}
+.skill-links button.met {
+  color: #8ddbc4;
+}
+.skill-links button:hover {
+  background: #29495c;
+}
+.career :is(.license-actions, .skill-links, .agenda-next) svg {
+  flex-shrink: 0;
+}
+.license-actions:empty {
+  display: none;
+}
+.career-inspector {
+  background: #193444;
+  border: 1px solid #385266;
+  border-radius: 8px;
+  padding: 14px;
+}
+.career-inspector .career-license {
+  padding: 0;
+  border: 0;
+}
+@container (min-width: 890px) {
+  .skill-map {
+    grid-template-columns: minmax(0, 1fr) 310px;
+    align-items: start;
+  }
+}
+@container (max-width: 700px) {
+  .catalogue-controls {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  .catalogue-controls input {
+    grid-column: 1/-1;
+  }
+  .career :is(.catalogue-controls, .tree-controls) :is(select, input, span) {
+    height: 44px;
+    font-size: 14px;
+  }
+  .career :is(.license-actions, .skill-links, .queue-item, .course-picker, .training-agenda) button {
+    min-height: 44px;
+  }
+  .career .queue-controls button,
+  .career .inspect-skill {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .career .progression-graph-scroll {
+    max-height: clamp(132px, 32dvh, 290px);
+  }
+  .career .progression-graph-legend {
+    padding: 6px 9px;
+    gap: 4px 10px;
+  }
+}
+@container (max-width: 525px) {
+  .point-meter {
+    gap: 6px;
+    padding: 8px;
+  }
+  .point-meter > div,
+  .point-meter small {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .point-meter b {
+    font-size: 14px;
+  }
+  .point-meter .point-bank {
+    padding-right: 4px;
+  }
+  .training-agenda {
+    padding-inline: 8px;
+  }
+  .queue-item {
+    flex-wrap: wrap;
+  }
+  .queue-skill {
+    flex-basis: calc(100% - 32px);
+  }
+  .queue-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .tree-controls {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .career .city-banner > div {
+    min-height: 0;
+    padding: 10px 15px;
+    gap: 4px;
+  }
+  .career .city-banner > div > p {
+    display: none;
+  }
+  .career .city-banner > svg {
+    height: 79px;
+  }
+}
+@media (max-width: 700px) {
+  .city-page.operations.career {
+    gap: 7px;
+    padding-top: 7px;
+  }
+  .catalogue-controls {
+    gap: 6px;
+  }
+  .career .catalogue-controls select {
+    font-size: 13px;
+    padding-right: 28px;
+  }
 }
 .career-license.earned {
   --stamp-color: #194941;
@@ -409,24 +600,14 @@
   place-items: center;
   border: 3px double;
   border-radius: 50%;
-  width: 48px;
-  height: 48px;
-}
-.license-copy {
-  display: grid;
-  align-content: start;
-  gap: 5px;
-  height: 100%;
-  grid-template-rows: auto 1fr auto;
+  width: 35px;
+  height: 35px;
 }
 .career-license h3 {
   font:
     bold 20px/1.2 Georgia,
     serif;
   color: #ffedc9;
-}
-.license-copy p {
-  font-size: 13px;
 }
 .license-actions {
   display: flex;
@@ -464,27 +645,6 @@
 .license-actions [aria-pressed="true"] {
   color: var(--key);
 }
-.training-track:only-child {
-  grid-column: 1/-1;
-  width: min(100%, 720px);
-}
-@container (max-width: 755px) {
-  .license-list {
-    grid-template-columns: 1fr;
-  }
-  .career-license {
-    grid-template-columns: 58px minmax(0, 1fr);
-    gap: 13px;
-  }
-  .license-seal > div {
-    width: 41px;
-    height: 41px;
-  }
-  .license-seal svg {
-    width: 22px;
-    height: 22px;
-  }
-}
 @container (max-width: 495px) {
   .career .course-picker [role="radiogroup"] {
     width: 100%;
@@ -498,10 +658,6 @@
   .license-actions button {
     padding: 5px 9px;
   }
-}
-.career-license .license-copy p {
-  font-size: 13px;
-  line-height: 1.45;
 }
 .career > section {
   border-radius: 6px;
@@ -530,25 +686,6 @@
   font-size: 13px;
   line-height: 1.2;
   overflow-wrap: anywhere;
-}
-@container (min-width:920px) {
-  .career-license {
-    padding: 11px 0;
-  }
-  .career-license:not(.pending) .license-copy {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto 1fr;
-    align-items: center;
-  }
-  .career-license:not(.pending) .license-actions {
-    grid-column: 2;
-    grid-row: 1;
-    margin-top: 0;
-  }
-  .career-license:not(.pending) .license-copy p {
-    grid-column: 1/-1;
-    align-self: start;
-  }
 }
 .hand-workshop,
 .daily-routine {
@@ -833,27 +970,4 @@
     border-left: 0;
     border-top: 1px solid #385266;
   }
-}
-.career-inspector {
-  background: #193444;
-  border: 1px solid #385266;
-  border-radius: 8px;
-  padding: 14px;
-}
-.career-inspector .career-license {
-  padding-top: 0;
-}
-.career-inspector progress {
-  width: 100%;
-  height: 7px;
-  accent-color: #8ddbc4;
-}
-.career-inspector .training {
-  grid-template-columns: minmax(0, 1fr);
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.career-inspector .course {
-  padding-bottom: 0;
 }

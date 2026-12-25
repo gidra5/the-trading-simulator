@@ -1,5 +1,6 @@
 import { accounts } from "../src/economy/circulation";
 import { createRoot } from "solid-js";
+import { ProgressionNode } from "../src/progression/data";
 import { expect, test } from "vitest";
 import {
   charters,
@@ -62,7 +63,7 @@ function play(seed: number, charter: Charter, expand: boolean) {
       inventory,
       () => seed,
       () => quote,
-      () => false,
+      (node) => node === ProgressionNode.Science,
       { train: () => {}, brokerage: () => 0 },
     );
     const { state } = d;

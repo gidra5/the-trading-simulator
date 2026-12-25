@@ -16,7 +16,7 @@ import { createGame } from "../src/routes/game/createGame";
 import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
 
 const { Money, Food, Medicine, Tools, Engines, Commodities } = Resource;
-const { Entrepreneur, Science } = ProgressionNode;
+const { Entrepreneur, Science, Ordinances, Wonders, Renovations, Blueprints } = ProgressionNode;
 const roots: VoidFunction[] = [];
 afterEach(() => roots.splice(0).forEach((dispose) => dispose()));
 const remote = offsetOf("foundry") + 274;
@@ -32,14 +32,14 @@ function city(mode: "builder" | "classic") {
   } = game;
   game.settings.setSeed(17);
   d.found(mode, "Rae");
-  game.economy.train(Entrepreneur);
+  if (mode === "classic") [Ordinances, Wonders, Renovations, Blueprints].forEach(game.economy.train);
   const stock = inv.resources;
   const change = (modify: (s: DistrictSnapshot) => void) => {
     const s = structuredClone(d.state());
     modify(s);
     d.restore(s);
   };
-  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/4" });
+  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/5" });
   const check = () => {
     const { held, issued } = accounts(
       inv.circulation.state(),
@@ -404,6 +404,7 @@ test("crests derive only from past founders, stack across generations and surviv
   expect(dynastyCrests(d.state().campaign.ancestors)).toEqual(crests);
   expect(d.crests()).toEqual(crests);
   expect(d.capacity()).toBe(68);
+  game.economy.train(Entrepreneur);
   d.build(274, "farm");
   const before = stock().Money;
   d.build(275, "mill");
@@ -415,7 +416,7 @@ test("crests derive only from past founders, stack across generations and surviv
   expect(d.academy().points).toBe(1.25);
   inv.addResource(Money, 2000);
   change((s) => (s.stage = 3));
-  game.economy.train(Entrepreneur);
+  game.economy.train(Wonders);
   fund("observatory");
   d.study(1);
   expect(d.academy().points).toBe(3.125);

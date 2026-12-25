@@ -2,7 +2,7 @@ import { studyGain } from "../economy/campaign";
 import { createInventory } from "../economy/inventory";
 import { goods, plans, type DistrictSnapshot, type Good } from "../economy/district";
 import { program, research, techs, type Technology } from "../economy/knowledge";
-import { ProgressionNode } from "../progression/data";
+import { practiceGoal, ProgressionNode } from "../progression/data";
 import { forecast } from "../economy/weather";
 import {
   cartDuration,
@@ -210,6 +210,8 @@ function payroll(employer: GameSnapshot, worker: GameSnapshot, o: Listing) {
   worker.district.work.income += earned;
   worker.district.work.shifts.freight++;
   worker.actor.progression.metrics.Handwork++;
+  worker.actor.progression.metrics.Actions++;
+  worker.actor.progression.practice = Math.min(practiceGoal, worker.actor.progression.practice + 1);
   worker.district.academy.points += studyGain(worker.district, 1);
   entry(employer, "wages", -earned);
   entry(worker, "order", earned);
@@ -366,6 +368,9 @@ export function deal(book: ContractsState, players: Players, seat: Seat, action:
     Object.getPrototypeOf(action) !== Object.prototype
   )
     return false;
+  const trained = (skill: ProgressionNode) => actor.actor.progression.completed.includes(skill);
+  if (!trained(ProgressionNode.Neighbors)) return false;
+  if ((action.kind === "venture" || action.kind === "pledge") && !trained(ProgressionNode.Venture)) return false;
   if (action.kind === "note") {
     if (typeof action.text !== "string" || /\p{Cc}/u.test(action.text)) return false;
     const text = action.text.trim();
@@ -399,13 +404,7 @@ export function deal(book: ContractsState, players: Players, seat: Seat, action:
     const seller = players[author],
       d = actor.district,
       a = d.academy;
-    // Science is a root license. Five city deliveries also open the Institute.
-    if (
-      d.campaign.mode !== "builder" &&
-      d.deliveries < 5 &&
-      actor.actor.progression.frontier.includes(ProgressionNode.Science)
-    )
-      return false;
+    if (!trained(ProgressionNode.Science)) return false;
     if (!seller?.district.academy.books.includes(tech) || a.tech.includes(tech)) return false;
     // One dollar per study point. The server calculates the whole charge.
     const { prior, points: fee } = research[tech];
@@ -446,6 +445,7 @@ export function deal(book: ContractsState, players: Players, seat: Seat, action:
       !withinLimit(book, seat)
     )
       return false;
+    if (side === "hire" && !trained(ProgressionNode.Staffing)) return false;
     if (!eligibleEndpoint(actor.district, side, at, good, 0)) return false;
     if (
       side === "hire" &&
@@ -492,7 +492,7 @@ export function deal(book: ContractsState, players: Players, seat: Seat, action:
     const bid = o.bids.find((b) => b.id === action.bid);
     return o.author === seat && !!bid && sign(book, players, o, bid, cycle, true);
   }
-  if (o.author === seat) return false;
+  if (o.author === seat || (o.side === "hire" && !trained(ProgressionNode.Handwork))) return false;
   if (action.kind === "withdraw") {
     const index = o.bids.findIndex((b) => b.seat === seat);
     if (index < 0) return false;

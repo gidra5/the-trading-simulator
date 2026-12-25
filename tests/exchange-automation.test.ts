@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { createAccount, orderCapacity, validRecurring } from "../src/economy/account";
 import { createInventory, Resource } from "../src/economy/inventory";
 import { createMarketState } from "../src/market";
-import { ProgressionMetric, ProgressionNode, progressionGraph } from "../src/progression/data";
+import { ProgressionNode, progressionGraph } from "../src/progression/data";
 import { createProgression } from "../src/progression/interface";
 import { createSimulationTimeState } from "../src/simulation/time";
 
@@ -19,15 +19,12 @@ const setup = (advanced = true) =>
       orderBookLevels: () => 5,
     });
     const inventory = createInventory();
-    const progression = createProgression(progressionGraph, inventory);
+    const progression = createProgression(progressionGraph);
     inventory.addResource(Resource.Money, 201_000);
-    progression.addMetric(ProgressionMetric.Handwork, 10);
-    progression.advanceFrontier(ProgressionNode.Trading);
-    progression.addMetric(ProgressionMetric.Trades, 10);
-    progression.advanceFrontier(ProgressionNode.Journaling);
+    progression.grant(ProgressionNode.Journaling);
     if (advanced) {
-      progression.advanceFrontier(ProgressionNode.TradingAdvanced);
-      progression.advanceFrontier(ProgressionNode.TradingLeverage);
+      progression.grant(ProgressionNode.TradingLeverage);
+      progression.grant(ProgressionNode.RecurringOrders);
     }
     const account = createAccount({
       inventory,
@@ -40,11 +37,11 @@ const setup = (advanced = true) =>
     });
     account.addMoney(100);
     const tick = () => time.advance(account.recurringInterval);
-    return { account, inventory, market, time, tick };
+    return { account, inventory, market, time, tick, progression };
   });
 const rule = { side: "buy" as const, lot: 2, limit: 1.5, budget: 10 };
 
-test("advanced trading unlocks permits and automated buys", () => {
+test("the trade journal alone cannot authorize permits or automatic purchases", () => {
   const { account } = setup(false);
   expect(account.buySlots(false)).toBe(false);
   expect(account.startRecurring(rule)).toBe(false);

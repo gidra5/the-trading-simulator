@@ -307,7 +307,7 @@ test("save validation requires integral wear and multiplayer replays the same ma
   d.manage(274, "upgrade");
   change((s) => (s.plots[274].wear = 100));
   const snapshot = game.snapshot();
-  const save: SaveFile = { ...structuredClone(snapshot), format: "capital-city/4" };
+  const save: SaveFile = { ...structuredClone(snapshot), format: "capital-city/5" };
   expect(validSave(save, snapshot)).toBe(true);
   for (const wear of [-1, 0.5, 101, NaN, undefined]) {
     Object.assign(save.district.plots[274], { wear });

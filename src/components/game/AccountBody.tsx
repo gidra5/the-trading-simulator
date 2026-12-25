@@ -86,7 +86,7 @@ export const AccountBody = () => {
             <Metric label={t("exchange.deposits")} value={exchangeMoney(account.netDeposits())} />
 
             <Metric label={t("exchange.fills")} value={formatAmount(progression.metrics().Trades)} />
-            <Show when={progression.isComplete(ProgressionNode.TradingAdvanced)}>
+            <Show when={progression.isComplete(ProgressionNode.LimitOrders)}>
               <Metric
                 label={t("account.metrics.activeOrders")}
                 value={
@@ -117,19 +117,17 @@ export const AccountBody = () => {
           </p>
         </Panel>
       </Show>
-      <Show when={trading()}>
+      <Show when={progression.isComplete(ProgressionNode.Journaling)}>
         <Panel class="account-statement" title={t("exchange.analytics")}>
           <div class="account-figures">
             <Metric label={t("exchange.realized")} value={exchangeMoney(account.realized())} />
             <Metric label={t("exchange.unrealized")} value={exchangeMoney(account.unrealized())} />
             <Metric label={t("exchange.fees")} value={"$" + formatNumber(account.fees(), digits)} />
             <Metric label={t("exchange.winCount")} value={formatAmount(account.profitablePositions())} />
-            <Show when={progression.isComplete(ProgressionNode.Journaling)}>
-              <Metric
-                label={t("exchange.filledOrders")}
-                value={formatAmount(new Set(fills().map((e) => e.orderId)).size)}
-              />
-            </Show>
+            <Metric
+              label={t("exchange.filledOrders")}
+              value={formatAmount(new Set(fills().map((e) => e.orderId)).size)}
+            />
           </div>
           <Show when={fills().length}>
             <svg
@@ -150,9 +148,9 @@ export const AccountBody = () => {
                 stroke={account.realized() + account.unrealized() < 0 ? themeColors.danger : themeColors.success}
               />
             </svg>
-            <small class="account-legend">
+            <p class="account-legend">
               {t("exchange.curve")} · {t("exchange.activity")}
-            </small>
+            </p>
           </Show>
         </Panel>
       </Show>

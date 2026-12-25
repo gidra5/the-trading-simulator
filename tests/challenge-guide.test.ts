@@ -39,23 +39,13 @@ test.each(["winter", "rush", "freeport", "commons"] as const)("%s keeps its fina
   expect(guide().step).toContain("Keep playing without a deadline or retry");
 });
 
-test("Rail Rush follows the changing license cost, first shop, truck, order and dispatch", () => {
+test("Rail Rush starts qualified and follows the first shop, truck, order and dispatch", () => {
   const { game, district: d, inventory, step, guide } = start("rush");
-  const { progression } = game.actor;
-  for (let i = 0; i < 10; i++) {
-    expect(step()).toContain(`(${i}/10)`);
-    game.economy.office.shift("papers");
-  }
-  expect(step()).toMatch(/Learn Entrepreneurship.*5\.00/);
-  progression.advanceFrontier(ProgressionNode.Trading);
-  expect(step()).toContain("more in Work");
-  inventory.addResource(Resource.Money, 12);
-  expect(step()).toMatch(/Learn Entrepreneurship.*12\.00/);
-  progression.advanceFrontier(ProgressionNode.Entrepreneur);
+  expect(game.actor.progression.isComplete(ProgressionNode.Entrepreneur)).toBe(true);
   expect(step()).toContain("free Market garden");
   d.build(274, "farm");
-  expect(step()).toContain("4 Food");
-  inventory.addResource(Resource.Food, 4);
+  expect(step()).toContain("6 Food");
+  inventory.addResource(Resource.Food, 6);
   expect(step()).toContain("Deliver to Union Station");
   d.restore({ ...d.state(), trucks: { ...d.state().trucks, orchard: 3 } });
   expect(step()).toContain("returns on cycle 3");
@@ -152,8 +142,7 @@ test("a Charter hearing can still close on the deadline, but delaying a cycle mi
 });
 
 test("Rail Rush prioritizes only truck runs that can still finish, including a return on cycle 96", () => {
-  const { game, district: d, inventory, step } = start("rush");
-  game.economy.train(ProgressionNode.Entrepreneur);
+  const { district: d, inventory, step } = start("rush");
   inventory.addResource(Resource.Food, 8);
   d.restore({
     ...d.state(),
@@ -175,8 +164,7 @@ test("Rail Rush prioritizes only truck runs that can still finish, including a r
 });
 
 test("Rail Rush conserves scarce inputs at Motor works and detects a depleted freight budget", () => {
-  const { game, district: d, inventory, step } = start("rush");
-  game.economy.train(ProgressionNode.Entrepreneur);
+  const { district: d, inventory, step } = start("rush");
   inventory.addResource(Resource.Money, 500);
   d.restore({
     ...d.state(),

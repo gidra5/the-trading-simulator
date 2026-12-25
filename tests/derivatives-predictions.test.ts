@@ -6,7 +6,7 @@ import { predictionMarkets, predictionSides, validInvestment } from "../src/econ
 import { Resource } from "../src/economy/inventory";
 import { boroughs } from "../src/economy/metropolis";
 import { applyCommand, recordCommands, type Command } from "../src/partners/commands";
-import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
+import { ProgressionNode } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
 import { validSave } from "../src/routes/game/saveFormat";
 
@@ -19,10 +19,10 @@ const setup = (licensed = true) =>
       actor: { inventory, progression },
     } = game;
     const { bank, state } = district;
-    district.found("builder", "Jo");
-    if (licensed) {
-      progression.addMetric(ProgressionMetric.Handwork, 10);
-      progression.advanceFrontier(ProgressionNode.Investment);
+    district.found(licensed ? "builder" : "classic", "Jo");
+    if (!licensed) {
+      progression.grant(ProgressionNode.Management);
+      inventory.transferCash("bank", 100);
     }
     const advance = (n: number) => {
       game.time.advance(n * cycleMs);
@@ -59,7 +59,7 @@ test("four options and four futures, independent close, liquidation and simultan
   expect(balance()).toBe(open);
   check();
   const save = structuredClone(game.snapshot());
-  expect(validSave({ ...save, format: "capital-city/4" }, game.snapshot())).toBe(true);
+  expect(validSave({ ...save, format: "capital-city/5" }, game.snapshot())).toBe(true);
   expect(validInvestment({ ...open, options: [open.options[0], open.options[0]] })).toBe(false);
   const id = open.futures[2].id;
   bank.closeFuture(id);
@@ -98,7 +98,7 @@ for (const market of predictionMarkets)
       expect(cash()).toBe(initial - 5);
       expect(district.state().ledger[0]).toMatchObject({ kind: "equity", amount: -5 });
       const save = structuredClone(game.snapshot());
-      expect(validSave({ ...save, format: "capital-city/4" }, game.snapshot())).toBe(true);
+      expect(validSave({ ...save, format: "capital-city/5" }, game.snapshot())).toBe(true);
       game.restore(save);
       expect(validInvestment({ ...balance(), predictions: [{ ...ticket, stake: 1 as never }] })).toBe(false);
       expect(validInvestment({ ...balance(), predictions: [{ ...ticket, target: NaN }] })).toBe(false);
@@ -127,12 +127,14 @@ for (const market of predictionMarkets)
       check();
     });
 
-test("the host accepts a founder without an Investment license and locks a whole prosperity target", () => {
+test("the host requires Forecasting even for company owners and locks a whole prosperity target", () => {
   const { game, inventory, district, balance, check } = setup(false);
   const command = { group: "bank", method: "predict", args: ["prosperity", "yes", 5] };
   expect(district.investor()).toBe(false);
   expect(applyCommand(game, command)).toBe(false);
   district.restore({ ...district.state(), company: { ...district.state().company, name: "River Partners" } });
+  expect(applyCommand(game, command)).toBe(false);
+  game.actor.progression.grant(ProgressionNode.Prediction);
   const circulation = inventory.circulation;
   circulation.update({
     residents: circulation.state().residents.map((r, i) => ({ ...r, prosperity: i === 0 ? 50 : 51 })),
@@ -144,12 +146,15 @@ test("the host accepts a founder without an Investment license and locks a whole
   check();
 });
 
-test("company access, contract cap, real expiry, and refusal of a third stake", () => {
-  const { bank, balance, district, cash, advance, check } = setup(false);
+test("company registration alone does not unlock predictions, then two stakes may run concurrently", () => {
+  const { game, bank, balance, district, cash, advance, check } = setup(false);
   bank.predict("indexAbove", "yes", 25);
   expect(balance().predictions).toEqual([]);
   district.restore({ ...district.state(), company: { ...district.state().company, name: "River Partners" } });
   const start = cash();
+  bank.predict("indexAbove", "no", 25);
+  expect(cash()).toBe(start);
+  game.actor.progression.grant(ProgressionNode.Prediction);
   bank.predict("indexAbove", "no", 25);
   bank.predict("prosperity", "yes", 5);
   bank.predict("shortage", "no", 5);

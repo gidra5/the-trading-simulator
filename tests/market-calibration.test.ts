@@ -101,7 +101,7 @@ test("a strict save resumes the same order stream with live excitation", () =>
       for (let i = 0; i < 125; i++) game.economy.tick(simulationTickTime, () => {});
     };
     advance();
-    const save: SaveFile = JSON.parse(JSON.stringify({ ...game.snapshot(), format: "capital-city/4" }));
+    const save: SaveFile = JSON.parse(JSON.stringify({ ...game.snapshot(), format: "capital-city/5" }));
     expect(Math.abs(save.simulation.institution)).toBe(1);
     expect(save.orchestrator.regime).toBe("turbulent");
     const damaged = structuredClone(save);

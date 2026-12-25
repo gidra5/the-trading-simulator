@@ -3,7 +3,7 @@ import type { createActor } from "./actor";
 import type { createDistrict } from "./district";
 import { Resource } from "./inventory";
 import { Need } from "./needs";
-import { careerPaths } from "../progression/data";
+import { ProgressionNode } from "../progression/data";
 
 export const houses = ["room", "flat", "cottage", "townhouse"] as const;
 export const clothes = ["coat", "vest", "boots"] as const;
@@ -59,10 +59,7 @@ export function createHousehold(actor: ReturnType<typeof createActor>, district:
     const work = district.state().work;
     district.setWork({ ...work, household: { ...work.household, ...changes } });
   };
-  const visible = () =>
-    !district.settling() &&
-    actor.progression.metrics().Handwork >= 30 &&
-    careerPaths.some(actor.progression.isComplete);
+  const visible = () => actor.progression.isComplete(ProgressionNode.Housing);
   const { resources, removeResource, addResource } = actor.inventory;
   const fullWear = () => (district.learned("textiles") ? 32 : 16);
   const capacity = () => tanks[read().house ?? "room"];

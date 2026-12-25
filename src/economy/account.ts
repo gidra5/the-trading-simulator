@@ -200,7 +200,9 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
   });
   const [orderHistory, setHistory] = createSignal<OrderHistoryEntry[]>([]);
   let nextEntryId = 0;
+  const trading = () => progression.isComplete(ProgressionNode.Trading);
   const marginEnabled = () => progression.isComplete(ProgressionNode.TradingLeverage);
+  const schedules = () => progression.isComplete(ProgressionNode.RecurringOrders);
   const record = (entry: Omit<OrderHistoryEntry, "id" | "timestamp" | "pnl">) => {
     const required = entry.kind === "liquidation" ? ProgressionNode.LiquidationJournaling : ProgressionNode.Journaling;
     if (!progression.isComplete(required)) return;
@@ -244,10 +246,11 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
   const withdrawable = () => (portfolio().Stock < 0 ? 0 : Math.max(0, availablePortfolio().Money));
   const advanced = () => progression.isComplete(ProgressionNode.TradingAdvanced);
   const capacity = () => Math.min(claims().orderLimit, orderCapacity(orderUpgrades()));
-  const offer = (bundle: boolean) => (capacity() >= claims().orderLimit ? null : slotOffer(orderUpgrades(), bundle));
+  const offer = (bundle: boolean) =>
+    !advanced() || capacity() >= claims().orderLimit ? null : slotOffer(orderUpgrades(), bundle);
   const buySlots = (bundle: boolean) => {
     const upgrade = offer(bundle);
-    if (!advanced() || !upgrade || withdrawable() < upgrade.cost) return false;
+    if (!upgrade || withdrawable() < upgrade.cost) return false;
     batch(() => {
       settle({ ...portfolio(), Money: portfolio().Money - upgrade.cost });
       setOrderUpgrades((current) => current + upgrade.count);
@@ -264,7 +267,7 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
   const recurringIssue = (
     options: RecurringOptions,
   ): "locked" | "exit" | "short" | "invalid" | "cash" | "shares" | null => {
-    if (!advanced() || recurringActive()) return "locked";
+    if (!schedules() || recurringActive()) return "locked";
     if (exitPlan()) return "exit";
     if (portfolio().Stock < 0) return "short";
     if (!validOptions(options)) return "invalid";
@@ -301,6 +304,7 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
 
   const addMoney = (amount: number): boolean =>
     batch(() => {
+      if (!trading()) return false;
       if (!Number.isFinite(amount) || !amount || -amount > withdrawable() || amount > inventory.resources().Money)
         return false;
       if (!inventory.transferCash("broker", -amount)) return false;
@@ -333,7 +337,8 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
     const limit = prices[0] !== null;
     if (!(size > 0 && size <= 1e9) || prices.some((p) => p !== null && !(p > 0 && p <= 1e9))) return reject("invalid");
     if (!limit && mode !== "gtc") return reject("invalid");
-    if (limit && !advanced()) return reject("locked");
+    if (!trading() || (limit && !progression.isComplete(ProgressionNode.LimitOrders))) return reject("locked");
+    if ((mode !== "gtc" || prices.length > 1) && !advanced()) return reject("locked");
     if (limit && exitPlan()) return reject("plan");
     if (prices.length > 1 && activeOrders().length + prices.length > capacity()) return reject("capacity");
     let cost = 0;
@@ -596,7 +601,7 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
   // after a skip, no sweep into higher prices, and no drawing on margin.
   const checkRecurring = () => {
     const plan = recurring();
-    if (!plan || !recurringActive() || time.time() < plan.nextAt) return;
+    if (!plan || !schedules() || !recurringActive() || time.time() < plan.nextAt) return;
     const next = { ...plan, checks: plan.checks + 1, nextAt: time.time() + recurringInterval };
     if (plan.side === "sell") {
       const bid = market.orderBook().buy.at(-1);

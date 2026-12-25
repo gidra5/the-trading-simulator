@@ -1,11 +1,11 @@
-import { createRoot, createSignal } from "solid-js";
+import { createRoot } from "solid-js";
 import { expect, test } from "vitest";
-import { createActor } from "../src/economy/actor";
+import { createGame } from "../src/routes/game/createGame";
 import { createAccount } from "../src/economy/account";
 import { createInventory, Resource } from "../src/economy/inventory";
 import { createMarketState, type MarketState } from "../src/market";
-import { progressionGraph, ProgressionMetric, ProgressionNode, type ProgressionMetrics } from "../src/progression/data";
-import type { ProgressionState } from "../src/progression/interface";
+import { progressionGraph, ProgressionMetric, ProgressionNode, practiceGoal } from "../src/progression/data";
+import { createProgression } from "../src/progression/interface";
 import { createSimulationTimeState } from "../src/simulation/time";
 
 const createTestMarket = (time: ReturnType<typeof createSimulationTimeState>) =>
@@ -30,7 +30,8 @@ const createTestAccount = (options?: { completedNodes?: ProgressionNode[]; feeRa
   return createRoot(() => {
     const time = createSimulationTimeState();
     const market = createTestMarket(time);
-    const { progression, setNodeComplete } = createTestProgression(options?.completedNodes);
+    const progression = createProgression(progressionGraph);
+    for (const node of options?.completedNodes ?? [ProgressionNode.Trading]) progression.grant(node);
     const inventory = createInventory();
     inventory.addResource(Resource.Money, 100);
     const account = createAccount({
@@ -43,7 +44,7 @@ const createTestAccount = (options?: { completedNodes?: ProgressionNode[]; feeRa
       maintenanceMargin: () => 0.05,
     });
 
-    return { account, inventory, market, progression, setNodeComplete, time };
+    return { account, inventory, market, progression, time };
   });
 };
 
@@ -145,81 +146,21 @@ test("a short pays borrowing charges in cash and returns the original number of 
   expectFunded(game);
 });
 
-const createTestProgression = (completedNodes: ProgressionNode[] = []) => {
-  const [completed, setCompleted] = createSignal(new Set(completedNodes));
-  const [metrics, setMetrics] = createSignal<ProgressionMetrics>({
-    [ProgressionMetric.Handwork]: 0,
-    [ProgressionMetric.LeveragedTime]: 0,
-    [ProgressionMetric.Trades]: 0,
-  });
-  const setNodeComplete = (node: ProgressionNode, isComplete: boolean): void => {
-    setCompleted((current) => {
-      const next = new Set(current);
-      if (isComplete) next.add(node);
-      else next.delete(node);
-      return next;
-    });
-  };
-  const progression = {
-    graph: progressionGraph,
-    price: (node) => progressionGraph[node].prices,
-    frontier: () => [],
-    metrics,
-    scheduler: {
-      nodes: () => [],
-      getNodeOrder: () => undefined,
-      move: () => {},
-      scheduleFirst: () => {},
-      scheduleLast: () => {},
-      toggle: () => {},
-    },
-    addMetric: (metric, value) => setMetrics((current) => ({ ...current, [metric]: current[metric] + value })),
-    advanceFrontier: (node) => setNodeComplete(node, true),
-    getStatus: (node) => (completed().has(node) ? "complete" : "inaccessible"),
-    isComplete: (node) => completed().has(node),
-  } satisfies ProgressionState;
-
-  return { progression, setNodeComplete };
-};
-
-test("actor progression spends inventory money", () => {
-  const actor = createRoot(() => {
-    const time = createSimulationTimeState();
-    const market = createTestMarket(time);
-    addSellLiquidity(market);
-
-    return createActor({
-      name: "Test",
-      market,
-      time,
-      progressionGraph,
-      debtCapitalizationRate: () => 0,
-      feeRate: () => 0,
-      maintenanceMargin: () => 0.05,
-      needs: {
-        base: () => ({ Food: 100, Sleep: 100, Health: 100, Stress: 100 }),
-        decayRates: () => ({ Food: 0, Sleep: 0, Health: 0, Stress: 0 }),
-        thresholds: () => ({
-          Food: [1, 0.95, 0.7, 0.35],
-          Sleep: [1, 0.95, 0.7, 0.35],
-          Health: [1, 0.95, 0.7, 0.35],
-          Stress: [1, 0.95, 0.7, 0.35],
-        }),
-      },
-    });
-  });
-
-  const handworkPrice = progressionGraph[ProgressionNode.Handwork].prices[Resource.Money]!;
-  actor.inventory.addResource(Resource.Money, handworkPrice);
-  actor.progression.addMetric(ProgressionMetric.Handwork, 3);
-
-  expect(actor.progression.metrics().Handwork).toBe(3);
-  expect(actor.inventory.resources().Money).toBe(handworkPrice);
-
-  actor.progression.advanceFrontier(ProgressionNode.Handwork);
-
-  expect(actor.account.netWorth()).toBe(0);
-  expect(actor.inventory.resources().Money).toBe(0);
+test("the first livelihood is free and the other costs a learning point, preserving city cash", () => {
+  const { actor } = createRoot(() => createGame());
+  const { inventory, progression } = actor;
+  inventory.addResource(Resource.Money, 10);
+  progression.advanceFrontier(ProgressionNode.Handwork);
+  progression.advanceFrontier(ProgressionNode.Crafting);
+  expect(progression.isComplete(ProgressionNode.Handwork)).toBe(true);
+  expect(progression.isComplete(ProgressionNode.Crafting)).toBe(false);
+  for (let i = 0; i < practiceGoal; i++) progression.addMetric(ProgressionMetric.Handwork, 1);
+  progression.tick(progression.interval());
+  expect(progression.points()).toBe(1);
+  progression.advanceFrontier(ProgressionNode.Crafting);
+  expect(progression.isComplete(ProgressionNode.Crafting)).toBe(true);
+  expect(progression.points()).toBe(0);
+  expect(inventory.resources().Money).toBe(10);
 });
 
 test("account cannot borrow before debt is enabled", () => {
@@ -244,12 +185,12 @@ test("account can borrow after debt is enabled", () => {
 });
 
 test("account only tracks order history after journaling is enabled", () => {
-  const { account, market, progression, setNodeComplete } = createTestAccount();
+  const { account, market, progression } = createTestAccount();
   addSellLiquidity(market, 2);
   account.addMoney(3);
 
   account.placeMarketOrder("buy", 1);
-  setNodeComplete(ProgressionNode.Journaling, true);
+  progression.grant(ProgressionNode.Journaling);
   account.placeMarketOrder("buy", 1);
 
   expect(progression.metrics().Trades).toBe(2);
@@ -257,37 +198,59 @@ test("account only tracks order history after journaling is enabled", () => {
   expect(account.orderHistory()[0]?.kind).toBe("filled");
 });
 
-test("account only places limit orders after advanced trading is enabled", () => {
-  const { account, setNodeComplete } = createTestAccount();
+test("a standing order requires Limit orders but no advanced training", () => {
+  const { account, progression } = createTestAccount();
   account.addMoney(2);
 
   account.placeLimitOrder("buy", 0.5, 1, "gtc");
-  setNodeComplete(ProgressionNode.TradingAdvanced, true);
+  progression.grant(ProgressionNode.LimitOrders);
   account.placeLimitOrder("buy", 0.5, 1, "gtc");
 
   expect(account.activeOrders()).toHaveLength(1);
 });
 
+test("a planned advanced ticket learns both branches from fills without granting more orders for rejected clicks", () => {
+  const { account, market, progression } = createTestAccount();
+  account.addMoney(40);
+  addSellLiquidity(market, 30);
+  progression.scheduler.toggle(ProgressionNode.TradingAdvanced);
+  expect(progression.scheduler.nodes()).toEqual([
+    ProgressionNode.LimitOrders,
+    ProgressionNode.Journaling,
+    ProgressionNode.TradingAdvanced,
+  ]);
+  for (const lesson of progression.scheduler.nodes()) {
+    progression.tick(progression.interval());
+    expect(account.placeLimitOrder("buy", 0.5, 1, "postOnly")).toBeNull();
+    expect(progression.practice()).toBe(0);
+    for (let fill = 0; fill < practiceGoal; fill++) expect(account.placeMarketOrder("buy", 1)?.fulfilled).toBe(1);
+    expect(progression.isComplete(lesson)).toBe(true);
+    expect(progression.points()).toBe(0);
+  }
+  expect(progression.scheduler.nodes()).toEqual([]);
+  expect(account.placeLimitOrder("buy", 0.5, 1, "postOnly")).not.toBeNull();
+  expect(account.startRecurring({ side: "buy", limit: 1, lot: 1, budget: 4 })).toBe(false);
+  progression.scheduler.toggle(ProgressionNode.RecurringOrders);
+  expect(progression.scheduler.nodes()).toContain(ProgressionNode.Habits);
+});
+
 test("account only tracks liquidation history after liquidation journaling is enabled", () => {
-  const { account, market, setNodeComplete, time } = createTestAccount({
+  const { account, market, progression } = createTestAccount({
     completedNodes: [ProgressionNode.TradingLeverage],
   });
-  market.makeOrder("buy", { price: 0.8, size: 2 });
+  addBuyLiquidity(market, 2);
   addSellLiquidity(market, 2);
-  account.addMoney(0.5);
-  account.placeMarketOrder("buy", 1);
-  setNodeComplete(ProgressionNode.TradingLeverage, false);
-  time.advance(1);
-
+  const triggerLiquidation = () => {
+    const best = market.makeOrder("buy", { price: 0.99, size: 1 });
+    account.addMoney(0.5);
+    expect(account.placeMarketOrder("buy", 1)?.fulfilled).toBe(1);
+    market.cancelOrder(best.order.id);
+    expect(account.lastExit()?.kind).toBe("liquidation");
+  };
+  triggerLiquidation();
   expect(account.orderHistory().filter((entry) => entry.kind === "liquidation")).toHaveLength(0);
-
-  account.addMoney(0.2);
-  setNodeComplete(ProgressionNode.TradingLeverage, true);
-  account.placeMarketOrder("buy", 1);
-  setNodeComplete(ProgressionNode.LiquidationJournaling, true);
-  setNodeComplete(ProgressionNode.TradingLeverage, false);
-  time.advance(1);
-
+  progression.grant(ProgressionNode.LiquidationJournaling);
+  triggerLiquidation();
   expect(account.orderHistory().filter((entry) => entry.kind === "liquidation")).toHaveLength(1);
 });
 

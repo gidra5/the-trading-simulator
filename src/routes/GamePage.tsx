@@ -4,7 +4,7 @@ import { WorldSettings } from "../partners/WorldSettings";
 import { FindActions } from "../components/game/FindActions";
 import { ActionReceipt } from "../components/game/ActionReceipt";
 import { createCareerJourney } from "../components/game/careerJourney";
-import { Work, TimeCard } from "../components/game/Work";
+import { FirstTrade, LearningProgress, Work, TimeCard } from "../components/game/Work";
 import { Title } from "../components/game/Title";
 import { FamilyAlbum, Postcard, Successor } from "../components/game/Family";
 import { ChallengeProgress } from "../components/game/ChallengeProgress";
@@ -29,9 +29,9 @@ import {
   Show,
   type Accessor,
 } from "solid-js";
-import { LoaderCircle } from "lucide-solid";
+import { LoaderCircle, LockKeyhole, X } from "lucide-solid";
 import type { MarketState, PriceCandle } from "../market/index";
-import { actor, market, district, settings, economy, time } from "./game/state";
+import { actor, market, district, settings, economy, time, blockedSkill, clearBlockedSkill } from "./game/state";
 import type { ChartViewport } from "../components/Chart";
 import { AccountBody } from "../components/game/AccountBody";
 import { AccountSidebar } from "../components/game/AccountSidebar";
@@ -151,20 +151,30 @@ export default function GamePage() {
   const [isTimeSkipRunning, setIsTimeSkipRunning] = createSignal(false);
   let resetNextAnimationFrameElapsed = false;
   let timeSkipRunId = 0;
+  const trained = actor.progression.isComplete;
   const gates = {
-    market: () => actor.progression.isComplete(ProgressionNode.Trading),
-    city: () => actor.progression.isComplete(ProgressionNode.Entrepreneur),
-    skills: () => actor.progression.metrics().Handwork >= 10,
+    market: () => trained(ProgressionNode.Trading),
+    city: () => trained(ProgressionNode.Entrepreneur),
+    skills: () => actor.progression.origin() !== null,
   };
   const saves = useGameSaves();
   useCitySound();
-  const home = () => (gates.city() ? "economy" : district.state().campaign.mode === "commons" ? "government" : "work");
+  const home = (): Tab => {
+    if (gates.city()) return "economy";
+    if (district.state().campaign.mode === "commons") return "government";
+    return actor.progression.origin() === ProgressionNode.Crafting ? "crafting" : "work";
+  };
+  const choosing = () => !gates.skills() && activeTab() !== "settings";
+  const chooseTrade = (node: ProgressionNode.Handwork | ProgressionNode.Crafting) =>
+    batch(() => {
+      actor.progression.advanceFrontier(node);
+      setActiveTab(home());
+    });
   createEffect(
     on(saves.ready, (ready) => {
       if (ready) setActiveTab(home());
     }),
   );
-  const chooseCareer = () => setActiveTab("skills");
   const onLearn = (key: ProgressionNode) => {
     const destinations: Partial<Record<ProgressionNode, Tab>> = {
       Entrepreneur: "economy",
@@ -175,6 +185,9 @@ export default function GamePage() {
       Engineering: "crafting",
       PersonalDevelopment: "life",
       Handwork: "work",
+      Crafting: "crafting",
+      Wholesale: "goods",
+      Neighbors: "neighbors",
     };
     const next = destinations[key];
     if (next) setActiveTab(next);
@@ -212,6 +225,10 @@ export default function GamePage() {
   });
   onMount(() => {
     const board = (event: Event) => {
+      if (!trained(ProgressionNode.Neighbors)) {
+        if (gates.skills()) journey.openSkill(ProgressionNode.Neighbors);
+        return;
+      }
       filterContracts(event instanceof CustomEvent ? event.detail : null);
       setActiveTab("neighbors");
     };
@@ -221,6 +238,10 @@ export default function GamePage() {
   const [succession, showSuccession] = createSignal(false);
   const title = () => !online.seat() && (gateway() || menu() || !district.state().campaign.started);
   const legacy = () => {
+    if (!trained(ProgressionNode.Honors)) {
+      setWon(false);
+      return journey.openSkill(ProgressionNode.Honors);
+    }
     if (!district.builder()) economy.office.award(ProgressionNode.Entrepreneur);
     showSuccession(true);
   };
@@ -242,10 +263,7 @@ export default function GamePage() {
       setActiveTab(home());
     });
   const found = (mode: Mode, seed: number, name: string) => {
-    const initialize = () => {
-      district.found(mode, name);
-      if (mode === "builder") economy.train(ProgressionNode.Entrepreneur);
-    };
+    const initialize = () => district.found(mode, name);
     if (saves.warning() && !district.state().campaign.started) {
       batch(() => {
         settings.setSeed(seed);
@@ -274,24 +292,18 @@ export default function GamePage() {
   });
   const mainTabs = createMemo(
     () => {
-      const tabs: Tab[] = ["work", "crafting", "life"];
-      if (gates.skills()) tabs.push("skills");
+      const tabs: Tab[] = [];
+      if (!gates.skills()) return tabs;
+      if (trained(ProgressionNode.Handwork)) tabs.push("work");
+      if (trained(ProgressionNode.Crafting)) tabs.push("crafting");
+      tabs.push("life", "skills");
       if (gates.city()) tabs.push("economy");
-      if (
-        district.state().contracts.length ||
-        district.engineer() ||
-        district.management() ||
-        gates.market() ||
-        district.government() ||
-        (actor.progression.isComplete(ProgressionNode.Handwork) && economy.office.progress() >= 30)
-      )
-        tabs.push("goods");
+      if (trained(ProgressionNode.Wholesale)) tabs.push("goods");
       if (gates.market()) tabs.push("market");
       if (district.government()) tabs.push("government");
       if (district.investor()) tabs.push("invest");
-      if (district.permits() >= 4 || district.management()) tabs.push("company");
-      if (online.seat() || district.permits() >= 3 || district.investor() || district.management())
-        tabs.push("neighbors");
+      if (district.management()) tabs.push("company");
+      if (trained(ProgressionNode.Neighbors)) tabs.push("neighbors");
       return tabs;
     },
     [] as Tab[],
@@ -340,11 +352,16 @@ export default function GamePage() {
   const navigate = (next: Tab) => (mobile() ? mobileTab(next) : setActiveTab(next));
   createEffect(() => {
     activeTab();
+    clearBlockedSkill();
     if (workspace) {
       workspace.scrollTop = 0;
       main.scrollTop = 0;
       aside.scrollTop = 0;
     }
+  });
+  createEffect(() => {
+    const node = blockedSkill();
+    if (node && (trained(node) || !gates.skills())) clearBlockedSkill();
   });
   const accountState = createAccountGameState();
   const marketState = createMarketGameState({ market, time: time.time, active: () => activeTab() === "market" });
@@ -406,7 +423,7 @@ export default function GamePage() {
   };
 
   createEffect(() => {
-    if (![...mainTabs(), "settings", ...(gates.market() ? ["account"] : [])].includes(activeTab()))
+    if (!choosing() && ![...mainTabs(), "settings", ...(gates.market() ? ["account"] : [])].includes(activeTab()))
       setActiveTab(home());
   });
   createEffect(() => {
@@ -428,6 +445,10 @@ export default function GamePage() {
     const keys = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || blocked() || isTimeSkipRunning()) return;
       if ((event.target as Element).closest("input,textarea,select,[contenteditable],[role=dialog]")) return;
+      if (!gates.skills()) {
+        if (event.key === "Escape") setActiveTab(home());
+        return;
+      }
       if (event.key === "/" || event.key === "?") {
         event.preventDefault();
         find(true);
@@ -463,6 +484,7 @@ export default function GamePage() {
         !online.starting() &&
         !blocked() &&
         !document.hidden &&
+        gates.skills() &&
         !district.waiting() &&
         !settings.isSimulationPaused() &&
         !isTimeSkipRunning()
@@ -506,16 +528,41 @@ export default function GamePage() {
         />
 
         <ActionReceipt />
-        <StockBar mobile={mobile()} />
+        <Show when={gates.skills()}>
+          <StockBar mobile={mobile()} />
+        </Show>
         <CityNews pay={economy.pay()} office={economy.office} />
         <Show when={saves.warning()}>
           <div role="alert" class="text-warning px-3">
             {saves.warning()}
           </div>
         </Show>
-        <div ref={workspace} class="workspace" data-view={activeTab()}>
+        <Show keyed when={gates.skills() && blockedSkill()}>
+          {(node) => (
+            <div class="skill-required" role="status">
+              <LockKeyhole size={17} aria-hidden="true" />
+              <span>{t("opening.requires", { title: t(`progression.node.title.${node}`) })}</span>
+              <Button
+                size="sm"
+                onClick={() => {
+                  clearBlockedSkill();
+                  journey.openSkill(node);
+                }}
+              >
+                {t("opening.view")}
+              </Button>
+              <Button variant="icon" aria-label={t("city.cancel")} onClick={clearBlockedSkill}>
+                <X size={16} />
+              </Button>
+            </div>
+          )}
+        </Show>
+        <div ref={workspace} class="workspace" data-view={choosing() ? "opening" : activeTab()}>
           <main ref={main}>
             <Switch>
+              <Match when={choosing()}>
+                <FirstTrade choose={chooseTrade} />
+              </Match>
               <Match when={activeTab() === "market"}>
                 <Suspense>
                   <MarketBody
@@ -530,7 +577,7 @@ export default function GamePage() {
                 <AccountBody />
               </Match>
               <Match when={activeTab() === "work"}>
-                <Work journey={journey} office={economy.office} career={chooseCareer} />
+                <Work journey={journey} office={economy.office} />
               </Match>
               <Match when={activeTab() === "government"}>
                 <Suspense>
@@ -572,6 +619,7 @@ export default function GamePage() {
                 <Career journey={journey} onLearn={onLearn} />
               </Match>
               <Match when={activeTab() === "crafting"}>
+                <LearningProgress journey={journey} />
                 <Crafting view={craftView} make={economy.makeResource} afterHours={() => setActiveTab("life")} />
               </Match>
               <Match when={activeTab() === "life"}>
@@ -585,7 +633,7 @@ export default function GamePage() {
                   pay={economy.pay()}
                   eat={economy.eatFood}
                   heal={economy.useMedicine}
-                  crafting={() => setActiveTab("crafting")}
+                  getFood={() => setActiveTab(trained(ProgressionNode.Crafting) ? "crafting" : "work")}
                 />
               </Match>
               <Match when={activeTab() === "settings"}>
@@ -594,60 +642,67 @@ export default function GamePage() {
             </Switch>
           </main>
           <aside ref={aside}>
-            <Show when={activeTab() === "skills" && !online.seat() && district.state().campaign.ancestors.length}>
-              <div class="p-3">
-                <FamilyAlbum />
-              </div>
+            <Show when={!choosing()}>
+              <Show when={activeTab() === "skills" && !online.seat() && district.state().campaign.ancestors.length}>
+                <div class="p-3">
+                  <FamilyAlbum />
+                </div>
+              </Show>
+              <Switch>
+                <Match when={activeTab() === "market"}>
+                  <MarketSidebar />
+                </Match>
+                <Match when={activeTab() === "account"}>
+                  <AccountSidebar
+                    liquidations={accountState.liquidations()}
+                    orderHistory={accountState.orderHistory()}
+                  />
+                </Match>
+                <Match
+                  when={
+                    activeTab() === "work" ||
+                    activeTab() === "skills" ||
+                    activeTab() === "government" ||
+                    (activeTab() !== "settings" && !gates.city())
+                  }
+                >
+                  <Show when={activeTab() !== "government" && challenges[district.state().campaign.mode]}>
+                    <div class="p-3 pb-0">
+                      <ChallengeProgress />
+                    </div>
+                  </Show>
+                  <TimeCard
+                    journey={journey}
+                    office={economy.office}
+                    inCareer={activeTab() === "skills"}
+                    succeed={legacy}
+                  />
+                </Match>
+                <Match
+                  when={["economy", "goods", "crafting", "life", "company", "neighbors", "invest"].includes(
+                    activeTab(),
+                  )}
+                >
+                  <EconomySidebar
+                    onNeighbors={() => setActiveTab("neighbors")}
+                    wage={economy.office.pay("papers")}
+                    onWork={() => economy.office.shift("papers")}
+                    onLegacy={legacy}
+                  />
+                </Match>
+                <Match when={activeTab() === "settings"}>
+                  <SettingsSidebar />
+                </Match>
+              </Switch>
             </Show>
-            <Switch>
-              <Match when={activeTab() === "market"}>
-                <MarketSidebar />
-              </Match>
-              <Match when={activeTab() === "account"}>
-                <AccountSidebar liquidations={accountState.liquidations()} orderHistory={accountState.orderHistory()} />
-              </Match>
-              <Match
-                when={
-                  activeTab() === "work" ||
-                  activeTab() === "government" ||
-                  (activeTab() !== "settings" && !gates.city())
-                }
-              >
-                <Show when={activeTab() !== "government" && challenges[district.state().campaign.mode]}>
-                  <div class="p-3 pb-0">
-                    <ChallengeProgress />
-                  </div>
-                </Show>
-                <TimeCard
-                  journey={journey}
-                  office={economy.office}
-                  career={chooseCareer}
-                  inCareer={activeTab() === "skills"}
-                  succeed={legacy}
-                />
-              </Match>
-              <Match
-                when={["economy", "goods", "crafting", "life", "skills", "company", "neighbors", "invest"].includes(
-                  activeTab(),
-                )}
-              >
-                <EconomySidebar
-                  onNeighbors={() => setActiveTab("neighbors")}
-                  wage={economy.office.pay("papers")}
-                  onWork={() => economy.office.shift("papers")}
-                  onLegacy={legacy}
-                />
-              </Match>
-              <Match when={activeTab() === "settings"}>
-                <SettingsSidebar />
-              </Match>
-            </Switch>
           </aside>
         </div>
 
-        <Footer onFeedback={showFeedback} onLife={() => navigate("life")} onSettings={() => navigate("settings")} />
-        <Show when={mobile()}>
-          <MobileTabs active={activeTab()} tabs={mainTabs()} go={mobileTab} onOpenChange={setSwitching} />
+        <Show when={gates.skills()}>
+          <Footer onFeedback={showFeedback} onLife={() => navigate("life")} onSettings={() => navigate("settings")} />
+          <Show when={mobile()}>
+            <MobileTabs active={activeTab()} tabs={mainTabs()} go={mobileTab} onOpenChange={setSwitching} />
+          </Show>
         </Show>
       </div>
       <Dialog class="w-96" open={!gateway() && saves.away() > 0} onOpenChange={saves.dismissAway}>

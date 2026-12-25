@@ -30,6 +30,7 @@ const finance = () => state().finance;
 const money = () => actor.inventory.resources().Money;
 const listed = () => state().metro.open.filter((b) => state().neighbors.firms[b].active);
 
+const trained = actor.progression.isComplete;
 function DisclosureDesk() {
   const office = bank.disclosures;
   const left = (cycle: number) => Math.max(0, cycle - state().cycle);
@@ -384,10 +385,12 @@ function InvestmentDesk() {
                 })}
               </b>
               <progress aria-label={t("bank.passbook")} max="12" value={12 + state().cycle - finance().savingsDue} />
-              <label class="bank-renew">
-                <Checkbox checked={finance().renewSavings} onChange={(e) => bank.renew(e.currentTarget.checked)} />
-                <span>{t("bank.renew", { amount: formatMoney(finance().savings) })}</span>
-              </label>
+              <Show when={trained(ProgressionNode.Credit)}>
+                <label class="bank-renew">
+                  <Checkbox checked={finance().renewSavings} onChange={(e) => bank.renew(e.currentTarget.checked)} />
+                  <span>{t("bank.renew", { amount: formatMoney(finance().savings) })}</span>
+                </label>
+              </Show>
               <Show when={finance().renewSavings}>
                 <span>{t("bank.stopRenew")}</span>
               </Show>
@@ -411,80 +414,82 @@ function InvestmentDesk() {
             {t("bank.deposit", { amount: formatMoney(stake()) })}
           </Button>
         </article>
-        <article class="bank-notes">
-          <small>{t("bank.risk")}</small>
-          <h3>{t("bank.note")}</h3>
-          <p>
-            {t("bank.rules", {
-              win: formatMoney(bank.proceeds(active() ? finance().venture!.stake : stake(), true)),
-              loss: formatMoney(bank.proceeds(active() ? finance().venture!.stake : stake(), false)),
-            })}
-          </p>
-          <Show when={finance().venture}>
-            {(note) => {
-              const units = () => note().sold ?? state().neighbors.firms[note().borough].sold - note().baseline;
-              const issuer = () => t(`neighbor.${note().borough}.firm`);
-              return (
-                <Show
-                  when={active()}
-                  fallback={
-                    <p role="status" class="bank-result">
-                      {t("bank.result", {
-                        name: issuer(),
-                        sold: units(),
-                        target: note().target,
-                        stake: formatMoney(note().stake),
-                        amount: formatMoney(bank.proceeds(note().stake, units() >= note().target)),
-                      })}
-                    </p>
-                  }
-                >
-                  <div class="bank-running">
-                    <strong>{issuer()}</strong>
-                    <span>
-                      {t("bank.booked", { amount: formatMoney(note().stake), cycles: note().due - state().cycle })}
-                    </span>
-                    <progress
-                      aria-label={t("bank.note")}
-                      value={Math.min(units(), note().target)}
-                      max={note().target}
-                    />
-                    <b>{t("bank.progress", { sold: units(), target: note().target })}</b>
-                  </div>
-                </Show>
-              );
-            }}
-          </Show>
-          <Show when={!active()}>
-            <For each={listed()} fallback={<p>{t("bank.opening")}</p>}>
-              {(b) => {
-                const firm = () => state().neighbors.firms[b];
+        <Show when={trained(ProgressionNode.Venture)}>
+          <article class="bank-notes">
+            <small>{t("bank.risk")}</small>
+            <h3>{t("bank.note")}</h3>
+            <p>
+              {t("bank.rules", {
+                win: formatMoney(bank.proceeds(active() ? finance().venture!.stake : stake(), true)),
+                loss: formatMoney(bank.proceeds(active() ? finance().venture!.stake : stake(), false)),
+              })}
+            </p>
+            <Show when={finance().venture}>
+              {(note) => {
+                const units = () => note().sold ?? state().neighbors.firms[note().borough].sold - note().baseline;
+                const issuer = () => t(`neighbor.${note().borough}.firm`);
                 return (
-                  <div class="bank-issuer">
-                    <div>
-                      <strong>{t(`neighbor.${b}.firm`)}</strong>
-                      <span>
-                        {t("bank.target", {
-                          units: bank.salesTarget(b),
-                          good: t(`resource.${neighborsByBorough[b].output}`),
+                  <Show
+                    when={active()}
+                    fallback={
+                      <p role="status" class="bank-result">
+                        {t("bank.result", {
+                          name: issuer(),
+                          sold: units(),
+                          target: note().target,
+                          stake: formatMoney(note().stake),
+                          amount: formatMoney(bank.proceeds(note().stake, units() >= note().target)),
                         })}
+                      </p>
+                    }
+                  >
+                    <div class="bank-running">
+                      <strong>{issuer()}</strong>
+                      <span>
+                        {t("bank.booked", { amount: formatMoney(note().stake), cycles: note().due - state().cycle })}
                       </span>
-                      <small>{t("bank.activity", { ready: firm().stock, sold: firm().sold })}</small>
+                      <progress
+                        aria-label={t("bank.note")}
+                        value={Math.min(units(), note().target)}
+                        max={note().target}
+                      />
+                      <b>{t("bank.progress", { sold: units(), target: note().target })}</b>
                     </div>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={bank.disclosures.blocked(b) || money() < stake()}
-                      onClick={() => bank.back(b, stake())}
-                    >
-                      {t("bank.back", { amount: formatMoney(stake()) })}
-                    </Button>
-                  </div>
+                  </Show>
                 );
               }}
-            </For>
-          </Show>
-        </article>
+            </Show>
+            <Show when={!active()}>
+              <For each={listed()} fallback={<p>{t("bank.opening")}</p>}>
+                {(b) => {
+                  const firm = () => state().neighbors.firms[b];
+                  return (
+                    <div class="bank-issuer">
+                      <div>
+                        <strong>{t(`neighbor.${b}.firm`)}</strong>
+                        <span>
+                          {t("bank.target", {
+                            units: bank.salesTarget(b),
+                            good: t(`resource.${neighborsByBorough[b].output}`),
+                          })}
+                        </span>
+                        <small>{t("bank.activity", { ready: firm().stock, sold: firm().sold })}</small>
+                      </div>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={bank.disclosures.blocked(b) || money() < stake()}
+                        onClick={() => bank.back(b, stake())}
+                      >
+                        {t("bank.back", { amount: formatMoney(stake()) })}
+                      </Button>
+                    </div>
+                  );
+                }}
+              </For>
+            </Show>
+          </article>
+        </Show>
       </div>
       <Show when={transactions().length}>
         <Collapse class="bank-statement" title={t("bank.statements")}>
@@ -507,7 +512,9 @@ export function Finance() {
       <Show when={district.investor()}>
         <InvestmentDesk />
       </Show>
-      <DisclosureDesk />
+      <Show when={trained(ProgressionNode.Directors)}>
+        <DisclosureDesk />
+      </Show>
       <Show when={district.investor() && !district.company().name} fallback={<Markets />}>
         <Collapse
           class="bank-statement"
@@ -613,7 +620,7 @@ function Markets() {
         {district.investor() ? t("bank.bonds") : t("bank.title")}
       </h2>
       <div class="tech-lines">
-        <Show when={district.company().name}>
+        <Show when={district.company().name && trained(ProgressionNode.Credit)}>
           <article>
             <strong>{t("bank.company")}</strong>
             <p>{t("bank.hint", { amount: formatMoney(bank.loanTotal()) })}</p>
@@ -634,7 +641,7 @@ function Markets() {
           </Button>
         </article>
       </div>
-      <Show when={listed().length && (district.investor() || state().deliveries >= 6)}>
+      <Show when={listed().length && trained(ProgressionNode.Equity)}>
         <h2>
           <TrendingUp size={21} />
           {t("bank.shares")}
@@ -671,7 +678,9 @@ function Markets() {
                   </Button>
                 </div>
               </div>
-              <BoardSeat borough={b} />
+              <Show when={trained(ProgressionNode.Directors)}>
+                <BoardSeat borough={b} />
+              </Show>
             </Show>
           )}
         </For>
@@ -695,14 +704,18 @@ function Markets() {
               <b class={bank.exposure().net < 0 ? "text-warning" : "met"}>{formatMoney(bank.exposure().net)}</b>
             </div>
           </div>
-          <OptionDesk />
-          <FuturesDesk />
+          <Show when={trained(ProgressionNode.Options)}>
+            <OptionDesk />
+          </Show>
+          <Show when={trained(ProgressionNode.Futures)}>
+            <FuturesDesk />
+          </Show>
         </Show>
       </Show>
-      <Show when={district.investor() || district.company().name}>
+      <Show when={trained(ProgressionNode.Prediction)}>
         <PredictionDesk />
       </Show>
-      <Show when={district.company().name && state().stage >= 2}>
+      <Show when={trained(ProgressionNode.Listing) && district.company().name && state().stage >= 2}>
         <h2>
           <Banknote size={21} />
           {t("bank.public")}
@@ -731,7 +744,7 @@ function Markets() {
           </div>
         </Show>
       </Show>
-      <Show when={district.company().name && state().metro.open.length > 1}>
+      <Show when={trained(ProgressionNode.Listing) && district.company().name && state().metro.open.length > 1}>
         <h2>
           <Scale size={21} />
           {t("bank.ballot")}

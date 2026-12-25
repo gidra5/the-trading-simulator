@@ -216,7 +216,7 @@ export const createDistrict = (
   seed: () => number,
   quote: () => number,
   trained: (node: ProgressionNode) => boolean,
-  founder: { train: (path: CareerPath) => void; brokerage: () => number },
+  founder: { train: (path: ProgressionNode) => void; brokerage: () => number },
 ) => {
   const [state, set] = createSignal(initial());
   const [shared, share] = createSignal<SharedDistrict | null>(null);
@@ -269,14 +269,14 @@ export const createDistrict = (
     circulation,
     () => shared()?.otherShops ?? 0,
   );
-  const hasCareer = () => careerPaths.some(trained);
+  const hasCareer = () => trained(ProgressionNode.Crafting) || careerPaths.some(trained);
   const waiting = () => !builder() && !rush() && !hasCareer() && !state().work.duty;
   const settling = () => !builder() && !rush() && state().orientation < 20;
   const engineer = () => trained(ProgressionNode.Engineering);
   const trader = () => trained(ProgressionNode.Trading);
   const management = () => trained(ProgressionNode.Management);
   const investor = () => trained(ProgressionNode.Investment);
-  const science = () => trained(ProgressionNode.Science) || permits() >= 5;
+  const science = () => trained(ProgressionNode.Science);
   const rush = () => state().campaign.mode === "rush";
   const permits = () => (builder() ? 48 : state().deliveries);
   const local = (area: Borough) => localPlots(state(), area);
@@ -820,7 +820,7 @@ export const createDistrict = (
     (fabrication) => set((s) => ({ ...s, fabrication })),
     inventory,
     log,
-    () => engineer() || permits() >= 3,
+    engineer,
     capacity,
     automation,
     study,
@@ -1216,7 +1216,11 @@ export const createDistrict = (
           cycle,
           deliveries: Math.max(
             shared()?.deliveries ?? 0,
-            investor() || management() || builder() ? Math.max(3, s.deliveries) : s.deliveries,
+            trained(ProgressionNode.Neighbors) ||
+              builder() ||
+              (s.campaign.mode !== "commons" && (investor() || management()))
+              ? Math.max(3, s.deliveries)
+              : s.deliveries,
           ),
           charter: s.charter,
           workforce,
@@ -1364,13 +1368,25 @@ export const createDistrict = (
   const found = (mode: Mode, name: string) =>
     batch(() => {
       set((s) => ({ ...s, campaign: { ...s.campaign, started: true, mode, name } }));
+      // Fixed deadlines are shorter than the full curriculum. Start with
+      // the qualifications for that scenario's objective.
+      const N = ProgressionNode;
+      if (mode === "builder") Object.values(N).forEach(founder.train);
+      if (mode !== "classic" && mode !== "builder") {
+        [N.Duty, N.Freight, N.BatchCraft, N.Crisis].forEach(founder.train);
+        if (mode === "rush") founder.train(N.Factories);
+        if (mode !== "commons")
+          [N.Staffing, N.Charters, N.Clinics, N.Foundries, N.Warehousing, N.Roads, N.Renovations, N.Exports].forEach(
+            founder.train,
+          );
+      }
       if (mode === "winter" || mode === "freeport") {
-        founder.train(ProgressionNode.Entrepreneur);
-        if (mode === "freeport") founder.train(ProgressionNode.Trading);
+        if (mode === "freeport")
+          [N.TradingAdvanced, N.PriceAlerts, N.Retail, N.Barter, N.TradeDesk].forEach(founder.train);
         inventory.transferCash("bank", mode === "winter" ? 45 : 120);
       }
       if (mode === "commons") {
-        founder.train(ProgressionNode.Government);
+        [N.Services, N.Treasury, N.Labor].forEach(founder.train);
         circulation.external("bank", "treasury", 14);
         const legitimacy = { labor: 38, mainStreet: 38, industry: 38 };
         set((s) => ({ ...s, council: { ...s.council, treasury: 10, bond: 33, legitimacy } }));

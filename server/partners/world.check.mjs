@@ -1,16 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { openWorld, joinWorld, simulateWorld, viewWorld } from "../../.partners-build/engine.mjs";
 import { openRooms } from "./rooms.mjs";
+import { roomPath, trainRoom, trainSeat } from "./fixtures.mjs";
 const shift = { group: "office", method: "shift", args: ["papers"] };
-const license = { group: "progression", method: "advanceFrontier", args: ["Entrepreneur"] };
+const study = (skill) => ({ group: "progression", method: "advanceFrontier", args: [skill] });
+const craft = { group: "economy", method: "makeResource", args: ["Food"] };
 const build = { group: "district", method: "build", args: [276, "farm"] };
 function city(t) {
-  const db = openRooms(":memory:");
+  const path = roomPath(t);
+  const db = openRooms(path);
   t.after(() => db.close());
   let now = 10000;
   const call = (key, r) => db.command(key, r, now);
@@ -22,6 +22,7 @@ function city(t) {
   return {
     id,
     code,
+    train: (courses) => trainRoom(path, id, courses),
     call,
     sync,
     act,
@@ -34,9 +35,46 @@ function city(t) {
   };
 }
 
-test("online founders earn their own choices, compete for the same parcel, and settle one city's books", (t) => {
-  const { id, sync, act, step, call } = city(t);
-  const earned = act("a", ...Array(10).fill(shift), license, build);
+test("fresh founders choose independently and earn the other path through practice and time", (t) => {
+  const { sync, act, step } = city(t);
+  const skills = (key) => sync(key).city.player.actor.progression;
+  const queueCraft = { group: "scheduler", method: "scheduleLast", args: ["Crafting"] };
+  for (const action of [shift, craft, build, queueCraft, study("Entrepreneur")]) {
+    assert.equal(act("a", action).error, "refused");
+  }
+  assert.deepEqual(skills("a").completed, []);
+  assert.equal(act("a", study("Handwork")).error, null);
+  assert.equal(act("b", study("Crafting")).error, null);
+  assert.equal(act("a", study("Crafting")).error, "refused");
+  assert.equal(act("b", study("Handwork")).error, "refused");
+  assert.equal(act("b", shift).error, "refused");
+  assert.equal(act("b", craft).error, null);
+  assert.equal(act("a", queueCraft).error, null);
+  assert.equal(act("a", ...Array(6).fill(shift)).error, null);
+  assert.equal(skills("a").metrics.Handwork, 6);
+  for (let i = 0; i < 49; i++) step();
+  assert.equal(act("a", craft).error, "refused");
+  assert.deepEqual(skills("a").scheduler.nodes, ["Crafting"]);
+  step();
+  assert.deepEqual(skills("a").completed, ["Handwork", "Crafting"]);
+  assert.deepEqual(skills("a").scheduler.nodes, []);
+  assert.equal(skills("a").points, 0);
+  assert.equal(act("a", craft).error, null);
+  assert.deepEqual(skills("b").completed, ["Crafting"]);
+  assert.equal(skills("b").points, 0);
+  assert.equal(act("b", shift).error, "refused");
+  assert.equal(act("b", ...Array(5).fill(craft)).error, null);
+  assert.equal(skills("b").points, 1);
+  assert.equal(act("b", study("Handwork")).error, null);
+  assert.deepEqual(skills("b").completed, ["Crafting", "Handwork"]);
+  assert.equal(skills("b").points, 0);
+  assert.equal(act("b", shift).error, null);
+});
+
+test("qualified founders compete for the same parcel and settle one city's books", (t) => {
+  const { id, sync, act, step, call, train } = city(t);
+  train({ red: ["Entrepreneur"] });
+  const earned = act("a", ...Array(10).fill(shift), build);
   assert.equal(earned.error, null);
   assert.equal(earned.city.player.district.plots[276].kind, "farm");
   const guest = sync("b").city;
@@ -45,7 +83,8 @@ test("online founders earn their own choices, compete for the same parcel, and s
   assert.equal(guest.peers[0].actor, undefined);
   assert.equal(guest.players, undefined);
   assert.equal(act("b", build).error, "refused");
-  assert.equal(act("b", ...Array(10).fill(shift), license).error, null);
+  train({ blue: ["Entrepreneur"] });
+  assert.equal(act("b", ...Array(10).fill(shift)).error, null);
   assert.equal(act("b", build).error, "refused");
   assert.equal(act("b", { ...build, args: [275, "mill"] }).error, null);
   for (let i = 0; i < 5; i++) step();
@@ -63,7 +102,8 @@ test("online founders earn their own choices, compete for the same parcel, and s
 });
 
 test("the same households compare both founders' stores and respect each reserve", (t) => {
-  const { act, step, sync } = city(t);
+  const { act, step, sync, train } = city(t);
+  train({ red: ["Entrepreneur", "Retail"], blue: ["Entrepreneur", "Retail"] });
   const list = (price, reserve) =>
     [
       ["Food", price],
@@ -73,10 +113,7 @@ test("the same households compare both founders' stores and respect each reserve
     ["a", 276, 2],
     ["b", 275, 1],
   ]) {
-    assert.equal(
-      act(who, ...Array(12).fill(shift), license, { ...build, args: [i, "farm"] }, ...list(price, 0)).error,
-      null,
-    );
+    assert.equal(act(who, ...Array(12).fill(shift), { ...build, args: [i, "farm"] }, ...list(price, 0)).error, null);
   }
   for (let i = 0; i < 4; i++) step();
   const a = sync("a").city.player,
@@ -93,7 +130,7 @@ test("the same households compare both founders' stores and respect each reserve
 test("private saves, scenarios and client controls cannot overwrite a joined founder", (t) => {
   const { call, id, sync, act } = city(t);
   const original = sync("a").city.player;
-  const snapshot = { ...original, format: "capital-city/4" };
+  const snapshot = { ...original, format: "capital-city/5" };
   for (const mode of ["builder", "rush"]) {
     snapshot.district.campaign.mode = mode;
     assert.equal(call("a", { op: "open", name: "Test", snapshot }).error, "invalid");
@@ -109,7 +146,8 @@ test("private saves, scenarios and client controls cannot overwrite a joined fou
 });
 
 test("an interrupted reply can be retried without a second payday and receipts stay private to a seat", (t) => {
-  const { call, id, sync } = city(t);
+  const { call, id, sync, act } = city(t);
+  for (const seat of ["a", "b"]) assert.equal(act(seat, study("Handwork")).error, null);
   const packet = {
     op: "act",
     id,
@@ -127,10 +165,11 @@ test("an interrupted reply can be retried without a second payday and receipts s
 });
 
 test("breaking, sleeping and waking affect only the founder doing them", (t) => {
-  const { call, id, act, sync, step } = city(t);
+  const { call, id, act, sync, step, train } = city(t);
+  train({ red: ["Handwork", "Crafting"] });
+  assert.equal(act("b", study("Handwork")).error, null);
   const rest = (kind) => call("a", { op: "act", id, action: { kind } });
   const calm = () => sync("a").city.player.actor.needs.needs.Stress;
-  const craft = { group: "economy", method: "makeResource", args: ["Food"] };
   assert.equal(act("a", ...Array(15).fill(craft)).error, null);
   const initial = calm();
   assert.equal(rest("break").error, null);
@@ -150,9 +189,7 @@ test("breaking, sleeping and waking affect only the founder doing them", (t) => 
 });
 
 test("migration preserves the lobby and neither opening nor idle sync rewrites the city", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "capital-rooms-"));
-  const path = join(dir, "rooms.db");
-  t.after(() => rmSync(dir, { recursive: true }));
+  const path = roomPath(t);
   const db = new DatabaseSync(path);
   t.after(() => db.close());
   db.exec(`CREATE TABLE rooms(
@@ -188,7 +225,8 @@ test("tower floors, boroughs and public works appear immediately without transfe
   const player = (seat) => viewWorld(w, seat).player;
   const act = (...commands) => assert.ok(simulateWorld(w, 0, "red", { kind: "commands", commands }, ["red", "blue"]));
   const command = (method, ...args) => ({ group: "district", method, args });
-  act(...Array(10).fill(shift), license);
+  trainSeat(player("red"), "Charters", "CityPlanning", "Projects");
+  act(...Array(10).fill(shift));
   const a = player("red");
   a.district.deliveries = 5;
   a.actor.inventory.circulation.balances.bank -= 1200;
@@ -220,7 +258,8 @@ test("a non-chair can lobby and take over after twelve consecutive offline cycle
   const act = (seat, ...commands) => simulateWorld(w, 0, seat, { kind: "commands", commands }, ["red", "blue"]);
   const stand = { group: "council", method: "stand", args: ["labor"] };
   for (const seat of ["red", "blue"]) {
-    assert.ok(act(seat, ...Array(10).fill(shift), { ...license, args: ["Government"] }));
+    trainSeat(player(seat), "Legislation");
+    assert.ok(act(seat, ...Array(10).fill(shift)));
   }
   assert.ok(act("red", stand));
   assert.equal(w.chair, "red");

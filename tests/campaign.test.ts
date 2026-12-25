@@ -3,16 +3,17 @@ import { expect, test } from "vitest";
 import { createDistrict, cycleMs, goods } from "../src/economy/district";
 import { createInventory, Resource } from "../src/economy/inventory";
 import { challenges } from "../src/economy/campaign";
+import { ProgressionNode } from "../src/progression/data";
 
-const start = () =>
+const start = (...skills: ProgressionNode[]) =>
   createRoot(() => {
     const inventory = createInventory();
     const city = createDistrict(
       inventory,
       () => 1,
       () => 1,
-      () => false,
-      { train: () => {}, brokerage: () => 0 },
+      (node) => skills.includes(node),
+      { train: (node) => skills.push(node), brokerage: () => 0 },
     );
     return { city, inventory };
   });
@@ -54,7 +55,7 @@ test("rail rush pays once on the final qualifying delivery and keeps play open a
 });
 
 test("a successor keeps a family book and the founding record without inheriting the buildings or debt", () => {
-  const { city, inventory } = start();
+  const { city, inventory } = start(ProgressionNode.Science, ProgressionNode.Publishing);
   city.found("classic", "Kit");
   city.build(274, "mill");
   city.restore({ ...city.state(), stage: 3, deliveries: 20 });

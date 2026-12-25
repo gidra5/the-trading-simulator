@@ -2,7 +2,7 @@ import { createSignal, For, Show, type Component } from "solid-js";
 import { assets, createAccount } from "../economy/account";
 import { createInventory, Resource } from "../economy/inventory";
 import type { MarketState } from "../market";
-import { progressionGraph, ProgressionMetric, ProgressionNode } from "../progression/data";
+import { progressionGraph, ProgressionNode } from "../progression/data";
 import { createProgression } from "../progression/interface";
 import type { SimulationTimeState } from "../simulation/time";
 
@@ -28,23 +28,10 @@ type OrderProps = {
 
 const createUnlockedProgression = () => {
   const inventory = createInventory();
-  const progression = createProgression(progressionGraph, inventory);
+  const progression = createProgression(progressionGraph);
 
   inventory.addResource(Resource.Money, 10_000);
-  progression.addMetric(ProgressionMetric.Handwork, 10_000);
-  progression.addMetric(ProgressionMetric.Trades, 10_000);
-  progression.addMetric(ProgressionMetric.LeveragedTime, 10 * 60 * 1000);
-
-  for (const node of [
-    ProgressionNode.Handwork,
-    ProgressionNode.Trading,
-    ProgressionNode.Journaling,
-    ProgressionNode.TradingAdvanced,
-    ProgressionNode.TradingLeverage,
-    ProgressionNode.LiquidationJournaling,
-  ]) {
-    progression.advanceFrontier(node);
-  }
+  progression.grant(ProgressionNode.LiquidationJournaling);
 
   return { progression, inventory };
 };

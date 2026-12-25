@@ -141,7 +141,7 @@ export function bindBroker(game: Game, peers: GameSnapshot[]) {
       }
       for (const peer of peers) {
         if (!peer.actor.account.activeOrders.length) continue;
-        const progression = createProgression(progressionGraph, inventory);
+        const progression = createProgression(progressionGraph);
         progression.restore({ ...peer.actor.progression, scheduler: { nodes: [] } });
         const maker = createAccount(
           {
@@ -157,7 +157,9 @@ export function bindBroker(game: Game, peers: GameSnapshot[]) {
           },
           () => {
             peer.actor.account = maker.snapshot();
-            peer.actor.progression = { ...peer.actor.progression, metrics: progression.metrics() };
+            // The maker earns practice for each fill. Keep the queue on their
+            // own seat so it runs when that founder next takes a turn.
+            peer.actor.progression = { ...progression.snapshot(), scheduler: peer.actor.progression.scheduler };
             reserve();
           },
         );

@@ -1,3 +1,4 @@
+import { trainSeat } from "./trainSeat";
 import { createRoot } from "solid-js";
 import { afterEach, expect, test } from "vitest";
 import { accounts, validCirculation, type Sector } from "../src/economy/circulation";
@@ -9,7 +10,7 @@ import { neighborhood, type WorldAction } from "../src/partners/common";
 import { targets, ventureKinds, type DealAction } from "../src/partners/contracts";
 import { seats, type Seat } from "../src/partners/seats";
 import { joinWorld, openWorld, removeFounder, simulateWorld, viewWorld } from "../src/partners/world";
-import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
+import { ProgressionNode } from "../src/progression/data";
 import { createGame } from "../src/routes/game/createGame";
 import { validSave, type SaveFile } from "../src/routes/game/saveFormat";
 
@@ -36,7 +37,7 @@ function setup(seed: number) {
     game.time.advance(cycleMs * n);
     d.advance(game.time.time());
   };
-  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/4" });
+  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/5" });
   const check = () => {
     const args = [c.state(), d.state(), inv.resources().Money, game.actor.account.portfolio().Money] as const;
     expect(validCirculation(...args)).toBe(true);
@@ -240,10 +241,7 @@ test("samples use four-cycle intervals, bounded history, and persist across succ
   expect(validSave(corrupt, shape)).toBe(false);
 });
 test("elections, landmark construction and gold medals create dated headlines", () => {
-  const { game, d, inv, step, check } = setup(17);
-  const p = game.actor.progression;
-  p.addMetric(ProgressionMetric.Handwork, 10);
-  p.advanceFrontier(ProgressionNode.Government);
+  const { d, inv, step, check } = setup(17);
   d.council.stand("labor");
   d.council.move("wages", 1);
   step(3);
@@ -272,6 +270,7 @@ function room() {
   const wallet = (s: Seat) => view(s).player.actor.inventory.resources.Money;
   for (const seat of seats) {
     const p = view(seat).player;
+    trainSeat(p, ProgressionNode.Crisis, ProgressionNode.Venture);
     p.actor.inventory.resources.Money = 250.37;
     p.actor.inventory.circulation.balances = { ...p.actor.inventory.circulation.balances, bank: 1500000 - 4 * 250.37 };
   }
@@ -299,9 +298,10 @@ test("a founder with no deliveries can save an open and resolved shared event", 
   const peerSave = () => {
     const { player } = viewWorld(world, "blue");
     expect(player.district.deliveries).toBe(0);
-    expect(validSave({ ...player, format: "capital-city/4" }, shape)).toBe(true);
+    expect(validSave({ ...player, format: "capital-city/5" }, shape)).toBe(true);
     return player.district.civicEvent;
   };
+  trainSeat(viewWorld(world, "red").player, ProgressionNode.Crisis);
   viewWorld(world, "red").player.district.deliveries = 2;
   for (let n = 0; n < 24; n++) simulateWorld(world, cycleMs, "red", null, ["red", "blue"]);
   expect(peerSave().active).toBe("railStrike");
@@ -412,16 +412,16 @@ test("dispatches reject controls, trim text and retain the twelve newest notes",
 test("dragging across the schedule preserves intervening items and arrow movement", () => {
   const game = fresh();
   const { scheduler } = game.actor.progression;
-  const { Science, Trading, Management } = ProgressionNode;
-  [Science, Trading, Management].forEach(scheduler.toggle);
+  game.actor.progression.advanceFrontier(ProgressionNode.Handwork);
+  const { Freight, Library, Duty } = ProgressionNode;
+  [Freight, Library, Duty].forEach(scheduler.toggle);
   scheduler.reorder(0, 2);
-  expect(scheduler.nodes()).toEqual([Trading, Management, Science]);
+  expect(scheduler.nodes()).toEqual([Library, Duty, Freight]);
   scheduler.reorder(2, 0);
-  scheduler.move(Science, 1);
+  scheduler.move(Freight, 1);
   scheduler.reorder(-1, 2);
   scheduler.reorder(2, 3);
-  expect(scheduler.nodes()).toEqual([Trading, Science, Management]);
-  game.actor.progression.addMetric(ProgressionMetric.Handwork, 10);
+  expect(scheduler.nodes()).toEqual([Library, Freight, Duty]);
   expect(applyCommand(game, { group: "scheduler", method: "reorder", args: [1, 0] })).toBe(true);
-  expect(scheduler.nodes()[0]).toBe(Science);
+  expect(scheduler.nodes()[0]).toBe(Freight);
 });

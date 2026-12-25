@@ -17,7 +17,9 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { goods, type Cargo } from "../../economy/district";
 import { items, rawBatchCost, recipes, trades } from "../../economy/fabrication";
 import { program, research } from "../../economy/knowledge";
-import { actor, district } from "../../routes/game/state";
+import { workshopSkills } from "../../progression/actions";
+import { ProgressionNode as N } from "../../progression/data";
+import { actor, district, requireSkill } from "../../routes/game/state";
 import { t } from "../../i18n/game";
 import { Radio } from "../../ui-kit/Radio";
 import { Panel } from "../../ui-kit/Panel";
@@ -26,6 +28,7 @@ import { Collapse } from "../../ui-kit/Collapse";
 import { Editions } from "./Editions";
 import { formatMoney, signedPercent } from "./format";
 import "./fabrication.css";
+const trained = actor.progression.isComplete;
 const { fabrication: f } = district;
 const { resources } = actor.inventory;
 const icons = {
@@ -223,6 +226,8 @@ export function Fabrication() {
     }
   };
   const make = (i: Item) => {
+    const skill = workshopSkills[recipes[i].trade];
+    if (!trained(skill)) return requireSkill(skill);
     const grade = f.grade(i, false);
     f.craft(i);
     announce(t("bench.made", { name: itemName(i), count: recipes[i].yield, grade }));
@@ -236,7 +241,8 @@ export function Fabrication() {
   const tools = () => 2 * (f.bench().tools + 1);
   const available = () => items.filter((i) => recipes[i].trade === trade());
   const locked = () => available().filter((i) => !f.known(i));
-  const orderButton = () => choose(project() === "order" ? null : "order");
+  const orderButton = () =>
+    !trained(N.Artisan) ? requireSkill(N.Artisan) : choose(project() === "order" ? null : "order");
   return (
     <div class="fabrication">
       <div class="article-title bench-row">
@@ -251,6 +257,11 @@ export function Fabrication() {
         </Button>
       </div>
       <Radio class="bench-trades" options={options()} value={trade()} onChange={pick} />
+      <Show when={!trained(workshopSkills[trade()])}>
+        <Button size="sm" onClick={() => requireSkill(workshopSkills[trade()])}>
+          {t("opening.unlock", { title: t(`progression.node.title.${workshopSkills[trade()]}`) })}
+        </Button>
+      </Show>
       <div class="bench-summary">
         <div class="bench-row">
           <strong class="reward">{t(`bench.rank.${f.mastery(trade())}`)}</strong>
@@ -373,6 +384,7 @@ export function Fabrication() {
                           size="sm"
                           disabled={!lot().units}
                           onClick={() => {
+                            if (!trained(N.Tooling)) return requireSkill(N.Tooling);
                             f.install(machine());
                             announce(t("bench.fitted", { name }));
                           }}

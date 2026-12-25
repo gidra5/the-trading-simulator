@@ -1,4 +1,15 @@
-import { batch, createMemo, createSignal, For, onCleanup, onMount, Show, type Signal } from "solid-js";
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  type Signal,
+} from "solid-js";
 import {
   ArrowRight,
   HeartHandshake,
@@ -17,17 +28,15 @@ import {
   BriefcaseBusiness,
   ChartNoAxesCombined,
   Check,
-  ClipboardList,
+  ChevronDown,
   Coffee,
   Hammer,
   HeartPulse,
   ListEnd,
   LockKeyhole,
   Moon,
-  ReceiptText,
-  Target,
-  TrendingUp,
-  Wrench,
+  GraduationCap,
+  Network,
   X,
 } from "lucide-solid";
 import { t } from "../../i18n/game";
@@ -38,10 +47,12 @@ import { routines } from "../../economy/routine";
 import { Need } from "../../economy/needs";
 import { Resource } from "../../economy/inventory";
 import { masteryCost, tracks as specialties } from "../../economy/knowledge";
-import { careerPaths, ProgressionMetric, ProgressionNode, type CareerPath } from "../../progression/data";
+import { careerPaths, handSkills, practiceGoal, ProgressionMetric, ProgressionNode } from "../../progression/data";
 import { Button } from "../../ui-kit/Button";
 import { CityBanner } from "../../ui-kit/CityBanner";
 import { ProgressionGraph, type GraphNode } from "../../ui-kit/ProgressionGraph";
+import { Select } from "../../ui-kit/Select";
+import { TextInput } from "../../ui-kit/TextInput";
 import { Radio } from "../../ui-kit/Radio";
 import { ProgressionScheduleQueue } from "../ProgressionScheduleQueue";
 import { Academy } from "./Academy";
@@ -49,27 +60,13 @@ import { BuildLedger } from "./BuildLedger";
 import type { CareerJourney } from "./careerJourney";
 import { Household } from "./Household";
 import { Fabrication } from "./Fabrication";
-import { formatAmount, formatMoney } from "./format";
+import { formatAmount, formatMoney, lessonTimer } from "./format";
 import "./operations.css";
 import "./career.css";
 
 const { progression, inventory, needs } = actor;
 const { scheduler, graph } = progression;
-const {
-  Handwork,
-  HandworkProficiency,
-  Hardworking,
-  Habits,
-  Trading,
-  TradingAdvanced,
-  Journaling,
-  TradingLeverage,
-  LiquidationJournaling,
-} = ProgressionNode;
-const tracks = {
-  craft: [HandworkProficiency, Habits, Hardworking],
-  finance: [Journaling, TradingAdvanced, TradingLeverage, LiquidationJournaling],
-};
+const { Handwork, Crafting: Craft, Trading } = ProgressionNode;
 const symbols = {
   Entrepreneur: Building2,
   Government: Gavel,
@@ -78,19 +75,53 @@ const symbols = {
   Engineering: Cog,
   Science: FlaskConical,
   PersonalDevelopment: Sprout,
-  Handwork: Hammer,
-  HandworkProficiency: Wrench,
-  Habits: BriefcaseBusiness,
-  Hardworking: Award,
+  Handwork: BriefcaseBusiness,
+  Crafting: Hammer,
   Trading: ChartNoAxesCombined,
-  TradingAdvanced: Target,
-  Journaling: ClipboardList,
-  TradingLeverage: TrendingUp,
-  LiquidationJournaling: ReceiptText,
 };
 const title = (node: ProgressionNode) => t(`progression.node.title.${node}`);
+const description = (node: ProgressionNode) => t(`progression.node.description.${node}`);
+const nodes = Object.values(ProgressionNode);
+const branches = [...new Set(nodes.map((key) => graph[key].branch))];
+type Branch = (typeof branches)[number];
+const members = (branch: Branch) => nodes.filter((node) => graph[node].branch === branch);
+const cost = (node: ProgressionNode) => t("planner.cost", { value: graph[node].points });
 
 type Learn = (node: ProgressionNode) => void;
+
+function PointMeter() {
+  const remaining = createMemo(() => Math.round(((1 - progression.progress()) * progression.interval()) / 1000));
+  return (
+    <Show
+      when={progression.completed().size < nodes.length}
+      fallback={<strong class="met">{t("planner.done")}</strong>}
+    >
+      <div class="point-meter">
+        <div class="point-bank">
+          <span>{t("planner.points")}</span>
+          <strong>
+            <GraduationCap size={23} aria-hidden="true" />
+            {progression.points()}
+          </strong>
+        </div>
+        <div>
+          <span>{t("planner.practice")}</span>
+          <b>
+            {progression.practice()} / {practiceGoal}
+          </b>
+          <progress aria-label={t("planner.practice")} max={practiceGoal} value={progression.practice()} />
+        </div>
+        <div>
+          <span>{t("planner.next")}</span>
+          <b>{remaining() ? lessonTimer(remaining()) : t("planner.timeMet")}</b>
+          <progress aria-label={t("planner.next")} max={1} value={progression.progress()} />
+        </div>
+        <small>{t("planner.hint")}</small>
+      </div>
+    </Show>
+  );
+}
+
 const metrics = (node: ProgressionNode) => Object.keys(graph[node].milestones) as ProgressionMetric[];
 function Milestones(props: { node: ProgressionNode }) {
   const course = graph[props.node];
@@ -98,17 +129,19 @@ function Milestones(props: { node: ProgressionNode }) {
     <For each={metrics(props.node)}>
       {(metric) => {
         const goal = course.milestones[metric]!;
-        const total = () => Math.min(progression.metrics()[metric], goal);
-        const reached = () => total() === goal;
+        const scale = metric === ProgressionMetric.LeveragedTime ? 1000 : 1;
+        const target = goal / scale;
+        const total = createMemo(() => Math.min(Math.floor(progression.metrics()[metric] / scale), target));
         return (
           <div class="course-goal">
             <div class="course-gauge">
-              <i style={{ width: (total() / goal) * 100 + "%" }} />
+              <i style={{ width: (total() / target) * 100 + "%" }} />
             </div>
-            <span classList={{ met: reached() }}>
-              {metric === ProgressionMetric.LeveragedTime
-                ? t("ops.leveraged", { value: Math.floor(total() / 1000), total: goal / 1000 })
-                : t(`progression.metric.${metric}`, { value: Math.floor(total()), total: goal })}
+            <span classList={{ met: total() === target }}>
+              {t(metric === ProgressionMetric.LeveragedTime ? "ops.leveraged" : `progression.metric.${metric}`, {
+                value: total(),
+                total: target,
+              })}
             </span>
           </div>
         );
@@ -117,106 +150,96 @@ function Milestones(props: { node: ProgressionNode }) {
   );
 }
 
+function Queue(props: { inspect: Learn }) {
+  const [expanded, setExpanded] = createSignal(false);
+  return (
+    <Show when={scheduler.nodes()[0]}>
+      {(first) => (
+        <div class="training-agenda">
+          <div class="agenda-next">
+            <small>{t("planner.first")}</small>
+            <Button class="agenda-title" variant="ghost" size="sm" onClick={() => props.inspect(first())}>
+              {title(first())} · {cost(first())} <ArrowRight size={15} aria-hidden="true" />
+            </Button>
+            <Show keyed when={first()}>
+              {(id) => <Milestones node={id} />}
+            </Show>
+          </div>
+          <Button size="sm" class="agenda-toggle" aria-expanded={expanded()} onClick={() => setExpanded(!expanded())}>
+            <ListEnd size={17} aria-hidden="true" />
+            {t("planner.queue", { count: scheduler.nodes().length })}
+            <ChevronDown size={16} aria-hidden="true" />
+          </Button>
+          <Show when={expanded()}>
+            <ProgressionScheduleQueue
+              nodes={scheduler.nodes()}
+              onInspect={props.inspect}
+              onReorder={scheduler.reorder}
+              onMoveNode={scheduler.move}
+              onScheduleFirst={scheduler.scheduleFirst}
+              onScheduleLast={scheduler.scheduleLast}
+              onRemoveNode={scheduler.toggle}
+            />
+          </Show>
+        </div>
+      )}
+    </Show>
+  );
+}
+
 function Purchase(props: { node: ProgressionNode; learn: Learn }) {
   const node = props.node;
-  const cost = () => progression.price(node).Money ?? 0;
-  const status = () => progression.getStatus(node);
   const queued = () => scheduler.getNodeOrder(node);
-  const license = careerPaths.some((path) => path === node);
-  const shortfall = () => cost() - inventory.resources().Money;
+  const count = createMemo(() => scheduler.additions(node));
   return (
     <>
       <Button
         size="sm"
-        variant={license ? "secondary" : "primary"}
-        disabled={status() !== "available"}
-        aria-label={license ? t("ops.enroll", { title: title(node), price: formatMoney(cost()) }) : undefined}
+        variant="secondary"
+        disabled={progression.getStatus(node) !== "available"}
+        aria-label={t("ops.enroll", { title: title(node), price: cost(node) })}
         onClick={() => props.learn(node)}
       >
-        {t("city.learn")} {cost() ? formatMoney(cost()) : ""}
+        {t("city.learn")} · {cost(node)}
       </Button>
-      <Show when={status() !== "available" || scheduler.nodes().length}>
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-pressed={!!queued()}
-          aria-label={
-            queued()
-              ? t("progression.scheduleQueue.remove", { node: title(node) })
-              : t("ops.planLicense", { title: title(node) })
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-pressed={!!queued()}
+        aria-label={
+          queued() ? t("planner.remove", { title: title(node) }) : t("ops.planLicense", { title: title(node) })
+        }
+        onClick={() => scheduler.toggle(node)}
+      >
+        <Show
+          when={queued()}
+          fallback={
+            <>
+              <ListEnd size={16} aria-hidden="true" />
+              {count() > 1 ? t("planner.add", { count: count() }) : t("ops.queue")}
+            </>
           }
-          onClick={() => scheduler.toggle(node)}
         >
-          <Show
-            when={queued()}
-            fallback={
-              <>
-                <ListEnd size={16} aria-hidden="true" />
-                {t("ops.queue")}
-              </>
-            }
-          >
-            <X size={14} aria-hidden="true" />
-            {t("ops.queued", { n: queued()! })}
-          </Show>
-        </Button>
-      </Show>
-      <Show when={shortfall() > 0}>
-        <small>{t("ops.shortfall", { amount: formatMoney(shortfall()) })}</small>
-      </Show>
+          <X size={14} aria-hidden="true" />
+          {t("ops.queued", { n: queued()! })}
+        </Show>
+      </Button>
     </>
   );
 }
 
-function Course(props: { node: ProgressionNode; learn: Learn }) {
-  const node = props.node;
-  const status = createMemo(() => progression.getStatus(node));
-  const Icon = symbols[node];
-  return (
-    <li class="course" data-status={status()}>
-      <div class="course-stamp">
-        <Show when={status() === "complete"} fallback={<Icon size={20} aria-hidden="true" />}>
-          <Check size={19} aria-hidden="true" />
-        </Show>
-      </div>
-      <div>
-        <div class="course-title">
-          <h3>{title(node)}</h3>
-          <Show when={status() === "complete"}>
-            <span class="met">{t("city.learned")}</span>
-          </Show>
-        </div>
-        <p>{t(`progression.node.description.${node}`)}</p>
-        <Show when={status() === "inaccessible"}>
-          <span class="prerequisite">
-            <LockKeyhole size={12} aria-hidden="true" />
-            {t("ops.requires", { course: graph[node].requirements.map(title).join(", ") })}
-          </span>
-        </Show>
-        <Show when={status() !== "complete"}>
-          <Milestones node={node} />
-          <Show when={status() !== "inaccessible"}>
-            <div class="course-actions">
-              <Purchase node={node} learn={props.learn} />
-            </div>
-          </Show>
-        </Show>
-      </div>
-    </li>
-  );
-}
-
 const licenses = () => careerPaths.filter(progression.isComplete);
-const pendingMastery = () => careerPaths.filter(district.canMaster);
+const hasMentoring = () => progression.isComplete(ProgressionNode.Mentoring);
+const pendingMastery = () => (hasMentoring() ? careerPaths.filter(district.canMaster) : []);
 
-function Specialties(props: { path: CareerPath } | { journey: CareerJourney }) {
-  const current = () => ("path" in props ? props.path : props.journey.focus());
+function Specialties(props: { journey: CareerJourney; inspect: Learn }) {
+  const current = props.journey.focus;
   const points = () => district.academy().points;
   return (
     <Show keyed when={current()}>
       {(path) => {
         const chosen = () => district.academy().mastery[path];
-        const unlocked = () => district.canMaster(path);
+        const unlocked = () => hasMentoring() && district.canMaster(path);
         const Icon = symbols[path];
         return (
           <div class="practice">
@@ -225,20 +248,25 @@ function Specialties(props: { path: CareerPath } | { journey: CareerJourney }) {
               <small>{t("mastery.progress", { points: points(), cost: masteryCost })}</small>
             </div>
             <p>{t("mastery.guide")}</p>
-            <Show when={"path" in props && unlocked() && points() < masteryCost}>
+            <Show when={!hasMentoring()}>
+              <div>
+                <Button size="sm" onClick={() => props.inspect(ProgressionNode.Mentoring)}>
+                  <LockKeyhole size={15} aria-hidden="true" />
+                  {t("ops.requires", { course: title(ProgressionNode.Mentoring) })}
+                  <ArrowRight size={14} aria-hidden="true" />
+                </Button>
+              </div>
+            </Show>
+            <Show when={unlocked() && points() < masteryCost}>
               <progress max={masteryCost} value={points()} aria-label={t("mastery.title")} />
             </Show>
-            <Show when={"journey" in props && licenses().length > 1}>
+            <Show when={licenses().length > 1}>
               <div class="practice-picker">
                 <For each={licenses()}>
                   {(key) => {
                     const Badge = symbols[key];
                     return (
-                      <Button
-                        size="sm"
-                        aria-pressed={path === key}
-                        onClick={() => "journey" in props && props.journey.pick(key)}
-                      >
+                      <Button size="sm" aria-pressed={path === key} onClick={() => props.journey.pick(key)}>
                         <Badge size={15} />
                         {title(key)}
                         <Show when={district.academy().mastery[key]}>
@@ -258,7 +286,7 @@ function Specialties(props: { path: CareerPath } | { journey: CareerJourney }) {
                 <div>
                   <strong>{title(path)}</strong>
                   <Show when={!chosen()} fallback={<small class="met">{t("mastery.enrolled")}</small>}>
-                    <Show when={unlocked()} fallback={<small>{t(`mastery.gate.${path}`)}</small>}>
+                    <Show when={district.canMaster(path)} fallback={<small>{t(`mastery.gate.${path}`)}</small>}>
                       <Show when={points() < masteryCost}>
                         <small>{t("mastery.remaining", { count: masteryCost - points() })}</small>
                       </Show>
@@ -306,229 +334,297 @@ function Specialties(props: { path: CareerPath } | { journey: CareerJourney }) {
   );
 }
 
-const tracksOpen = () => ({
-  craft: progression.isComplete(Handwork) || progression.metrics().Handwork >= graph.Hardworking.milestones.Handwork!,
-  finance: progression.isComplete(Trading),
-});
-function Skills(props: { learn: Learn; journey: CareerJourney }) {
+type CourseActions = { learn: Learn; visit: Learn; inspect: Learn };
+function Course(props: CourseActions & { node: ProgressionNode; tree: boolean }) {
+  const { node } = props;
+  const { branch, requirements } = graph[node];
+  const next = nodes.filter((key) => graph[key].requirements.includes(node));
+  const license = careerPaths.find((id) => node === id);
+  const Icon = symbols[branch];
+  const status = createMemo(() => progression.getStatus(node));
+  const complete = () => status() === "complete";
+  const links = (items: ProgressionNode[], key: "require" | "opens") => (
+    <Show when={items.length}>
+      <div class="skill-links">
+        <small>{t(`planner.${key}`)}</small>
+        <For each={items}>
+          {(id) => (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => props.inspect(id)}
+              classList={{ met: progression.isComplete(id) }}
+            >
+              <Show when={progression.isComplete(id)} fallback={<ArrowRight size={13} aria-hidden="true" />}>
+                <Check size={13} aria-hidden="true" />
+              </Show>
+              {title(id)}
+            </Button>
+          )}
+        </For>
+      </div>
+    </Show>
+  );
+  return (
+    <article
+      class="career-license"
+      tabIndex={-1}
+      data-license={license}
+      data-node={node}
+      data-branch={branch}
+      data-status={status()}
+      classList={{ earned: complete() }}
+    >
+      <div class="license-seal" aria-hidden="true">
+        <div>
+          <Show when={!complete()} fallback={<Check size={22} />}>
+            <Icon size={22} strokeWidth={1.8} />
+          </Show>
+        </div>
+      </div>
+      <div class="license-copy">
+        <small>{t(`progression.status.${status()}`)}</small>
+        <h3>{title(node)}</h3>
+      </div>
+      <Show when={!props.tree}>
+        <Button
+          class="inspect-skill"
+          variant="icon"
+          size="md"
+          aria-label={t("planner.inspect", { title: title(node) })}
+          title={t("planner.inspect", { title: title(node) })}
+          onClick={() => props.inspect(node)}
+        >
+          <Network size={20} aria-hidden="true" />
+        </Button>
+      </Show>
+      <p>{description(node)}</p>
+      {links(requirements, "require")}
+      <Show when={props.tree}>{links(next, "opens")}</Show>
+      <Show when={!complete()}>
+        <Milestones node={node} />
+      </Show>
+      <div class="license-actions">
+        <Show
+          when={!complete()}
+          fallback={
+            <>
+              <Show when={license}>
+                {(id) => (
+                  <Button
+                    size="sm"
+                    aria-label={t("ops.visit", { place: t(`ops.visit.${id()}`) })}
+                    onClick={() => props.visit(node)}
+                  >
+                    <BadgeCheck size={16} aria-hidden="true" />
+                    {t(`ops.visit.${id()}`)}
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </Button>
+                )}
+              </Show>
+              <Show when={node === Craft}>
+                <Button size="sm" onClick={() => props.visit(node)}>
+                  {t("tabs.crafting")}
+                  <ArrowRight size={14} aria-hidden="true" />
+                </Button>
+              </Show>
+            </>
+          }
+        >
+          <Purchase node={node} learn={props.learn} />
+        </Show>
+      </div>
+    </article>
+  );
+}
+
+function trainingNode(node: ProgressionNode, visible: Set<ProgressionNode>): GraphNode<ProgressionNode> {
+  const status = progression.getStatus(node);
+  const order = scheduler.getNodeOrder(node);
+  return {
+    id: node,
+    title: title(node),
+    group: title(graph[node].branch),
+    requires: graph[node].requirements.filter((key) => visible.has(key)),
+    subtitle: description(node),
+    cost: status === "complete" ? "" : cost(node),
+    status: order ? "planned" : status,
+    badge: order ? `#${order}` : undefined,
+  };
+}
+
+function CareerGraph(props: CourseActions & { selected: ProgressionNode }) {
+  const branch = createMemo(() => graph[props.selected].branch);
+  const skills = createMemo(() => members(branch()));
+  // Show the whole branch and every connection into it. Following any
+  // outside prerequisite puts its own branch under the same lens.
+  const visible = createMemo(() => new Set([...skills(), ...skills().flatMap((key) => graph[key].requirements)]));
   return (
     <>
-      <Show when={district.state().charter}>
-        {(charter) => (
-          <div class="specialty-note">
-            <BadgeCheck size={21} aria-hidden="true" />
-            <b>{t(`city.${charter()}`)}</b>
-            <span>{t(`city.perk.${charter()}`)}</span>
-          </div>
-        )}
-      </Show>
-      <Specialties journey={props.journey} />
-      <div class="training">
-        <For each={(["craft", "finance"] as const).filter((key) => tracksOpen()[key])}>
-          {(track) => {
-            const list = tracks[track];
-            const visible = createMemo(() =>
-              list.filter((node) =>
-                graph[node].requirements.every((prior) => progression.getStatus(prior) !== "inaccessible"),
-              ),
-            );
-            return (
-              <div class="training-track">
-                <div class="article-title">
-                  <h2>{t(`ops.path.${track}`)}</h2>
-                  <small>
-                    {t("ops.mastery", { total: list.length, n: list.filter(progression.isComplete).length })}
-                  </small>
-                </div>
-                <ol>
-                  <For each={visible()}>{(node) => <Course node={node} learn={props.learn} />}</For>
-                </ol>
-                <Show when={visible().length < list.length}>
-                  <small>{t("ops.further", { count: list.length - visible().length })}</small>
-                </Show>
-              </div>
-            );
+      <div class="tree-controls">
+        <Select
+          aria-label={t("planner.branch")}
+          options={branchOptions()}
+          value={branch()}
+          onChange={(e) => props.inspect(e.currentTarget.value as Branch)}
+        />
+        <Select
+          aria-label={t("planner.select")}
+          options={skills().map((value) => ({ value, label: title(value) }))}
+          value={props.selected}
+          onChange={(e) => props.inspect(e.currentTarget.value as ProgressionNode)}
+        />
+      </div>
+      <div class="skill-map">
+        <ProgressionGraph
+          label={t("ops.careerGraph")}
+          nodes={Array.from(visible(), (node) => trainingNode(node, visible()))}
+          selectedId={props.selected}
+          onSelect={props.inspect}
+        />
+        <div class="career-inspector">
+          <Show keyed when={props.selected}>
+            {(node) => (
+              <Course node={node} learn={props.learn} visit={props.visit} inspect={props.inspect} tree={true} />
+            )}
+          </Show>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function branchOptions() {
+  return branches.map((value) => {
+    const list = members(value);
+    return { value, label: `${title(value)} · ${list.filter(progression.isComplete).length}/${list.length}` };
+  });
+}
+const filters = ["available", "accessible", "inaccessible", "planned", "complete"] as const;
+function Catalogue(
+  props: CourseActions & { initial: ProgressionNode; target: ProgressionNode | undefined; select: Learn },
+) {
+  const [branch, setBranch] = createSignal<Branch | "">(graph[props.initial].branch);
+  const [filter, setFilter] = createSignal("");
+  const [query, search] = createSignal("");
+  const reset = () => {
+    setBranch("");
+    setFilter("");
+    search("");
+  };
+  const visible = createMemo(() => {
+    const term = query().toLocaleLowerCase().trim();
+    return nodes.filter(
+      (id) =>
+        (!branch() || graph[id].branch === branch()) &&
+        (!term || [title(id), description(id)].some((text) => text.toLocaleLowerCase().includes(term))) &&
+        (!filter() || (filter() === "planned" ? scheduler.getNodeOrder(id) : filter() === progression.getStatus(id))),
+    );
+  });
+  let list!: HTMLDivElement;
+  createEffect(
+    on(
+      () => props.target,
+      (node) => {
+        if (!node) return;
+        reset();
+        setBranch(graph[node].branch);
+        queueMicrotask(() => {
+          const row = list.querySelector<HTMLElement>(`[data-node="${node}"]`);
+          row?.focus({ preventScroll: true });
+          row?.scrollIntoView({ block: "center" });
+        });
+      },
+    ),
+  );
+  return (
+    <>
+      <div class="catalogue-controls">
+        <TextInput
+          type="search"
+          placeholder={t("planner.search")}
+          aria-label={t("planner.search")}
+          value={query()}
+          onInput={(e) => {
+            if (!query()) {
+              setBranch("");
+              setFilter("");
+            }
+            search(e.currentTarget.value);
           }}
+        />
+        <Select
+          aria-label={t("planner.branch")}
+          options={[{ value: "", label: t("planner.all") }, ...branchOptions()]}
+          value={branch()}
+          onChange={(e) => {
+            const key = e.currentTarget.value as Branch | "";
+            setBranch(key);
+            if (key) props.select(key);
+          }}
+        />
+        <Select
+          aria-label={t("planner.filter")}
+          options={[
+            { value: "", label: t("planner.any") },
+            ...filters.map((value) => ({ value, label: t(`progression.status.${value}`) })),
+          ]}
+          value={filter()}
+          onChange={(e) => setFilter(e.currentTarget.value)}
+        />
+      </div>
+      <div ref={list} class="skill-catalogue">
+        <For
+          each={branches.filter((key) => visible().some((node) => graph[node].branch === key))}
+          fallback={
+            <div class="line flex-wrap">
+              <small>{t("planner.none")}</small>
+              <Button size="sm" onClick={reset}>
+                {t("planner.reset")}
+              </Button>
+            </div>
+          }
+        >
+          {(key) => (
+            <section>
+              <div class="article-title">
+                <h2>{title(key)}</h2>
+                <small>
+                  {t("ops.mastery", {
+                    n: members(key).filter(progression.isComplete).length,
+                    total: members(key).length,
+                  })}
+                </small>
+              </div>
+              <div class="license-list">
+                <For each={visible().filter((node) => graph[node].branch === key)}>
+                  {(node) => (
+                    <Course node={node} learn={props.learn} visit={props.visit} inspect={props.inspect} tree={false} />
+                  )}
+                </For>
+              </div>
+            </section>
+          )}
         </For>
       </div>
     </>
   );
 }
 
-function License(props: { node: CareerPath; learn: Learn; visit: Learn }) {
-  const node = props.node;
-  const Icon = symbols[node];
-  const status = createMemo(() => progression.getStatus(node));
-  return (
-    <article
-      class="career-license"
-      data-license={node}
-      classList={{ earned: status() === "complete", pending: status() === "accessible" }}
-    >
-      <div class="license-seal" aria-hidden="true">
-        <div>
-          <Icon size={28} strokeWidth={1.8} />
-        </div>
-      </div>
-      <div class="license-copy">
-        <h3>{title(node)}</h3>
-        <p>{t(`progression.node.description.${node}`)}</p>
-        <div class="license-actions">
-          <Show
-            when={status() !== "complete"}
-            fallback={
-              <Button
-                size="sm"
-                title={t("ops.licensed")}
-                aria-label={t("ops.visit", { place: t(`ops.visit.${node}`) })}
-                onClick={() => props.visit(node)}
-              >
-                <BadgeCheck size={16} aria-hidden="true" />
-                {t(`ops.visit.${node}`)}
-                <ArrowRight size={14} aria-hidden="true" />
-              </Button>
-            }
-          >
-            <Purchase node={node} learn={props.learn} />
-          </Show>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-const masteryId = (path: CareerPath) => `mastery.${path}` as const;
-type CareerId = ProgressionNode | ReturnType<typeof masteryId>;
-function trainingNode(node: ProgressionNode, group: string): GraphNode<CareerId> {
-  const status = progression.getStatus(node);
-  const cost = progression.price(node).Money ?? 0;
-  const order = scheduler.getNodeOrder(node);
-  const progress = Math.min(
-    1,
-    cost ? inventory.resources().Money / cost : 1,
-    ...metrics(node).map((metric) => progression.metrics()[metric] / graph[node].milestones[metric]!),
-  );
-  return {
-    id: node,
-    title: title(node),
-    group,
-    requires: graph[node].requirements,
-    subtitle: t(`progression.node.description.${node}`),
-    cost: status === "complete" || !cost ? "" : formatMoney(cost),
-    status: order ? "planned" : status,
-    badge: order ? `#${order}` : undefined,
-    progress: progress < 1 ? progress : undefined,
-  };
-}
-
-function masterySummary(path: CareerPath) {
-  const chosen = district.academy().mastery[path];
-  return chosen
-    ? t(`mastery.effect.${chosen}.${path}`)
-    : specialties.map((track) => t(`mastery.${track}.${path}`)).join(" / ");
-}
-
-function masteryNode(path: CareerPath, group: string): GraphNode<CareerId> {
-  const chosen = district.academy().mastery[path];
-  const points = district.academy().points;
-  return {
-    id: masteryId(path),
-    group,
-    requires: [path],
-    title: chosen ? t(`mastery.${chosen}.${path}`) : t("mastery.node", { path: title(path) }),
-    subtitle: masterySummary(path),
-    cost: chosen ? "" : t("school.pts", { points: masteryCost }),
-    status: chosen
-      ? "complete"
-      : !district.canMaster(path)
-        ? "inaccessible"
-        : points >= masteryCost
-          ? "available"
-          : "accessible",
-    progress: district.canMaster(path) && points < masteryCost ? points / masteryCost : undefined,
-  };
-}
-
-function careerNodes() {
-  const craft = t("ops.path.craft");
-  const finance = t("ops.path.finance");
-  const other = t("ops.track.licenses");
-  return [
-    ...[Handwork, ...tracks.craft].map((node) => trainingNode(node, craft)),
-    masteryNode(Handwork, craft),
-    ...[Trading, ...tracks.finance].map((node) => trainingNode(node, finance)),
-    masteryNode(Trading, finance),
-    ...careerPaths
-      .filter((path) => path !== Handwork && path !== Trading)
-      .flatMap((path) => [trainingNode(path, other), masteryNode(path, other)]),
-  ];
-}
-
-function CareerGraph(props: { learn: Learn; visit: Learn }) {
-  const [selected, select] = createSignal<CareerId>(Handwork);
-  const mastery = () => careerPaths.find((path) => masteryId(path) === selected());
-  const license = () => careerPaths.find((path) => path === selected());
-  const skill = () => [...tracks.craft, ...tracks.finance].find((node) => node === selected());
-  return (
-    <>
-      <ProgressionGraph label={t("ops.careerGraph")} nodes={careerNodes()} selectedId={selected()} onSelect={select} />
-      <div class="career-inspector">
-        <Show keyed when={mastery()}>
-          {(path) => (
-            <>
-              <Show when={!progression.isComplete(path)}>
-                <License node={path} learn={props.learn} visit={props.visit} />
-              </Show>
-              <Specialties path={path} />
-            </>
-          )}
-        </Show>
-        <Show keyed when={license()}>
-          {(path) => (
-            <>
-              <License node={path} learn={props.learn} visit={props.visit} />
-              <Show when={!progression.isComplete(path)}>
-                <Milestones node={path} />
-              </Show>
-              <div class="course-actions">
-                <Button size="sm" onClick={() => select(masteryId(path))}>
-                  <Award size={16} />
-                  {t("mastery.title")}
-                </Button>
-                <small>{masterySummary(path)}</small>
-              </div>
-            </>
-          )}
-        </Show>
-        <Show keyed when={skill()}>
-          {(node) => (
-            <ol class="training">
-              <Course node={node} learn={props.learn} />
-            </ol>
-          )}
-        </Show>
-      </div>
-    </>
-  );
-}
-
 export function Career(props: { onLearn: Learn; journey: CareerJourney }) {
-  const hasSchool = () =>
-    progression.isComplete(ProgressionNode.Science) ||
-    district.offered().length > 0 ||
-    district.academy().perks.length > 0 ||
-    district.permits() >= 5;
   const { view, setView, pick } = props.journey;
+  const [selected, select] = createSignal<ProgressionNode>(
+    props.journey.target() ?? scheduler.nodes()[0] ?? progression.origin() ?? Handwork,
+  );
+  const hasSchool = () => progression.isComplete(ProgressionNode.Science);
   const school = () => hasSchool() && view() === "school";
   const choices = createMemo(() =>
-    (["licenses", "skills", "school", "careerGraph"] as const)
-      .filter(
-        (key) =>
-          key === "licenses" ||
-          key === "careerGraph" ||
-          (key === "skills" ? !!licenses().length || Object.values(tracksOpen()).some(Boolean) : hasSchool()),
-      )
-      .map((value) => ({ value, label: t(`ops.track.${value}`) })),
+    (["licenses", "careerGraph", "skills", "school"] as const)
+      .filter((key) => (key === "school" ? hasSchool() : key !== "skills" || licenses().length))
+      .map((value) => ({
+        value,
+        label: t(`ops.track.${value}`),
+      })),
   );
   const visit: Learn = (node) => {
     const path = licenses().find((key) => key === node);
@@ -540,16 +636,23 @@ export function Career(props: { onLearn: Learn; journey: CareerJourney }) {
     progression.advanceFrontier(node);
     visit(node);
   };
+  let tabs!: HTMLDivElement;
+  const inspect: Learn = (node) => {
+    select(node);
+    setView("careerGraph");
+    queueMicrotask(() => tabs.scrollIntoView({ block: "start" }));
+  };
   return (
     <div class="city-page operations career">
       <CityBanner
         scene="school"
-        eyebrow={t("ops.school")}
+        eyebrow={t("ops.mastery", { n: progression.completed().size, total: nodes.length })}
         title={t("city.skills")}
-        description={school() ? t("ops.study") : view() === "skills" ? t("city.skillsHint") : t("ops.chooseLicense")}
+        description={school() ? t("ops.study") : t("planner.intro", { goal: practiceGoal })}
       />
-      <BuildLedger courses={tracks.finance} />
-      <div class="course-picker">
+      <PointMeter />
+      <Queue inspect={inspect} />
+      <div ref={tabs} class="course-picker">
         <Radio options={choices()} value={view()} onChange={setView} />
         <Show when={view() === "licenses" && pendingMastery().length}>
           <Button
@@ -563,43 +666,38 @@ export function Career(props: { onLearn: Learn; journey: CareerJourney }) {
             {t("mastery.ready", { count: pendingMastery().length })}
           </Button>
         </Show>
-        <Show
-          when={district.offered().length && !school()}
-          fallback={
-            <small>
-              {t("ops.licenseCount", {
-                n: careerPaths.filter(progression.isComplete).length,
-                total: careerPaths.length,
-              })}
-            </small>
-          }
-        >
+        <Show when={hasSchool() && district.offered().length && !school()}>
           <small class="reward">{t("ops.newOffer")}</small>
         </Show>
       </div>
-      <Show when={scheduler.nodes().length}>
-        <ProgressionScheduleQueue
-          nodes={scheduler.nodes()}
-          onReorder={scheduler.reorder}
-          onMoveNode={scheduler.move}
-          onScheduleFirst={scheduler.scheduleFirst}
-          onScheduleLast={scheduler.scheduleLast}
-          onRemoveNode={scheduler.toggle}
-        />
-      </Show>
-      <Show when={!school()} fallback={<Academy />}>
+      <Show when={!school()} fallback={<Academy inspect={inspect} />}>
         <Show when={view() === "licenses"}>
-          <div class="license-list">
-            <For each={careerPaths}>{(node) => <License node={node} learn={learn} visit={visit} />}</For>
-          </div>
+          <Catalogue
+            initial={selected()}
+            select={select}
+            target={props.journey.target()}
+            inspect={inspect}
+            learn={learn}
+            visit={visit}
+          />
         </Show>
         <Show when={view() === "skills"}>
-          <Skills learn={learn} journey={props.journey} />
+          <Show when={district.state().charter}>
+            {(charter) => (
+              <div class="specialty-note">
+                <BadgeCheck size={21} aria-hidden="true" />
+                <b>{t(`city.${charter()}`)}</b>
+                <span>{t(`city.perk.${charter()}`)}</span>
+              </div>
+            )}
+          </Show>
+          <Specialties journey={props.journey} inspect={inspect} />
         </Show>
         <Show when={view() === "careerGraph"}>
-          <CareerGraph learn={learn} visit={visit} />
+          <CareerGraph learn={learn} visit={visit} inspect={select} selected={selected()} />
         </Show>
       </Show>
+      <BuildLedger courses={members(Trading).filter((node) => node !== Trading)} />
     </div>
   );
 }
@@ -645,7 +743,7 @@ function Routines() {
         </p>
       </Show>
       <div class="routine-options">
-        <For each={routines}>
+        <For each={routines.filter((id) => id !== "read" || progression.isComplete(ProgressionNode.Reading))}>
           {(id) => {
             const Icon = icons[id];
             return (
@@ -676,7 +774,8 @@ type CraftingProps = { make: (g: Good) => void; afterHours: () => void };
 export type CraftView = "hand" | "bench";
 export function Crafting(props: CraftingProps & { view: Signal<CraftView> }) {
   const [view, pick] = props.view;
-  const workshop = () => district.fabrication.unlocked() && view() === "bench";
+  const hasBench = () => progression.isComplete(ProgressionNode.Engineering) && district.fabrication.unlocked();
+  const workshop = () => hasBench() && view() === "bench";
   const openSupplies = () => {
     props.afterHours();
     queueMicrotask(() => {
@@ -692,9 +791,9 @@ export function Crafting(props: CraftingProps & { view: Signal<CraftView> }) {
         scene="office"
         eyebrow={t("craft.street")}
         title={t("tabs.crafting")}
-        description={t(workshop() ? "bench.hint" : "craft.hint")}
+        description={t(workshop() ? "bench.hint" : "opening.sale")}
       />
-      <Show when={district.fabrication.unlocked()}>
+      <Show when={hasBench()}>
         <div class="course-picker">
           <Radio options={choices()} value={view()} onChange={pick} />
         </div>
@@ -718,7 +817,7 @@ export function Crafting(props: CraftingProps & { view: Signal<CraftView> }) {
 function Handcraft(props: CraftingProps) {
   const [crafted, setCrafted] = createSignal("");
   const stock = inventory.resources;
-  const cost = () => (personal() ? 2 : 3);
+  const cost = economy.craftCost;
   const calm = () => Math.floor(needs.needs().Stress);
   const canCraft = (g: Good) =>
     ((g !== Resource.Food && g !== Resource.Commodities) || inventory.circulation.state().plots[g] > 0) &&
@@ -732,8 +831,8 @@ function Handcraft(props: CraftingProps) {
     });
     setCrafted(t("ops.made", { amount: (stock()[g] - start).toFixed(2), item: t(`resource.${g}`) }));
   };
-  const enabled = (g: Good) =>
-    district.engineer() || (g !== Resource.Tools && g !== Resource.Engines && district.unlocked(g));
+  const batchCraft = () => progression.isComplete(ProgressionNode.BatchCraft);
+  const wholesale = () => progression.isComplete(ProgressionNode.Wholesale);
   return (
     <div class="hand-workshop" classList={{ professional: district.engineer() }}>
       <div class="article-title">
@@ -741,7 +840,7 @@ function Handcraft(props: CraftingProps) {
         <output class="met">{crafted()}</output>
       </div>
       <div class="line flex-wrap">
-        <small>{t("ops.craft", { cost: cost() })}</small>
+        <small>{t(batchCraft() ? "ops.craft" : "opening.batch", { cost: cost() })}</small>
         <strong
           role="meter"
           aria-label={t("needs.need.Stress")}
@@ -763,7 +862,7 @@ function Handcraft(props: CraftingProps) {
           </Button>
         </div>
       </Show>
-      <Show when={district.engineer()}>
+      <Show when={progression.isComplete(ProgressionNode.Auctions)}>
         <small class="market-direction">
           <Gavel size={15} aria-hidden="true" />
           {t("ops.auctionHint")}
@@ -773,14 +872,15 @@ function Handcraft(props: CraftingProps) {
         <For each={goods}>
           {(g) => {
             const label = () => t(`resource.${g}`);
-            const price = () => formatMoney(district.quoteTrade(g, 1, "sale").price);
+            const quote = () => district.quoteTrade(g, 1, "sale").price;
+            const price = () => formatMoney(quote());
             const sell = () => {
               const receipt = t("ops.soldDirect", { item: label(), price: price() });
               district.trade(g, 1, "sale");
               setCrafted(receipt);
             };
             return (
-              <Show when={enabled(g)}>
+              <Show when={progression.isComplete(handSkills[g])}>
                 <div class="hand-item">
                   <b>
                     {label()} <span>{Number(stock()[g].toFixed(2))}</span>
@@ -807,21 +907,23 @@ function Handcraft(props: CraftingProps) {
                     <Button size="sm" disabled={!canCraft(g)} onClick={() => make(g, 1)}>
                       {t(`economy.needs.make.${g}`)}
                     </Button>
-                    <Button
-                      size="sm"
-                      disabled={!canCraft(g)}
-                      onClick={() => make(g, 5)}
-                      aria-label={t("ops.multiple", { item: label() })}
-                    >
-                      ×5
-                    </Button>
+                    <Show when={batchCraft()}>
+                      <Button
+                        size="sm"
+                        disabled={!canCraft(g)}
+                        onClick={() => make(g, 5)}
+                        aria-label={t("ops.multiple", { item: label() })}
+                      >
+                        ×5
+                      </Button>
+                    </Show>
                   </div>
-                  <Show when={district.engineer()}>
+                  <Show when={g === Resource.Food || (wholesale() && district.unlocked(g))}>
                     <Button
                       class="cash-sale"
                       size="sm"
                       aria-label={t("ops.sellDirect", { item: label(), price: price() })}
-                      disabled={stock()[g] < 1}
+                      disabled={stock()[g] < 1 || inventory.circulation.balance("wholesale") < quote()}
                       onClick={sell}
                     >
                       {t("city.sell", { count: 1, price: price() })}
@@ -891,11 +993,12 @@ export function Life(props: {
   sleep: () => void;
   rest: (timber: boolean) => void;
   pay: number;
-  crafting: () => void;
+  getFood: () => void;
   eat: () => void;
   heal: () => void;
 }) {
   let room!: HTMLDivElement;
+  const growsFood = () => progression.isComplete(ProgressionNode.Crafting);
   const stock = inventory.resources;
   const noMeal = () =>
     stock().Food < 1 && !district.fabrication.supplies().some((i) => i === "bread" || i === "preserves");
@@ -982,21 +1085,25 @@ export function Life(props: {
         </For>
         <Show when={noMeal()}>
           <div class="kitchen-shortfall">
-            <small>{t("craft.meal")}</small>
-            <Button size="sm" onClick={props.crafting}>
+            <small>{t(growsFood() ? "craft.meal" : "work.hint.papers")}</small>
+            <Button size="sm" onClick={props.getFood}>
               <Sprout size={16} aria-hidden="true" />
-              {t("craft.open")}
+              {t(growsFood() ? "craft.open" : "tabs.work")}
             </Button>
           </div>
         </Show>
-        <div class="timber-treat">
-          <small>{t(personal() ? "ops.fireBonus" : "ops.warmth")}</small>
-          <Button size="sm" disabled={stock().Commodities < 1} onClick={() => props.rest(true)}>
-            {t("ops.fire")}
-          </Button>
-        </div>
+        <Show when={progression.isComplete(ProgressionNode.Hearth)}>
+          <div class="timber-treat">
+            <small>{t(personal() ? "ops.fireBonus" : "ops.warmth")}</small>
+            <Button size="sm" disabled={stock().Commodities < 1} onClick={() => props.rest(true)}>
+              {t("ops.fire")}
+            </Button>
+          </div>
+        </Show>
       </div>
-      <Household />
+      <Show when={progression.isComplete(ProgressionNode.Housing)}>
+        <Household />
+      </Show>
       <Supplies />
       <Show when={personal()}>
         <Routines />

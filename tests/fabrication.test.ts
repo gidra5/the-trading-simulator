@@ -1,4 +1,5 @@
 import { createRoot } from "solid-js";
+import { ProgressionNode } from "../src/progression/data";
 import { expect, test } from "vitest";
 import { createDistrict, cycleMs, goods } from "../src/economy/district";
 import { createInventory, Resource } from "../src/economy/inventory";
@@ -12,7 +13,7 @@ const start = () =>
       inv,
       () => 17,
       () => 1,
-      () => false,
+      (node) => node === ProgressionNode.Science || node === ProgressionNode.Engineering,
       { train: () => {}, brokerage: () => 0 },
     );
     d.found("builder", "Ellis");

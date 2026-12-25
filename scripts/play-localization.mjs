@@ -82,6 +82,7 @@ try {
   }
   await page.setViewportSize({ width: 320, height: 680 });
   await click("Почати працювати");
+  await click("Працювати за наймом");
   await tab("Робота");
   const shift = page.locator('[data-job="papers"]').getByRole("button", { name: /Взяти зміну/ });
   for (let i = 0; i < 3; i++) await shift.tap();

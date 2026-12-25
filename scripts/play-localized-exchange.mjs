@@ -159,7 +159,9 @@ async function play(locale) {
     await jump("chart");
     assert.ok(await inWorkspace(page.locator(".exchange-floor canvas").first()));
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator(".broker-permit > button").first().click();
+    const permits = page.locator(".broker-permit > button");
+    await permits.filter({ hasText: exchange["exchange.training"] }).tap();
+    await permits.filter({ hasText: exchange["exchange.alert.title"] }).tap();
     await typeDecimal(exchange["exchange.alert.price"], "-0,25");
     assert.ok(await button(exchange["exchange.alert.add"]).isDisabled());
     await typeDecimal(exchange["exchange.alert.price"], "1,25");

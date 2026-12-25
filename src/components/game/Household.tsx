@@ -1,13 +1,14 @@
 import { For, Show } from "solid-js";
 import { BedSingle, Building2, House, Castle, Droplets, Shirt, Wrench, Sprout, Check } from "lucide-solid";
-import { createHousehold, houses, clothes, improvements, projectGoal } from "../../economy/household";
-import { actor, district } from "../../routes/game/state";
+import { houses, clothes, improvements, projectGoal } from "../../economy/household";
+import { ProgressionNode } from "../../progression/data";
+import { actor, economy } from "../../routes/game/state";
 import { t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
 import { Collapse } from "../../ui-kit/Collapse";
 import "./household.css";
 
-const home = createHousehold(actor, district);
+const home = economy.office.household;
 const h = home.read;
 const stock = actor.inventory.resources;
 const seals = { room: BedSingle, flat: Building2, cottage: House, townhouse: Castle };
@@ -76,40 +77,42 @@ function Pantry() {
           </Show>
         </div>
       </div>
-      <div>
-        <strong>
-          <Shirt size={18} />
-          {t("house.wear")}{" "}
-          <b>
-            {h().wear} / {home.fullWear()}
-          </b>
-        </strong>
-        <progress aria-label={t("house.wear")} value={h().wear} max={home.fullWear()} />
-        <p>{t("house.replace", { count: home.fullWear() })}</p>
-        <For each={clothes}>
-          {(id) => {
-            const current = () => h().outfit === id;
-            return (
-              <div class="home-tailor" classList={{ equipped: current() }}>
-                <span>
-                  <b>
-                    <Show when={current()}>
-                      <Check size={14} />
-                    </Show>
-                    {t(`house.outfit.${id}`)}
-                  </b>
-                  <small>{t(`house.bonus.${id}`)}</small>
-                </span>
-                <Show when={!current() || h().wear < home.fullWear()}>
-                  <Button size="sm" disabled={stock().Money < (current() ? 2 : 4)} onClick={() => home.tailor(id)}>
-                    {current() ? t("house.repair") : t("house.tailor", { name: t(`house.outfit.${id}`) })}
-                  </Button>
-                </Show>
-              </div>
-            );
-          }}
-        </For>
-      </div>
+      <Show when={actor.progression.isComplete(ProgressionNode.Tailoring)}>
+        <div>
+          <strong>
+            <Shirt size={18} />
+            {t("house.wear")}{" "}
+            <b>
+              {h().wear} / {home.fullWear()}
+            </b>
+          </strong>
+          <progress aria-label={t("house.wear")} value={h().wear} max={home.fullWear()} />
+          <p>{t("house.replace", { count: home.fullWear() })}</p>
+          <For each={clothes}>
+            {(id) => {
+              const current = () => h().outfit === id;
+              return (
+                <div class="home-tailor" classList={{ equipped: current() }}>
+                  <span>
+                    <b>
+                      <Show when={current()}>
+                        <Check size={14} />
+                      </Show>
+                      {t(`house.outfit.${id}`)}
+                    </b>
+                    <small>{t(`house.bonus.${id}`)}</small>
+                  </span>
+                  <Show when={!current() || h().wear < home.fullWear()}>
+                    <Button size="sm" disabled={stock().Money < (current() ? 2 : 4)} onClick={() => home.tailor(id)}>
+                      {current() ? t("house.repair") : t("house.tailor", { name: t(`house.outfit.${id}`) })}
+                    </Button>
+                  </Show>
+                </div>
+              );
+            }}
+          </For>
+        </div>
+      </Show>
     </div>
   );
 }
@@ -189,7 +192,9 @@ export function Household() {
                   </Button>
                 </div>
                 <Pantry />
-                <Improvements />
+                <Show when={actor.progression.isComplete(ProgressionNode.Renovation)}>
+                  <Improvements />
+                </Show>
                 <Show when={house() !== houses.at(-1)}>
                   <Collapse class="move-home" title={t("house.next")}>
                     <p>{t("house.moveHint")}</p>

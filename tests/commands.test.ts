@@ -32,7 +32,7 @@ function licensed(...paths: ProgressionNode[]) {
   const game = fresh();
   game.actor.progression.addMetric(ProgressionMetric.Handwork, 32);
   game.actor.inventory.addResource(Money, 10_000);
-  for (const path of paths) game.actor.progression.advanceFrontier(path);
+  for (const path of paths) game.actor.progression.grant(path);
   return game;
 }
 
@@ -50,16 +50,16 @@ function mirror(client: Game) {
   return { server, sent, sync, stop };
 }
 
-test("online founders can earn a license, plan a shop, fill its first contract and hire help from an empty wallet", () => {
+test("qualified online founders can plan a shop, fill its first contract and hire help from an empty wallet", () => {
   const client = fresh();
-  const { economy, district, actor } = client;
+  const { economy, district } = client;
+  [ProgressionNode.Blueprints, ProgressionNode.Staffing].forEach(client.economy.train);
   const { sent, sync, stop, server } = mirror(client);
   for (let i = 0; i < 10; i++) economy.office.shift("papers");
-  actor.progression.advanceFrontier(Entrepreneur);
   district.sketch(276, "farm");
   district.construct();
   expect(district.production(276)?.status).toBe("running");
-  expect(sent).toHaveLength(13);
+  expect(sent).toHaveLength(12);
   sync();
 
   for (const g of [client, server]) g.district.advance(4 * cycleMs);
@@ -84,7 +84,14 @@ test("online founders can earn a license, plan a shop, fill its first contract a
 });
 
 test("handcraft, professions, household supplies and study use the seat's own resources and personal needs", () => {
-  const client = licensed(Engineering, PersonalDevelopment, Science, Trading);
+  const client = licensed(
+    Engineering,
+    ProgressionNode.Housing,
+    ProgressionNode.ResearchPlan,
+    Trading,
+    ProgressionNode.Duty,
+    ProgressionNode.Library,
+  );
   const { actor, district, economy } = client;
   actor.inventory.addResource(Food, 12);
   actor.inventory.addResource(Medicine, 1);
@@ -111,7 +118,7 @@ test("handcraft, professions, household supplies and study use the seat's own re
 });
 
 test("ticket edits drop old fills, quotes are recalculated and account commands preserve immediate return values", () => {
-  const client = licensed(Trading, Management, Investment);
+  const client = licensed(ProgressionNode.TradeDesk, Management, Investment, ProgressionNode.Retail);
   const { actor, district } = client;
   const { desk } = district.auction;
   const { sync, sent, server } = mirror(client);
@@ -147,7 +154,7 @@ test("ticket edits drop old fills, quotes are recalculated and account commands 
 });
 
 test("offer and disclosure responses are looked up on the host and a stale choice cannot target a replacement", () => {
-  const client = licensed(Investment);
+  const client = licensed(ProgressionNode.Neighbors, ProgressionNode.Directors);
   const { district, actor } = client;
   actor.inventory.addResource(Food, 12);
   const s = district.state();
@@ -186,32 +193,30 @@ test("offer and disclosure responses are looked up on the host and a stale choic
 test("queue edits replay in order and finishing a scheduled license after reconciliation never emits a second toggle", () => {
   const client = fresh();
   const { progression } = client.actor;
-  for (let i = 0; i < 10; i++) client.economy.office.shift("papers");
-  progression.advanceFrontier(Entrepreneur);
   const { sent, sync, server } = mirror(client);
+  progression.advanceFrontier(ProgressionNode.Handwork);
   const queue = progression.scheduler;
   queue.toggle(Trading);
-  queue.toggle(Science);
-  queue.scheduleFirst(Science);
-  queue.move(Science, 1);
-  queue.scheduleLast(Trading);
-  queue.toggle(Science);
-  expect(sent).toHaveLength(6);
+  queue.toggle(ProgressionNode.Crafting);
+  queue.scheduleFirst(ProgressionNode.Crafting);
+  queue.move(ProgressionNode.Crafting, 1);
+  queue.scheduleLast(ProgressionNode.Wholesale);
+  queue.toggle(ProgressionNode.Wholesale);
   sync();
-  expect(server.actor.progression.scheduler.nodes()).toEqual([Trading]);
-  // A single reconciliation can release many queued actions together.
+  expect(server.actor.progression.scheduler.nodes()).toEqual([ProgressionNode.Crafting]);
+  for (const game of [client, server]) game.actor.progression.tick(300_000);
   batch(() => {
-    for (let i = 0; i < 21; i++) client.economy.office.shift("papers");
+    for (let i = 0; i < 6; i++) client.economy.office.shift("papers");
   });
-  expect(progression.isComplete(Trading)).toBe(true);
+  expect(progression.isComplete(ProgressionNode.Crafting)).toBe(true);
   expect(queue.nodes()).toEqual([]);
   expect(sent.filter((command) => command.group === "scheduler")).toEqual([]);
   sync();
-  expect(server.actor.progression.isComplete(Trading)).toBe(true);
+  expect(server.actor.progression.isComplete(ProgressionNode.Crafting)).toBe(true);
 });
 
 test("a clinic visit resolves the chair's own health and stress once on both sides", () => {
-  const client = licensed(Government);
+  const client = licensed(ProgressionNode.Services, ProgressionNode.Treasury);
   const { district, actor } = client;
   const { council } = district;
   council.stand("labor");
@@ -230,7 +235,7 @@ test("a clinic visit resolves the chair's own health and stress once on both sid
 });
 
 test("public services spend real seats, the first booking grants study only once, and printing requires a mandate", () => {
-  const game = licensed(Government);
+  const game = licensed(ProgressionNode.Services, ProgressionNode.Treasury);
   const council = game.district.council;
   const send = (method: string, ...args: unknown[]) => applyCommand(game, { group: "council", method, args });
   expect(send("stand", "labor")).toBe(true);
@@ -262,6 +267,8 @@ test("server refuses locked actions, forged money, unsupported methods and malfo
     ["district", "advance", 100_000],
     ["district", "inherit", 99],
     ["office", "tick"],
+    ["office", "shift", "papers"],
+    ["economy", "makeResource", "Food"],
     ["office", "shift", "freight"],
     ["office", "shift", "papers", 1000],
     ["office", "shift", () => 1],
@@ -353,27 +360,25 @@ test("clock actions, including the Habits auto-shift, never echo back as manual 
   stop();
 });
 
-test("the broker charter awards a single license, never a cash grant or a second message during reconciliation", () => {
-  const client = licensed(Entrepreneur);
+test("a broker charter cannot bypass the trading skill or grant cash", () => {
+  const client = licensed(ProgressionNode.Charters);
   const { district, actor } = client;
   district.restore({ ...district.state(), deliveries: 2 });
   const { sync, sent, server } = mirror(client);
   const cash = actor.inventory.resources().Money;
   district.choose("broker");
-  actor.inventory.addResource(Money, actor.progression.price(Trading).Money!);
-  actor.progression.advanceFrontier(Trading);
   expect(sent).toHaveLength(1);
   sync();
   expect(server.actor.inventory.resources().Money).toBe(cash);
-  expect(server.actor.progression.isComplete(Trading)).toBe(true);
+  expect(server.actor.progression.isComplete(Trading)).toBe(false);
   expect(applyCommand(server, { group: "district", method: "choose", args: ["broker"] })).toBe(false);
-  expect(applyCommand(client, { group: "account", method: "addMoney", args: [10] })).toBe(true);
+  expect(applyCommand(client, { group: "account", method: "addMoney", args: [10] })).toBe(false);
   expect(applyCommand(client, { group: "office", method: "shift", args: ["papers"] })).toBe(true);
   expect(sent).toEqual([]);
 });
 
 test("zero-argument click handlers discard UI events and the module restores the original methods", () => {
-  const game = licensed(Management);
+  const game = licensed(Management, ProgressionNode.Credit);
   const { bank } = game.district;
   game.district.register("Cam & Co.");
   const original = bank.borrow;

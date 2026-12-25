@@ -5,7 +5,7 @@ import { Changes } from "../../ui-kit/Changes";
 import { Popover } from "../../ui-kit/Popover";
 import { Button } from "../../ui-kit/Button";
 import { formatNumber } from "../../utils";
-import { digits, formatAmount, formatMoney, signedPercent, exchangeMoney } from "./format";
+import { digits, formatAmount, signedPercent, exchangeMoney } from "./format";
 import { quotedPrice, revealExchange } from "./exchange";
 import { ProgressionNode } from "../../progression/data";
 import type { OrderBookHeatmapEntry, PriceCandle } from "../../market";
@@ -94,6 +94,7 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
         dashed: true,
       });
     }
+    if (!progression.isComplete(ProgressionNode.PriceAlerts)) return levels;
     for (const { id, direction, price, triggered } of settings.priceAlerts()) {
       if (!triggered)
         levels.push({
@@ -107,7 +108,9 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
     return levels;
   });
   const nextCourse = () =>
-    [ProgressionNode.Journaling, ProgressionNode.TradingAdvanced].find((course) => !progression.isComplete(course));
+    [ProgressionNode.Journaling, ProgressionNode.LimitOrders, ProgressionNode.TradingAdvanced].find(
+      (course) => !progression.isComplete(course),
+    );
   const destination = () => (!account.portfolio().Stock && account.netWorth() <= 0 ? "transfer" : "order");
   const guide = () => {
     if (account.portfolio().Stock) return t("exchange.hold");
@@ -309,7 +312,7 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
           fallback={
             <Show
               when={district.state().charter === "broker"}
-              fallback={nextCourse() && !district.state().work.duty ? t("exchange.work") : t("exchange.followHint")}
+              fallback={nextCourse() ? t("exchange.work") : t("exchange.followHint")}
             >
               {t("exchange.broker")}
             </Show>
@@ -320,14 +323,13 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
         <Show keyed when={progression.metrics().Trades > 0 && nextCourse()}>
           {(course) => {
             const goal = progression.graph[course].milestones.Trades!;
-            const price = progression.price(course).Money!;
             return (
               <p class="exchange-course">
                 <strong>{t(`progression.node.title.${course}`)}</strong>
                 <span>
                   {t("progression.metric.Trades", { value: Math.min(progression.metrics().Trades, goal), total: goal })}
                 </span>
-                <span>{t("exchange.training", { cost: formatMoney(price) })}</span>
+                <span>{t("exchange.training")}</span>
               </p>
             );
           }}

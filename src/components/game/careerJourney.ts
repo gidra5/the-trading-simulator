@@ -16,10 +16,20 @@ const { state } = district;
 type Destination = Tab | "school";
 type View = "licenses" | "skills" | "school" | "careerGraph";
 
-const earnCash = () => ({
-  tab: "work" as const,
-  hint: t(district.employed() ? "work.next.contract" : "work.next.cash"),
-});
+const careerTraining: Partial<Record<CareerPath, ProgressionNode>> = {
+  [ProgressionNode.Engineering]: ProgressionNode.Auctions,
+  [ProgressionNode.Science]: ProgressionNode.Publishing,
+  [ProgressionNode.Entrepreneur]: ProgressionNode.Charters,
+  [ProgressionNode.Government]: ProgressionNode.Legislation,
+};
+
+const earnCash = () =>
+  actor.progression.isComplete(ProgressionNode.Handwork)
+    ? {
+        tab: "work" as const,
+        hint: t(district.employed() ? "work.next.contract" : "work.next.cash"),
+      }
+    : { tab: "crafting" as const, hint: t("opening.sale") };
 
 // Resolve the next action against the same queues and balances the destination uses.
 function nextAction(path: CareerPath): { tab: Destination; hint: string } {
@@ -47,6 +57,8 @@ function nextAction(path: CareerPath): { tab: Destination; hint: string } {
       return { tab: "market", hint: t("work.next.deposit") };
     }
     case ProgressionNode.Engineering: {
+      if (!actor.progression.isComplete(ProgressionNode.Auctions))
+        return { tab: "crafting", hint: t("progression.node.description.Engineering") };
       if (auction.live)
         return { tab: "goods", hint: t(district.auction.canClose() ? "work.next.close" : "work.next.bids") };
       const product = products.find((id) => district.auction.canList(id, false));
@@ -82,7 +94,16 @@ function nextAction(path: CareerPath): { tab: Destination; hint: string } {
       };
     }
     case ProgressionNode.Handwork:
-      return { tab: "work", hint: t(district.employed() ? "work.next.contract" : "work.next.handwork") };
+      return {
+        tab: "work",
+        hint: t(
+          district.employed()
+            ? "work.next.contract"
+            : actor.progression.isComplete(ProgressionNode.Duty)
+              ? "work.next.handwork"
+              : "opening.papers",
+        ),
+      };
     case ProgressionNode.PersonalDevelopment:
       return {
         tab: "life",
@@ -100,10 +121,19 @@ function nextAction(path: CareerPath): { tab: Destination; hint: string } {
 }
 
 export function createCareerJourney(active: Accessor<Tab>, go: (tab: Tab) => void) {
+  const [target, setTarget] = createSignal<ProgressionNode>();
+  const openSkill = (node: ProgressionNode) =>
+    batch(() => {
+      setView("licenses");
+      setTarget(node);
+      go("skills");
+    });
   const [picked, pick] = createSignal<CareerPath>();
   const [view, setView] = createSignal<View>("licenses");
   const licenses = createMemo(() => careerPaths.filter(actor.progression.isComplete));
-  const pending = createMemo(() => licenses().filter(office.invited));
+  const pending = createMemo(() =>
+    actor.progression.isComplete(ProgressionNode.Negotiation) ? licenses().filter(office.invited) : [],
+  );
   // Ancestors survive a challenge win but change on reset, load or succession.
   // Room snapshots recreate the array on each poll, so follow the player’s seat online.
   const owner = createMemo(() => {
@@ -115,13 +145,17 @@ export function createCareerJourney(active: Accessor<Tab>, go: (tab: Tab) => voi
       owner,
       () => {
         pick(undefined);
+        setTarget(undefined);
         setView("licenses");
       },
       { defer: true },
     ),
   );
   createEffect(() => {
-    if (active() !== "skills") setView("licenses");
+    if (active() !== "skills") {
+      setView("licenses");
+      setTarget(undefined);
+    }
   });
   const focus = createMemo(() => {
     const path = picked();
@@ -142,18 +176,21 @@ export function createCareerJourney(active: Accessor<Tab>, go: (tab: Tab) => voi
     const goal = invitations[path].threshold;
     const score = office.earned[path]();
     const progress = path === ProgressionNode.Trading ? actor.progression.metrics().Trades : score;
-    const invited = office.invited(path);
+    const invited = pending().includes(path);
     const awarded = honors.includes(path);
     const ready = score >= office.targets[path];
+    const required = careerTraining[path];
+    const unlock = required && !actor.progression.isComplete(required) ? required : undefined;
     return {
+      unlock,
       progress: Math.min(goal, progress),
       goal,
       invited,
       deal: deals[path],
-      next: invited || (deals[path] && (awarded || ready)) ? null : nextAction(path),
+      next: (!deals[path] && progress >= goal) || awarded || ready ? null : nextAction(path),
     };
   };
-  return { active, focus, licenses, pending, pick, step, open, view, setView };
+  return { active, target, openSkill, focus, licenses, pending, pick, step, open, view, setView };
 }
 
 export type CareerJourney = ReturnType<typeof createCareerJourney>;

@@ -23,6 +23,7 @@ const session = () =>
   });
 const setup = () => {
   district.found("classic", "Jan");
+  train(ProgressionNode.Negotiation);
   for (let i = 0; i < 10; i++) office.shift("papers");
   return session();
 };
@@ -46,9 +47,11 @@ test("each independent license points to an accessible desk even after orientati
   };
   for (const path of careerPaths) {
     const journey = setup();
-    actor.progression.advanceFrontier(path);
+    actor.progression.grant(path);
+    if (path === Engineering) train(ProgressionNode.Auctions);
     district.restore({ ...district.state(), orientation: 20 });
     expect(district.settling()).toBe(false);
+    journey.pick(path);
     expect(journey.focus()).toBe(path);
     expect(journey.step(path)).toMatchObject({
       progress: path === Handwork ? 10 : 0,
@@ -97,6 +100,7 @@ test("a second letter is independently accessible and training follows the selec
   j.open("training");
   expect([j.active(), j.view()]).toEqual(["skills", "skills"]);
   district.study(masteryCost);
+  train(ProgressionNode.Mentoring);
   district.specialize(Investment, "mentor");
   expect(district.academy().mastery.Investment).toBe("mentor");
   expect(district.canMaster(Investment)).toBe(false);
@@ -104,6 +108,7 @@ test("a second letter is independently accessible and training follows the selec
   expect(j.view()).toBe("licenses");
   resetProgress();
   district.found("classic", "Jan");
+  train(ProgressionNode.Negotiation);
   train(Handwork);
   train(Investment);
   expect(j.focus()).toBe(Handwork);
@@ -122,6 +127,7 @@ test("a new scientist can get to publishing from the letter tracker", () => {
   expect(hint()).toMatch(/Printing press/);
   district.learn("library");
   expect(hint()).toMatch(/Publish Apprenticeships/);
+  train(ProgressionNode.Publishing);
   district.publish("apprentices");
   expect(j.step(Science)).toMatchObject({ progress: 1, invited: true });
   j.dispose();
@@ -129,7 +135,7 @@ test("a new scientist can get to publishing from the letter tracker", () => {
 
 test("the guide follows a live auction, crew dispatch and council hearing", () => {
   const j = setup();
-  train(Engineering);
+  train(ProgressionNode.Auctions);
   train(Management);
   train(Government);
   actor.inventory.addResource(Resource.Tools, 5);
@@ -216,7 +222,7 @@ test("the trading guide checks recurring plans and resting orders before suggest
   const { account, progression, inventory } = actor;
   inventory.addResource(Resource.Money, 1000);
   progression.addMetric(ProgressionMetric.Trades, 10);
-  progression.advanceFrontier(ProgressionNode.TradingAdvanced);
+  progression.grant(ProgressionNode.RecurringOrders);
   office.reply(Trading, "partner");
   account.addMoney(100);
   market.makeOrder("sell", { price: 1, size: 2 });

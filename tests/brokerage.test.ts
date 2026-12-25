@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "vitest";
 import { validBrokerage } from "../src/economy/account";
 import { accounts } from "../src/economy/circulation";
 import { Resource } from "../src/economy/inventory";
-import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
+import { ProgressionNode } from "../src/progression/data";
 import { actor, district, resetProgress, restore, settings, simulation, snapshot } from "../src/routes/game/state";
 
 afterEach(resetProgress);
@@ -30,11 +30,11 @@ test("the live city and its order book share a single funded exchange across sav
   reconcile();
   simulation.tick(15_000);
   inventory.addResource(Resource.Money, 300);
-  progression.addMetric(ProgressionMetric.Handwork, 10);
-  progression.advanceFrontier(ProgressionNode.Trading);
+  expect(account.addMoney(1)).toBe(false);
+  progression.grant(ProgressionNode.Trading);
   expect(account.addMoney(100)).toBe(true);
   for (let i = 0; i < 4; i++) expect(account.placeMarketOrder("buy", 1)?.fulfilled).toBe(1);
-  progression.advanceFrontier(ProgressionNode.TradingAdvanced);
+  progression.grant(ProgressionNode.LimitOrders);
   expect(account.placeLimitOrder("buy", 0.0001, 10, "gtc")).not.toBeNull();
   reconcile();
   const checkpoint = structuredClone(snapshot());

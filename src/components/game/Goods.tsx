@@ -1,3 +1,4 @@
+import { ProgressionNode as N } from "../../progression/data";
 import { Residents } from "./Residents";
 import { createMemo, createSignal, For, onCleanup, onMount, Show, type Signal } from "solid-js";
 import {
@@ -34,6 +35,7 @@ import { Panel } from "../../ui-kit/Panel";
 import { formatMoney, formatPriceChange } from "./format";
 import "./operations.css";
 
+const trained = actor.progression.isComplete;
 const { resources } = actor.inventory;
 const symbols = { Food: Wheat, Commodities: TreePine, Medicine: Pill, Tools: Wrench, Engines: Cog };
 const routeSize = () => district.depots() * district.exportRate();
@@ -103,7 +105,7 @@ function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) =>
   const stock = () => Math.floor(resources()[g]);
   const hot = () => district.event().good === g;
   const bid = createMemo(() =>
-    district.auction.desk.enabled() && district.state().auction.book.samples.length >= 2
+    trained(N.Barter) && district.state().auction.book.samples.length >= 2
       ? district.auction.desk.tape({ give: g, take: Resource.Money })
       : null,
   );
@@ -210,7 +212,7 @@ function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) =>
           })}
         </small>
       </Show>
-      <Show when={district.depots()}>
+      <Show when={trained(N.Exports) && district.depots()}>
         <Route good={g} />
       </Show>
     </Panel>
@@ -267,7 +269,7 @@ function Wholesale(props: { inspectBid: (good: Good) => void }) {
           />
         </Field>
       </div>
-      <Show when={district.depots()}>
+      <Show when={trained(N.Exports) && district.depots()}>
         <small>{t("ops.route", { count: routeSize() })}</small>
       </Show>
       <div class="price-board">
@@ -305,14 +307,15 @@ const viewIcons = { wholesale: Store, people: UsersRound, desk: ChartLine, netwo
 export type GoodsView = keyof typeof viewIcons;
 export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsView> }) {
   const dispatch = () => Object.keys(district.state().network.shops).length >= 2;
-  const hasHall = () => district.permits() >= 8 || district.engineer();
-  const hasDesk = district.auction.desk.enabled;
+  const hasHall = () => trained(N.Auctions);
+  const hasDesk = () => trained(N.Barter);
   const [view, setView] = props.view;
   const options = createMemo(() =>
     (["wholesale", "people", "desk", "network", "hall"] as const)
       .filter(
         (v) =>
-          v === "wholesale" || v === "people" || (v === "network" ? dispatch() : v === "desk" ? hasDesk() : hasHall()),
+          v === "wholesale" ||
+          (v === "people" ? trained(N.Retail) : v === "network" ? dispatch() : v === "desk" ? hasDesk() : hasHall()),
       )
       .map((value) => {
         const Icon = viewIcons[value];
@@ -342,7 +345,7 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
     setSelected(good);
     setView("desk");
   };
-  const people = () => view() === "people";
+  const people = () => view() === "people" && trained(N.Retail);
   const network = () => view() === "network" && dispatch();
   const freight = createMemo(() =>
     district.state().network.trips.reduce((total, t) => (t.good ? total + t.units : total), 0),

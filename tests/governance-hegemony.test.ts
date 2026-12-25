@@ -35,7 +35,7 @@ function setup() {
     game.time.advance(n * cycleMs);
     d.advance(game.time.time());
   };
-  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/4" });
+  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/5" });
   const valid = (file: SaveFile) => validSave(file, shape);
   const check = () => {
     const args = [c.state(), state(), inv.resources().Money, game.actor.account.portfolio().Money] as const;

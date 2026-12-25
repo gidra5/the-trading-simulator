@@ -1,4 +1,4 @@
-import { createMemo, For, Index, Show } from "solid-js";
+import { createEffect, createMemo, For, Index, on, Show } from "solid-js";
 import { t } from "../i18n/game";
 import { clamp } from "../utils";
 import "./progression-graph.css";
@@ -119,12 +119,29 @@ export function ProgressionGraph<Id extends string>(props: {
   onSelect: (id: Id) => void;
 }) {
   const graph = createMemo(() => layout(props.nodes));
+  let viewport!: HTMLDivElement;
+  // Selecting a skill through a prerequisite or a picker may jump several
+  // columns. Only move the map, leaving the page and inspector in place.
+  createEffect(
+    on(
+      () => props.selectedId,
+      (id) => {
+        const node = graph().placed.find((entry) => entry.id === id);
+        if (!node) return;
+        const { scrollLeft, scrollTop, clientWidth, clientHeight } = viewport;
+        if (node.x < scrollLeft || node.x + nodeWidth > scrollLeft + clientWidth)
+          viewport.scrollLeft = node.x + (nodeWidth - clientWidth) / 2;
+        if (node.y < scrollTop || node.y + nodeHeight > scrollTop + clientHeight)
+          viewport.scrollTop = node.y + (nodeHeight - clientHeight) / 2;
+      },
+    ),
+  );
   return (
     <div class="progression-graph" role="region" aria-label={props.label}>
       <div class="progression-graph-legend">
         <For each={statuses}>{(status) => <span data-status={status}>{t(`progression.status.${status}`)}</span>}</For>
       </div>
-      <div class="progression-graph-scroll">
+      <div ref={viewport} class="progression-graph-scroll">
         <div class="progression-graph-canvas" style={{ width: `${graph().width}px`, height: `${graph().height}px` }}>
           <For each={graph().labels}>
             {({ group, top }) => (

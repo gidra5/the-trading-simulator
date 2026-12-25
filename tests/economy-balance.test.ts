@@ -30,7 +30,7 @@ test("relays and crafted express upgrades save cash", () => {
   expect(recipes.belt.price).toBeLessThan(expressCost);
 });
 
-test("production, civic buildings and trading courses rise in price within each tier sequence", () => {
+test("production, civic buildings and trading experience requirements rise within each tier sequence", () => {
   const { farm, mill, clinic, forge, works, park, hall, homes, yard, turbine, college, office } = plans;
   const { Trading, Journaling, TradingAdvanced, TradingLeverage, LiquidationJournaling } = progressionGraph;
   const increasing = (prices: number[]) => {
@@ -39,7 +39,7 @@ test("production, civic buildings and trading courses rise in price within each 
   increasing([farm, mill, clinic, forge, works, office].map((p) => p.cost));
   increasing([park, hall, homes, yard, turbine, college, office].map((p) => p.cost));
   increasing(
-    [Trading, Journaling, TradingAdvanced, TradingLeverage, LiquidationJournaling].map((p) => p.prices.Money!),
+    [Trading, Journaling, TradingAdvanced, TradingLeverage, LiquidationJournaling].map((p) => p.milestones.Trades ?? 0),
   );
 });
 
@@ -56,7 +56,7 @@ test.each(["rush", "winter", "freeport", "commons"] as const)("%s starts valid a
       game.settings.setSeed(17);
       district.found(mode, "June");
       expect(district.state().campaign.mode).toBe(mode);
-      expect(validSave({ ...game.snapshot(), format: "capital-city/4" }, shape)).toBe(true);
+      expect(validSave({ ...game.snapshot(), format: "capital-city/5" }, shape)).toBe(true);
       for (let cycle = 0; cycle <= 6; cycle++) {
         if (cycle) {
           time.advance(cycleMs);

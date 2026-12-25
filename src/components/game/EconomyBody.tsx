@@ -40,6 +40,9 @@ import "./sharedMap.css";
 
 const CityMap = lazy(() => import("../../ui-kit/CityMap").then(({ CityMap }) => ({ default: CityMap })));
 
+import { buildingSkills } from "../../progression/actions";
+import { ProgressionNode as N } from "../../progression/data";
+import { requireSkill } from "../../routes/game/state";
 const { state, production } = district;
 const { resources } = actor.inventory;
 const icons = { Food: Wheat, Commodities: TreePine, Medicine: Pill, Tools: Wrench, Engines: Cog };
@@ -375,7 +378,15 @@ export function EconomyBody(props: { initial: number | null }) {
     clear();
     select(i);
   };
+  const trained = actor.progression.isComplete;
+  const priceLabel = (kind: Plan) =>
+    trained(buildingSkills[kind])
+      ? planPrice(kind)
+        ? formatMoney(planPrice(kind))
+        : t("city.freeCost")
+      : t("opening.requires", { title: t(`progression.node.title.${buildingSkills[kind]}`) });
   const choose = (kind: Plan) => {
+    if (!trained(buildingSkills[kind])) return requireSkill(buildingSkills[kind]);
     if (selected() !== null && isOpen(selected()!) && !plot()) {
       apply(selected()!, kind);
       return;
@@ -538,12 +549,15 @@ export function EconomyBody(props: { initial: number | null }) {
                           <Button
                             size="sm"
                             onClick={() => {
+                              if (!trained(N.Blueprints)) return requireSkill(N.Blueprints);
                               clear();
                               setPlanning(true);
                             }}
                           >
                             <PencilRuler size={15} />
-                            {t("plan.draw")}
+                            {trained(N.Blueprints)
+                              ? t("plan.draw")
+                              : t("opening.unlock", { title: t("progression.node.title.Blueprints") })}
                           </Button>
                         </>
                       }
@@ -600,7 +614,7 @@ export function EconomyBody(props: { initial: number | null }) {
                         <Button
                           class="plan"
                           title={t(`plan.${kind}`)}
-                          disabled={!editing() && resources().Money < planPrice(kind)}
+                          disabled={trained(buildingSkills[kind]) && !editing() && resources().Money < planPrice(kind)}
                           active={preview() === kind}
                           onClick={() => choose(kind)}
                         >
@@ -609,7 +623,7 @@ export function EconomyBody(props: { initial: number | null }) {
                           </svg>
                           <span>
                             {t(`building.${kind}`)}
-                            <b>{planPrice(kind) ? formatMoney(planPrice(kind)) : t("city.freeCost")}</b>
+                            <b>{priceLabel(kind)}</b>
                           </span>
                         </Button>
                       </Show>
@@ -619,13 +633,13 @@ export function EconomyBody(props: { initial: number | null }) {
                     class="plan plan-road"
                     title={t("plan.road")}
                     active={preview() === "road"}
-                    disabled={!editing() && resources().Money < district.roadCost()}
+                    disabled={trained(N.Roads) && !editing() && resources().Money < district.roadCost()}
                     onClick={() => choose("road")}
                   >
                     <Route size={26} />
                     <span>
                       {t("map.road")}
-                      <b>{district.roadCost() ? formatMoney(district.roadCost()) : t("city.freeCost")}</b>
+                      <b>{priceLabel("road")}</b>
                     </span>
                   </Button>
                 </div>

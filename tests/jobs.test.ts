@@ -5,30 +5,36 @@ import { afterEach, expect, test } from "vitest";
 
 const office = createJobs(actor, district, () => 0.55);
 afterEach(resetProgress);
-test("from empty pockets to a job and a license, without a property or an order", () => {
+test("a paid shift needs a job and automatic duty needs its own skill", () => {
   district.found("classic", "Jo");
   expect(actor.inventory.resources().Money).toBe(0);
+  office.shift("papers");
   office.shift("freight");
   expect(office.progress()).toBe(0);
+  actor.progression.advanceFrontier(ProgressionNode.Handwork);
   for (let i = 0; i < 3; i++) office.shift("papers");
   office.clock("papers");
+  expect(district.state().work.duty).toBeNull();
+  actor.progression.grant(ProgressionNode.Duty);
+  office.clock("papers");
   for (let i = 0; i < 6; i++) office.tick();
-  expect(actor.progression.getStatus(ProgressionNode.Entrepreneur)).toBe("accessible");
+  expect(actor.progression.getStatus(ProgressionNode.Entrepreneur)).toBe("inaccessible");
   office.tick();
   expect(actor.inventory.resources().Food).toBe(2);
-  expect(actor.progression.getStatus(ProgressionNode.Entrepreneur)).toBe("available");
-  actor.progression.advanceFrontier(ProgressionNode.Trading);
+  expect(actor.progression.getStatus(ProgressionNode.Wholesale)).toBe("accessible");
+  actor.progression.grant(ProgressionNode.Trading);
   expect(actor.progression.isComplete(ProgressionNode.Entrepreneur)).toBe(false);
   expect(district.state().contracts).toEqual([]);
-  expect(actor.inventory.resources().Money).toBe(0.5);
+  expect(actor.inventory.resources().Money).toBe(5.5);
   const saved = structuredClone(snapshot());
   resetProgress();
   restore(saved);
   office.tick();
-  expect(actor.inventory.resources().Money).toBeCloseTo(1.05);
+  expect(actor.inventory.resources().Money).toBeCloseTo(6.05);
   expect(district.state().work.shifts.papers).toBe(11);
 });
 test("manual job choices exchange effort for production or accelerated research", () => {
+  [ProgressionNode.Freight, ProgressionNode.Library].forEach(actor.progression.grant);
   for (let i = 0; i < 3; i++) office.shift("papers");
   for (let i = 0; i < 4; i++) office.shift("freight");
   expect(actor.inventory.resources().Commodities).toBe(1);
@@ -39,9 +45,11 @@ test("manual job choices exchange effort for production or accelerated research"
 
 test("a scientist can pass on an illustrated family record and a handbook without buying land", () => {
   district.found("classic", "Jo");
+  [ProgressionNode.Library, ProgressionNode.Publishing, ProgressionNode.Honors].forEach(actor.progression.grant);
   const science = ProgressionNode.Science;
+  actor.progression.grant(ProgressionNode.Honors);
   for (let i = 0; i < 10; i++) office.shift("papers");
-  actor.progression.advanceFrontier(science);
+  actor.progression.grant(science);
   office.award(science);
   expect(district.state().work.honors).toEqual([]);
   for (let i = 0; i < 123; i++) office.shift("library");
@@ -65,12 +73,13 @@ test("a scientist can pass on an illustrated family record and a handbook withou
 });
 
 test("qualified careers contribute once to the same grant, including the tower", () => {
+  actor.progression.grant(ProgressionNode.Handwork);
   for (let i = 0; i < 200; i++) office.shift("papers");
   office.award(ProgressionNode.Handwork);
   expect(district.state().work.honors).toHaveLength(0);
-  actor.progression.advanceFrontier(ProgressionNode.Handwork);
+  actor.progression.grant(ProgressionNode.Honors);
   office.award(ProgressionNode.Handwork);
-  actor.progression.advanceFrontier(ProgressionNode.Management);
+  actor.progression.grant(ProgressionNode.Management);
   district.register("Capital Post");
   for (let i = 0; i < 24; i++) {
     district.crew.assign("dispatcher");
@@ -78,7 +87,7 @@ test("qualified careers contribute once to the same grant, including the tower",
   }
   office.award(ProgressionNode.Management);
   expect(district.nextLegacy()).toBe(2);
-  actor.progression.advanceFrontier(ProgressionNode.Entrepreneur);
+  actor.progression.grant(ProgressionNode.Entrepreneur);
   district.restore({ ...district.state(), stage: 3 });
   expect(district.nextLegacy()).toBe(3);
   office.award(ProgressionNode.Entrepreneur);
@@ -86,9 +95,10 @@ test("qualified careers contribute once to the same grant, including the tower",
 });
 
 test("only healthy waking cycles after taking up personal development qualify", () => {
+  actor.progression.grant(ProgressionNode.Honors);
   for (let i = 0; i < 10; i++) office.shift("papers");
   office.tick();
-  actor.progression.advanceFrontier(ProgressionNode.PersonalDevelopment);
+  actor.progression.grant(ProgressionNode.PersonalDevelopment);
   actor.needs.restore({ needs: { Stress: 79, Food: 99, Sleep: 91, Health: 100 } });
   office.tick();
   expect(office.earned.PersonalDevelopment()).toBe(0);
@@ -100,8 +110,9 @@ test("only healthy waking cycles after taking up personal development qualify", 
 
 test("the union's one-time offer follows real shifts, preserves the decision and changes future pay", () => {
   const skill = ProgressionNode.Handwork;
+  actor.progression.grant(ProgressionNode.Negotiation);
   for (let i = 0; i < 29; i++) office.shift("papers");
-  actor.progression.advanceFrontier(skill);
+  actor.progression.grant(skill);
   office.reply(skill, "cash");
   expect(district.state().work.deals).toEqual({});
   office.shift("papers");
@@ -127,8 +138,9 @@ test("the union's one-time offer follows real shifts, preserves the decision and
 
 test("Ruby's kitchen uses real food and never eats through a full pantry", () => {
   const skill = ProgressionNode.PersonalDevelopment;
+  actor.progression.grant(ProgressionNode.Honors);
   for (let i = 0; i < 10; i++) office.shift("papers");
-  actor.progression.advanceFrontier(skill);
+  actor.progression.grant(skill);
   for (let i = 0; i < 16; i++) office.tick();
   office.reply(skill, "partner");
   office.tick();

@@ -30,7 +30,7 @@ function setup() {
     game.time.restore({ time });
     district.advance(time);
   };
-  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/4" });
+  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/5" });
   const valid = (file: SaveFile) => validSave(file, shape);
   const check = () => {
     const { held, issued } = accounts(

@@ -36,6 +36,7 @@ import {
   MapPinned,
 } from "lucide-solid";
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { ProgressionNode } from "../../progression/data";
 import { district, actor } from "../../routes/game/state";
 import { branches, trials, program, research, techs, thresholds, type Technology } from "../../economy/knowledge";
 import { boroughs } from "../../economy/metropolis";
@@ -49,6 +50,7 @@ import { formatMoney } from "./format";
 import "./academy.css";
 
 const { academy, learned, offered } = district;
+const skilled = actor.progression.isComplete;
 const icons = {
   coldStorage: Snowflake,
   apprentices: Handshake,
@@ -161,10 +163,13 @@ function SubjectDetails(props: { tech: Technology; expanded: boolean }) {
           <Show when={!learned(tech)}>
             <small>
               {t("school.cost", { points: price() })}
-              <Show when={price() > academy().points}> · {t("school.distance", { count: shiftsNeeded(price()) })}</Show>
+              <Show when={skilled(ProgressionNode.Library) && price() > academy().points}>
+                {" "}
+                · {t("school.distance", { count: shiftsNeeded(price()) })}
+              </Show>
             </small>
           </Show>
-          <Show when={!learned(tech) && !queued()}>
+          <Show when={skilled(ProgressionNode.ResearchPlan) && !learned(tech) && !queued()}>
             <p>{t("school.automatic")}</p>
             <Button size="sm" onClick={() => district.planResearch(tech)}>
               <ListEnd size={16} />
@@ -181,7 +186,7 @@ function SubjectDetails(props: { tech: Technology; expanded: boolean }) {
       <Show
         when={!learned(tech)}
         fallback={
-          <Show when={learned("library")}>
+          <Show when={skilled(ProgressionNode.Publishing) && learned("library")}>
             <Show
               when={!academy().books.includes(tech)}
               fallback={
@@ -347,7 +352,13 @@ function ResearchTree() {
   );
 }
 
-export function Academy() {
+export function Academy(props: { inspect: (node: ProgressionNode) => void }) {
+  const prerequisite = (node: ProgressionNode) => (
+    <Button size="sm" onClick={() => props.inspect(node)}>
+      <LockKeyhole size={15} aria-hidden="true" />
+      {t("ops.requires", { course: t(`progression.node.title.${node}`) })}
+    </Button>
+  );
   const trialLeft = () => academy().trialUntil - district.state().cycle;
   const tutorLeft = () => academy().tutorUntil - district.state().cycle;
   return (
@@ -358,16 +369,18 @@ export function Academy() {
           {t("school.perks", { amount: formatMoney(thresholds[academy().perks.length]) })}
         </h2>
         <p>{t("school.pick")}</p>
-        <div class="opportunities">
-          <For each={offered()}>
-            {(p) => (
-              <Button onClick={() => district.selectPerk(p)}>
-                <strong>{t(`school.perk.${p}`)}</strong>
-                <span>{t(`school.effect.${p}`)}</span>
-              </Button>
-            )}
-          </For>
-        </div>
+        <Show when={skilled(ProgressionNode.Scholarships)} fallback={prerequisite(ProgressionNode.Scholarships)}>
+          <div class="opportunities">
+            <For each={offered()}>
+              {(p) => (
+                <Button onClick={() => district.selectPerk(p)}>
+                  <strong>{t(`school.perk.${p}`)}</strong>
+                  <span>{t(`school.effect.${p}`)}</span>
+                </Button>
+              )}
+            </For>
+          </div>
+        </Show>
       </Show>
       <For each={academy().perks}>
         {(p) => (
@@ -386,21 +399,22 @@ export function Academy() {
           {t("school.title")}
           <small>{t("school.catalog", { current: academy().tech.length, total: techs.length })}</small>
         </h2>
-        <div class="line">
+        <div class="line flex-wrap">
           <strong class="reward">{t("school.points", { count: academy().points })}</strong>
-          <Button
-            size="sm"
-            disabled={tutorLeft() > 0 || actor.inventory.resources().Money < 250}
-            onClick={district.tutor}
-          >
-            {tutorLeft() > 0 ? t("school.session", { count: tutorLeft() }) : t("school.tutor")}
-          </Button>
+          <Show when={skilled(ProgressionNode.Teaching)} fallback={prerequisite(ProgressionNode.Teaching)}>
+            <Button
+              size="sm"
+              disabled={tutorLeft() > 0 || actor.inventory.resources().Money < 250}
+              onClick={district.tutor}
+            >
+              {tutorLeft() > 0 ? t("school.session", { count: tutorLeft() }) : t("school.tutor")}
+            </Button>
+          </Show>
         </div>
         <p>
-          {t("school.hint", {
-            library: libraryRate(),
-            base: studyGain(district.state(), shiftStudy("papers", district)),
-          })}
+          {t("planner.read", { count: studyGain(district.state(), 8) })}
+          <Show when={skilled(ProgressionNode.Library)}> · {t("planner.library", { count: libraryRate() })}</Show>
+          <Show when={skilled(ProgressionNode.Teaching)}> · {t("planner.tutor")}</Show>
         </p>
         <div class="study-path">
           <strong>
@@ -415,6 +429,12 @@ export function Academy() {
           >
             <p>{t("school.library", { amount: formatMoney(district.royaltyRate()) })}</p>
           </Show>
+          <div class="line flex-wrap">
+            <Show when={!skilled(ProgressionNode.Publishing)}>{prerequisite(ProgressionNode.Publishing)}</Show>
+            <Show when={skilled(ProgressionNode.Publishing) && !skilled(ProgressionNode.Patents)}>
+              {prerequisite(ProgressionNode.Patents)}
+            </Show>
+          </div>
         </div>
         <Show when={district.fabrication.unlocked()}>
           <div class="study-path field-trials">
@@ -428,24 +448,38 @@ export function Academy() {
               </Show>
             </div>
             <p>{t("school.trialEffect")}</p>
-            <div class="syllabus">
-              <For each={branches}>
-                {(branch) => (
-                  <div class="discipline" data-branch={branch}>
-                    <Button size="sm" disabled={!district.canTrial(branch)} onClick={() => district.fieldTrial(branch)}>
-                      {t("school.runTrial", { branch: t(`school.branch.${branch}`) })}
-                    </Button>
-                    <small>
-                      {trials[branch].kit.map(([item, units]) => t(`bench.${item}`) + " ×" + units).join(" · ")}
-                    </small>
-                    <small class="met">{trials[branch].trades.map((trade) => t(`bench.${trade}`)).join(" · ")}</small>
-                  </div>
-                )}
-              </For>
-            </div>
+            <Show when={skilled(ProgressionNode.Trials)} fallback={prerequisite(ProgressionNode.Trials)}>
+              <div class="syllabus">
+                <For each={branches}>
+                  {(branch) => (
+                    <div class="discipline" data-branch={branch}>
+                      <Button
+                        size="sm"
+                        disabled={!district.canTrial(branch)}
+                        onClick={() => district.fieldTrial(branch)}
+                      >
+                        {t("school.runTrial", { branch: t(`school.branch.${branch}`) })}
+                      </Button>
+                      <small>
+                        {trials[branch].kit.map(([item, units]) => t(`bench.${item}`) + " ×" + units).join(" · ")}
+                      </small>
+                      <small class="met">{trials[branch].trades.map((trade) => t(`bench.${trade}`)).join(" · ")}</small>
+                    </div>
+                  )}
+                </For>
+              </div>
+            </Show>
           </div>
         </Show>
-        <Seminars />
+        <Show when={skilled(ProgressionNode.Teaching)}>
+          <Seminars />
+        </Show>
+        <Show when={!skilled(ProgressionNode.ResearchPlan)}>
+          <div class="line flex-wrap">
+            <small>{t("school.automatic")}</small>
+            {prerequisite(ProgressionNode.ResearchPlan)}
+          </div>
+        </Show>
         <ResearchTree />
       </Show>
     </div>

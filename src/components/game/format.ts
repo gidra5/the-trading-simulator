@@ -42,3 +42,5 @@ export const signedPercent = (ratio: number) => {
   const percent = Math.round(ratio * 100);
   return (percent > 0 ? "+" : "") + percent;
 };
+
+export const lessonTimer = (seconds: number) => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");

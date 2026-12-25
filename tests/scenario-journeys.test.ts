@@ -36,6 +36,9 @@ function play(mode: "rush" | "winter" | "freeport", seed: number) {
   const goal = challenges[mode];
   settings.setSeed(seed);
   d.found(mode, "June");
+  expect(progression.isComplete(license)).toBe(true);
+  expect(progression.isComplete(ProgressionNode.Staffing)).toBe(true);
+  if (mode === "rush") expect(progression.isComplete(ProgressionNode.Factories)).toBe(true);
 
   function checkBalance() {
     const { held, issued } = accounts(
@@ -58,11 +61,8 @@ function play(mode: "rush" | "winter" | "freeport", seed: number) {
   function nextAction() {
     const s = state();
     const stock = inventory.resources();
-    // Only Rail Rush has to earn the license. Keep some Freeport savings at the broker.
-    if (!progression.isComplete(license)) {
-      if (progression.getStatus(license) === "available") return () => progression.advanceFrontier(license);
-      return () => office.shift("papers");
-    }
+    // Rush opens with a city license but no cash. Earn a payroll buffer first.
+    if (mode === "rush" && s.work.shifts.papers < 10) return () => office.shift("papers");
     if (mode === "freeport" && !account.portfolio().Money) return () => account.addMoney(50);
     if (!s.network.recruiting && s.plots[mill]) return d.logistics.recruit;
     if (s.deliveries >= 2 && !s.charter) return () => d.choose(mode === "freeport" ? "merchant" : "maker");

@@ -82,14 +82,16 @@ try {
   await skip(72);
   await field("Size").fill("1");
   for (let i = 0; i < 4; i++) await click("Place Order");
-  await tab("Career");
-  await tab("Training");
-  for (const name of ["Journaling", "Advanced Trading"]) {
-    const course = page.locator(".course").filter({ has: page.getByRole("heading", { name, exact: true }) });
-    await course.getByRole("button", { name: /^Learn/ }).click();
-    await course.getByText("Learned").waitFor();
-  }
-  await tab("Exchange");
+  // Merchant Freeport founders know advanced orders and alerts, but not schedules.
+  assert.equal(await page.getByRole("radio", { name: "Schedule", exact: true }).count(), 0);
+  const skills = page.getByRole("button", { name: /^Exchange skills/ });
+  await skills.click();
+  await click("Queue Recurring orders");
+  await page
+    .getByRole("button", { name: /^Queued #/ })
+    .first()
+    .waitFor();
+  await skills.click();
   await click("±2%");
   await openChart();
   for (const name of indicators) await click(name);

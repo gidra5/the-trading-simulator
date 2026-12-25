@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { createSettings } from "../src/settings/settings";
 
 test("settings snapshot restores save metadata", () => {
-  const settings = createRoot(() => createSettings());
+  const settings = createRoot(() => createSettings(() => true));
 
   settings.setAutosaveIntervalMinutes(2.5);
   settings.setLastSaveAt("2026-05-31T20:15:00.000Z");

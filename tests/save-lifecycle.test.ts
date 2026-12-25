@@ -57,6 +57,7 @@ test.runIf(existsSync(riverside))("the bundled Riverside save opens with funded 
 
 test("pagehide saves the latest city without touching the player's checkpoint", async () => {
   const saves = await startGame();
+  actor.progression.grant(ProgressionNode.Roads);
   district.build(274, "farm");
   await saves.save();
   district.move(274, 275);
@@ -102,6 +103,7 @@ test("turning off autosave keeps the last explicit save intact", async () => {
 
 test("the desktop can await an exit save immediately after construction", async () => {
   await startGame();
+  actor.progression.grant(ProgressionNode.Roads);
   district.build(274, "farm");
   expect(await window.capitalCitySaveOnExit!()).toBe(true);
   expect(files.get("resume")!.district.plots[274]?.kind).toBe("farm");
@@ -119,6 +121,7 @@ test("a broken checkpoint cannot replace a live district", async () => {
     revision: 1,
     changes: [{ kind: "remove", side: "buy", order: { id: 5, size: 1, price: 1 } }],
   });
+  actor.progression.grant(ProgressionNode.Roads);
   district.build(274, "farm");
   await gameSaves.load();
   expect(gameSaves.message()).toContain("damaged");
@@ -131,16 +134,17 @@ test(
   async () => {
     const saves = await startGame();
     settings.setSeed(42);
+    actor.progression.grant(ProgressionNode.Roads);
     district.build(274, "farm");
     // Cross the 8,192-change checkpoint boundary at normal exchange cadence.
     for (let i = 0; i < 3000 && market.revision() < 8200; i++) simulation.tick(simulationTickTime);
     district.advance(time.time());
     actor.inventory.addResource(Resource.Money, 300);
     actor.progression.addMetric(ProgressionMetric.Handwork, 10);
-    actor.progression.advanceFrontier(ProgressionNode.Trading);
+    actor.progression.grant(ProgressionNode.Trading);
     actor.account.addMoney(100);
     for (let i = 0; i < 4; i++) actor.account.placeMarketOrder("buy", 1);
-    actor.progression.advanceFrontier(ProgressionNode.TradingAdvanced);
+    actor.progression.grant(ProgressionNode.TradingAdvanced);
     const limit = actor.account.placeLimitOrder("buy", 0.0001, 10, "gtc")!;
     await saves.save();
     district.move(274, 275);
@@ -168,6 +172,7 @@ test(
 test("returning owners can opt into a bounded absence, paused and manual saves stay put", async () => {
   const saves = await startGame();
   district.found("classic", "Jo");
+  actor.progression.grant(ProgressionNode.Roads);
   district.build(274, "mill");
   settings.setIsSimulationPaused(false);
   await saves.save();
@@ -191,6 +196,7 @@ test("returning owners can opt into a bounded absence, paused and manual saves s
 
 test("rewind charges the historical balance and cuts off the later timeline, keeping the manual save", async () => {
   const saves = await startGame();
+  actor.progression.grant(ProgressionNode.Roads);
   district.build(274, "farm");
   await saves.save();
   for (let i = 0; i < 4; i++) {

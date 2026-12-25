@@ -22,8 +22,15 @@ const run = (cycles: number, awake = true) => {
 };
 const start = () => {
   district.found("classic", "Alma");
+  [
+    ProgressionNode.Handwork,
+    ProgressionNode.Duty,
+    ProgressionNode.Library,
+    ProgressionNode.Freight,
+    ProgressionNode.Story,
+  ].forEach(actor.progression.grant);
   shift("papers", 10);
-  actor.progression.advanceFrontier(ProgressionNode.Handwork);
+  actor.progression.grant(ProgressionNode.Handwork);
 };
 const cash = () => actor.inventory.resources().Money;
 afterEach(resetProgress);
@@ -50,7 +57,7 @@ test("the Night Line waits for a license and the end of orientation", () => {
 test.each(["builder", "rush"] as const)("the %s scenario never gets career assignments", (mode) => {
   district.found(mode, "Alma");
   shift("papers", 10);
-  actor.progression.advanceFrontier(ProgressionNode.Handwork);
+  actor.progression.grant(ProgressionNode.Handwork);
   run(60);
   expect(guide.visible()).toBe(false);
 });
@@ -108,8 +115,15 @@ test("a struggling founder can accept assistance before committing to a chapter"
 
 test.each(careerPaths)("a signed %s assignment starts with no work credited", (path) => {
   district.found("classic", "Alma");
+  [
+    ProgressionNode.Handwork,
+    ProgressionNode.Duty,
+    ProgressionNode.Library,
+    ProgressionNode.Freight,
+    ProgressionNode.Story,
+  ].forEach(actor.progression.grant);
   shift("papers", 10);
-  actor.progression.advanceFrontier(path);
+  actor.progression.grant(path);
   run(20);
   guide.accept(path);
   const assignment = story().active!;
@@ -121,8 +135,15 @@ test.each(careerPaths)("a signed %s assignment starts with no work credited", (p
 
 test("investment chapters measure gains to the cent from the moment of signing", () => {
   district.found("classic", "Alma");
+  [
+    ProgressionNode.Handwork,
+    ProgressionNode.Duty,
+    ProgressionNode.Library,
+    ProgressionNode.Freight,
+    ProgressionNode.Story,
+  ].forEach(actor.progression.grant);
   shift("papers", 10);
-  actor.progression.advanceFrontier(ProgressionNode.Investment);
+  actor.progression.grant(ProgressionNode.Investment);
   run(20);
   const mark = (income: number) => {
     const current = district.state();

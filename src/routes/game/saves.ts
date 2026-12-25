@@ -44,7 +44,7 @@ const clearTimeline = () => {
 };
 const remember = () => {
   if (
-    (!district.state().contracts.length && !actor.progression.metrics().Handwork) ||
+    (!district.state().contracts.length && !actor.progression.origin()) ||
     actor.sleep.sleeping() ||
     actor.needs.dead()
   )
@@ -244,7 +244,7 @@ export const useGameSaves = () => {
             elapsed >= 60_000 &&
             !district.settling() &&
             data.district.campaign.started &&
-            (data.district.contracts.length || data.actor.progression.metrics.Handwork) &&
+            (data.district.contracts.length || data.actor.progression.completed.length) &&
             !data.settings.isSimulationPaused &&
             !actor.sleep.sleeping() &&
             !actor.needs.dead()

@@ -1,4 +1,5 @@
 import { createRoot } from "solid-js";
+import { ProgressionNode } from "../src/progression/data";
 import { expect, test } from "vitest";
 import { createDistrict, cycleMs } from "../src/economy/district";
 import { createInventory, Resource } from "../src/economy/inventory";
@@ -10,7 +11,7 @@ function city() {
       inventory,
       () => 17,
       () => 1,
-      () => false,
+      (node) => node === ProgressionNode.Science,
       { train: () => {}, brokerage: () => 0 },
     );
     inventory.addResource(Resource.Money, 100000);

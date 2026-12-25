@@ -31,14 +31,14 @@ import {
 } from "../../economy/district";
 import { priceScaleKinds, quotePriceKinds } from "../../market";
 import { compareOrders, type RestingOrder } from "../../market/order";
-import { careerPaths, progressionGraph, type ProgressionNode } from "../../progression/data";
+import { careerPaths, practiceGoal, progressionGraph, ProgressionNode } from "../../progression/data";
 import { marketRegimes, simulationEventTypes } from "../../simulation/types";
 import { encodings, type Store } from "../../storage/interface";
 import type { GameSnapshot } from "./state";
 
 // A save is a data file from outside the game. Check its structure before touching
 // the live simulation, including values used to drive loops and index recipes.
-const format = "capital-city/4";
+const format = "capital-city/5";
 export type SaveFile = GameSnapshot & { format: typeof format };
 
 const matchesShape = (value: unknown, example: unknown): boolean => {
@@ -225,15 +225,35 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   ) &&
   d.ledger.every((entry) => ledgerKinds.includes(entry?.kind) && count(entry.cycle) && Number.isFinite(entry.amount));
 
-const validProgression = ({ frontier, scheduler }: GameSnapshot["actor"]["progression"]) => {
-  // A skill and one of its prerequisites cannot both be waiting for purchase.
-  const available = (node: ProgressionNode): boolean =>
-    progressionGraph[node].requirements.every((prior) => !frontier.includes(prior) && available(prior));
-  return (
-    frontier.every((node) => typeof node === "string" && Object.hasOwn(progressionGraph, node) && available(node)) &&
-    scheduler.nodes.every((node) => frontier.includes(node))
-  );
-};
+function validProgression(p: GameSnapshot["actor"]["progression"]) {
+  const { completed, scheduler, metrics, practice, elapsed, sinceSkill, interval, points } = p;
+  if (
+    !count(points) ||
+    !count(practice) ||
+    practice > practiceGoal ||
+    sinceSkill < 0 ||
+    interval < 240_000 ||
+    interval > 360_000 ||
+    elapsed < 0 ||
+    elapsed > interval ||
+    !Object.values(metrics).every((n) => n >= 0)
+  )
+    return false;
+  if (!completed.length) return !scheduler.nodes.length && !points && !practice && !elapsed;
+  if (completed[0] !== ProgressionNode.Handwork && completed[0] !== ProgressionNode.Crafting) return false;
+  const seen = new Set<ProgressionNode>();
+  for (const n of [...completed, ...scheduler.nodes]) {
+    if (
+      typeof n !== "string" ||
+      !Object.hasOwn(progressionGraph, n) ||
+      seen.has(n) ||
+      !progressionGraph[n].requirements.every((prior) => seen.has(prior))
+    )
+      return false;
+    seen.add(n);
+  }
+  return true;
+}
 
 const validActivity = ({ simulation, orchestrator }: SaveFile, shape: GameSnapshot) => {
   const events = orchestrator.marketParameterEffectInstances;

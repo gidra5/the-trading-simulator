@@ -1,7 +1,7 @@
 import { Resource } from "../src/economy/inventory";
 import { expect, test, vi } from "vitest";
 import { openBrowserSlots } from "../src/storage/browserSlots";
-import { district, restore, snapshot } from "../src/routes/game/state";
+import { actor, district, restore, snapshot } from "../src/routes/game/state";
 import { validSave, versionedStore, type SaveFile } from "../src/routes/game/saveFormat";
 import { createOriginPrivateFileSystemStore } from "../src/storage/originPrivateFileSystem";
 import { createWebFileSystemStore } from "../src/storage/webFileSystem";
@@ -11,7 +11,7 @@ import { ProgressionNode } from "../src/progression/data";
 const initial = snapshot();
 
 test("corrupt nested values are rejected before imported progress can affect play", () => {
-  const file = (): SaveFile => ({ ...structuredClone(initial), format: "capital-city/4" });
+  const file = (): SaveFile => ({ ...structuredClone(initial), format: "capital-city/5" });
   expect(validSave(file(), initial)).toBe(true);
   const corrupt = (edit: (save: SaveFile) => void) => {
     const data = file();
@@ -26,7 +26,7 @@ test("corrupt nested values are rejected before imported progress can affect pla
   corrupt((s) => (s.district.league.exports = -1));
   corrupt((s) => s.district.ledger.push(null!));
   corrupt((s) => (s.district.company.remaining = { Tools: -3 }));
-  corrupt((s) => s.actor.progression.frontier.push(ProgressionNode.TradingLeverage));
+  corrupt((s) => s.actor.progression.completed.push(ProgressionNode.TradingLeverage));
   corrupt((s) => (s.actor.sleep.wakeAt = 1e15));
   corrupt((s) => (s.settings.autosaveIntervalMinutes = 0.00001));
   corrupt((s) => (s.settings.histogramFanout = 1e9));
@@ -58,6 +58,7 @@ test.each([jsonSerializer, binarySerializer])(
       },
     });
     try {
+      actor.progression.grant(ProgressionNode.Entrepreneur);
       district.build(274, "farm");
       await store.save(snapshot());
     } finally {

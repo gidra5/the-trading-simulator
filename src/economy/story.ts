@@ -1,5 +1,5 @@
 import { batch } from "solid-js";
-import { careerPaths, type CareerPath } from "../progression/data";
+import { ProgressionNode, careerPaths, type CareerPath } from "../progression/data";
 import type { createActor } from "./actor";
 import type { createDistrict, DistrictSnapshot, Good } from "./district";
 import { Resource } from "./inventory";
@@ -101,7 +101,11 @@ export function createStory(actor: ReturnType<typeof createActor>, district: Ret
   const paths = () => careerPaths.filter(progression.isComplete);
   const local = () => localJobs[parts()];
   const canOpen = () =>
-    read().campaign.started && read().campaign.mode === "classic" && !district.settling() && paths().length > 0;
+    progression.isComplete(ProgressionNode.Story) &&
+    read().campaign.started &&
+    read().campaign.mode === "classic" &&
+    !district.settling() &&
+    paths().length > 0;
   const scores = {
     Entrepreneur: () => read().deliveries,
     Trading: actor.account.profitablePositions,

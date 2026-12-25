@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { trainSeat } from "./fixtures.mjs";
 import { openWorld, joinWorld, simulateWorld, viewWorld, seats } from "../../.partners-build/engine.mjs";
 
 const command = (group, method, ...args) => ({ group, method, args });
@@ -108,34 +109,44 @@ for (const seed of [17, 1729])
         next();
       }
     };
-    // Each founder earns a first license in the same city
-    // working the paper route. Each actor keeps their own pay and inventory.
+    // Each founder chooses paid work and earns the starting cash in this city.
+    // Skip the study clock for the qualifications used by the full campaign.
     for (const seat of seats) {
       assert.equal(stock(seat).Money, 0);
+      act(seat, study("Handwork"));
+      assert.deepEqual(player(seat).actor.progression.completed, ["Handwork"]);
       act(seat, ...Array(10).fill(shift("papers")));
       const before = stock(seat).Money;
-      act(seat, study("Entrepreneur"));
-      assert.equal(stock(seat).Money, before - 5);
-      act(
-        seat,
-        ...Array(24).fill(shift("papers")),
-        study("Handwork"),
-        study("HandworkProficiency"),
-        study("Hardworking"),
-      );
+      assert.ok(before > 0);
+      trainSeat(player(seat), "Entrepreneur");
+      assert.equal(stock(seat).Money, before);
+      act(seat, ...Array(24).fill(shift("papers")));
+      trainSeat(player(seat), "Hardworking", "Library");
       act(seat, ...Array(32).fill(shift("library")), command("office", "clock", "library"));
     }
+    trainSeat(
+      player("red"),
+      "Clinics",
+      "Factories",
+      "Power",
+      "Rail",
+      "Automation",
+      "Charters",
+      "Campus",
+      "Projects",
+      "Fairs",
+    );
     build("blue", 298, "farm");
     build("gold", 299, "farm");
     build("green", 300, "farm");
-    act("blue", study("Management"));
+    trainSeat(player("blue"), "Hiring", "Retail");
     act("blue", district("register", "Lake & Oak"));
     act("blue", command("residents", "post", "Food", 1));
     act("blue", district("hire", "dispatcher"));
     act("blue", command("crew", "assign", "dispatcher"));
-    act("gold", study("Trading"));
+    trainSeat(player("gold"), "Trading");
     act("gold", command("account", "addMoney", 20));
-    act("green", study("Science"));
+    trainSeat(player("green"), "Publishing");
     act("green", district("learn", "apprentices"));
     act("green", district("learn", "library"));
     act("red", ...Array(36).fill(shift("papers")));

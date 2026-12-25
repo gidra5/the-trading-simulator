@@ -1,216 +1,212 @@
-import { batch, createEffect, createSignal } from "solid-js";
+import { batch, createEffect, createMemo, createSignal } from "solid-js";
+import { clamp } from "../utils";
 import {
-  careerPaths,
-  ProgressionMetric,
-  ProgressionNode,
+  practiceGoal,
+  ProgressionMetric as M,
+  ProgressionNode as N,
   type ProgressionGraph,
   type ProgressionMetrics,
 } from "./data";
-import { assert } from "../utils";
-import { Resource, resourceValues, type InventoryState } from "../economy/inventory";
 
-// nodes that have all their progression node requirements fulfilled
-type ProgressionFrontierNode = ProgressionNode;
-type ProgressionFrontier = Array<ProgressionFrontierNode>;
-
-// complete - the node is already completed
-// available - the node is available for completion
-// accessible - the node is at the frontier but cant be completed yet
-// inaccessible - the node is completely outside of the frontier
-type ProgressionNodeStatus = "complete" | "available" | "accessible" | "inaccessible";
-
-type NodeSchedulerSnapshot = {
-  nodes: ProgressionFrontierNode[];
-};
-
+const target = 300_000;
+type Origin = N.Handwork | N.Crafting;
+type Status = "complete" | "available" | "accessible" | "inaccessible";
 export type ProgressionSnapshot = {
-  frontier: ProgressionFrontier;
+  completed: N[];
   metrics: ProgressionMetrics;
-  scheduler: NodeSchedulerSnapshot;
-};
-
-const getInitialFrontier = (graph: ProgressionGraph): ProgressionFrontier => {
-  return Object.keys(graph).filter((node) => {
-    const graphNode = graph[node as keyof ProgressionGraph];
-    return graphNode.requirements.length === 0;
-  }) as ProgressionNode[];
-};
-
-const metricValues = Object.values(ProgressionMetric) as ProgressionMetric[];
-
-const createNodeScheduler = (
-  isAtFrontier: (node: ProgressionNode) => boolean,
-  onComplete: (node: ProgressionFrontierNode) => boolean,
-) => {
-  const [nodes, setNodes] = createSignal<ProgressionFrontierNode[]>([]);
-  const canSchedule = (node: ProgressionNode) => isAtFrontier(node) || nodes().includes(node);
-  const toggle = (node: ProgressionFrontierNode) => {
-    if (!canSchedule(node)) return;
-    setNodes((current) =>
-      current.includes(node) ? current.filter((scheduledNode) => scheduledNode !== node) : [...current, node],
-    );
-  };
-
-  const scheduleFirst = (node: ProgressionFrontierNode) => {
-    if (!canSchedule(node)) return;
-    setNodes((current) => [node, ...current.filter((scheduledNode) => scheduledNode !== node)]);
-  };
-
-  const scheduleLast = (node: ProgressionFrontierNode) => {
-    if (!canSchedule(node)) return;
-    setNodes((current) => [...current.filter((scheduledNode) => scheduledNode !== node), node]);
-  };
-
-  const reorder = (fromIndex: number, toIndex: number) => {
-    const next = [...nodes()];
-    if (fromIndex === toIndex || !next[fromIndex] || !next[toIndex]) return;
-    const [node] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, node);
-    setNodes(next);
-  };
-  const move = (node: ProgressionFrontierNode, offset: -1 | 1) => {
-    const index = nodes().indexOf(node);
-    reorder(index, index + offset);
-  };
-
-  const getNodeOrder = (node: ProgressionFrontierNode) => {
-    const index = nodes().indexOf(node);
-    return index === -1 ? undefined : index + 1;
-  };
-
-  const snapshot = (): NodeSchedulerSnapshot => ({
-    nodes: nodes(),
-  });
-
-  const restore = (snapshot: NodeSchedulerSnapshot): void => {
-    setNodes(snapshot.nodes);
-  };
-
-  createEffect(() => {
-    for (const node of nodes()) {
-      if (!onComplete(node)) break;
-    }
-  });
-
-  return { nodes, getNodeOrder, move, reorder, restore, scheduleFirst, scheduleLast, snapshot, toggle };
+  scheduler: { nodes: N[] };
+  points: number;
+  elapsed: number;
+  sinceSkill: number;
+  interval: number;
+  practice: number;
 };
 
 export type ProgressionState = ReturnType<typeof createProgression>;
-export const createProgression = (graph: ProgressionGraph, inventory: InventoryState) => {
-  const [frontier, setFrontier] = createSignal<ProgressionFrontier>(getInitialFrontier(graph));
-  const [metrics, setMetrics] = createSignal<ProgressionMetrics>({
-    [ProgressionMetric.Handwork]: 0,
-    [ProgressionMetric.LeveragedTime]: 0,
-    [ProgressionMetric.Trades]: 0,
-  });
+export function createProgression(graph: ProgressionGraph) {
+  const [completed, setCompleted] = createSignal<ReadonlySet<N>>(new Set());
+  const origin = createMemo(() => (completed().values().next().value as Origin | undefined) ?? null);
+  const isComplete = (node: N) => completed().has(node);
+  const all = Object.keys(graph) as N[];
+  const frontier = createMemo(() =>
+    all.filter(
+      (n) =>
+        !isComplete(n) && graph[n].requirements.every(isComplete) && (origin() || n === N.Handwork || n === N.Crafting),
+    ),
+  );
+  const [metrics, setMetrics] = createSignal(
+    Object.fromEntries(Object.values(M).map((k) => [k, 0])) as ProgressionMetrics,
+  );
+  const [points, setPoints] = createSignal(0);
+  const [practice, setPractice] = createSignal(0);
+  const [interval, setIntervalMs] = createSignal(target);
+  const [elapsed, setElapsed] = createSignal(0);
+  const progress = createMemo(() => Math.floor(elapsed() / 1000) / (interval() / 1000));
+  let sinceSkill = 0;
+  const [nodes, setNodes] = createSignal<N[]>([]);
 
-  const nodes = Object.keys(graph) as ProgressionFrontierNode[];
-
-  const compareNodeWithFrontier = (node: ProgressionFrontierNode, currentFrontier: ProgressionFrontier): number => {
-    if (currentFrontier.includes(node)) return 0;
-    if (graph[node].requirements.every((requiredNode) => compareNodeWithFrontier(requiredNode, currentFrontier) < 0)) {
-      return -1;
-    }
-    return 1;
+  // The clock can finish one lesson while the player is idle. A new one
+  // always needs fresh work, and cannot be prepaid with rapid clicks.
+  const collect = () => {
+    if (practice() < practiceGoal || elapsed() < interval()) return;
+    setPoints((n) => n + 1);
+    setPractice(0);
+    setElapsed(0);
   };
-
-  const isAtFrontier = (node: ProgressionFrontierNode) => frontier().includes(node);
-  const compareWithFrontier = (node: ProgressionFrontierNode): number => compareNodeWithFrontier(node, frontier());
-  const isComplete = (node: ProgressionFrontierNode) => compareWithFrontier(node) < 0;
-
-  const specialties = careerPaths.filter((node) => node !== ProgressionNode.Handwork);
-  const fees = [5, 12, 45, 100, 200, 400, 800, 1600];
-  const price = (node: ProgressionNode) => {
-    if (!specialties.some((key) => key === node) || isComplete(node)) return graph[node].prices;
-    const earned = specialties.filter(isComplete).length;
-    return { ...graph[node].prices, [Resource.Money]: fees[earned] };
-  };
-
-  const getStatus = (node: ProgressionFrontierNode): ProgressionNodeStatus => {
-    const comparison = compareWithFrontier(node);
-
-    if (comparison < 0) return "complete";
-    if (comparison > 0) return "inaccessible";
-    if (isAvailable(node)) return "available";
-    return "accessible";
-  };
-
-  const isMilestoneReached = (metric: ProgressionMetric, value: number) => {
-    return metrics()[metric] >= value;
-  };
-
-  const isAffordable = (resource: Resource, price: number) => {
-    return inventory.resources()[resource] >= price;
-  };
-
-  const advanceFrontier = (node: ProgressionFrontierNode) => {
-    assert(isAvailable(node));
-
-    const nextFrontier = frontier().filter((frontierNode) => frontierNode !== node);
-    const accessibleNodes = nodes.filter((_node) => graph[_node as ProgressionNode].requirements.includes(node));
-    nextFrontier.push(...accessibleNodes);
-
+  const tick = (ms: number) =>
     batch(() => {
-      const prices = price(node);
-      for (const resource of resourceValues) inventory.removeResource(resource, prices[resource] ?? 0);
-
-      setFrontier(nextFrontier);
-      if (scheduler.nodes().includes(node)) scheduler.toggle(node);
+      if (!origin() || completed().size + points() >= all.length) return;
+      sinceSkill += ms;
+      setElapsed((t) => Math.min(interval(), t + ms));
+      collect();
     });
+  const addMetric = (metric: M, value: number) =>
+    batch(() => {
+      const action = metric !== M.LeveragedTime && !!origin() && value > 0;
+      setMetrics((current) => ({
+        ...current,
+        ...(action && { Actions: current.Actions + 1 }),
+        [metric]: current[metric] + value,
+      }));
+      if (action) {
+        setPractice((n) => Math.min(practiceGoal, n + 1));
+        collect();
+      }
+    });
+
+  // Stable depth-first order puts shared prerequisites in the plan once.
+  const order = (goals: N[]) => {
+    const result = new Set<N>();
+    const visit = (n: N) => {
+      if (isComplete(n) || result.has(n)) return;
+      graph[n].requirements.forEach(visit);
+      result.add(n);
+    };
+    goals.forEach(visit);
+    return [...result];
   };
+  const getStatus = (node: N): Status => {
+    if (isComplete(node)) return "complete";
+    if (!frontier().includes(node)) return "inaccessible";
+    if (origin() && points() < graph[node].points) return "accessible";
+    const goals = graph[node].milestones;
+    return (Object.keys(goals) as M[]).every((k) => metrics()[k] >= goals[k]!) ? "available" : "accessible";
+  };
+  const complete = (node: N) => {
+    setCompleted((current) => new Set(current).add(node));
+    if (nodes().includes(node)) setNodes((queue) => queue.filter((n) => n !== node));
+  };
+  const advanceFrontier = (node: N) =>
+    batch(() => {
+      if (getStatus(node) !== "available") return;
+      if (origin()) {
+        setPoints((n) => n - graph[node].points);
+        // Correct half of the previous timing error, bounded to 4–6 min.
+        // Keep time already invested in the following lesson.
+        const error = target - sinceSkill;
+        const duration = clamp(Math.round((target + error / 2) / 1000) * 1000, 240_000, 360_000);
+        setIntervalMs(duration);
+        setElapsed((t) => Math.min(t, duration));
+      }
+      sinceSkill = 0;
+      complete(node);
+      collect();
+    });
+  // Timed scenarios, sandbox and inherited qualifications grant complete paths.
+  const grant = (node: N) =>
+    batch(() => {
+      if (!origin() && node !== N.Crafting && node !== N.Handwork) complete(N.Handwork);
+      for (const n of order([node])) {
+        const goals = graph[n].milestones;
+        setMetrics((m) => {
+          const updated = { ...m };
+          for (const k of Object.keys(goals) as M[]) updated[k] = Math.max(updated[k], goals[k]!);
+          return updated;
+        });
+        complete(n);
+      }
+    });
 
-  const isAvailable = (node: ProgressionFrontierNode) => {
-    if (!isAtFrontier(node)) return false;
-
-    const graphNode = graph[node];
-    assert(graphNode.requirements.every(isComplete));
-
-    const areMilestonesReached = metricValues.every((metric) =>
-      isMilestoneReached(metric, graphNode.milestones[metric] ?? 0),
+  const remove = (node: N) => {
+    const removed = new Set([node]);
+    setNodes((queue) =>
+      queue.filter((n) => {
+        if (graph[n].requirements.some((p) => removed.has(p))) removed.add(n);
+        return !removed.has(n);
+      }),
     );
-    const prices = price(node);
-    const arePricesAffordable = resourceValues.every((resource) => isAffordable(resource, prices[resource] ?? 0));
-
-    return areMilestonesReached && arePricesAffordable;
   };
-
-  const scheduler = createNodeScheduler(isAtFrontier, (node) => {
-    if (!isAvailable(node)) return false;
-    advanceFrontier(node);
-    return true;
-  });
-
-  const addMetric = (metric: ProgressionMetric, value: number) => {
-    setMetrics((current) => ({ ...current, [metric]: current[metric] + value }));
+  const scheduleFirst = (node: N) => {
+    if (origin() && !isComplete(node)) setNodes((queue) => order([node, ...queue]));
   };
-
-  const snapshot = (): ProgressionSnapshot => ({
-    frontier: frontier(),
-    metrics: metrics(),
-    scheduler: scheduler.snapshot(),
-  });
-
-  const restore = (snapshot: ProgressionSnapshot): void => {
-    batch(() => {
-      setFrontier(snapshot.frontier);
-      setMetrics(snapshot.metrics);
-      scheduler.restore(snapshot.scheduler);
+  const scheduleLast = (node: N) => {
+    if (!origin() || isComplete(node)) return;
+    setNodes((queue) => {
+      const tail = new Set([node]);
+      for (const n of queue) if (graph[n].requirements.some((p) => tail.has(p))) tail.add(n);
+      return order([...queue.filter((n) => !tail.has(n)), ...tail]);
     });
   };
-
+  const toggle = (node: N) => (nodes().includes(node) ? remove(node) : scheduleLast(node));
+  const reorder = (from: number, to: number) => {
+    const plan = [...nodes()];
+    if (from === to || !plan[from] || !plan[to]) return;
+    const [node] = plan.splice(from, 1);
+    plan.splice(to, 0, node);
+    setNodes(order(plan));
+  };
+  const move = (node: N, offset: -1 | 1) => {
+    const index = nodes().indexOf(node);
+    reorder(index, index + offset);
+  };
+  const getNodeOrder = (node: N) => nodes().indexOf(node) + 1 || undefined;
+  const additions = (node: N) => order([node]).filter((id) => !nodes().includes(id)).length;
+  const scheduler = { additions, nodes, toggle, scheduleFirst, scheduleLast, move, reorder, getNodeOrder };
+  createEffect(() => {
+    for (const node of nodes()) {
+      if (getStatus(node) !== "available") break;
+      advanceFrontier(node);
+    }
+  });
+  const snapshot = (): ProgressionSnapshot => ({
+    completed: [...completed()],
+    metrics: metrics(),
+    scheduler: { nodes: nodes() },
+    points: points(),
+    practice: practice(),
+    elapsed: elapsed(),
+    interval: interval(),
+    sinceSkill,
+  });
+  const restore = (s: ProgressionSnapshot) =>
+    batch(() => {
+      setCompleted(new Set(s.completed));
+      setMetrics(s.metrics);
+      setNodes(s.scheduler.nodes);
+      setPoints(s.points);
+      setPractice(s.practice);
+      setElapsed(s.elapsed);
+      setIntervalMs(s.interval);
+      sinceSkill = s.sinceSkill;
+    });
   return {
     graph,
-
+    completed,
     frontier,
     metrics,
     scheduler,
     addMetric,
     restore,
     snapshot,
-
-    price,
     advanceFrontier,
     getStatus,
     isComplete,
+    grant,
+    origin,
+    points,
+    progress,
+    practice,
+    interval,
+    tick,
   };
-};
+}

@@ -11,7 +11,12 @@ import { createStory, newStory } from "./story";
 
 export const jobs = ["papers", "freight", "library"] as const;
 export type Job = (typeof jobs)[number];
-export const requiredShifts = { papers: 0, freight: 3, library: 6 };
+export const jobSkills: Record<Job, ProgressionNode> = {
+  papers: ProgressionNode.Handwork,
+  freight: ProgressionNode.Freight,
+  library: ProgressionNode.Library,
+};
+const requiredShifts = { papers: 0, freight: 3, library: 6 };
 export const shiftStudy = (job: Job, district: ReturnType<typeof createDistrict>) =>
   (job === "library" ? (district.state().work.deals.Science === "partner" ? 8 : 4) : 1) *
     (district.learned("apprentices") ? 2 : 1) +
@@ -68,12 +73,13 @@ export function createJobs(
         (household.active() === "coat" ? 35 : 0),
     ) / 100;
   const canWork = (job: Job) =>
+    progression.isComplete(jobSkills[job]) &&
     !district.employed() &&
     inventory.circulation.balance("employers") >= pay(job) &&
     progress() >= requiredShifts[job] &&
     (job !== "freight" || needs.needs().Stress >= 5);
   const clock = (job: Job | null) => {
-    if (job && (progress() < 3 || !canWork(job))) return;
+    if (job && (!progression.isComplete(ProgressionNode.Duty) || !canWork(job))) return;
     district.setWork({ ...work(), duty: job });
   };
   const shift = (job: Job) =>
@@ -128,14 +134,20 @@ export function createJobs(
     (path === ProgressionNode.Trading ? progression.metrics().Trades : earned[path]()) >= invitations[path].threshold;
   const reply = (path: CareerPath, choice: Decision) =>
     batch(() => {
-      if (!invited(path)) return;
+      if (!progression.isComplete(ProgressionNode.Negotiation) || !invited(path)) return;
       const bonus = choice === "cash" ? invitations[path].check : 0;
       if (bonus > inventory.circulation.balance("employers")) return;
       district.setWork({ ...work(), income: work().income + bonus, deals: { ...work().deals, [path]: choice } });
       if (bonus) inventory.transferCash("employers", bonus);
     });
   const award = (path: CareerPath) => {
-    if (!progression.isComplete(path) || work().honors.includes(path) || earned[path]() < targets[path]) return;
+    if (
+      !progression.isComplete(ProgressionNode.Honors) ||
+      !progression.isComplete(path) ||
+      work().honors.includes(path) ||
+      earned[path]() < targets[path]
+    )
+      return;
     district.setWork({ ...work(), honors: [...work().honors, path] });
   };
   const tick = () => {

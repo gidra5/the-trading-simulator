@@ -1,3 +1,6 @@
+import { plannerEn } from "./planner";
+import { openingEn } from "./opening";
+import skills from "./skills";
 import { chronicle } from "./chronicle";
 import { contracts } from "./contracts";
 import { sharedMap } from "./sharedMap";
@@ -19,6 +22,9 @@ import { exchange } from "./exchange";
 import { saves } from "./saves";
 export const dict = {
   ...chronicle,
+  ...skills,
+  ...plannerEn,
+  ...openingEn,
   ...contracts,
   ...sharedMap,
   ...residents,
@@ -191,26 +197,6 @@ export const dict = {
   "progression.metric.LeveragedTime": "Leveraged time {{ value }} / {{ total }} ms",
   "progression.metric.Trades": "Trades {{ value }} / {{ total }}",
   "progression.milestone.title": "Milestones required",
-  "progression.node.description.Handwork": "Double your base pay to $1 per shift.",
-  "progression.node.description.HandworkProficiency": "Double shift pay and improve crafting yield by 50%.",
-  "progression.node.description.Hardworking": "Earn an extra $1 on each shift.",
-  "progression.node.description.Habits": "Collect one shift of pay every 6 seconds while awake.",
-  "progression.node.description.Journaling": "Record order history and review previous trading decisions.",
-  "progression.node.description.LiquidationJournaling":
-    "Track liquidation events separately from normal order history.",
-  "progression.node.description.Trading":
-    "Trade on the stock exchange. Learn to place limit orders and borrow on margin.",
-  "progression.node.description.TradingAdvanced": "Set limit prices and leave orders on the book.",
-  "progression.node.description.TradingLeverage": "Borrow against capital to amplify trading results.",
-  "progression.node.title.Handwork": "Handwork",
-  "progression.node.title.HandworkProficiency": "Handwork Proficiency",
-  "progression.node.title.Hardworking": "Hardworking",
-  "progression.node.title.Habits": "Habits",
-  "progression.node.title.Journaling": "Journaling",
-  "progression.node.title.LiquidationJournaling": "Liquidation Journaling",
-  "progression.node.title.Trading": "Trading",
-  "progression.node.title.TradingAdvanced": "Advanced Trading",
-  "progression.node.title.TradingLeverage": "Trading Leverage",
   "progression.resource.Commodities": "Commodities {{ value }} / {{ total }}",
   "progression.resource.Food": "Food {{ value }} / {{ total }}",
   "progression.resource.Medicine": "Medicine {{ value }} / {{ total }}",

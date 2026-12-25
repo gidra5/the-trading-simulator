@@ -66,10 +66,24 @@ async function check(locale, other) {
       .evaluate((button, n) => {
         for (let i = 0; i < n; i++) button.click();
       }, count);
-  const learn = (path) => page.locator(`[data-license="${path}"] button`).first().click();
   try {
     await page.goto("http://127.0.0.1:4360/game");
     await click(home["home.start"]);
+    const choices = page.locator("[data-trade]");
+    assert.equal(await choices.count(), 2);
+    assert.equal(await page.locator("nav [role=radio]").count(), 0);
+    await page.screenshot({ path: output + "/" + lang + "-choice.png" });
+    const fits = async (target, action) => {
+      const area = await page.locator(".workspace").boundingBox();
+      const btn = await target.boundingBox();
+      const bottom = Math.round(area.y + area.height - btn.y - btn.height);
+      const width = page.viewportSize().width;
+      console.log(lang, width, action, { height: btn.height, bottom });
+      assert.ok(btn.height >= 44 && btn.y >= area.y && bottom >= 0, lang + " " + width + " " + action);
+      assert.ok(await page.locator(".workspace").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    };
+    await fits(choices.last(), "choice");
+    await page.locator('[data-trade="Handwork"]').tap();
     await click(common["header.pause"]);
     const papers = page.locator("[data-job=papers] .job-actions button").last();
     for (const [width, height] of [
@@ -80,30 +94,57 @@ async function check(locale, other) {
       [320, 568],
     ]) {
       await page.setViewportSize({ width, height });
-      const area = await page.locator(".workspace").boundingBox();
-      const btn = await papers.boundingBox();
-      assert.ok(
-        btn.height >= 44 && btn.y >= area.y && btn.y + btn.height <= area.y + area.height,
-        lang + " " + width + " first shift",
-      );
+      await fits(papers, "first shift");
     }
     await page.screenshot({ path: output + "/" + lang + "-first-shift.png", animations: "disabled" });
     const box = await papers.boundingBox();
-    // Clocking in unlocks after shift three. Repeated taps must still earn the next wage.
-    for (let i = 0; i < 4; i++) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    assert.equal(await page.locator(".shift-progress progress").getAttribute("value"), "4");
-    assert.equal(await page.locator("[data-job=papers] [aria-pressed]").getAttribute("aria-pressed"), "false");
-    await shifts("papers", 6);
-    const clock = page.locator("[data-job=papers] button").first();
-    await clock.click();
-    await inspect("office", ".job-board");
-    await clock.click();
+    for (let i = 0; i < 6; i++) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    assert.match(await page.locator(".shift-progress strong").innerText(), /6\/6/);
+    assert.equal(await page.locator("[data-job]").count(), 1);
+    assert.equal(await page.locator("[data-job=papers] [aria-pressed]").count(), 0);
+    await tab(city["tabs.life"]);
+    assert.ok(await page.getByRole("button", { name: ops["ops.action.Food"], exact: true }).isEnabled());
     await tab(city["tabs.skills"]);
-    await inspect("licenses", ".license-list");
-    await page.locator(".build-ledger > button").click();
-    await inspect("ledger", ".build-ledger");
-    await learn("Handwork");
+    await page.locator(".catalogue-controls select").first().selectOption("Crafting");
+    const craft = page.locator('[data-node="Crafting"] .license-actions button');
+    assert.ok(await craft.first().isDisabled());
+    await craft.last().tap();
+    await inspect("queue", ".training-agenda");
+    await tab(work["tabs.work"]);
+    await page.locator(".practice-strip").tap();
+    assert.equal(await page.locator(".catalogue-controls select").first().inputValue(), "Crafting");
+    assert.equal(await craft.last().getAttribute("aria-pressed"), "true");
+
+    await click(home["home.menu"]);
+    await click(home["home.new"]);
+    await page.locator(".mode-pick").first().click();
+    await click(home["home.open"]);
+    await page.getByRole("dialog").getByRole("button").last().click();
+    await page.locator('[data-trade="Crafting"]').tap();
+    await click(common["header.pause"]);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.screenshot({ path: output + "/" + lang + "-first-craft.png" });
+    const harvest = page.locator(".make-batch button");
+    await fits(harvest, "first craft");
+    await fits(page.locator(".cash-sale"), "first sale");
+    for (let i = 0; i < 6; i++) await harvest.tap();
+    assert.match(await page.locator(".shift-progress strong").innerText(), /6\/6/);
+    await page.locator(".cash-sale").tap();
+    await inspect("craft", ".hand-item");
+    await tab(city["tabs.life"]);
+    await page.getByRole("button", { name: ops["ops.action.Food"], exact: true }).tap();
+
+    // Open City grants the complete tree and allows exercising the late career controls.
+    await click(home["home.menu"]);
+    await click(home["home.new"]);
+    await page.locator(".mode-pick").last().click();
+    await click(home["home.open"]);
+    await page.getByRole("dialog").getByRole("button").last().click();
+    await click(common["header.pause"]);
+    await tab(work["tabs.work"]);
+    await inspect("office", ".job-board");
     await shifts("library", 22);
+    await page.locator("#career-letter select").selectOption("Handwork");
     await inspect("letter", "#career-letter");
     await click(work["mail.partner"]);
     await inspect("focus", "#career-focus");
@@ -115,7 +156,6 @@ async function check(locale, other) {
     await tab(work["tabs.work"]);
     const focus = page.locator("#career-focus");
     await focus.getByText(mastery["mastery.specialist.Handwork"], { exact: true }).waitFor();
-
     // Change the language while Work stays mounted behind the menu.
     await click(home["home.menu"]);
     await page.locator(".game-title .language-picker select").selectOption(other);
@@ -125,6 +165,9 @@ async function check(locale, other) {
       .getByText((await dictionary(other, "mastery"))["mastery.specialist.Handwork"], { exact: true })
       .waitFor();
     assert.ok((await focus.innerText()).includes((await dictionary(other, "work"))["mail.from.Handwork"]));
+  } catch (error) {
+    console.error(errors, (await page.locator("body").innerText()).slice(0, 2000));
+    throw error;
   } finally {
     await page.close();
   }

@@ -1,5 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, For, Show, type Component } from "solid-js";
-import { ArrowUp, Bell, CalendarClock, Landmark, Ticket, Wallet, X } from "lucide-solid";
+import { ArrowUp, Bell, CalendarClock, GraduationCap, Landmark, Ticket, Wallet, X } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { limitModes } from "../../economy/account";
 import type { OrderSide } from "../../market";
@@ -225,7 +225,12 @@ function Schedule() {
 
 export const MarketSidebar: Component = () => {
   const { inventory, account, progression } = actor;
-  const limits = () => progression.isComplete(ProgressionNode.TradingAdvanced);
+  const limits = () => progression.isComplete(ProgressionNode.LimitOrders);
+  const advanced = () => progression.isComplete(ProgressionNode.TradingAdvanced);
+  const courses = Object.values(ProgressionNode).filter(
+    (node) => progression.graph[node].branch === ProgressionNode.Trading,
+  );
+  const remaining = createMemo(() => courses.filter((node) => !progression.isComplete(node)));
   const [side, changeSide] = createSignal<OrderSide>("buy");
   const [kind, changeKind] = createSignal<TicketKind>(account.recurringActive() ? "recurring" : "market");
   const [price, setPrice] = createSignal("");
@@ -245,10 +250,13 @@ export const MarketSidebar: Component = () => {
   const [amount, setAmount] = createSignal(String(suggestedCash(cash() || account.withdrawable())));
   const sideTabs = createMemo(() => orderSideValues.map((value) => ({ value, label: t(`order.side.${value}`) })));
   const kindTabs = createMemo(() =>
-    ([...orderKindValues, "ladder", "recurring"] as const).map((value) => ({
-      value,
-      label: t(`exchange.ticket.${value}`),
-    })),
+    ([...orderKindValues, "ladder", "recurring"] as const)
+      .filter((value) => value !== "ladder" || advanced())
+      .filter((value) => value !== "recurring" || progression.isComplete(ProgressionNode.RecurringOrders))
+      .map((value) => ({
+        value,
+        label: t(`exchange.ticket.${value}`),
+      })),
   );
   const capacity = () => (account.capacity() === Infinity ? "∞" : formatAmount(account.capacity()));
   const peerOrders = createMemo(() => {
@@ -322,7 +330,8 @@ export const MarketSidebar: Component = () => {
     setBorrow(false);
   };
   createEffect(() => {
-    if (!limits()) changeKind("market");
+    if (!limits() || !kindTabs().some(({ value }) => value === kind())) changeKind("market");
+    if (!advanced()) setMode("gtc");
   });
   createEffect(() => {
     side();
@@ -468,12 +477,14 @@ export const MarketSidebar: Component = () => {
               </div>
             </Show>
             <Show when={kind() === "limit"}>
-              <Radio
-                class="broker-ticket"
-                value={mode()}
-                onChange={setMode}
-                options={limitModes.map((value) => ({ value, label: t(`exchange.mode.${value}`) }))}
-              />
+              <Show when={advanced()}>
+                <Radio
+                  class="broker-ticket"
+                  value={mode()}
+                  onChange={setMode}
+                  options={limitModes.map((value) => ({ value, label: t(`exchange.mode.${value}`) }))}
+                />
+              </Show>
               <p class="font-body-primary-xs-rg text-text-secondary">{t(`exchange.limit.${mode()}`)}</p>
               <div class="flex items-end gap-2">
                 <Field class="min-w-0 flex-1" label={t("market.order.limitPrice")}>
@@ -565,7 +576,9 @@ export const MarketSidebar: Component = () => {
           </p>
         </div>
       </Panel>
-      <PriceAlerts />
+      <Show when={progression.isComplete(ProgressionNode.PriceAlerts)}>
+        <PriceAlerts />
+      </Show>
       <Show when={(kind() === "limit" || kind() === "ladder") && account.offer(false)}>
         <Collapse
           class="broker-permit"
@@ -601,7 +614,7 @@ export const MarketSidebar: Component = () => {
           </div>
         </Collapse>
       </Show>
-      <Show when={limits() && account.portfolio().Stock !== 0 && !account.activeOrders().length}>
+      <Show when={advanced() && account.portfolio().Stock !== 0 && !account.activeOrders().length}>
         <Panel title={t("exchange.plan")}>
           <div class="grid gap-2 font-body-primary-xs-rg">
             <Show
@@ -693,6 +706,55 @@ export const MarketSidebar: Component = () => {
             </For>
           </div>
         </Panel>
+      </Show>
+      <Show when={remaining().length}>
+        <Collapse
+          class="broker-permit"
+          title={
+            <>
+              <GraduationCap size={16} aria-hidden="true" />
+              {t("exchange.training")} · {courses.length - remaining().length}/{courses.length}
+            </>
+          }
+        >
+          <p>{t("exchange.work")}</p>
+          <For each={remaining()}>
+            {(node) => {
+              const title = () => t(`progression.node.title.${node}`);
+              const queued = () => progression.scheduler.getNodeOrder(node);
+              const count = createMemo(() => progression.scheduler.additions(node));
+              const required = () => progression.graph[node].requirements.filter((id) => !progression.isComplete(id));
+              return (
+                <div class="grid gap-1 py-2 border-t border-border">
+                  <div class="flex flex-wrap gap-1 justify-between items-center">
+                    <strong>{title()}</strong>
+                    <Button
+                      size="sm"
+                      disabled={!!queued()}
+                      aria-label={queued() ? undefined : t("ops.planLicense", { title: title() })}
+                      onClick={() => progression.scheduler.toggle(node)}
+                    >
+                      {queued()
+                        ? t("ops.queued", { n: queued()! })
+                        : count() > 1
+                          ? t("planner.add", { count: count() })
+                          : t("ops.queue")}
+                    </Button>
+                  </div>
+                  <span>{t(`progression.node.description.${node}`)}</span>
+                  <Show when={required().length}>
+                    <small class="text-text-secondary">
+                      {t("planner.require")} ·{" "}
+                      {required()
+                        .map((id) => t(`progression.node.title.${id}`))
+                        .join(", ")}
+                    </small>
+                  </Show>
+                </div>
+              );
+            }}
+          </For>
+        </Collapse>
       </Show>
       <Show when={limits()}>
         <Collapse class="broker-permit" title={t("exchange.reserves")}>

@@ -1,11 +1,12 @@
 import { BadgeCheck, Clock3, Handshake, TrainFront, Users } from "lucide-solid";
 import { createSignal, For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
+import { jobSkills } from "../../economy/jobs";
 import { cycleMs } from "../../economy/district";
 import { chapters, nightLineEnding, type createStory } from "../../economy/story";
-import { type CareerPath } from "../../progression/data";
+import { ProgressionNode, type CareerPath } from "../../progression/data";
 import { t } from "../../i18n/game";
-import { district } from "../../routes/game/state";
+import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Collapse } from "../../ui-kit/Collapse";
 import { Field } from "../../ui-kit/Field";
@@ -18,7 +19,15 @@ type Task = Parameters<Guide["terms"]>[0];
 const amount = (task: Task, n: number) => (task === "Investment" ? formatMoney(n / 100) : String(n));
 const cycle = () => district.state().cycle;
 
-function Choices(props: { guide: Guide }) {
+type StoryProps = { guide: Guide; plan: (node: ProgressionNode) => void };
+const requirements: Partial<Record<Task, ProgressionNode>> = {
+  ...jobSkills,
+  Engineering: ProgressionNode.Auctions,
+  Science: ProgressionNode.Library,
+  Government: ProgressionNode.Legislation,
+};
+
+function Choices(props: StoryProps) {
   const g = props.guide;
   const [chosen, setChosen] = createSignal<CareerPath>(g.paths()[0]);
   const path = () => (g.paths().includes(chosen()) ? chosen() : g.paths()[0]);
@@ -29,6 +38,10 @@ function Choices(props: { guide: Guide }) {
           {(route) => {
             const task = () => (route === "local" ? g.local() : path());
             const terms = () => g.terms(task());
+            const missing = () => {
+              const skill = requirements[task()];
+              return skill && !actor.progression.isComplete(skill) && skill;
+            };
             return (
               <div data-route={route}>
                 <span class="kicker">
@@ -56,9 +69,20 @@ function Choices(props: { guide: Guide }) {
                     : t("night.untimed")}
                 </small>
                 <p>{t(`night.bonus.${g.chapter()}.${route}`)}</p>
-                <Button size="sm" onClick={() => g.accept(task())}>
-                  {t(`night.route.${route}`)} <b>+{formatMoney(terms().prize)}</b>
-                </Button>
+                <Show
+                  when={missing()}
+                  fallback={
+                    <Button size="sm" onClick={() => g.accept(task())}>
+                      {t(`night.route.${route}`)} <b>+{formatMoney(terms().prize)}</b>
+                    </Button>
+                  }
+                >
+                  {(node) => (
+                    <Button size="sm" onClick={() => props.plan(node())}>
+                      {t("opening.unlock", { title: t(`progression.node.title.${node()}`) })}
+                    </Button>
+                  )}
+                </Show>
               </div>
             );
           }}
@@ -69,7 +93,7 @@ function Choices(props: { guide: Guide }) {
   );
 }
 
-export function NightLine(props: { guide: Guide }) {
+export function NightLine(props: StoryProps) {
   const g = props.guide;
   const data = g.story;
   const count = () => data().finished.length;
@@ -135,7 +159,7 @@ export function NightLine(props: { guide: Guide }) {
                 fallback={
                   <>
                     <p>{data().late ? t("night.late") : t(`night.notice.${g.mood()}`)}</p>
-                    <Choices guide={g} />
+                    <Choices {...props} />
                   </>
                 }
               >

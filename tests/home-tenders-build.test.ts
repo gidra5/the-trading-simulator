@@ -28,7 +28,7 @@ function setup() {
   progression.addMetric(ProgressionMetric.Handwork, 30);
   progression.advanceFrontier(ProgressionNode.Entrepreneur);
   const command = (group: string, method: string, ...args: unknown[]) => applyCommand(game, { group, method, args });
-  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/4" });
+  const save = (): SaveFile => ({ ...structuredClone(game.snapshot()), format: "capital-city/5" });
   const valid = (file: SaveFile) => validSave(file, shape);
   const neighbors = () => d.state().neighbors;
   const firm = () => neighbors().firms.riverside;

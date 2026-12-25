@@ -1,29 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { roomPath, trainRoom } from "./fixtures.mjs";
 import { openRooms } from "./rooms.mjs";
 import { partnersServer } from "./http.mjs";
 
-function setup(t) {
-  const dir = mkdtempSync(join(tmpdir(), "partners-"));
-  const path = join(dir, "test.db");
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  return path;
-}
 const open = { op: "open", snapshot: null, name: "Jamie" };
 const shift = { group: "office", method: "shift", args: ["papers"] };
 const commands = (...commands) => ({ kind: "commands", commands });
-const found = commands(...Array(10).fill(shift), {
-  group: "progression",
-  method: "advanceFrontier",
-  args: ["Entrepreneur"],
-});
+const work = commands(...Array(10).fill(shift));
+const beginner = commands({ group: "progression", method: "advanceFrontier", args: ["Handwork"] });
 const build = commands({ group: "district", method: "build", args: [274, "farm"] });
 test("a second founder can build, ship, and resume the same personal city across a service restart", (t) => {
-  const path = setup(t);
+  const path = roomPath(t);
   let db = openRooms(path);
   t.after(() => db.close());
   let now = 1000;
@@ -31,7 +20,8 @@ test("a second founder can build, ship, and resume the same personal city across
   const call = (op, args = {}) => db.command("b", { op, id, ...args }, now);
   assert.equal(call("join", { code, name: "Pat" }).seat, "blue");
   const act = (action) => assert.equal(call("act", { action }).error, null);
-  act(found);
+  trainRoom(path, id, { blue: ["Entrepreneur"] });
+  act(work);
   act(build);
   for (let i = 0; i < 8; i++) {
     now += 3000;
@@ -52,7 +42,8 @@ test("a second founder can build, ship, and resume the same personal city across
   assert.equal(call("sync").city.player.time.time - prior.city.player.time.time, 3000);
 });
 test("membership, code changes, four seats, host permissions and dormant expiry", (t) => {
-  const db = openRooms(setup(t));
+  const path = roomPath(t);
+  const db = openRooms(path);
   t.after(() => db.close());
   const { id, code } = db.command("a", open, 0);
   const call = (key, op, args = {}) => db.command(key, { id, op, rev: 3, name: key, ...args }, 0);
@@ -73,33 +64,43 @@ test("membership, code changes, four seats, host permissions and dormant expiry"
   assert.equal(db.command("a", { op: "sync", id }, 31 * 86400000).error, "missing");
 });
 test("a replacement seat starts from zero and cannot be removed by a stale kick", (t) => {
-  const db = openRooms(setup(t));
+  const path = roomPath(t);
+  const db = openRooms(path);
   t.after(() => db.close());
   const { id, code } = db.command("a", open, 0);
   const call = (key, op, args = {}) => db.command(key, { id, op, name: key, ...args }, 0);
   const past = call("b", "join", { code });
-  call("b", "act", { action: found });
-  call("b", "act", { action: build });
+  trainRoom(path, id, { blue: ["Entrepreneur"] });
+  assert.equal(call("b", "act", { action: work }).error, null);
+  assert.equal(call("b", "act", { action: build }).error, null);
   call("b", "leave");
   const next = call("c", "join", { code });
   assert.equal(next.city.player.actor.inventory.resources.Money, 0);
   assert.deepEqual(next.city.player.district.plots, {});
   assert.equal(next.city.player.district.work.shifts.papers, 0);
   assert.equal(call("a", "kick", { rev: past.rev, seat: "blue" }).error, "stale");
+  assert.deepEqual(next.city.player.actor.progression.completed, []);
+  assert.equal(call("c", "act", { action: commands(shift) }).error, "refused");
+  assert.equal(call("c", "act", { action: beginner }).error, null);
   assert.equal(call("c", "act", { action: commands(shift) }).error, null);
 });
 test("the simulation rejects client cash, clock, prices, out of bounds plots and fabricated roles", (t) => {
-  const db = openRooms(setup(t));
+  const path = roomPath(t);
+  const db = openRooms(path);
   t.after(() => db.close());
   const { id } = db.command("a", open, 0);
   const call = (action) => db.command("a", { op: "act", id, action }, 0);
-  const start = call(found).city;
+  trainRoom(path, id, { red: ["Entrepreneur"] });
+  const start = call(work).city;
+  assert.equal(start.player.district.work.shifts.papers, 10);
   for (const [group, method, ...args] of [
     ["district", "build", -1, "farm"],
     ["district", "build", 2 ** 52, "farm"],
     ["district", "build", 275, "works"],
     ["district", "build", 275, "unknown"],
     ["district", "trade", "Food", 1, "sale", 30000],
+    ["progression", "grant", "Factories"],
+    ["economy", "train", "Factories"],
     ["inventory", "addResource", "Money", 99999],
     ["time", "advance", 2 ** 52],
     ["office", "shift", "invalid"],
@@ -113,7 +114,8 @@ test("the simulation rejects client cash, clock, prices, out of bounds plots and
 });
 test("the public endpoint isolates sessions, checks origin and serializes simultaneous actions", async (t) => {
   const origin = "https://city.test";
-  const api = partnersServer(setup(t), origin);
+  const path = roomPath(t);
+  const api = partnersServer(path, origin);
   api.listen(0, "127.0.0.1");
   await once(api, "listening");
   t.after(() => api.close());
@@ -145,7 +147,8 @@ test("the public endpoint isolates sessions, checks origin and serializes simult
   assert.ok(!JSON.stringify(join).includes(city.code));
   assert.ok(!JSON.stringify(join).includes(headers.cookie));
   const act = (action) => ({ op: "act", id: city.id, action });
-  for (const seat of [headers, other]) assert.equal((await (await call(act(found), seat)).json()).error, null);
+  trainRoom(path, city.id, { red: ["Entrepreneur"], blue: ["Entrepreneur"] });
+  for (const seat of [headers, other]) assert.equal((await (await call(act(work), seat)).json()).error, null);
   const action = act(build);
   const race = await Promise.all([call(action, headers), call(action, other)]);
   const results = await Promise.all(race.map((r) => r.json()));

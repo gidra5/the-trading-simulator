@@ -279,6 +279,7 @@ function advance(w: World, ms: number, connected: Seat[]) {
       const idle = !connected.includes(seat) && awake;
       advanceExchange(g, ms, seat === order[0]);
       g.time.restore({ time: now });
+      if (awake && !idle) actor.progression.tick(ms);
       if (idle) actor.needs.restore(needs);
       if (resting) {
         const elapsed = economy.breakMs - (resting.until - (now - ms));
@@ -331,13 +332,15 @@ function action(w: World, s: Seat, a: WorldAction) {
       return true;
     }
     if (sleep.sleeping() || needs.dead() || w.breaks[s]) return false;
+    if (!g.actor.progression.origin() && a.kind !== "commands") return false;
     if (a.kind === "sleep") {
       sleep.start(60000);
       return true;
     }
     if (a.kind === "break" || a.kind === "comfort") {
       if (a.kind === "comfort") {
-        if (inventory.resources().Commodities < 1) return false;
+        if (!g.actor.progression.isComplete(ProgressionNode.Hearth) || inventory.resources().Commodities < 1)
+          return false;
         inventory.removeResource(Resource.Commodities, 1);
       }
       w.breaks[s] = { until: g.time.time() + g.economy.breakMs, comfort: a.kind === "comfort" };

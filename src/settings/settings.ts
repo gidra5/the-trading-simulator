@@ -66,12 +66,12 @@ export type SettingsSnapshot = {
   showFrameRate: boolean;
   simulationSpeed: number;
 };
-export const createSettings = () => {
+export const createSettings = (alertsEnabled: () => boolean) => {
   const toggles = createChartToggles();
   const [priceAlerts, setPriceAlerts] = createSignal<PriceAlert[]>([]);
   const addPriceAlert = (direction: AlertDirection, price: number) => {
     const alerts = priceAlerts();
-    if (alerts.length >= maxPriceAlerts || !validAlertPrice(price)) return;
+    if (!alertsEnabled() || alerts.length >= maxPriceAlerts || !validAlertPrice(price)) return;
     let id = 1;
     while (alerts.some((alert) => alert.id === id)) id++;
     setPriceAlerts([...alerts, { id, direction, price, triggered: false }]);
@@ -81,7 +81,7 @@ export const createSettings = () => {
   const triggerPriceAlert = (id: number) =>
     setPriceAlerts((alerts) => alerts.map((alert) => (alert.id === id ? { ...alert, triggered: true } : alert)));
   const checkPriceAlerts = (mid: number) => {
-    if (!Number.isFinite(mid) || mid <= 0) return [];
+    if (!alertsEnabled() || !Number.isFinite(mid) || mid <= 0) return [];
     const crossed = priceAlerts().filter(
       (alert) => !alert.triggered && (alert.direction === "above" ? mid >= alert.price : mid <= alert.price),
     );

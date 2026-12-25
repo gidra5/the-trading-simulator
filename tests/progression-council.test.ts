@@ -28,8 +28,15 @@ const hearing = (...args: Parameters<typeof council.move>) => {
 };
 const qualify = () => {
   district.found("classic", "Jo");
+  [
+    ProgressionNode.Library,
+    ProgressionNode.Honors,
+    ProgressionNode.Services,
+    ProgressionNode.Treasury,
+    ProgressionNode.Credit,
+  ].forEach(actor.progression.grant);
   for (let i = 0; i < 10; i++) office.shift("papers");
-  actor.progression.advanceFrontier(Government);
+  actor.progression.grant(Government);
 };
 afterEach(resetProgress);
 
@@ -52,7 +59,7 @@ test("City Hall waits for a license and then for each hearing. No automatic vote
   advance(40);
   expect(current()).toMatchObject({ hearing: 1, bills: 1, bond: 0, code: { wages: 1, immigration: 0 } });
   expect(office.pay("papers")).toBe(0.66);
-  expect(actor.inventory.resources().Money).toBe(4.5);
+  expect(actor.inventory.resources().Money).toBe(9.5);
   actor.needs.consumeNeed(Need.Stress, 10);
   actor.needs.consumeNeed(Need.Health, 10);
   const calm = actor.needs.needs().Stress;
@@ -110,8 +117,8 @@ test("electoral defeat is recoverable, three mandates unlock a partnership and a
 test("public debt is separate from the wallet, loan and investment terms lock when issued", () => {
   qualify();
   actor.inventory.addResource(Resource.Money, 1500);
-  actor.progression.advanceFrontier(Investment);
-  actor.progression.advanceFrontier(Management);
+  actor.progression.grant(Investment);
+  actor.progression.grant(Management);
   district.register("Cascade");
   const cash = actor.inventory.resources().Money;
   council.stand("labor");
@@ -254,7 +261,7 @@ test("funded public appointments train shopkeepers and give workers care without
   expect(served.consumed.Medicine).toBe(before.consumed.Medicine);
   expect(served.printed).toBe(40);
   const save = structuredClone(snapshot());
-  expect(validSave({ ...save, format: "capital-city/4" }, snapshot())).toBe(true);
+  expect(validSave({ ...save, format: "capital-city/5" }, snapshot())).toBe(true);
   advance(10);
   expect(council.served("labor", "health")).toBe(false);
   restore(save);

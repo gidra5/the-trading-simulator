@@ -17,7 +17,7 @@ createRoot((dispose) => {
   for (const unlocked of [false, true]) {
     if (unlocked) game.actor.progression.advanceFrontier(ProgressionNode.Trading);
     assert.equal(game.actor.progression.isComplete(ProgressionNode.Trading), unlocked);
-    const save = { ...game.snapshot(), format: "capital-city/4" };
+    const save = { ...game.snapshot(), format: "capital-city/5" };
     console.log({
       unlocked,
       bytes: bytes(save),

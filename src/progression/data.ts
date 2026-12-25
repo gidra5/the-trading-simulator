@@ -1,41 +1,122 @@
-import { Resource } from "../economy/inventory";
+import type { Good } from "../economy/district";
 
+export const practiceGoal = 6;
 export enum ProgressionNode {
   Handwork = "Handwork",
+  Freight = "Freight",
+  Duty = "Duty",
+  Library = "Library",
   HandworkProficiency = "HandworkProficiency",
   Hardworking = "Hardworking",
   Habits = "Habits",
-
-  Government = "Government",
-  Entrepreneur = "Entrepreneur",
-  Investment = "Investment",
-  Management = "Management",
-  Science = "Science",
-  Engineering = "Engineering",
+  Story = "Story",
+  Negotiation = "Negotiation",
+  Honors = "Honors",
+  Crafting = "Crafting",
+  Forestry = "Forestry",
+  Apothecary = "Apothecary",
+  BatchCraft = "BatchCraft",
+  Smithing = "Smithing",
+  Machining = "Machining",
+  Stewardship = "Stewardship",
   PersonalDevelopment = "PersonalDevelopment",
+  Reading = "Reading",
+  Hearth = "Hearth",
+  Housing = "Housing",
+  Tailoring = "Tailoring",
+  Renovation = "Renovation",
+  Wholesale = "Wholesale",
+  Entrepreneur = "Entrepreneur",
+  Roads = "Roads",
+  Blueprints = "Blueprints",
+  Clinics = "Clinics",
+  Foundries = "Foundries",
+  Factories = "Factories",
+  Warehousing = "Warehousing",
+  Renovations = "Renovations",
+  Rail = "Rail",
+  Power = "Power",
+  CityPlanning = "CityPlanning",
+  Campus = "Campus",
+  Charters = "Charters",
+  Wonders = "Wonders",
+  Exports = "Exports",
+  Fairs = "Fairs",
+  Retail = "Retail",
+  Neighbors = "Neighbors",
+  Engineering = "Engineering",
+  Laboratory = "Laboratory",
+  Textiles = "Textiles",
+  Metalwork = "Metalwork",
+  Printing = "Printing",
+  Railshop = "Railshop",
+  Tooling = "Tooling",
+  Artisan = "Artisan",
+  Editions = "Editions",
+  Auctions = "Auctions",
+  Science = "Science",
+  ResearchPlan = "ResearchPlan",
+  Publishing = "Publishing",
+  Patents = "Patents",
+  Trials = "Trials",
+  Teaching = "Teaching",
+  Mentoring = "Mentoring",
+  Scholarships = "Scholarships",
+  Management = "Management",
+  Hiring = "Hiring",
+  Benefits = "Benefits",
+  Projects = "Projects",
+  Staffing = "Staffing",
+  Automation = "Automation",
+  Apprentices = "Apprentices",
+  Investment = "Investment",
+  Credit = "Credit",
+  Equity = "Equity",
+  Venture = "Venture",
+  Listing = "Listing",
+  Directors = "Directors",
+  Options = "Options",
+  Futures = "Futures",
+  Prediction = "Prediction",
   Trading = "Trading",
   Journaling = "Journaling",
+  LimitOrders = "LimitOrders",
+  PriceAlerts = "PriceAlerts",
   TradingAdvanced = "TradingAdvanced",
   TradingLeverage = "TradingLeverage",
   LiquidationJournaling = "LiquidationJournaling",
+  RecurringOrders = "RecurringOrders",
+  Barter = "Barter",
+  TradeDesk = "TradeDesk",
+  Government = "Government",
+  Outreach = "Outreach",
+  Legislation = "Legislation",
+  Ordinances = "Ordinances",
+  Treasury = "Treasury",
+  Services = "Services",
+  Labor = "Labor",
+  Crisis = "Crisis",
 }
 
 export enum ProgressionMetric {
   Handwork = "Handwork",
   Trades = "Trades",
   LeveragedTime = "LeveragedTime",
+  Actions = "Actions",
+  Crafts = "Crafts",
+  Sales = "Sales",
+  Builds = "Builds",
+  Shipments = "Shipments",
+  Studies = "Studies",
+  Batches = "Batches",
+  Assignments = "Assignments",
+  Banking = "Banking",
+  Council = "Council",
 }
 
 export type ProgressionGraph = Record<ProgressionNode, ProgressionNodeData>;
-export type ProgressionPrice = Partial<Record<Resource, number>>;
-export type ProgressionMilestone = Partial<Record<ProgressionMetric, number>>;
+type ProgressionMilestone = Partial<Record<ProgressionMetric, number>>;
 export type ProgressionMetrics = Record<ProgressionMetric, number>;
-
-type ProgressionNodeData = {
-  requirements: ProgressionNode[];
-  milestones: ProgressionMilestone;
-  prices: ProgressionPrice;
-};
 
 export const careerPaths = [
   ProgressionNode.Entrepreneur,
@@ -50,68 +131,136 @@ export const careerPaths = [
 ] as const;
 
 export type CareerPath = (typeof careerPaths)[number];
+type Branch = CareerPath | ProgressionNode.Crafting;
+type ProgressionNodeData = {
+  branch: Branch;
+  requirements: ProgressionNode[];
+  milestones: ProgressionMilestone;
+  points: number;
+};
 
-const license = (): ProgressionNodeData => ({
-  requirements: [],
-  milestones: { [ProgressionMetric.Handwork]: 10 },
-  prices: { [Resource.Money]: 5 },
+const N = ProgressionNode;
+export const handSkills: Record<Good, ProgressionNode> = {
+  Food: N.Crafting,
+  Commodities: N.Forestry,
+  Medicine: N.Apothecary,
+  Tools: N.Smithing,
+  Engines: N.Machining,
+};
+const course = (
+  branch: Branch,
+  requirements: ProgressionNode[],
+  milestones: ProgressionMilestone,
+): ProgressionNodeData => ({
+  branch,
+  requirements,
+  milestones,
+  points: 1,
 });
 
 export const progressionGraph: ProgressionGraph = {
-  [ProgressionNode.Entrepreneur]: license(),
-  [ProgressionNode.Investment]: license(),
-  [ProgressionNode.Management]: license(),
-  [ProgressionNode.Science]: license(),
-  [ProgressionNode.Engineering]: license(),
-  [ProgressionNode.PersonalDevelopment]: license(),
-  [ProgressionNode.Government]: license(),
-  [ProgressionNode.Trading]: license(),
+  [N.Handwork]: course(N.Handwork, [], {}),
+  [N.Freight]: course(N.Handwork, [N.Handwork], { Handwork: 3 }),
+  [N.Duty]: course(N.Handwork, [N.Handwork], { Handwork: 6 }),
+  [N.Library]: course(N.Handwork, [N.Handwork], { Handwork: 6 }),
+  [N.HandworkProficiency]: course(N.Handwork, [N.Freight, N.Crafting], { Handwork: 12, Crafts: 6 }),
+  [N.Hardworking]: course(N.Handwork, [N.HandworkProficiency, N.Duty], { Handwork: 40 }),
+  [N.Habits]: course(N.Handwork, [N.Duty, N.PersonalDevelopment], { Handwork: 24 }),
+  [N.Story]: course(N.Handwork, [N.Handwork], { Handwork: 8 }),
+  [N.Negotiation]: course(N.Handwork, [], { Actions: 12 }),
+  [N.Honors]: course(N.Handwork, [N.Negotiation], { Actions: 40 }),
 
-  [ProgressionNode.Handwork]: {
-    requirements: [],
-    milestones: {},
-    prices: { [Resource.Money]: 2 },
-  },
+  [N.Crafting]: course(N.Crafting, [], {}),
+  [N.Forestry]: course(N.Crafting, [N.Crafting], { Crafts: 4 }),
+  [N.Apothecary]: course(N.Crafting, [N.Crafting], { Crafts: 6 }),
+  [N.BatchCraft]: course(N.Crafting, [N.Crafting], { Crafts: 12 }),
+  [N.Smithing]: course(N.Crafting, [N.Forestry], { Crafts: 10 }),
+  [N.Machining]: course(N.Crafting, [N.Smithing, N.Apothecary, N.Engineering], { Crafts: 24 }),
+  [N.Stewardship]: course(N.Crafting, [N.Forestry, N.PersonalDevelopment], { Crafts: 30 }),
 
-  [ProgressionNode.HandworkProficiency]: {
-    requirements: [ProgressionNode.Handwork],
-    milestones: { [ProgressionMetric.Handwork]: 10 },
-    prices: { [Resource.Money]: 4 },
-  },
+  [N.PersonalDevelopment]: course(N.PersonalDevelopment, [], { Actions: 6 }),
+  [N.Reading]: course(N.PersonalDevelopment, [N.PersonalDevelopment], { Actions: 10 }),
+  [N.Hearth]: course(N.PersonalDevelopment, [N.Forestry], { Crafts: 8 }),
+  [N.Housing]: course(N.PersonalDevelopment, [N.PersonalDevelopment, N.Handwork], { Handwork: 12 }),
+  [N.Tailoring]: course(N.PersonalDevelopment, [N.Housing, N.Crafting], { Crafts: 10 }),
+  [N.Renovation]: course(N.PersonalDevelopment, [N.Housing, N.Smithing], { Handwork: 36 }),
 
-  [ProgressionNode.Hardworking]: {
-    requirements: [],
-    milestones: { [ProgressionMetric.Handwork]: 30 },
-    prices: {},
-  },
+  [N.Wholesale]: course(N.Entrepreneur, [], { Actions: 6 }),
 
-  [ProgressionNode.Habits]: {
-    requirements: [ProgressionNode.Handwork],
-    milestones: { [ProgressionMetric.Handwork]: 18 },
-    prices: {},
-  },
+  [N.Entrepreneur]: course(N.Entrepreneur, [N.Wholesale], { Sales: 1 }),
+  [N.Roads]: course(N.Entrepreneur, [N.Entrepreneur], { Builds: 1 }),
+  [N.Blueprints]: course(N.Entrepreneur, [N.Roads], { Builds: 2 }),
+  [N.Clinics]: course(N.Entrepreneur, [N.Entrepreneur, N.Apothecary], { Builds: 1 }),
+  [N.Foundries]: course(N.Entrepreneur, [N.Entrepreneur, N.Smithing], { Builds: 2 }),
+  [N.Factories]: course(N.Entrepreneur, [N.Foundries, N.Machining], { Shipments: 5 }),
+  [N.Warehousing]: course(N.Entrepreneur, [N.Entrepreneur], { Shipments: 2 }),
+  [N.Renovations]: course(N.Entrepreneur, [N.Entrepreneur], { Builds: 2 }),
+  [N.Rail]: course(N.Entrepreneur, [N.Roads, N.Warehousing], { Shipments: 4 }),
+  [N.Power]: course(N.Entrepreneur, [N.Engineering, N.Roads], { Builds: 3 }),
+  [N.CityPlanning]: course(N.Entrepreneur, [N.Roads, N.Government], { Shipments: 3 }),
+  [N.Campus]: course(N.Entrepreneur, [N.CityPlanning, N.Science], { Builds: 5 }),
+  [N.Charters]: course(N.Entrepreneur, [N.Entrepreneur], { Shipments: 2 }),
+  [N.Wonders]: course(N.Entrepreneur, [N.Charters, N.CityPlanning], { Shipments: 8 }),
+  [N.Exports]: course(N.Entrepreneur, [N.Entrepreneur], { Shipments: 2 }),
+  [N.Fairs]: course(N.Entrepreneur, [N.Exports, N.Negotiation], { Sales: 6 }),
+  [N.Retail]: course(N.Entrepreneur, [N.Wholesale], { Sales: 3 }),
+  [N.Neighbors]: course(N.Entrepreneur, [N.Wholesale], { Sales: 2 }),
 
-  [ProgressionNode.Journaling]: {
-    requirements: [ProgressionNode.Trading],
-    milestones: { [ProgressionMetric.Trades]: 1 },
-    prices: { [Resource.Money]: 6 },
-  },
+  [N.Engineering]: course(N.Engineering, [N.Forestry], { Crafts: 10 }),
+  [N.Laboratory]: course(N.Engineering, [N.Engineering, N.Apothecary], { Batches: 2 }),
+  [N.Textiles]: course(N.Engineering, [N.Engineering], { Batches: 2 }),
+  [N.Metalwork]: course(N.Engineering, [N.Engineering, N.Smithing], { Batches: 3 }),
+  [N.Printing]: course(N.Engineering, [N.Engineering, N.Science], { Batches: 3 }),
+  [N.Railshop]: course(N.Engineering, [N.Metalwork, N.Machining], { Batches: 8 }),
+  [N.Tooling]: course(N.Engineering, [N.Metalwork, N.Entrepreneur], { Batches: 6 }),
+  [N.Artisan]: course(N.Engineering, [N.Engineering], { Batches: 6 }),
+  [N.Editions]: course(N.Engineering, [N.Artisan, N.Retail], { Batches: 10 }),
+  [N.Auctions]: course(N.Engineering, [N.Engineering, N.Wholesale], { Sales: 3 }),
 
-  [ProgressionNode.TradingAdvanced]: {
-    requirements: [ProgressionNode.Trading],
-    milestones: { [ProgressionMetric.Trades]: 4 },
-    prices: { [Resource.Money]: 24 },
-  },
+  [N.Science]: course(N.Science, [N.Reading], { Actions: 12 }),
+  [N.ResearchPlan]: course(N.Science, [N.Science], { Studies: 1 }),
+  [N.Publishing]: course(N.Science, [N.Science], { Studies: 2 }),
+  [N.Patents]: course(N.Science, [N.Publishing, N.Neighbors], { Studies: 3 }),
+  [N.Trials]: course(N.Science, [N.Science, N.Engineering], { Batches: 3 }),
+  [N.Teaching]: course(N.Science, [N.Publishing, N.Neighbors], { Studies: 3 }),
+  [N.Mentoring]: course(N.Science, [N.Negotiation, N.Science], { Actions: 36 }),
+  [N.Scholarships]: course(N.Science, [N.Science], { Studies: 2 }),
 
-  [ProgressionNode.TradingLeverage]: {
-    requirements: [ProgressionNode.TradingAdvanced],
-    milestones: { [ProgressionMetric.Trades]: 10 },
-    prices: { [Resource.Money]: 52 },
-  },
+  [N.Management]: course(N.Management, [N.Negotiation], { Actions: 16 }),
+  [N.Hiring]: course(N.Management, [N.Management], { Assignments: 1 }),
+  [N.Benefits]: course(N.Management, [N.Hiring, N.PersonalDevelopment], { Assignments: 4 }),
+  [N.Projects]: course(N.Management, [N.Hiring, N.Wholesale], { Sales: 4 }),
+  [N.Staffing]: course(N.Management, [N.Management, N.Entrepreneur], { Builds: 2 }),
+  [N.Automation]: course(N.Management, [N.Staffing, N.Engineering], { Builds: 3 }),
+  [N.Apprentices]: course(N.Management, [N.Hiring, N.Engineering], { Batches: 6 }),
 
-  [ProgressionNode.LiquidationJournaling]: {
-    requirements: [ProgressionNode.TradingLeverage],
-    milestones: { [ProgressionMetric.Trades]: 15, [ProgressionMetric.LeveragedTime]: 30_000 },
-    prices: { [Resource.Money]: 80 },
-  },
+  [N.Investment]: course(N.Investment, [N.Wholesale], { Sales: 2 }),
+  [N.Credit]: course(N.Investment, [N.Investment], { Banking: 1 }),
+  [N.Equity]: course(N.Investment, [N.Investment], { Banking: 2 }),
+  [N.Venture]: course(N.Investment, [N.Investment, N.Neighbors], { Sales: 5 }),
+  [N.Listing]: course(N.Investment, [N.Equity, N.Management], { Actions: 36 }),
+  [N.Directors]: course(N.Investment, [N.Equity, N.Negotiation], { Banking: 5 }),
+  [N.Options]: course(N.Investment, [N.Equity, N.Trading], { Trades: 2 }),
+  [N.Futures]: course(N.Investment, [N.Options, N.TradingAdvanced], { Trades: 6 }),
+  [N.Prediction]: course(N.Investment, [N.Investment, N.Science], { Studies: 1 }),
+
+  [N.Trading]: course(N.Trading, [N.Wholesale], { Sales: 2 }),
+  [N.Journaling]: course(N.Trading, [N.Trading], { Trades: 1 }),
+  [N.LimitOrders]: course(N.Trading, [N.Trading], { Trades: 2 }),
+  [N.PriceAlerts]: course(N.Trading, [N.Journaling], { Trades: 2 }),
+  [N.TradingAdvanced]: course(N.Trading, [N.LimitOrders, N.Journaling], { Trades: 4 }),
+  [N.TradingLeverage]: course(N.Trading, [N.TradingAdvanced, N.Investment], { Trades: 10 }),
+  [N.LiquidationJournaling]: course(N.Trading, [N.TradingLeverage], { Trades: 15, LeveragedTime: 30000 }),
+  [N.RecurringOrders]: course(N.Trading, [N.TradingAdvanced, N.Habits], { Trades: 8 }),
+  [N.Barter]: course(N.Trading, [N.Trading], { Sales: 4 }),
+  [N.TradeDesk]: course(N.Trading, [N.Barter, N.LimitOrders], { Sales: 8 }),
+
+  [N.Government]: course(N.Government, [N.Negotiation], { Actions: 18 }),
+  [N.Outreach]: course(N.Government, [N.Government], { Council: 1 }),
+  [N.Legislation]: course(N.Government, [N.Outreach], { Council: 2 }),
+  [N.Ordinances]: course(N.Government, [N.Legislation, N.CityPlanning], { Shipments: 5 }),
+  [N.Treasury]: course(N.Government, [N.Government, N.Investment], { Actions: 30 }),
+  [N.Services]: course(N.Government, [N.Legislation], { Council: 4 }),
+  [N.Labor]: course(N.Government, [N.Retail, N.Negotiation], { Sales: 5 }),
+  [N.Crisis]: course(N.Government, [N.Negotiation], { Actions: 16 }),
 };

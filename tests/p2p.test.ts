@@ -1,3 +1,6 @@
+import { trainSeat } from "./trainSeat";
+import { ProgressionNode } from "../src/progression/data";
+import type { GameSnapshot } from "../src/routes/game/createGame";
 import { afterEach, expect, test, vi } from "vitest";
 import { validCirculation } from "../src/economy/circulation";
 import type { WorldAction, WorldView } from "../src/partners/common";
@@ -245,7 +248,10 @@ test("host adjudicates actions, receipts and contracts, retains a seat across di
   expect(b.state.room?.seat).toBe("blue");
   expect(tokens.size).toBe(1);
   const shift = { group: "office", method: "shift", args: ["papers"] };
-  const work: WorldAction = { kind: "commands", commands: [shift] };
+  const work: WorldAction = {
+    kind: "commands",
+    commands: [{ group: "progression", method: "advanceFrontier", args: [ProgressionNode.Handwork] }, shift],
+  };
   const old = b.state.room!.rev;
   await a.act(work);
   await b.engine.action(work, old);
@@ -257,12 +263,21 @@ test("host adjudicates actions, receipts and contracts, retains a seat across di
   const replay = wire.sent.at(-1)!;
   wire.send(replay);
   expect(b.state.city!.player.district.work.shifts.papers).toBe(1);
+  // Resume a later career checkpoint to exercise multiplayer building and
+  // contracts without simulating fifteen minutes of one-second broadcasts.
+  a.engine.disconnect(false);
+  await Promise.resolve();
+  b.engine.disconnect(false);
+  const checkpoint = saved as { world: { players: Record<"red" | "blue", GameSnapshot> } };
+  for (const seat of ["red", "blue"] as const)
+    trainSeat(checkpoint.world.players[seat], ProgressionNode.Entrepreneur, ProgressionNode.Neighbors);
+  await a.engine.resume();
+  await connect(a, b, "Morgan");
   for (const p of [a, b]) {
     await p.act({
       kind: "commands",
       commands: [
         ...Array(11).fill(shift),
-        { group: "progression", method: "advanceFrontier", args: ["Entrepreneur"] },
         { group: "district", method: "build", args: p === a ? [274, "farm"] : [275, "mill"] },
       ],
     });

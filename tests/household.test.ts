@@ -15,22 +15,25 @@ const shifts = (count: number) => {
 };
 const start = () => {
   district.found("classic", "Cam");
+  actor.progression.grant(ProgressionNode.Handwork);
   shifts(30);
-  actor.progression.advanceFrontier(ProgressionNode.Handwork);
+  actor.progression.grant(ProgressionNode.Handwork);
 };
 const ready = () => {
   start();
+  [ProgressionNode.Housing, ProgressionNode.Duty, ProgressionNode.Library].forEach(actor.progression.grant);
   district.advance(20 * cycleMs);
   addResource(Resource.Money, 100);
 };
 afterEach(resetProgress);
 
-test("no pressure, costs or household prompts during orientation or before 30 shifts", () => {
+test("housing requires its own skill even after 30 shifts", () => {
   start();
   expect(home.visible()).toBe(false);
   home.move("room");
   expect(home.read()).toEqual(newHousehold());
   district.advance(20 * cycleMs);
+  actor.progression.grant(ProgressionNode.Housing);
   expect(home.visible()).toBe(true);
   const before = resources().Money;
   district.advance(80 * cycleMs);
@@ -107,7 +110,7 @@ test("build a home using local goods, select one permanent project and carry sup
   expect(resources().Commodities).toBe(0);
   const data = structuredClone(snapshot());
   data.time.time = data.district.cycle * cycleMs;
-  expect(validSave({ ...data, format: "capital-city/4" }, snapshot())).toBe(true);
+  expect(validSave({ ...data, format: "capital-city/5" }, snapshot())).toBe(true);
   home.improve("garden");
   home.improve("well");
   const stock = resources().Food;
@@ -117,7 +120,7 @@ test("build a home using local goods, select one permanent project and carry sup
   home.improve("well");
   shifts(7);
   expect(home.read()).toMatchObject({ water: 21, wear: 1, improvement: "well" });
-  const corrupt: SaveFile = { ...data, format: "capital-city/4" };
+  const corrupt: SaveFile = { ...data, format: "capital-city/5" };
   corrupt.district.work.household.water = 200;
   expect(validSave(corrupt, snapshot())).toBe(false);
   expect(validHousehold({ ...newHousehold(), improvement: "well" })).toBe(false);
@@ -125,7 +128,7 @@ test("build a home using local goods, select one permanent project and carry sup
 
 test("textiles and sanitation improve services without charging for the upgrade", () => {
   ready();
-  actor.progression.advanceFrontier(ProgressionNode.Science);
+  actor.progression.grant(ProgressionNode.ResearchPlan);
   home.move("flat");
   shifts(16);
   const balance = resources().Money;
@@ -144,7 +147,7 @@ test("textiles and sanitation improve services without charging for the upgrade"
 test("housing stays hidden for founders with a license but only ten shifts", () => {
   district.found("classic", "Yuri");
   shifts(10);
-  actor.progression.advanceFrontier(ProgressionNode.Science);
+  actor.progression.grant(ProgressionNode.Science);
   district.advance(20 * cycleMs);
   expect(home.visible()).toBe(false);
   addResource(Resource.Money, 100);

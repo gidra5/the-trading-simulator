@@ -41,7 +41,18 @@ page.on("pageerror", (err) => errors.push(err.message));
 const click = (name) => page.getByRole("button", { name, exact: true }).click();
 const photo = (name) => page.screenshot({ path: output + "/" + name + ".png" });
 try {
-  await page.goto(process.argv[2] ?? "http://127.0.0.1:4182/game");
+  const input = process.argv[2] ?? "dist";
+  if (URL.canParse(input)) await page.goto(input);
+  else {
+    // Serve the production bundle to this page directly, without opening a port.
+    await page.route("https://riverside.test/**", (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname === "/api/partners") return route.fulfill({ json: { rooms: [] } });
+      if (pathname === "/version.json") return route.fulfill({ status: 404 });
+      return route.fulfill({ path: input + (pathname === "/game" ? "/index.html" : pathname) });
+    });
+    await page.goto("https://riverside.test/game");
+  }
   await click("Choose a scenario");
   await page.locator(".mode-pick").last().click();
   await page.getByLabel("Founder").fill("Evelyn Reed");

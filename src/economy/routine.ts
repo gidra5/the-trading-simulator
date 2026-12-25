@@ -12,7 +12,7 @@ export function createRoutines(actor: ReturnType<typeof createActor>, district: 
   const available = (id: Routine) => {
     const { Food, Sleep, Stress, Health } = needs();
     return (
-      actor.progression.isComplete(ProgressionNode.PersonalDevelopment) &&
+      actor.progression.isComplete(id === "read" ? ProgressionNode.Reading : ProgressionNode.PersonalDevelopment) &&
       Sleep >= 4 &&
       (id === "read" ? Stress >= 8 : Food >= 8 && (Health <= 99 || Stress <= 99))
     );

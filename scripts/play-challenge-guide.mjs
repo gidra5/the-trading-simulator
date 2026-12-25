@@ -69,15 +69,11 @@ async function start(scenario) {
 
 try {
   const rush = await start("Rail Rush");
-  await rush.hint("0/10");
-  await rush.shifts("papers", 4);
-  await rush.hint("4/10");
-  await inspect("shift", ".challenge-progress");
-  await rush.shifts("papers", 6);
-  await rush.hint(/Learn Entrepreneurship.*5\.00/);
-  await rush.tab("Career");
-  await rush.click("Learn Entrepreneurship · $5.00");
   await rush.hint("free Market garden");
+  await inspect("opening", ".challenge-progress");
+  await page.locator('[data-cell="274"]').click();
+  await page.locator(".plan").filter({ hasText: "Market garden" }).click();
+  await rush.hint("6 Food");
   await page.close();
 
   const winter = await start("Hard Winter");
@@ -118,7 +114,7 @@ try {
   await port.hint("Keep playing without a deadline or retry");
   assert.deepEqual(errors, []);
   console.log(
-    "Verified title cards, mobile shortcut, Rail Rush training, winter delivery, Freeport accounting and last-cycle sales.",
+    "Verified title cards, mobile shortcut, Rail Rush founding, winter delivery, Freeport accounting and last-cycle sales.",
   );
 } catch (error) {
   console.error(errors, (await page.locator("body").innerText()).slice(0, 3600));

@@ -481,18 +481,23 @@ function Directory(props: Visit) {
             <strong>{t("neighbor.patent")}</strong>
             <small class="block">{t("neighbor.terms")}</small>
           </div>
-          <Select
-            aria-label={t("neighbor.patent")}
-            value={license() ?? ""}
-            options={[
-              ...(license() ? [] : [{ value: "", label: t("neighbor.chooseBook") }]),
-              ...district.academy().books.map((value) => ({ value, label: t(`school.tech.${value}`) })),
-            ]}
-            onChange={(event) => {
-              const tech = district.academy().books.find((book) => book === event.currentTarget.value);
-              if (tech) district.licensePatent(picked(), tech);
-            }}
-          />
+          <Show
+            when={actor.progression.isComplete(ProgressionNode.Patents)}
+            fallback={<small>{t("ops.requires", { course: t("progression.node.title.Patents") })}</small>}
+          >
+            <Select
+              aria-label={t("neighbor.patent")}
+              value={license() ?? ""}
+              options={[
+                ...(license() ? [] : [{ value: "", label: t("neighbor.chooseBook") }]),
+                ...district.academy().books.map((value) => ({ value, label: t(`school.tech.${value}`) })),
+              ]}
+              onChange={(event) => {
+                const tech = district.academy().books.find((book) => book === event.currentTarget.value);
+                if (tech) district.licensePatent(picked(), tech);
+              }}
+            />
+          </Show>
         </div>
       </Show>
       <p>
