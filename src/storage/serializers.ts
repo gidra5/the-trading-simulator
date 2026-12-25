@@ -1,7 +1,5 @@
 import { bytesToArrayBuffer } from "../utils";
-import { mimeTypes, type Serializer, type StoreEncoding } from "./interface";
-
-export type SaveEncoding = StoreEncoding;
+import { mimeTypes, type Serializer } from "./interface";
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();

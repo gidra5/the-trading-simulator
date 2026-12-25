@@ -20,9 +20,9 @@ test("the live city and its order book share a single funded exchange across sav
     expect(total.Stock + Math.max(0, broker.Stock)).toBeCloseTo(100_000, 6);
     expect(reserved.Stock).toBeLessThanOrEqual(total.Stock);
     expect(reserved.Money).toBeLessThanOrEqual(total.Money);
-    expect(validBrokerage(account.snapshot(), total.Money, book)).toBe(true);
+    expect(validBrokerage(account.snapshot(), account.exchangeBalances(), book)).toBe(true);
     book.capital.reserved.Stock += 1;
-    expect(validBrokerage(account.snapshot(), total.Money, book)).toBe(false);
+    expect(validBrokerage(account.snapshot(), account.exchangeBalances(), book)).toBe(false);
   };
   settings.setSeed(42);
   expect(account.portfolio()).toEqual({ Stock: 0, Money: 0 });

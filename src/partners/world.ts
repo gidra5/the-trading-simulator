@@ -14,7 +14,6 @@ import { advanceExchange, bindBroker, compactExchange, unbindBroker, validOpenin
 import { seats, type Seat } from "./seats";
 
 type World = {
-  kind: "world";
   seed: number;
   players: Partial<Record<Seat, GameSnapshot>>;
   contracts: ReturnType<typeof newContracts>;
@@ -160,7 +159,6 @@ export function openWorld(input: SaveFile | null, name: string, seed: number): W
         player = save(game);
       } else player = fresh(game, seed, name);
       const w: World = {
-        kind: "world",
         seed: player.settings.seed,
         players: { red: player },
         contracts: newContracts(),

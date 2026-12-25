@@ -19,12 +19,6 @@ if [[ -f "$root/live/assets.list" ]]; then
   while read -r name; do
     test -e "$stage/assets/$name" || ln "$root/live/assets/$name" "$stage/assets/"
   done < "$root/live/assets.list"
-elif [[ -d "$root/live/assets" ]]; then
-  # The first switch from the old publisher has no manifest.
-  cp -al --update=none "$root/live/assets/." "$stage/assets/"
-  for file in "$root/live"/*.png; do
-    if [[ -f "$file" ]]; then ln "$file" "$stage/"; fi
-  done
 fi
 printf '{"revision":"%s","published":"%s"}\n' "$revision" "$(date -u +%FT%TZ)" > "$stage/version.json"
 ln -s "$stage" "$stage.next"

@@ -101,7 +101,7 @@ const issuedShares = 100_000;
 
 // Cash and shares on loan are claims, not spendable assets. A borrowed
 // share sold back to the exchange is still a single share in its custody.
-const exchangeStock = (stock: number) => issuedShares - Math.max(0, stock);
+export const exchangeStock = (stock: number) => issuedShares - Math.max(0, stock);
 const commitments = (orders: Pick<PendingOrder, "side" | "price" | "size">[]) => {
   const reserved = { cash: 0, stock: 0, bids: 0, asks: 0 };
   for (const order of orders) {
@@ -116,31 +116,27 @@ const commitments = (orders: Pick<PendingOrder, "side" | "price" | "size">[]) =>
   return reserved;
 };
 
-export const validBrokerage = (
-  account: AccountSnapshot,
-  exchangeCash: number,
-  simulation: TradingSimulationSnapshot,
-) => {
+export const validBrokerage = (account: AccountSnapshot, funds: Portfolio, simulation: TradingSimulationSnapshot) => {
   const { Stock, Money } = account.portfolio;
   const { buy, sell } = simulation.ownedOrders.orders;
   if (![account.activeOrders, buy, sell].every((orders) => orders.every(Boolean))) return false;
   const reserved = commitments(account.activeOrders);
   const makers = commitments([...buy, ...sell]);
-  // Older saves also contain modelling totals that varied with news. The
-  // live exchange always takes its totals from custody, never that cache.
   const { capital } = simulation;
   return (
-    [Money, Stock, account.fees, account.netDeposits, exchangeCash].every(Number.isFinite) &&
+    [Money, Stock, account.fees, account.netDeposits, funds.Money].every(Number.isFinite) &&
+    capital.total.Money === funds.Money &&
+    capital.total.Stock === funds.Stock &&
     account.fees >= 0 &&
     Math.abs(Stock) <= issuedShares &&
     reserved.cash <= Math.max(0, Money) + 1e-8 &&
     reserved.stock <= Math.max(0, Stock) + 1e-8 &&
-    reserved.asks <= exchangeCash + 1e-8 &&
-    reserved.bids <= exchangeStock(Stock) + 1e-8 &&
+    reserved.asks <= funds.Money + 1e-8 &&
+    reserved.bids <= funds.Stock + 1e-8 &&
     Math.abs(makers.cash - capital.reserved.Money) < 1e-6 &&
     Math.abs(makers.stock - capital.reserved.Stock) < 1e-6 &&
-    makers.cash <= Math.min(exchangeCash, capital.total.Money) + 1e-6 &&
-    makers.stock <= Math.min(exchangeStock(Stock), capital.total.Stock) + 1e-6
+    makers.cash <= funds.Money + 1e-6 &&
+    makers.stock <= funds.Stock + 1e-6
   );
 };
 

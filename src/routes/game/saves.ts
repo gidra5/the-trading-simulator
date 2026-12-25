@@ -169,6 +169,11 @@ const rewind = (frame: GameSnapshot) =>
   });
 
 export const gameSaves = {
+  autosaveStatus: (): "checking" | "error" | "active" | "disabled" => {
+    if (!ready()) return "checking";
+    if (warning()) return "error";
+    return settings.autosaveEnabled() ? "active" : "disabled";
+  },
   history,
   rewind,
   busy,
@@ -281,16 +286,7 @@ export const useGameSaves = () => {
     });
   });
   createEffect(() => {
-    if (!ready()) return;
-    const enabled = settings.autosaveEnabled();
-    settings.setBrowserSaveStatus(
-      warning()
-        ? { variant: "error", reason: "store-error", entry: null }
-        : enabled
-          ? { variant: "active", reason: "automatic-ready", entry: null }
-          : { variant: "disabled", reason: "autosave-disabled", entry: null },
-    );
-    if (!enabled) return;
+    if (!ready() || !settings.autosaveEnabled()) return;
     const interval = window.setInterval(autosave, settings.autosaveIntervalMinutes() * 60_000);
     onCleanup(() => window.clearInterval(interval));
   });

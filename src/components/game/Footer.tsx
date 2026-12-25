@@ -1,19 +1,38 @@
 import { online } from "../../partners/online";
-import { UsersRound, CloudCheck, CloudOff, Apple, Brain, HeartPulse, Moon } from "lucide-solid";
+import {
+  UsersRound,
+  CloudCheck,
+  CloudOff,
+  Apple,
+  Brain,
+  HeartPulse,
+  Moon,
+  Save,
+  FileX,
+  SaveOff,
+  TriangleAlert,
+} from "lucide-solid";
 import { createMemo, For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { Need } from "../../economy/needs";
 import { t } from "../../i18n/game";
 import { ProgressionNode } from "../../progression/data";
-import { actor, district, settings, time } from "../../routes/game/state";
+import { gameSaves } from "../../routes/game/saves";
+import { actor, district, time } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { formatMoney } from "./format";
 import { Feedback } from "./Feedback";
-import { autosaveIconConfig, autosaveStatusTitle, autosaveTooltipMessage } from "../../settings/autosaveStatus";
 
 const needIcons = { Food: Apple, Health: HeartPulse, Sleep: Moon, Stress: Brain };
+const saveIcons = {
+  active: { icon: Save, tone: "text-success" },
+  disabled: { icon: SaveOff, tone: "text-text-secondary" },
+  error: { icon: FileX, tone: "text-danger" },
+  checking: { icon: TriangleAlert, tone: "text-warning" },
+};
 export function Footer(props: { onLife: () => void; onSettings: () => void; onFeedback: (open: boolean) => void }) {
-  const save = settings.autosaveStatus;
+  const save = gameSaves.autosaveStatus;
+  const saveTitle = () => t(`autosave.status.${save()}`);
   const direct = () => online.transport() === "p2p";
   const tooltip = () =>
     online.error()
@@ -101,17 +120,13 @@ export function Footer(props: { onLife: () => void; onSettings: () => void; onFe
           class="save-status"
           size="sm"
           variant="ghost"
-          title={autosaveTooltipMessage(save().reason)}
-          aria-label={t("autosave.status.aria", { status: autosaveStatusTitle(save().reason) })}
+          title={t(`autosave.tooltip.${save()}`)}
+          aria-label={t("autosave.status.aria", { status: saveTitle() })}
           onClick={props.onSettings}
         >
-          <Dynamic
-            component={autosaveIconConfig[save().variant].Icon}
-            size={16}
-            class={autosaveIconConfig[save().variant].toneClass}
-          />
+          <Dynamic component={saveIcons[save()].icon} size={16} class={saveIcons[save()].tone} />
           <span>
-            {t("autosave.status.label")} · {autosaveStatusTitle(save().reason)}
+            {t("autosave.status.label")} · {saveTitle()}
           </span>
         </Button>
       </Show>

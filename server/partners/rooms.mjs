@@ -22,7 +22,7 @@ export function openRooms(path) {
   CREATE TABLE IF NOT EXISTS rooms(
    id TEXT PRIMARY KEY, invite TEXT UNIQUE NOT NULL, locked INTEGER NOT NULL,
    updated INTEGER NOT NULL, elapsed INTEGER NOT NULL, rev INTEGER NOT NULL, version INTEGER NOT NULL,
-   city TEXT NOT NULL, host TEXT NOT NULL DEFAULT '', seed INTEGER NOT NULL DEFAULT 0,
+   city TEXT NOT NULL, host TEXT NOT NULL, seed INTEGER NOT NULL,
    kind TEXT NOT NULL DEFAULT 'world'
   ) STRICT;
   CREATE TABLE IF NOT EXISTS members(
@@ -38,21 +38,7 @@ export function openRooms(path) {
   CREATE INDEX IF NOT EXISTS by_owner ON members(owner);
  `);
   const sql = (text) => db.prepare(text);
-  if (
-    !sql("PRAGMA table_info(rooms)")
-      .all()
-      .some((column) => column.name === "host")
-  ) {
-    db.exec(`
-      BEGIN;
-      ALTER TABLE rooms ADD COLUMN host TEXT NOT NULL DEFAULT '';
-      ALTER TABLE rooms ADD COLUMN seed INTEGER NOT NULL DEFAULT 0;
-      ALTER TABLE rooms ADD COLUMN kind TEXT NOT NULL DEFAULT 'world';
-      UPDATE rooms SET host=coalesce(json_extract(city,'$.players.red.actor.meta.name'),''),
-        seed=coalesce(json_extract(city,'$.seed'),0),kind=coalesce(json_extract(city,'$.kind'),'');
-      COMMIT;
-    `);
-  }
+  // Only current worlds can be listed or joined. Retired shared wallets stay private.
   const list = sql(
     "SELECT id,seat,updated,host,seed FROM rooms JOIN members ON id=room WHERE owner=? AND kind='world' ORDER BY updated DESC",
   );
@@ -63,7 +49,7 @@ export function openRooms(path) {
   const load = sql("SELECT city FROM rooms WHERE id=?");
   const touch = sql("UPDATE rooms SET updated=?,elapsed=? WHERE id=?");
   const create = sql(
-    "INSERT INTO rooms(id,invite,locked,updated,elapsed,rev,version,city,host,seed,kind) VALUES(?,?,0,?,0,0,0,?,?,?,?) RETURNING invite,locked,elapsed,rev,version",
+    "INSERT INTO rooms(id,invite,locked,updated,elapsed,rev,version,city,host,seed) VALUES(?,?,0,?,0,0,0,?,?,?) RETURNING invite,locked,elapsed,rev,version",
   );
   const find = sql("SELECT id FROM rooms WHERE invite=? AND locked=0 AND kind='world'");
   const update = sql("UPDATE rooms SET updated=?,elapsed=?,rev=?,version=?,invite=?,locked=?,city=? WHERE id=?");
@@ -110,7 +96,7 @@ export function openRooms(path) {
       if (!city) return failure("invalid");
       const data = JSON.stringify(city);
       if (data.length > cityLimit) return failure("limit");
-      const r = create.get(id, invite(), now, data, city.players.red.actor.meta.name, city.seed, city.kind);
+      const r = create.get(id, invite(), now, data, city.players.red.actor.meta.name, city.seed);
       enter.run(id, key, "red", now);
       return respond("red", r, city, null);
     }

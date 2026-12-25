@@ -212,22 +212,16 @@ test("breaking, sleeping and waking affect only the founder doing them", (t) => 
   assert.equal(act("a", shift).error, null);
 });
 
-test("migration preserves the lobby and neither opening nor idle sync rewrites the city", (t) => {
+test("the lobby uses current room metadata and neither opening nor idle sync rewrites the city", (t) => {
   const path = roomPath(t);
-  const db = new DatabaseSync(path);
-  t.after(() => db.close());
-  db.exec(`CREATE TABLE rooms(
-    id TEXT PRIMARY KEY, invite TEXT UNIQUE NOT NULL, locked INTEGER NOT NULL,
-    updated INTEGER NOT NULL, elapsed INTEGER NOT NULL, rev INTEGER NOT NULL, version INTEGER NOT NULL,
-    city TEXT NOT NULL
-  ) STRICT`);
-  const id = "a".repeat(24);
-  const city = openWorld(null, "Ada", 1729);
-  db.prepare("INSERT INTO rooms VALUES(?,?,0,1000,0,0,0,?)").run(id, "B".repeat(16), JSON.stringify(city));
   const service = openRooms(path);
   t.after(() => service.close());
-  db.exec(`INSERT INTO members VALUES('${id}', 'owner', 'red', 1000);
-    CREATE TRIGGER preserve_city BEFORE UPDATE OF city ON rooms BEGIN SELECT RAISE(ABORT, 'city rewritten'); END`);
+  const db = new DatabaseSync(path);
+  t.after(() => db.close());
+  const { id, city } = service.command("owner", { op: "open", snapshot: null, name: "Ada" }, 1000);
+  db.exec(
+    "CREATE TRIGGER preserve_city BEFORE UPDATE OF city ON rooms BEGIN SELECT RAISE(ABORT, 'city rewritten'); END",
+  );
   const opened = service.command("new", { op: "open", snapshot: null, name: "Ben" }, 1000);
   assert.equal(opened.city.player.actor.meta.name, "Ben");
   assert.deepEqual(opened.members, [{ seat: "red", online: true }]);
@@ -240,7 +234,20 @@ test("migration preserves the lobby and neither opening nor idle sync rewrites t
   assert.equal(current.elapsed, 700);
   assert.equal(db.prepare("SELECT seen FROM members WHERE owner='owner'").get().seen, 1700);
   const [room] = service.command("owner", { op: "lobby" }, 1700).rooms;
-  assert.deepEqual({ ...room }, { id, seat: "red", updated: 1700, host: "Ada", seed: 1729 });
+  assert.deepEqual({ ...room }, { id, seat: "red", updated: 1700, host: "Ada", seed: city.player.settings.seed });
+});
+
+test("the lobby, room IDs and invites only expose playable worlds", (t) => {
+  const path = roomPath(t);
+  const service = openRooms(path);
+  t.after(() => service.close());
+  const db = new DatabaseSync(path);
+  t.after(() => db.close());
+  const { id, code } = service.command("owner", { op: "open", snapshot: null, name: "Ada" }, 1000);
+  db.prepare("UPDATE rooms SET kind='', city='unreadable' WHERE id=?").run(id);
+  assert.deepEqual(service.command("owner", { op: "lobby" }, 1100).rooms, []);
+  assert.equal(service.command("owner", { op: "sync", id }, 1100).error, "missing");
+  assert.equal(service.command("guest", { op: "join", code, name: "Ben" }, 1100).error, "invite");
 });
 
 test("tower floors, boroughs and public works appear immediately without transferring a founder's business", () => {

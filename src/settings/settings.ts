@@ -2,7 +2,6 @@ import { batch, createSignal } from "solid-js";
 import type { PriceScaleKind, QuotePriceKind } from "../market";
 import { createRngSeed } from "../rng";
 import type { StoreEncoding } from "../storage/interface";
-import type { AutosaveStatus } from "./autosaveStatus";
 
 export const enum HistogramNormalization {
   Linear = "linear",
@@ -45,7 +44,6 @@ export type SettingsSnapshot = {
   candleInterval: number;
   deltaSnapshotInterval: number;
   effectsVolume: number;
-  frontierPickerSize: number;
   heatmapNormalization: PriceScaleKind;
   histogramFanout: number;
   histogramNormalization: HistogramNormalization;
@@ -98,7 +96,6 @@ export const createSettings = (alertsEnabled: () => boolean) => {
   const [seed, setSeed] = createSignal(createRngSeed());
   const [histogramPriceReference, setHistogramPriceReference] = createSignal(1);
   const [histogramFanout, setHistogramFanout] = createSignal(5);
-  const [frontierPickerSize, setFrontierPickerSize] = createSignal(3);
   const [candleInterval, setCandleInterval] = createSignal(1_000);
   const [priceScale, setPriceScale] = createSignal<PriceScaleKind>("linear");
   const [quotePriceKind, setQuotePriceKind] = createSignal<QuotePriceKind>("buy");
@@ -121,11 +118,6 @@ export const createSettings = (alertsEnabled: () => boolean) => {
   const [masterVolume, setMasterVolume] = createSignal(70);
   const [musicVolume, setMusicVolume] = createSignal(70);
   const [effectsVolume, setEffectsVolume] = createSignal(70);
-  const [autosaveStatus, setBrowserSaveStatus] = createSignal<AutosaveStatus<unknown>>({
-    entry: null,
-    reason: "storage-checking",
-    variant: "needs-attention",
-  });
 
   const snapshot = (): SettingsSnapshot => ({
     isEmaEnabled: toggles.isEmaEnabled(),
@@ -141,7 +133,6 @@ export const createSettings = (alertsEnabled: () => boolean) => {
     candleInterval: candleInterval(),
     deltaSnapshotInterval: deltaSnapshotInterval(),
     effectsVolume: effectsVolume(),
-    frontierPickerSize: frontierPickerSize(),
     heatmapNormalization: heatmapNormalization(),
     histogramFanout: histogramFanout(),
     histogramNormalization: histogramNormalization(),
@@ -178,7 +169,6 @@ export const createSettings = (alertsEnabled: () => boolean) => {
       setCandleInterval(snapshot.candleInterval);
       setDeltaSnapshotInterval(snapshot.deltaSnapshotInterval);
       setEffectsVolume(snapshot.effectsVolume);
-      setFrontierPickerSize(snapshot.frontierPickerSize);
       setHeatmapNormalization(snapshot.heatmapNormalization);
       setHistogramFanout(snapshot.histogramFanout);
       setHistogramNormalization(snapshot.histogramNormalization);
@@ -188,7 +178,7 @@ export const createSettings = (alertsEnabled: () => boolean) => {
       setIsHistogramCumulative(snapshot.isHistogramCumulative);
       setIsHistogramEnabled(snapshot.isHistogramEnabled);
       setIsSimulationPaused(snapshot.isSimulationPaused);
-      setLastSaveAt(snapshot.lastSaveAt ?? null);
+      setLastSaveAt(snapshot.lastSaveAt);
       setMasterVolume(snapshot.masterVolume);
       setMusicVolume(snapshot.musicVolume);
       setOrderBookFanout(snapshot.orderBookFanout);
@@ -213,13 +203,10 @@ export const createSettings = (alertsEnabled: () => boolean) => {
     orderBookLevels,
     histogramPriceReference,
     histogramFanout,
-    frontierPickerSize,
     autosaveEncoding,
     autosaveEnabled,
     autosaveFileName,
     autosaveIntervalMinutes,
-    autosaveStatus,
-    setBrowserSaveStatus,
     candleInterval,
     effectsVolume,
     histogramNormalization,
@@ -267,7 +254,6 @@ export const createSettings = (alertsEnabled: () => boolean) => {
     setShowFrameRate,
     setSimulationSpeed,
     setSeed,
-    setFrontierPickerSize,
     setCancellationCandidatesCount,
   };
 };

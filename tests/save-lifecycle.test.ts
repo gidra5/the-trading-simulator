@@ -80,18 +80,23 @@ test("a damaged resume is preserved until explicit replacement", async () => {
   files.set("resume", broken);
   const control = await startGame();
   expect(control.warning()).toContain("could not be read");
+  expect(gameSaves.autosaveStatus()).toBe("error");
   expect(await window.capitalCitySaveOnExit!()).toBe(false);
   actor.inventory.addResource(Resource.Money, 20);
   window.dispatchEvent(new Event("pagehide"));
   expect(files.get("resume")).toEqual(broken);
   gameSaves.recover();
   await vi.waitFor(() => expect(control.warning()).toBe(""));
+  expect(gameSaves.autosaveStatus()).toBe("active");
   expect(files.get("resume")!.actor.inventory.resources.Money).toBe(20);
 });
 
 test("turning off autosave keeps the last explicit save intact", async () => {
+  expect(gameSaves.autosaveStatus()).toBe("checking");
   const saves = await startGame();
+  expect(gameSaves.autosaveStatus()).toBe("active");
   gameSaves.toggle(false);
+  expect(gameSaves.autosaveStatus()).toBe("disabled");
   await saves.save();
   actor.inventory.addResource(Resource.Money, 50);
   expect(await window.capitalCitySaveOnExit!()).toBe(true);
@@ -99,6 +104,7 @@ test("turning off autosave keeps the last explicit save intact", async () => {
   expect(files.get("resume")!.actor.inventory.resources.Money).toBe(0);
   expect(files.get("resume")!.settings.autosaveEnabled).toBe(false);
   settings.setAutosaveEnabled(true);
+  expect(gameSaves.autosaveStatus()).toBe("active");
 });
 
 test("the desktop can await an exit save immediately after construction", async () => {

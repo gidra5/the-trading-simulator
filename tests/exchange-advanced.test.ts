@@ -152,9 +152,7 @@ test("city shocks alter flow while seeded replay, custody and currency remain co
     game.restore(structuredClone(start));
     game.district.restore({ ...game.district.state(), sentiment });
     for (let i = 0; i < 20; i++) game.simulation.tick(500);
-    expect(
-      validBrokerage(account.snapshot(), inventory.circulation.balance("exchange"), game.simulation.snapshot()),
-    ).toBe(true);
+    expect(validBrokerage(account.snapshot(), account.exchangeBalances(), game.simulation.snapshot())).toBe(true);
     expect(
       validCirculation(
         inventory.circulation.state(),

@@ -31,6 +31,8 @@ test("corrupt nested values are rejected before imported progress can affect pla
   corrupt((s) => (s.settings.autosaveIntervalMinutes = 0.00001));
   corrupt((s) => (s.settings.histogramFanout = 1e9));
   corrupt((s) => s.actor.account.orderHistory.entries.push(null!));
+  corrupt((s) => s.simulation.capital.total.Money++);
+  corrupt((s) => s.simulation.capital.total.Stock--);
   corrupt((s) => s.simulation.excitedInterest.pop());
   corrupt((s) => (s.orchestrator.marketModelSettings.publicInterest["order-buy"] = -1));
   corrupt((s) => s.orchestrator.marketParameterEffectInstances!.push(null!));

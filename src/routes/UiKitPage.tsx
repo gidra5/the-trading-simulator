@@ -37,7 +37,7 @@ import { createMemo, createSignal, For, type JSX } from "solid-js";
 import { createManualStore } from "../storage/manual";
 import { createOriginPrivateFileSystemStore, originPrivateFileSystemRoot } from "../storage/originPrivateFileSystem";
 import { createSaveFileStore, type SaveFileStoreStatus } from "../storage/persistence";
-import { binarySerializer, jsonSerializer, type SaveEncoding } from "../storage/serializers";
+import { binarySerializer, jsonSerializer } from "../storage/serializers";
 import { createWebFileSystemStore, webFileSystemDirectory } from "../storage/webFileSystem";
 import { encodings, extensions, mimeTypes, type Store, type StoreEncoding, type StoreKind } from "../storage/interface";
 import { t } from "../i18n/game";
@@ -244,9 +244,9 @@ const textEncoder = new TextEncoder();
 const savePayloadSerializers = {
   binary: binarySerializer,
   json: jsonSerializer,
-} as const satisfies Record<SaveEncoding, { serialize<T>(data: T): SaveFileBlobPart }>;
+} as const satisfies Record<StoreEncoding, { serialize<T>(data: T): SaveFileBlobPart }>;
 
-const saveSerializerLabel = (encoding: SaveEncoding): string => t(`storage.serializer.${encoding}` as const);
+const saveSerializerLabel = (encoding: StoreEncoding): string => t(`storage.serializer.${encoding}` as const);
 
 const replaceFileExtension = (fileName: string, extension: string): string => {
   const fallbackName = "trading-simulator-save";
@@ -261,29 +261,23 @@ const replaceFileExtension = (fileName: string, extension: string): string => {
   return `${name}.${extension}`;
 };
 
-const parseSaveEncoding = (value: string): SaveEncoding => {
-  const encoding = encodings.find((encoding) => encoding === value);
-
-  return encoding ?? "json";
-};
-
 const parseStoreEncoding = (value: string): StoreEncoding => {
   const encoding = encodings.find((encoding) => encoding === value);
 
   return encoding ?? "json";
 };
 
-const encodedPayload = (payload: string, encoding: SaveEncoding): SaveFileBlobPart =>
+const encodedPayload = (payload: string, encoding: StoreEncoding): SaveFileBlobPart =>
   savePayloadSerializers[encoding].serialize(payload);
 
-const encodedPayloadByteLength = (payload: string, encoding: SaveEncoding): number => {
+const encodedPayloadByteLength = (payload: string, encoding: StoreEncoding): number => {
   const encoded = encodedPayload(payload, encoding);
 
   if (typeof encoded === "string") return textEncoder.encode(encoded).byteLength;
   return encoded.byteLength;
 };
 
-const encodedPayloadPreview = (payload: string, encoding: SaveEncoding): string => {
+const encodedPayloadPreview = (payload: string, encoding: StoreEncoding): string => {
   const encoded = encodedPayload(payload, encoding);
 
   if (typeof encoded === "string") return encoded;
@@ -610,7 +604,7 @@ export default function UiKitPage() {
   const [volume, setVolume] = createSignal(70);
   const [saveFileName, setSaveFileName] = createSignal("trading-simulator-save.json");
   const [saveStorage, setSaveStorage] = createSignal<StoreKind>("manual");
-  const [saveEncoding, setSaveEncoding] = createSignal<SaveEncoding>("json");
+  const [saveEncoding, setSaveEncoding] = createSignal<StoreEncoding>("json");
   const [savePayload, setSavePayload] = createSignal(sampleSavePayload);
   const [saveFileStatus, setSaveFileStatus] = createSignal("No file loaded");
   const [webDirectory, setWebDirectory] = createSignal<Awaited<ReturnType<typeof webFileSystemDirectory>>>(null);
@@ -736,7 +730,7 @@ export default function UiKitPage() {
   };
 
   const updateSaveEncoding = (value: string): void => {
-    const encoding = parseSaveEncoding(value);
+    const encoding = parseStoreEncoding(value);
 
     setSaveEncoding(encoding);
     setSaveFileName((current) => replaceFileExtension(current, extensions[encoding]));

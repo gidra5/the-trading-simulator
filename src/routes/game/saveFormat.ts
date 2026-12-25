@@ -12,7 +12,7 @@ import { validCell } from "../../economy/world";
 import { landAt, developable } from "../../economy/terrain";
 import { validCampaign } from "../../economy/campaign";
 import { validAuction } from "../../economy/auction";
-import { orderCapacity, validRecurring, validBrokerage } from "../../economy/account";
+import { exchangeStock, orderCapacity, validRecurring, validBrokerage } from "../../economy/account";
 import { policies, validInvestment } from "../../economy/finance";
 import { validNeighbors } from "../../economy/neighbors";
 import { opportunities, techs, tracks, program } from "../../economy/knowledge";
@@ -395,7 +395,11 @@ export const validSave = (data: SaveFile, shape: GameSnapshot): boolean => {
     actor.sleep.wakeAt - time.time <= 120_000 &&
     validDistrict(data, shape) &&
     goods.every((g) => actor.inventory.resources[g] >= 0) &&
-    validBrokerage(actor.account, actor.inventory.circulation.balances.exchange, data.simulation) &&
+    validBrokerage(
+      actor.account,
+      { Money: actor.inventory.circulation.balances.exchange, Stock: exchangeStock(actor.account.portfolio.Stock) },
+      data.simulation,
+    ) &&
     validCirculation(
       actor.inventory.circulation,
       data.district,

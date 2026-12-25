@@ -49,9 +49,9 @@ const reconnect = (game: Game) => {
   return next;
 };
 const check = (game: Game, peers: GameSnapshot[] = []) => {
-  const { account, inventory } = game.actor;
+  const { account } = game.actor;
   const snapshot = game.simulation.snapshot();
-  expect(validBrokerage(account.snapshot(), inventory.circulation.balance("exchange"), snapshot)).toBe(true);
+  expect(validBrokerage(account.snapshot(), account.exchangeBalances(), snapshot)).toBe(true);
   for (const side of ["buy", "sell"] as const) {
     const expected = [
       ...snapshot.ownedOrders.orders[side],
@@ -64,12 +64,13 @@ const check = (game: Game, peers: GameSnapshot[] = []) => {
   }
 };
 
-test("a room without a recorded regime resumes trading in the active regime", () => {
-  const snapshot = wire(trader());
-  delete snapshot.orchestrator.regime;
-  const resumed = empty();
-  resumed.restore(snapshot);
-  expect(resumed.economy.regime()).toBe("active");
+test("a room resumes trading with its saved market regime", () => {
+  const game = trader();
+  const snapshot = game.snapshot();
+  snapshot.orchestrator.regime = "turbulent";
+  game.restore(snapshot);
+  const resumed = reconnect(game);
+  expect(resumed.economy.regime()).toBe("turbulent");
   resumed.simulation.tick(1000, 1 / 20);
   check(resumed);
 });

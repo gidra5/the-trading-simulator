@@ -487,8 +487,7 @@ export const createOrchestrator = (
   });
   const restore = (snapshot: SimulationOrchestratorSnapshot): void => {
     batch(() => {
-      // Room snapshots can cross a service update without passing through the solo file validator.
-      setRegime(snapshot.regime ?? "active");
+      setRegime(snapshot.regime);
       setMarketModelSettings(snapshot.marketModelSettings);
       setMarketParameterEffectInstances(
         snapshot.marketParameterEffectInstances.map(cloneMarketParameterEffectInstance),
