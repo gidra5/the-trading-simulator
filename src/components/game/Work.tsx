@@ -1,25 +1,51 @@
 import { studyGain } from "../../economy/campaign";
 import { online } from "../../partners/online";
 import { ContractShift } from "../../partners/Contracts";
-import { Mail, BadgeCheck, BookOpen, Box, BriefcaseBusiness, Check, Clock3, Newspaper, Star } from "lucide-solid";
+import {
+  ArrowRight,
+  Mail,
+  BadgeCheck,
+  BookOpen,
+  Box,
+  BriefcaseBusiness,
+  Check,
+  Clock3,
+  Newspaper,
+  Star,
+} from "lucide-solid";
 import { createMemo, For, Show } from "solid-js";
 import { createJobs, invitations, jobs, requiredShifts, shiftStudy } from "../../economy/jobs";
-import { careerPaths, ProgressionNode } from "../../progression/data";
+import { masteryCost } from "../../economy/knowledge";
+import { careerPaths, ProgressionNode, type CareerPath } from "../../progression/data";
 import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
+import { Select } from "../../ui-kit/Select";
+import type { CareerJourney } from "./careerJourney";
+import type { Tab } from "./Header";
 import "./work.css";
-import { formatMoney } from "./format";
+import { formatAmount, formatMoney } from "./format";
 import { housingStatus } from "./Household";
 import { NightLine } from "./NightLine";
 
 const { state } = district;
 const icons = { papers: Newspaper, freight: Box, library: BookOpen };
-type WorkProps = { office: ReturnType<typeof createJobs>; career: () => void };
-const earned = () => careerPaths.filter(actor.progression.isComplete);
+type WorkProps = { office: ReturnType<typeof createJobs>; career: () => void; journey: CareerJourney };
+const title = (path: CareerPath) => t(`progression.node.title.${path}`);
+const destination = (tab: Tab | "school") => (tab === "school" ? t("ops.track.school") : t(`tabs.${tab}`));
+
+function reveal(id: string) {
+  queueMicrotask(() => {
+    const panel = document.getElementById(id);
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView({ block: "nearest" });
+  });
+}
 
 export function Work(props: WorkProps) {
-  const office = props.office;
+  const { office, journey } = props;
+  const earned = journey.licenses;
+  const letter = () => journey.pending().find((id) => id === journey.focus()) ?? journey.pending()[0];
   const shifts = office.progress;
   const duty = () => state().work.duty;
   const milestone = () =>
@@ -43,9 +69,13 @@ export function Work(props: WorkProps) {
       <div class="job-board">
         <div class="line">
           <h2>{t(district.employed() ? "deals.myShift" : "work.board")}</h2>
-          <Show when={shifts() >= 10 && earned().length < careerPaths.length}>
-            <Button class="career-shortcut" size="sm" onClick={props.career}>
-              {t(earned().length ? "work.more" : "work.choose")}
+          <Show when={shifts() >= 10}>
+            <Button
+              class="career-shortcut"
+              size="sm"
+              onClick={() => (earned().length ? reveal("career-focus") : props.career())}
+            >
+              {t(earned().length ? "work.focus" : "work.choose")}
             </Button>
           </Show>
         </div>
@@ -58,24 +88,49 @@ export function Work(props: WorkProps) {
             <progress max={target()} value={shifts()} aria-label={t(`work.unlock.${milestone()}`)} />
           </div>
         </Show>
-        <Show keyed when={careerPaths.find(office.invited)}>
+        <Show keyed when={letter()}>
           {(id) => (
-            <section class="work-invite">
-              <h3>
+            <section class="work-invite" id="career-letter" tabIndex={-1} aria-labelledby="career-sender">
+              <h3 id="career-sender">
                 <Mail size={18} />
                 {t(`mail.from.${id}`)}
               </h3>
+              <Show when={journey.pending().length > 1}>
+                <Select
+                  aria-label={t("work.letters")}
+                  value={id}
+                  options={journey.pending().map((value) => ({ value, label: title(value) }))}
+                  onChange={(event) => journey.pick(event.currentTarget.value as CareerPath)}
+                />
+              </Show>
               <p>{t(`mail.story.${id}`)}</p>
               <small>{t("mail.choose")}</small>
               <div>
-                <Button size="sm" onClick={() => office.reply(id, "partner")}>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    journey.pick(id);
+                    office.reply(id, "partner");
+                  }}
+                >
                   {t("mail.partner")}
                 </Button>
                 <b>{t(`mail.effect.${id}`)}</b>
-                <Button size="sm" variant="secondary" onClick={() => office.reply(id, "cash")}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={actor.inventory.circulation.balance("employers") < invitations[id].check}
+                  onClick={() => {
+                    journey.pick(id);
+                    office.reply(id, "cash");
+                  }}
+                >
                   {t("mail.cash", { amount: formatMoney(invitations[id].check) })}
                 </Button>
               </div>
+              <Show when={actor.inventory.circulation.balance("employers") < invitations[id].check}>
+                <small>{t("work.checkWait")}</small>
+              </Show>
             </section>
           )}
         </Show>
@@ -145,11 +200,140 @@ export function Work(props: WorkProps) {
   );
 }
 
+function CareerFocus(props: Pick<WorkProps, "journey" | "office">) {
+  const { journey, office } = props;
+  const { focus, licenses, pending } = journey;
+  const points = () => district.academy().points;
+  const read = (path: CareerPath) => {
+    journey.pick(path);
+    journey.open("work");
+    reveal("career-letter");
+  };
+  const options = createMemo(() =>
+    licenses().map((value) => ({
+      value,
+      label: office.invited(value) ? t("work.unread", { name: title(value) }) : title(value),
+    })),
+  );
+  return (
+    <section class="career-focus" id="career-focus" tabIndex={-1} aria-label={t("work.focus")}>
+      <div class="kicker">
+        <BriefcaseBusiness size={16} />
+        {t("work.focus")}
+      </div>
+      <Show when={licenses().length > 1} fallback={<h3>{title(focus())}</h3>}>
+        <Select
+          aria-label={t("work.focus")}
+          value={focus()}
+          options={options()}
+          onChange={(event) => journey.pick(event.currentTarget.value as CareerPath)}
+        />
+      </Show>
+      <Show keyed when={focus()}>
+        {(path) => {
+          const step = createMemo(() => journey.step(path));
+          const name = t(`mail.from.${path}`);
+          const training = () => district.canMaster(path);
+          const onTraining = () => journey.active() === "skills" && journey.view() === "skills";
+          return (
+            <>
+              <Show
+                when={!step().deal}
+                fallback={
+                  <small class="seal">
+                    {step().deal === "partner" ? (
+                      <span>
+                        {t("work.partner", { name })}
+                        <br />
+                        {t(`mail.effect.${path}`)}
+                      </span>
+                    ) : (
+                      t("mail.paid", { amount: formatMoney(invitations[path].check) })
+                    )}
+                  </small>
+                }
+              >
+                <div class="career-letter-progress">
+                  <b>{t("work.letter", { name })}</b>
+                  <div>
+                    <small>{t(`work.metric.${path}`)}</small>
+                    <strong>
+                      {step().progress} / {step().goal}
+                    </strong>
+                  </div>
+                  <progress value={step().progress} max={step().goal} aria-label={t(`work.metric.${path}`)} />
+                </div>
+              </Show>
+              <Show when={step().invited}>
+                <Button variant="primary" size="sm" onClick={() => read(path)}>
+                  <Mail size={16} />
+                  {t("work.read")}
+                </Button>
+              </Show>
+              <Show when={step().next}>
+                {(next) => (
+                  <>
+                    <p>{next().hint}</p>
+                    <Show
+                      when={next().tab === "school" ? journey.view() !== "school" : journey.active() !== next().tab}
+                    >
+                      <Button size="sm" onClick={() => journey.open(next().tab)}>
+                        {t("work.visit", { place: destination(next().tab) })}
+                        <ArrowRight size={15} />
+                      </Button>
+                    </Show>
+                  </>
+                )}
+              </Show>
+              <Show when={training() && !onTraining()}>
+                <Button
+                  size="sm"
+                  variant={points() >= masteryCost ? "primary" : "secondary"}
+                  onClick={() => journey.open("training")}
+                >
+                  <BookOpen size={16} />
+                  {points() >= masteryCost
+                    ? t("work.specialize", { cost: masteryCost })
+                    : t("work.trainingProgress", { points: formatAmount(points()), cost: masteryCost })}
+                </Button>
+              </Show>
+              <Show when={district.academy().mastery[path]}>
+                {(track) => (
+                  <small class="seal">
+                    <BadgeCheck size={16} />
+                    {t(`mastery.${track()}.${path}`)}
+                  </small>
+                )}
+              </Show>
+              <Show
+                when={
+                  office.canWork("library") &&
+                  ((training() && points() < masteryCost) || (path === ProgressionNode.Science && step().next))
+                }
+              >
+                <Button size="sm" onClick={() => office.shift("library")}>
+                  {t("work.studyShift", { points: studyGain(state(), shiftStudy("library", district)) })}
+                </Button>
+              </Show>
+              <Show when={pending().length && !step().invited}>
+                <Button size="sm" onClick={() => read(pending()[0])}>
+                  <Mail size={16} />
+                  {t("work.unread", { name: title(pending()[0]) })}
+                </Button>
+              </Show>
+            </>
+          );
+        }}
+      </Show>
+    </section>
+  );
+}
+
 export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => void }) {
   const shifts = props.office.progress;
   const pay = () => formatMoney(state().work.income);
   const home = props.office.household;
-  const completed = createMemo(earned);
+  const completed = props.journey.licenses;
   const step = () =>
     shifts() >= 10
       ? "choose"
@@ -160,18 +344,6 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
           : shifts() === 0
             ? "intro"
             : "papers";
-  const guidance = () => {
-    const first = completed()[0];
-    if (!first) return t(`guide.${step()}`);
-    if (first === ProgressionNode.Government) {
-      const session = state().council;
-      if (session.due) return t("council.guide.wait");
-      if (session.hearing === 3) return t("council.guide.vote");
-      if (session.ticket) return t("council.guide.hearing");
-      if (session.wins) return t("council.guide.second");
-    }
-    return t(`guide.${first}`);
-  };
   const shortfall = () =>
     Math.min(
       ...careerPaths.filter((key) => !completed().includes(key)).map((key) => actor.progression.price(key).Money!),
@@ -212,14 +384,17 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
           </small>
         </Show>
       </section>
-      <Show when={!district.employed() && !district.builder() && district.settling()}>
+      <Show when={!completed().length && !district.employed() && district.settling()}>
         <section class="orientation" aria-live="polite">
           <div class="kicker">
             <Clock3 size={16} />
             {t(duty() ? "guide.auto" : "guide.safe")}
           </div>
-          <p>{guidance()}</p>
+          <p>{t(`guide.${step()}`)}</p>
         </section>
+      </Show>
+      <Show when={completed().length}>
+        <CareerFocus journey={props.journey} office={props.office} />
       </Show>
       <Show when={completed().length || shifts() >= 10}>
         <section>
@@ -258,21 +433,6 @@ export function TimeCard(props: WorkProps & { inCareer: boolean; succeed: () => 
                           </span>
                         </Show>
                       </div>
-                      <Show when={state().work.deals[id]}>
-                        {(choice) => (
-                          <small class="seal">
-                            {choice() === "partner"
-                              ? t(`mail.effect.${id}`)
-                              : t("mail.paid", { amount: formatMoney(invitations[id].check) })}
-                          </small>
-                        )}
-                      </Show>
-                      <Show when={district.canMaster(id)}>
-                        <small>{t("mastery.training")}</small>
-                      </Show>
-                      <Show when={district.academy().mastery[id]}>
-                        {(track) => <small class="seal">{t(`mastery.${track()}.${id}`)}</small>}
-                      </Show>
                       <Show when={!done()}>
                         <small>{t(`work.honor.${id}`)}</small>
                         <Show

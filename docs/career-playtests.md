@@ -1,5 +1,13 @@
 # Career playtests
 
+## 2026-12-25 · Milestone 16 · Following several careers
+
+The [career walkthrough](../scripts/play-career-journey.mjs) began with ten paper shifts and the Handwork license. After 24 library shifts and a Personal development license, the founder let orientation expire with two letters waiting. The Work shortcut focused the selected offer. Switching to Local 27 and accepting a partnership opened Training, where the founder spent 60 points on Journeyman.
+
+At 390 px the founder took Ruby’s Diner’s $35 payment, switched back to Handwork and completed 166 more shifts to reach 200. Collecting the honor and learning Science opened a route to the Institute. The time card and workplace fit the phone width. Run `pnpm test:career-journey` against the built game on port 4182.
+
+The [journey tests](../tests/career-journey.test.ts) cover every licensed destination, reserved brokerage funds, recurring orders, employment contracts, receiving another invitation while training, winning a challenge with the Institute open, changing seats and returning to solo. The existing eight career walkthroughs and the City Hall campaign also passed.
+
 ## 2026-12-23 · Recovering a guest's connection
 
 On the public `9395c1b` build, one guest encountered a connection error on Resume after trading with the host. A second run passed in both Chromium and Firefox. To exercise that failure reliably, the [two-profile browser test](../scripts/play-partners.mjs) now interrupts an accepted wage request and returns a temporary service error on the first attempt to resume. On `ca80e29` both recovered with no further clicks. The server recorded exactly twelve shifts, the guest retained the sawmill and the host's solo map still had a vacant lot next door.

@@ -1,0 +1,159 @@
+import { batch, createEffect, createMemo, createSignal, on, type Accessor } from "solid-js";
+import { catalog, products } from "../../economy/auction";
+import { stages } from "../../economy/district";
+import { principals } from "../../economy/finance";
+import { invitations } from "../../economy/jobs";
+import { program, research } from "../../economy/knowledge";
+import { t } from "../../i18n/game";
+import { online } from "../../partners/online";
+import { careerPaths, ProgressionNode, type CareerPath } from "../../progression/data";
+import { actor, district, economy } from "../../routes/game/state";
+import type { Tab } from "./Header";
+import { formatMoney } from "./format";
+
+const { office } = economy;
+const { state } = district;
+type Destination = Tab | "school";
+type View = "licenses" | "skills" | "school" | "careerGraph";
+
+const earnCash = () => ({
+  tab: "work" as const,
+  hint: t(district.employed() ? "work.next.contract" : "work.next.cash"),
+});
+
+// Resolve the next action against the same queues and balances the destination uses.
+function nextAction(path: CareerPath): { tab: Destination; hint: string } {
+  const { auction, company, council, finance, contracts, deliveries, plots, stage, cycle } = state();
+  const wallet = actor.inventory.resources().Money;
+  switch (path) {
+    case ProgressionNode.Entrepreneur: {
+      const floor = stages[stage];
+      if (!Object.keys(plots).length && !deliveries) return { tab: "economy", hint: t("guide.Entrepreneur") };
+      if (deliveries < floor.deliveries)
+        return {
+          tab: "economy",
+          hint: contracts.some(district.canDispatch)
+            ? t("work.next.dispatch")
+            : t("work.next.freight", { count: deliveries, goal: floor.deliveries }),
+        };
+      return { tab: "economy", hint: t("work.next.tower", { amount: formatMoney(floor.cash) }) };
+    }
+    case ProgressionNode.Trading: {
+      if (actor.account.recurringActive()) return { tab: "market", hint: t("work.next.recurring") };
+      if (actor.account.activeOrders().length) return { tab: "market", hint: t("work.next.orders") };
+      if (actor.account.portfolio().Stock) return { tab: "market", hint: t("work.next.exit") };
+      if (actor.account.withdrawable()) return { tab: "market", hint: t("work.next.buy") };
+      if (!wallet) return earnCash();
+      return { tab: "market", hint: t("work.next.deposit") };
+    }
+    case ProgressionNode.Engineering: {
+      if (auction.live)
+        return { tab: "goods", hint: t(district.auction.canClose() ? "work.next.close" : "work.next.bids") };
+      const product = products.find((id) => district.auction.canList(id, false));
+      if (product) return { tab: "goods", hint: t("work.next.list", { item: t(`hall.product.${product}`) }) };
+      const { cargo } = catalog.radio;
+      if (district.has(cargo)) return { tab: "goods", hint: t("work.next.auctionFunds") };
+      return { tab: "crafting", hint: t("work.next.parts", { tools: cargo.Tools!, timber: cargo.Commodities! }) };
+    }
+    case ProgressionNode.Management:
+      if (!company.name) return { tab: "company", hint: t("guide.Management") };
+      if (district.crew.canAssign("dispatcher")) return { tab: "company", hint: t("work.next.run") };
+      return { tab: "company", hint: t("work.next.bookings", { count: district.crew.active() }) };
+    case ProgressionNode.Investment: {
+      if (finance.savings) return { tab: "invest", hint: t("work.next.mature", { cycle: finance.savingsDue }) };
+      if (wallet < principals[0]) return earnCash();
+      const amount = principals.findLast((n) => wallet >= n)!;
+      return { tab: "invest", hint: t("work.next.certificate", { amount: formatMoney(amount), cycle: cycle + 12 }) };
+    }
+    case ProgressionNode.Science: {
+      const { tech, books } = district.academy();
+      const next = program("library", tech)[0];
+      if (next)
+        return {
+          tab: "school",
+          hint: t("work.next.study", { subject: t(`school.tech.${next}`), points: research[next].points }),
+        };
+      const book = tech.find((id) => !books.includes(id));
+      return {
+        tab: "school",
+        hint: book
+          ? t("work.next.publish", { subject: t(`school.tech.${book}`), points: district.bookCost() })
+          : t("work.next.subject"),
+      };
+    }
+    case ProgressionNode.Handwork:
+      return { tab: "work", hint: t(district.employed() ? "work.next.contract" : "work.next.handwork") };
+    case ProgressionNode.PersonalDevelopment:
+      return {
+        tab: "life",
+        hint: Object.values(actor.needs.needs()).every((value) => value >= 80)
+          ? t("work.next.healthy")
+          : t("guide.PersonalDevelopment"),
+      };
+    case ProgressionNode.Government:
+      if (online.chair() && online.seat() !== online.chair())
+        return { tab: "government", hint: t("work.next.observe") };
+      if (council.due) return { tab: "government", hint: t("council.guide.wait") };
+      if (council.hearing === 3) return { tab: "government", hint: t("council.guide.vote") };
+      return { tab: "government", hint: t(council.ticket ? "council.guide.hearing" : "guide.Government") };
+  }
+}
+
+export function createCareerJourney(active: Accessor<Tab>, go: (tab: Tab) => void) {
+  const [picked, pick] = createSignal<CareerPath>();
+  const [view, setView] = createSignal<View>("licenses");
+  const licenses = createMemo(() => careerPaths.filter(actor.progression.isComplete));
+  const pending = createMemo(() => licenses().filter(office.invited));
+  // Ancestors survive a challenge win but change on reset, load or succession.
+  // Room snapshots recreate the array on each poll, so follow the player’s seat online.
+  const owner = createMemo(() => {
+    const room = online.room();
+    return room ? `${room.id}/${room.seat}` : state().campaign.ancestors;
+  });
+  createEffect(
+    on(
+      owner,
+      () => {
+        pick(undefined);
+        setView("licenses");
+      },
+      { defer: true },
+    ),
+  );
+  createEffect(() => {
+    if (active() !== "skills") setView("licenses");
+  });
+  const focus = createMemo(() => {
+    const path = picked();
+    return path && licenses().includes(path)
+      ? path
+      : (pending()[0] ?? licenses().find((key) => !state().work.honors.includes(key)) ?? licenses()[0]);
+  });
+  const open = (destination: Destination | "training") =>
+    batch(() => {
+      if (destination === "school" || destination === "training") {
+        pick(focus());
+        setView(destination === "school" ? "school" : "skills");
+        go("skills");
+      } else go(destination);
+    });
+  const step = (path: CareerPath) => {
+    const { deals, honors } = state().work;
+    const goal = invitations[path].threshold;
+    const score = office.earned[path]();
+    const progress = path === ProgressionNode.Trading ? actor.progression.metrics().Trades : score;
+    const invited = office.invited(path);
+    const awarded = honors.includes(path);
+    const ready = score >= office.targets[path];
+    return {
+      progress: Math.min(goal, progress),
+      goal,
+      invited,
+      deal: deals[path],
+      next: invited || (deals[path] && (awarded || ready)) ? null : nextAction(path),
+    };
+  };
+  return { active, focus, licenses, pending, pick, step, open, view, setView };
+}
+
+export type CareerJourney = ReturnType<typeof createCareerJourney>;

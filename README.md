@@ -17,6 +17,8 @@ On Debian or Ubuntu, the **capital-city-amd64.deb** installer adds a Capital Cit
 - **People’s Charter** starts you in City Hall with $33 of public debt. Win two elections and reach 70 average prosperity by cycle 120. Try funding three public works jobs in the second term.
 - **Open City** starts with Entrepreneurship, all four districts, rail freight, free construction and upgrades, and $100,000. The rest of the economy still runs.
 
+After choosing a license, look for **Career focus** on the Work time card. It shows what counts toward a letter, where to go next, and what you chose when you replied. Switch between licenses or waiting letters without losing progress. **Read and reply** takes you to the offer. A reply opens Training, where you can spend 60 study points to specialize.
+
 Each timed scenario shows the next move, remaining cycles and gross prize. The clock pauses when you reach the final playable cycle. Take your last actions, then resume to continue the city. After a win or miss, **Retry same seed** starts fresh and preserves your checkpoint. Best finishes stay on this device, with a separate record for each Rail Rush day.
 
 **Crafting** and **After hours** are available immediately. Grow food, gather timber, eat or rest. Learn Engineering or finish three freight orders to open **Crafting → Workshop**. Sell the finished goods or keep bread, preserves, soap and first aid kits for **After hours**. Higher quality restores more.
@@ -124,6 +126,7 @@ After building, `pnpm test:challenge-guide` and `pnpm test:challenge-retry` serv
 
 Run these in a second terminal against the preview server. Browser scripts accept a game URL as their first argument and save screenshots under `test-results/capital-city/`.
 
+- `pnpm test:career-journey` follows a founder with two waiting letters through a partnership, a cash offer, advanced practice, an honor and a visit to the Institute.
 - `pnpm test:careers`, `pnpm test:government` and `pnpm test:family` cover starting paths, elections and inheritance. `node scripts/play-lifetimes.mjs` takes seven careers through succession.
 - `pnpm test:campaign` plays from a blank profile to Exchange Tower. `node scripts/play-metropolis.mjs` targets all four landmarks. `pnpm test:city` imports an advanced city for late-game checks.
 - `pnpm test:planning` covers the camera, planning, sharing, saves and time controls. `node scripts/play-world.mjs` tests cross-district routes, pins and rail. `pnpm test:neighborhood` creates and reloads `test-results/capital-city/Riverside.json`.

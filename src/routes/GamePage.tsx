@@ -3,6 +3,7 @@ import { online } from "../partners/online";
 import { WorldSettings } from "../partners/WorldSettings";
 import { FindActions } from "../components/game/FindActions";
 import { ActionReceipt } from "../components/game/ActionReceipt";
+import { createCareerJourney } from "../components/game/careerJourney";
 import { Work, TimeCard } from "../components/game/Work";
 import { Title } from "../components/game/Title";
 import { FamilyAlbum, Postcard, Successor } from "../components/game/Family";
@@ -132,6 +133,7 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
 export default function GamePage() {
   let selectedSite: number | null = null;
   const [activeTab, setActiveTab] = createSignal<Tab>("work");
+  const journey = createCareerJourney(activeTab, setActiveTab);
   const inspectSite = (i: number) => {
     selectedSite = i;
     setActiveTab("economy");
@@ -476,7 +478,7 @@ export default function GamePage() {
                 <AccountBody />
               </Match>
               <Match when={activeTab() === "work"}>
-                <Work office={economy.office} career={chooseCareer} />
+                <Work journey={journey} office={economy.office} career={chooseCareer} />
               </Match>
               <Match when={activeTab() === "government"}>
                 <Suspense>
@@ -515,7 +517,7 @@ export default function GamePage() {
                 </Suspense>
               </Match>
               <Match when={activeTab() === "skills"}>
-                <Career onLearn={onLearn} />
+                <Career journey={journey} onLearn={onLearn} />
               </Match>
               <Match when={activeTab() === "crafting"}>
                 <Crafting make={economy.makeResource} afterHours={() => setActiveTab("life")} />
@@ -565,6 +567,7 @@ export default function GamePage() {
                   </div>
                 </Show>
                 <TimeCard
+                  journey={journey}
                   office={economy.office}
                   career={chooseCareer}
                   inCareer={activeTab() === "skills"}

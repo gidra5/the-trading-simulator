@@ -46,6 +46,7 @@ import { Radio } from "../../ui-kit/Radio";
 import { ProgressionScheduleQueue } from "../ProgressionScheduleQueue";
 import { Academy } from "./Academy";
 import { BuildLedger } from "./BuildLedger";
+import type { CareerJourney } from "./careerJourney";
 import { Household } from "./Household";
 import { Fabrication } from "./Fabrication";
 import { formatAmount, formatMoney } from "./format";
@@ -208,9 +209,8 @@ function Course(props: { node: ProgressionNode; learn: Learn }) {
 const licenses = () => careerPaths.filter(progression.isComplete);
 const pendingMastery = () => careerPaths.filter(district.canMaster);
 
-function Specialties(props: { path: CareerPath | null }) {
-  const [picked, inspect] = createSignal<CareerPath>();
-  const current = () => props.path ?? picked() ?? pendingMastery()[0] ?? licenses()[0];
+function Specialties(props: { path: CareerPath } | { journey: CareerJourney }) {
+  const current = () => ("path" in props ? props.path : props.journey.focus());
   const points = () => district.academy().points;
   return (
     <Show keyed when={current()}>
@@ -225,16 +225,20 @@ function Specialties(props: { path: CareerPath | null }) {
               <small>{t("mastery.progress", { points: points(), cost: masteryCost })}</small>
             </div>
             <p>{t("mastery.guide")}</p>
-            <Show when={props.path && unlocked() && points() < masteryCost}>
+            <Show when={"path" in props && unlocked() && points() < masteryCost}>
               <progress max={masteryCost} value={points()} aria-label={t("mastery.title")} />
             </Show>
-            <Show when={!props.path && licenses().length > 1}>
+            <Show when={"journey" in props && licenses().length > 1}>
               <div class="practice-picker">
                 <For each={licenses()}>
                   {(key) => {
                     const Badge = symbols[key];
                     return (
-                      <Button size="sm" aria-pressed={path === key} onClick={() => inspect(key)}>
+                      <Button
+                        size="sm"
+                        aria-pressed={path === key}
+                        onClick={() => "journey" in props && props.journey.pick(key)}
+                      >
                         <Badge size={15} />
                         {title(key)}
                         <Show when={district.academy().mastery[key]}>
@@ -285,10 +289,7 @@ function Specialties(props: { path: CareerPath | null }) {
                         <Button
                           size="sm"
                           disabled={points() < masteryCost}
-                          onClick={() => {
-                            inspect(path);
-                            district.specialize(path, track);
-                          }}
+                          onClick={() => district.specialize(path, track)}
                         >
                           {t("mastery.enroll", { course: name, cost: masteryCost })}
                         </Button>
@@ -309,7 +310,7 @@ const tracksOpen = () => ({
   craft: progression.isComplete(Handwork) || progression.metrics().Handwork >= graph.Hardworking.milestones.Handwork!,
   finance: progression.isComplete(Trading),
 });
-function Skills(props: { learn: Learn }) {
+function Skills(props: { learn: Learn; journey: CareerJourney }) {
   return (
     <>
       <Show when={district.state().charter}>
@@ -321,7 +322,7 @@ function Skills(props: { learn: Learn }) {
           </div>
         )}
       </Show>
-      <Specialties path={null} />
+      <Specialties journey={props.journey} />
       <div class="training">
         <For each={(["craft", "finance"] as const).filter((key) => tracksOpen()[key])}>
           {(track) => {
@@ -511,13 +512,13 @@ function CareerGraph(props: { learn: Learn; visit: Learn }) {
   );
 }
 
-export function Career(props: { onLearn: Learn }) {
+export function Career(props: { onLearn: Learn; journey: CareerJourney }) {
   const hasSchool = () =>
     progression.isComplete(ProgressionNode.Science) ||
     district.offered().length > 0 ||
     district.academy().perks.length > 0 ||
     district.permits() >= 5;
-  const [view, setView] = createSignal<"licenses" | "skills" | "school" | "careerGraph">("licenses");
+  const { view, setView, pick } = props.journey;
   const school = () => hasSchool() && view() === "school";
   const choices = createMemo(() =>
     (["licenses", "skills", "school", "careerGraph"] as const)
@@ -530,6 +531,8 @@ export function Career(props: { onLearn: Learn }) {
       .map((value) => ({ value, label: t(`ops.track.${value}`) })),
   );
   const visit: Learn = (node) => {
+    const path = licenses().find((key) => key === node);
+    if (path) pick(path);
     if (node === ProgressionNode.Science) setView("school");
     props.onLearn(node);
   };
@@ -549,7 +552,13 @@ export function Career(props: { onLearn: Learn }) {
       <div class="course-picker">
         <Radio options={choices()} value={view()} onChange={setView} />
         <Show when={view() === "licenses" && pendingMastery().length}>
-          <Button size="sm" onClick={() => setView("skills")}>
+          <Button
+            size="sm"
+            onClick={() => {
+              pick(pendingMastery()[0]);
+              setView("skills");
+            }}
+          >
             <Award size={16} />
             {t("mastery.ready", { count: pendingMastery().length })}
           </Button>
@@ -585,7 +594,7 @@ export function Career(props: { onLearn: Learn }) {
           </div>
         </Show>
         <Show when={view() === "skills"}>
-          <Skills learn={learn} />
+          <Skills learn={learn} journey={props.journey} />
         </Show>
         <Show when={view() === "careerGraph"}>
           <CareerGraph learn={learn} visit={visit} />
