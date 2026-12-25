@@ -19,6 +19,12 @@ const photo = (name) => page.screenshot({ path: out + "/" + name + ".png" });
 const press = (name) => page.getByRole("button", { name }).click();
 const recipe = (name) => page.locator(".bench-card").filter({ hasText: name + " ·" });
 const planner = page.locator(".bench-plan");
+const guild = page.getByRole("button", { name: /^Guild orders/ });
+const study = async (...costs) => {
+  await tab("Career");
+  await tab("Institute");
+  for (const points of costs) await click("Study · " + points + " pts");
+};
 const workshop = async () => {
   await tab("Crafting");
   await tab("Workshop");
@@ -59,17 +65,21 @@ try {
     .locator('[data-job="library"]')
     .getByRole("button", { name: /Take a shift/ })
     .evaluate((el) => {
-      for (let i = 0; i < 60; i++) el.click();
+      for (let i = 0; i < 96; i++) el.click();
     });
   await workshop();
-  await press(/^Guild orders/);
+  await guild.click();
   assert.match(await planner.innerText(), /Community kitchen/i);
   await deliver(84);
+  assert.equal(await guild.count(), 0);
+  assert.equal(await planner.count(), 0);
+  await study(28, 36, 72);
+  await workshop();
+  await guild.click();
   assert.match(await planner.innerText(), /Riverside shelter/i);
   await photo("study");
-  for (let i = 0; i < 3; i++) await planner.getByRole("button", { name: /^Study / }).click();
   await deliver(260);
-  await click("Close plan");
+  assert.equal(await guild.count(), 0);
   await tab("Textile mill");
   const overalls = recipe("Work overalls");
   await overalls.getByRole("button", { name: "Plan", exact: true }).click();
@@ -87,9 +97,14 @@ try {
   await workshop();
   await tab("Textile mill");
   await overalls.getByText("Fitted", { exact: true }).waitFor();
-  await press(/^Guild orders/);
+  // The next order needs the print shop's paper and ink.
+  assert.equal(await guild.count(), 0);
+  await study(80, 150);
+  await workshop();
+  await guild.click();
   await planner.getByText("Orders delivered · 2").waitFor();
   await click("Close plan");
+  await tab("Textile mill");
   await page.setViewportSize({ width: 390, height: 844 });
   await recipe("Quilted blanket").getByRole("button", { name: "Plan", exact: true }).click();
   await photo("phone");
@@ -102,7 +117,7 @@ try {
   assert.ok((await meter("Sleep")) > rest);
   assert.deepEqual(errors, []);
   console.log(
-    "Delivered two multi-trade commissions, researched three subjects, fitted overalls, verified reload and used a quilt on mobile.",
+    "Delivered two multi-trade commissions, researched five subjects, fitted overalls, verified reload and used a quilt on mobile.",
   );
 } catch (error) {
   console.error((await page.locator("body").innerText()).slice(0, 2000));

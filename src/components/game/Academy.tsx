@@ -48,6 +48,7 @@ import { ProgressionGraph, type GraphNode } from "../../ui-kit/ProgressionGraph"
 import { Radio } from "../../ui-kit/Radio";
 import { Button } from "../../ui-kit/Button";
 import { formatMoney } from "./format";
+import { knownProduct } from "./workshop";
 import "./academy.css";
 
 const { academy, learned, offered } = district;
@@ -94,7 +95,12 @@ const libraryRate = () => studyGain(district.state(), shiftStudy("library", dist
 const shiftsNeeded = (price: number) => Math.ceil((price - academy().points) / libraryRate());
 
 function Seminars() {
-  const firms = createMemo(() => boroughs.filter(district.seminar));
+  const firms = createMemo(() =>
+    boroughs.filter((area) => {
+      const seminar = district.seminar(area);
+      return seminar && learned(seminar.offer);
+    }),
+  );
   return (
     <Show when={firms().length}>
       <Collapse class="study-path" title={t("school.seminars", { count: firms().length })}>
@@ -351,6 +357,11 @@ function ResearchTree() {
 }
 
 export function Academy() {
+  const availableTrials = createMemo(() =>
+    skilled(ProgressionNode.Trials)
+      ? branches.filter((branch) => trials[branch].kit.every(([item]) => knownProduct(item)))
+      : [],
+  );
   const trialLeft = () => academy().trialUntil - district.state().cycle;
   const tutorLeft = () => academy().tutorUntil - district.state().cycle;
   return (
@@ -434,7 +445,7 @@ export function Academy() {
             </strong>
           </div>
         </Show>
-        <Show when={skilled(ProgressionNode.Trials) && district.fabrication.unlocked()}>
+        <Show when={availableTrials().length}>
           <div class="study-path field-trials">
             <div class="line flex-wrap">
               <strong>
@@ -447,7 +458,7 @@ export function Academy() {
               </Show>
             </div>
             <div class="syllabus">
-              <For each={branches}>
+              <For each={availableTrials()}>
                 {(branch) => (
                   <div class="discipline" data-branch={branch}>
                     <Button size="sm" disabled={!district.canTrial(branch)} onClick={() => district.fieldTrial(branch)}>

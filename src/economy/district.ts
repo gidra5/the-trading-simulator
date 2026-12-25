@@ -55,6 +55,7 @@ import { Resource, type InventoryState } from "./inventory";
 const { Food, Commodities, Medicine, Tools, Engines, Money } = Resource;
 export const goods = [Food, Commodities, Medicine, Tools, Engines] as const;
 export type Good = (typeof goods)[number];
+export const isRawGood = (g: Good) => g === Food || g === Commodities;
 export type Cargo = Partial<Record<Good, number>>;
 export const buildings = [
   "farm",

@@ -1,6 +1,6 @@
 # Capital City • Game design document
 
-**Implemented rules · 25 December 2026 · Milestone 27 · save format `capital-city/5`**
+**Implemented rules · 25 December 2026 · Milestone 28 · save format `capital-city/5`**
 
 Capital City is a real-time career, trading and city-building game for one founder or a shared city of up to four. A founder starts by delivering papers for wages or growing food. They can turn that experience into a profession, a business, a portfolio or political power. The city keeps running as the founder changes jobs. A missed shipment can hurt the Exchange, a wage law can make a factory unprofitable, and a family business can finance a different career in the next generation.
 
@@ -26,7 +26,7 @@ The rules describe observable behavior, including exceptions to the UI summaries
 |---|---|
 | Start a run | [Scenarios](#12-founding-rules-and-goals) · [Cycle order](#14-time-and-settlement-order) · [Shifts](#21-work-and-the-time-card) · [Needs](#22-needs-recovery-and-exhaustion) · [Seed 17 replay](#115-reference-playthrough-and-acceptance-tests) |
 | Plan a build | [Licenses and courses](#24-licenses-training-and-scheduling) · [Honors and mastery](#25-career-invitations-honors-and-advanced-practice) · [Research tree](#26-study-and-the-institute) · [Buildings](#32-construction-catalog) · [Recipes](#44-workshop-recipe-catalog) |
-| Move and sell goods | [Resources](#41-resources-and-handcrafting) · [Logistics](#36-freight-movement-and-storage) · [Freight and charters](#37-freight-orders-charters-and-the-worlds-fair) · [Trade Desk](#43-barter-and-the-trade-desk) · [Market Hall](#47-market-hall-consignments) |
+| Move and sell goods | [Resources](#41-resources-and-basic-production) · [Logistics](#36-freight-movement-and-storage) · [Freight and charters](#37-freight-orders-charters-and-the-worlds-fair) · [Trade Desk](#43-barter-and-the-trade-desk) · [Market Hall](#47-market-hall-consignments) |
 | Trace money | [Money supply](#15-accounts-and-conservation) · [Residents](#51-the-six-household-budgets) · [Bank and securities](#55-union-savings--trust) · [Treasury](#63-labor-pacts-and-the-hearing-budget) · [Broker ledger](#74-position-accounting-and-a-worked-trade) · [Price drivers](#81-what-moves-the-index) |
 | Finish or continue | [Story branches](#91-the-night-line) · [Victory](#92-building-the-skyline) · [Inheritance](#94-inheritance-and-the-city-record) · [Partner contracts](#105-the-company-board) · [Save and rewind](#113-saves-catch-up-and-rewind) |
 
@@ -49,12 +49,12 @@ The rules describe observable behavior, including exceptions to the UI summaries
 | Player goal | First decision | Repeatable loop | Longer-term payoff |
 |---|---|---|---|
 | Run a freight company | Sell 30 single portions of Food, learn Wholesale and complete at least eight orders worth $100 in total to learn Enterprise. Choose Food or Timber as the first output. | Meet a manifest, use its payment for the next site and solve shortages with routes or purchases. | Learn City charters at two deliveries. Build the first tower stage at three and the last at twelve if materials and cash are ready. |
-| Build a manufacturing business | Gather timber and unlock Workshop. Pick a Workshop product and inspect its ingredients. | Gather or buy inputs, craft a batch, then choose between cash now, better equipment and an order that needs more parts. | High-grade lots support editions. Successful auctions lead to the Engineering honor. |
+| Build a manufacturing business | Gather timber, make Tools and learn Workshop trades to open the Bakery. | Gather or buy inputs, craft a batch, then choose between cash now, better equipment and an order that needs more parts. | High-grade lots support editions. Successful auctions lead to the Engineering honor. |
 | Trade for a living | Take Trading and move only the stake to the broker. | Compare the spread and available sizes, open a position, manage it, then close and evaluate the result after costs. | Fifteen fills, Limit orders and Trade journal qualify for Advanced orders. Eight profitable closed positions qualify for the Trading honor. |
 | Leave knowledge to the family | Eat eight meals, take three walks and read six times to reach Research. The library provides another study source. | Spend study on a subject, publish it, earn royalties and decide whether to teach, license or study another branch. | Five publications qualify for the Science honor. Pass one book to a child to unlock its subject at founding. |
 | Run the council | Take Government and choose a constituency. | Win support, use favors and limited public funds, then face the electorate again. | Three wins qualify for the Government honor. Services and wage laws affect other businesses while the founder is in office. |
 
-**[Worked opening](#115-reference-playthrough-and-acceptance-tests).** A worker can queue Standing shift and earn it with 180 paper shifts. A grower can earn Forestry after 40 hand batches and deliver 30 Food to start Paid work. A worker can buy a $160 seed kit to start Gathering. Either founder can queue a longer route immediately. See the [complete skill catalog](#complete-skill-catalog) for the exact prerequisites.
+**[Worked opening](#115-reference-playthrough-and-acceptance-tests).** A worker can queue Standing shift and earn it with 180 paper shifts. A grower can earn Forestry after 40 Gathering or Materials attempts and deliver 30 Food to start Paid work. A worker can buy a $160 seed kit to start Gathering. Either founder can queue a longer route immediately. See the [complete skill catalog](#complete-skill-catalog) for the exact prerequisites.
 
 ### 1.2 Founding rules and goals
 
@@ -95,7 +95,7 @@ The table gives the desktop and keyboard order as destinations unlock. The mobil
 | Destination | Visible when | Main activity |
 |---|---|---|
 | Work | Paid work | Pick a shift, sell a portion of Food, set duty, reply to letters, take a story assignment, collect honors |
-| Crafting | Gathering | Gather, handcraft and unlock the Workshop |
+| Crafting | Gathering | Gather Food and Timber, make basic goods in the Workshop and learn trades |
 | After hours | Either starting path | Eat, heal, rest, manage a home or use crafted supplies |
 | Career | Either starting path | Inspect milestones, learn and queue skills, inspect active bonuses, use Training and the Institute |
 | City | Enterprise | Build, manage sites, use Freight, Landmarks and the city news desk |
@@ -109,7 +109,7 @@ The table gives the desktop and keyboard order as destinations unlock. The mobil
 
 Home is City with Enterprise, otherwise City Hall in People’s Charter, otherwise the chosen starting path. The destination bar is empty until a founder chooses a path. Learn the other path to keep both available. With a city, the side panel gives access to the freight and landmark loop from other management screens. On desktop the main panel and sidebar scroll back to the top when switching tabs.
 
-**Action visibility.** Show an action only after the founder learns its required skills. Apply this to individual controls, options, shortcuts and whole sections. When a queued skill completes, reveal its actions immediately on the open screen. For example, Paid work starts with paper shifts. Learning Freight adds a second job, while automatic shifts need Duty. Career keeps every unlearned skill, its requirements and its queue controls visible for planning. Other conditions such as insufficient stock, money, research or a cooldown can still disable an unlocked action. [Action checks](../src/progression/actions.ts) also apply to keyboard input and multiplayer commands.
+**Action visibility.** Show an action only after the founder learns its required skills. Apply this to individual controls, options, shortcuts and whole sections. When a queued skill completes, reveal its actions immediately on the open screen. For example, Paid work starts with paper shifts. Learning Freight adds a second job, while automatic shifts need Duty. Career keeps every unlearned skill, its requirements and its queue controls visible for planning. Workshop products stay hidden until the founder knows the trade skills and research for the entire recipe. Insufficient stock, money or a cooldown can still disable a visible action. [Action checks](../src/progression/actions.ts) also apply to keyboard input and multiplayer commands.
 
 **Phone navigation.** Place the destination bar below the footer at widths up to 800 CSS pixels. Also use it on a coarse-pointer device in landscape up to 960 px wide and 480 px tall. Leave room for the bottom safe area. Reserve the right edge for **All**. The rest scrolls horizontally, usually showing four tabs at a time, or three at widths up to 380 px. Give each tab an icon above the label and a height of 50 px. At heights up to 480 px, use 44 px text buttons.
 
@@ -214,7 +214,7 @@ See [jobs](../src/economy/jobs.ts), [the work board](../src/components/game/Work
 
 Food, Sleep, Health and Calm each start at 100. Calm is stored as `Stress`, with higher values better. Food as a meter is distinct from food in storage. Keep fractional points internally and clamp ordinary spending and recovery to 0–100. After hours floors each reading. Footer shortcuts round up and open After hours. The footer shows onboarding guidance instead while settling with Calm ≥90.
 
-| Lowest current meter | Status | Shift pay and handcraft yield factor | Penalty for recovery calculation |
+| Lowest current meter | Status | Shift pay and basic goods yield factor | Penalty for recovery calculation |
 |---|---|---:|---:|
 | Below 35 | Critical | 0.50 | 0.40 |
 | 35 to below 70 | Warning | 0.80 | 0.20 |
@@ -286,7 +286,7 @@ At 24 supplied shifts choose **one** free improvement for the remainder of this 
 | Plant a garden (`garden`) | Every fourth supplied shift harvest up to 1 food, limited by storage space. The common plot must cover that amount |
 | Home Library (`study`) | +3 base study every fourth supplied shift |
 | Sunroom (`solar`) | +1 Food, +1 Sleep and +1 Calm per supplied shift |
-| Home Workbench (`workbench`) | Add 1 to each basic handcraft yield after quality, before space and raw supply caps, while equipped. Handcrafting spends no water or clothing |
+| Home Workbench (`workbench`) | Add 1 to each Gathering and Materials yield after quality, before space and raw supply caps, while equipped. These actions spend no water or clothing |
 
 See [household rules](../src/economy/household.ts), [home controls](../src/components/game/Household.tsx), [household tests](../tests/household.test.ts) and [home upgrade tests](../tests/home-tenders-build.test.ts).
 
@@ -312,13 +312,13 @@ Search titles and effects or filter by branch and status. Group results under br
 
 **Inspect a skill.** Tap its name for the effect, requirements checklist, controls and follow-on skills. The network button selects the same skill in the tree. The [checklist](../src/components/game/SkillRequirements.tsx) shows direct prerequisites as links and every action as a current/required count, capped at its goal. Check off each fulfilled condition. Display leveraged exposure in whole seconds and turnover and construction spending in whole dollars. Tap the name again to collapse the row.
 
-**Next step.** If the path has unlearned prerequisites, the shortcut selects the first one in learning order. Otherwise take the player to the activity for the first unfinished action. For example, a missing sale opens wholesale trading in Goods, a workshop requirement opens the Workshop in Crafting and a technology requirement opens the Institute. The Food sales shortcut returns to the starting trade. An affordable seed kit or lunch order has its own action button. Hide the shortcut when all requirements are met. **Up next** displays only the unmet conditions for the first queued skill and updates when the order changes.
+**Next step.** If the path has unlearned prerequisites, the shortcut selects the first one in learning order. Otherwise take the player to the activity for the first unfinished action. For example, a missing sale opens wholesale trading in Goods, a Tools or Medicine requirement opens the basic workshop recipes, a trade batch requirement opens the Bakery and a technology requirement opens the Institute. The Food sales shortcut returns to the starting trade. An affordable seed kit or lunch order has its own action button. Hide the shortcut when all requirements are met. **Up next** displays only the unmet conditions for the first queued skill and updates when the order changes.
 
 **Plan ahead.** Queue accepts any unlearned skill. Visit prerequisites in listed order, depth first, then append the goal. Skip learned skills and keep each entry once. Full path counts the unlearned skills in this sequence. The number after Queue counts only entries the current plan lacks. Rebuild that order after a move. Moving to the front brings prerequisites with the skill. Sending a prerequisite to the back takes its dependents with it. Removing an entry also removes all later entries that depend on it, leaving independent entries in order.
 
 Automatically learn consecutive eligible entries from the front. Stop at the first missing requirement. The player can move a different goal ahead, learn an eligible skill manually or fulfill the missing milestone. Learning a skill manually removes it from the plan. A [saved plan](#114-reconstructing-a-city) keeps its exact order.
 
-**Player feedback.** Work and Crafting show the next planned skill and a progress bar for its first unfinished milestone. For a seed kit or lunch order, show current cash or food against the cost. With an empty queue, show a local skill ready to learn first, otherwise suggest an unfinished local goal. Tapping the strip opens that skill. If the branch is complete, the shortcut opens the skill list. The question mark beside the Career controls explains how to earn skills and use the queue.
+**Player feedback.** Work and Crafting show the next planned skill and a progress bar for its first unfinished milestone. For a seed kit or lunch order, show current cash or food against the cost. With an empty queue, show a local skill ready to learn first, otherwise suggest an unfinished local goal. The local branch is Gathering for basic goods and Workshop for trade recipes. Tapping the strip opens that skill. If the branch is complete, the shortcut opens the skill list. The question mark beside the Career controls explains how to earn skills and use the queue.
 
 **Example.** Queue Futures from either start. The nine entries are Wholesale, Investment, Equity, Trading, Options, LimitOrders, Journaling, TradingAdvanced and Futures. Wholesale appears once even though both finance and trading need it. Funding the account alone cannot qualify for Options. After $150 turnover, learn Savings and make four bank transactions for Equities. Options needs 12 Exchange executions and two company share deals. Futures needs Advanced orders and cumulative totals of 24 executions and four share deals. Move a different branch up while waiting for a fill.
 
@@ -332,20 +332,20 @@ Automatically learn consecutive eligible entries from the front. Stop at the fir
 | Letters | Reply to a professional invitation after learning Negotiation. Either the check or the partnership qualifies. |
 | SeedKits | Buy the $160 seed kit from the Gathering checklist after starting with Paid work. |
 | LunchOrders | Deliver 30 Food from the Paid work checklist after starting with Gathering. |
-| Crafts | One successful hand gathering or manufacturing attempt, even for fractional yield. Batch work counts each successful attempt in the group. |
-| Timber | Hand gather one batch of timber. |
-| Tools | Handcraft one batch of tools. |
-| Medicine | Handcraft one batch of medicine. |
+| Crafts | One successful Gathering or Materials attempt, even for fractional yield. Batch work counts each successful attempt in the group. |
+| Timber | Gather one batch of timber. |
+| Tools | Make one batch of tools in Workshop. |
+| Medicine | Make one batch of medicine in Workshop. |
 | Meals | Eat one Food through the founder’s meal action. |
 | Walks | Complete a walk in After hours. |
 | Readings | Complete a reading session in After hours. |
 | FoodSales | Sell one Food through either starter before learning Wholesale. |
-| Sales | After learning Wholesale, complete a manual goods purchase or sale. Any lot size counts as one order, including a one-unit Food sale. |
-| Turnover | Add the absolute dollar value of each order counted by Sales. Round the cumulative amount to cents after each transaction. |
+| Sales | After learning Wholesale, complete a manual goods purchase or sale, including a workshop product sale from either screen. Any lot size counts as one order. |
+| Turnover | Add the absolute dollar value of each order counted by Sales. Workshop products use gross proceeds before profit sharing. Round the cumulative amount to cents after each transaction. |
 | Builds | Count each newly paid building and the initial free building, individually or in a completed blueprint. Roads and reuse of the free waiver after demolition earn nothing. |
 | Construction | Add the actual dollar cost paid for each qualifying building. |
 | Shipments | Dispatch one manual freight order. Count it when the manifest leaves. |
-| Batches | Complete one manual Workshop batch, regardless of yield. |
+| Batches | Complete one manual batch in any of the six Workshop trades, including an intermediate ingredient or a Make next step. Count once per batch regardless of yield. Exclude Materials and automatic production. |
 | Studies | Learn a technology directly, through a research plan or from a shared handbook. Count each subject in a group. |
 | Books | Publish one handbook. |
 | Assignments | Assign one job to a crew member. |
@@ -361,7 +361,7 @@ The [action rules](../src/progression/actions.ts) apply to buttons, keyboard con
 
 #### Complete skill catalog
 
-Each row lists the stable identifier, displayed name, direct prerequisites, cumulative thresholds and gameplay effect. All listed conditions apply together. The two starting skills list the requirement for learning them later. Waive it for the initial choice. A dash means no prerequisite. Of the 94 skills, 47 have at least one prerequisite from another branch. All 28 named counters appear above. Game rules apply to clicks, keyboard actions and shared commands. Automation checks its own authorizations. For example, an apprentice assigned to dressings must qualify for both the laboratory and the textile mill that makes yarn, even with yarn already in stock.
+Each row lists the stable identifier, displayed name, direct prerequisites, cumulative thresholds and gameplay effect. All listed conditions apply together. The two starting skills list the requirement for learning them later. Waive it for the initial choice. A dash means no prerequisite. Of the 96 skills, 47 have at least one prerequisite from another branch. All 28 named counters appear above. Game rules apply to clicks, keyboard actions and shared commands. Automation checks its own authorizations. For example, an apprentice assigned to dressings must qualify for both the laboratory and the textile mill that makes yarn, even with yarn already in stock.
 
 ##### Paid work · 10 skills
 
@@ -382,12 +382,12 @@ Each row lists the stable identifier, displayed name, direct prerequisites, cumu
 
 | ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `Crafting` | Gathering | — | SeedKits 1 | Gather food to eat or sell one portion at a time. |
-| `Forestry` | Forestry | `Crafting` | Crafts 40 | Harvest timber from the forest. |
-| `Apothecary` | Herbal remedies | `Crafting` | Crafts 75 | Turn two food into medicine by hand. |
-| `BatchCraft` | Batch work | `Crafting` | Crafts 110 | Make up to five batches with one tap. |
-| `Smithing` | Smithing | `Forestry` | Timber 35 | Shape two timber into tools. |
-| `Machining` | Engine assembly | `Apothecary`, `Engineering` | Tools 16, Medicine 10 | Combine tools and medicine to assemble engines. |
+| `Crafting` | Gathering | — | SeedKits 1 | Gather food by hand to eat or sell one portion at a time. |
+| `Forestry` | Forestry | `Crafting` | Crafts 40 | Gather timber by hand for tools and fires. |
+| `Apothecary` | Herbal remedies | `Crafting` | Crafts 75 | Turn two food into medicine in the workshop. |
+| `BatchCraft` | Batch work | `Crafting` | Crafts 110 | Gather or make basic goods in up to five batches per tap. |
+| `Smithing` | Smithing | `Forestry` | Timber 35 | Turn two timber into tools in the workshop. |
+| `Machining` | Engine assembly | `Apothecary`, `Engineering` | Tools 16, Medicine 10 | Assemble engines in the workshop using two tools and one medicine. |
 | `Stewardship` | Conservation | `Forestry`, `PersonalDevelopment` | Timber 25, Meals 12 | Spend one less calm per handmade batch. |
 
 ##### Self-care · 6 skills
@@ -405,7 +405,7 @@ Each row lists the stable identifier, displayed name, direct prerequisites, cumu
 
 | ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `Wholesale` | Wholesale | — | FoodSales 30 | Buy and sell goods in bulk as supplies open up. |
+| `Wholesale` | Wholesale | — | FoodSales 30 | Trade goods in bulk and sell workshop products by the unit or lot. |
 | `Entrepreneur` | Enterprise | `Wholesale` | Sales 8, Turnover $100 | Open a district, build farms and mills, maintain and dispatch. |
 | `Roads` | Road building | `Entrepreneur` | Builds 1 | Pave roads and relocate facilities. |
 | `Blueprints` | Blueprints | `Roads` | Builds 3, Construction $65 | Sketch and construct multiple sites together. |
@@ -425,11 +425,13 @@ Each row lists the stable identifier, displayed name, direct prerequisites, cumu
 | `Retail` | Retail stand | `Wholesale` | Sales 15, Turnover $200 | Set a stand price, reserve stock and offer crafted products. |
 | `Neighbors` | Trade relations | `Wholesale` | Sales 5, Turnover $60 | Answer neighbors, settle invoices and trade with other players. |
 
-##### Workshop · 10 skills
+##### Workshop trades · 12 skills
 
 | ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `Engineering` | Workshop | `Smithing` | Tools 8 | Bake food, use provisions and sell workshop batches. |
+| `Engineering` | Workshop trades | `Smithing` | Tools 8 | Open the workshop bakery. Mill flour and bake bread to eat or sell. |
+| `RecipePlanning` | Baking plans | `Engineering` | Batches 4 | Follow a step-by-step plan for one batch of bread or any other workshop recipe. |
+| `BatchPlanning` | Multi-batch plans | `RecipePlanning` | Batches 12 | Plan up to ten batches of different products together and share ingredients across recipes. |
 | `Laboratory` | Laboratory | `Engineering`, `Apothecary` | Batches 4, Medicine 6 | Make laboratory recipes. |
 | `Textiles` | Textile mill | `Engineering` | Batches 3 | Process cotton, weave fabric and sew clothing. |
 | `Metalwork` | Metalwork | `Engineering` | Batches 6, Tools 12 | Process ore, glass and precision parts. |
@@ -534,7 +536,7 @@ Display the sender, capped invitation progress and a route to the next action. U
 | Entrepreneurship · Riverside Freight Co. | Tower stage 1 | $180 | +36 base storage per good | All 3 Exchange Tower stages |
 | Trading · The Exchange Club | 4 fills | $32 | Exchange execution fee falls from 0.01% to 0.005% | 8 profitable closed positions |
 | Handwork · Local 27 | 30 shifts | $25 | ×1.25 shift pay | 200 shifts |
-| Engineering · Atlas Machine Works | 1 auction sale | $150 | ×1.5 basic handcraft yield | 12 successful auction sales across all lot types |
+| Engineering · Atlas Machine Works | 1 auction sale | $150 | ×1.5 Gathering and Materials yield | 12 successful auction sales across all lot types |
 | Management · City Dispatch | 4 completed crew bookings | $55 | ×1.25 crew fee before rounding, excluding cost reimbursement | 24 completed crew bookings |
 | Investment · Union Savings & Trust | $1 net investment income | $30 | Certificate interest rises from 20% to 30% | $100 net investment income |
 | Science · Dr. Mae Bell | 1 published handbook | $75 | Base study on library shifts rises from 4 to 8 | 5 published handbooks |
@@ -572,7 +574,7 @@ points gained = base × (1 + 0.5 × Observatory stage) × (House of Letters acti
 | Source | Base points before this multiplier |
 |---|---|
 | Paid job | Shift formula in §2.1, plus the home's separate awards |
-| Basic handcraft | 2 per completed batch with Apprenticeships, otherwise 0 |
+| Gathering or Materials | 2 per completed batch with Apprenticeships, otherwise 0 |
 | Workshop | 3 per manual batch with Guild instructor |
 | Read, public education, field trial | 8, 12, 60 respectively |
 | Active Institute building | 2 per cycle, +1 with Night school and +1 with Distance learning |
@@ -603,7 +605,7 @@ points gained = base × (1 + 0.5 × Observatory stage) × (House of Letters acti
 
 | Technology | Study | Prior ID | Effect or recipe access |
 |---|---:|---|---|
-| Apprenticeships (`apprentices`) | 36 | — | Doubles base library study. Adds 2 base study per paper or freight shift, partner batch and basic handcraft |
+| Apprenticeships (`apprentices`) | 36 | — | Doubles base library study. Adds 2 base study per paper or freight shift, partner batch and batch in Gathering or Materials |
 | Printing press (`library`) | 80 | `apprentices` | Publish any known subject and exchange local handbooks |
 | Investment trusts (`dividends`) | 180 | `library` | Multiply total local dividends by 1.5 and floor |
 | Commercial printing (`printing`) | 150 | `library` | Paper rolls, printing ink, The City Weekly and street atlas |
@@ -632,7 +634,7 @@ For example, planning Industrial robotics from scratch spends 48 + 140 + 240 + 3
 
 #### Field trials, books and licensing
 
-When both research and the Workshop are open, consume an entire kit to run a trial. All branches share an eight-cycle cooldown. Remove the inputs first, add 5 grade to each remaining nonempty lot in both affected trades up to 150, then grant 60 base study. The improvement applies to current stock only.
+Learn Field trials. Show a trial only once the founder knows every trade and technology needed to make its kit. Hide the section until a trial qualifies. Consume the entire kit to run the trial. All branches share an eight-cycle cooldown. Remove the inputs first, add 5 grade to each remaining nonempty lot in both affected trades up to 150, then grant 60 base study. The improvement applies to current stock only.
 
 | Trial | Kit | Trades improved |
 |---|---|---|
@@ -649,7 +651,7 @@ With Printing press, spend **40 study** per distinct known subject, or **20** wi
 | Uptown · Linden Greenhouses | Sanitation | Distance learning |
 | Crown Heights · Sterling Motors | Assembly lines | Electrical grids |
 
-Use **Exchange handbooks** when research and Printing press are unlocked and the active firm has made at least one unit. The received subject must be unknown. It bypasses prerequisites and costs no study. Increase the firm by one level up to 5, rebuild the current plan and spend available points. Reading another player's published book in a partner room instead requires normal Institute access and the immediate prerequisite. Transfer $1 per listed study point to the author, learn the subject and resume the plan.
+Use **Exchange handbooks** when research and Printing press are unlocked and the active firm has made at least one unit. Show an exchange only after learning the subject the firm wants. Publish its handbook to enable the exchange. The received subject must be unknown. It bypasses prerequisites and costs no study. Increase the firm by one level up to 5, rebuild the current plan and spend available points. Reading another player's published book in a partner room instead requires normal Institute access and the immediate prerequisite. Transfer $1 per listed study point to the author, learn the subject and resume the plan.
 
 **Patents.** In Neighbors, select a published book for an active firm. Assign one title per borough, replaceable at no charge. Multiple firms can license the same title. The firm's first license raises trust by 1 up to 4. Every fourth cycle after book royalties, each active license with at least $6 in firm cash above its reserved tender pool transfers $6 to the founder, adds 1 to firm stock and production, and caps any pending bid from that firm to its remaining unreserved cash. Skip an unfunded payment. Both ordinary book and patent payouts enter district revenue and undergo profit sharing, taxes and public-company payouts.
 
@@ -888,15 +890,15 @@ Multiply together all applicable factors **at dispatch**. These include `1 + 0.0
 
 ## 4. Goods, fabrication and collections
 
-[Contents](#reading-guide) · [Resources and handcrafting](#41-resources-and-handcrafting) · [Wholesale and depot exports](#42-wholesale-and-depot-exports) · [Barter and the Trade Desk](#43-barter-and-the-trade-desk) · [Workshop recipe catalog](#44-workshop-recipe-catalog) · [Planning, quality, sales and automation](#45-planning-quality-sales-and-automation) · [Signature editions](#46-signature-editions) · [Market Hall consignments](#47-market-hall-consignments)
+[Contents](#reading-guide) · [Resources and basic production](#41-resources-and-basic-production) · [Wholesale and depot exports](#42-wholesale-and-depot-exports) · [Barter and the Trade Desk](#43-barter-and-the-trade-desk) · [Workshop recipe catalog](#44-workshop-recipe-catalog) · [Planning, quality, sales and automation](#45-planning-quality-sales-and-automation) · [Signature editions](#46-signature-editions) · [Market Hall consignments](#47-market-hall-consignments)
 
-### 4.1 Resources and handcrafting
+### 4.1 Resources and basic production
 
-[Inventory](../src/economy/inventory.ts) · [Handcraft controls](../src/components/game/Career.tsx) · [Batch action](../src/routes/game/createGame.ts) · [Skill parameters](../src/economy/crafting.ts) · [Random sampling](../src/distributions.ts)
+[Inventory](../src/economy/inventory.ts) · [Gathering and Materials controls](../src/components/game/Career.tsx) · [Batch action](../src/routes/game/createGame.ts) · [Skill parameters](../src/economy/crafting.ts) · [Random sampling](../src/distributions.ts)
 
-There are six inventory resources. **Money** pays for purchases and projects and can move to the separate brokerage account. The five physical goods below are the freight and wholesale pool in index order. Each starts at zero in a fresh personal warehouse. The yard starts at its target. Engineering, Trading or Management unlocks all five wholesale goods immediately. Otherwise use the producer permit thresholds. Handcrafting has an additional Engineering requirement for Tools and Engines.
+There are six inventory resources. **Money** pays for purchases and projects and can move to the separate brokerage account. The five physical goods below are the freight and wholesale pool in index order. Each starts at zero in a fresh personal warehouse. The yard starts at its target. Engineering, Trading or Management unlocks all five wholesale goods immediately. Otherwise use the producer permit thresholds. These market permits do not teach recipes. Smithing enables Tools before the founder learns Workshop trades. Engine assembly requires both Herbal remedies and Workshop trades, plus 16 Tools batches and 10 Medicine batches.
 
-| Good | Base price | Yard target | Permits | Handcraft cost | Demand headline |
+| Good | Base price | Yard target | Permits | Inputs per attempt | Demand headline |
 |---|---:|---:|---:|---|---|
 | Food | $3 | 210 | 0 | Draw on common gardens | Ballpark opening |
 | Timber (`Commodities`) | $5 | 180 | 0 | Draw on common forest | Bridge repairs |
@@ -904,7 +906,11 @@ There are six inventory resources. **Money** pays for purchases and projects and
 | Tools | $18 | 95 | 2 | 2 Timber | Subway expansion |
 | Engines | $80 | 60 | 7 | 2 Tools + 1 Medicine | Fleet renewal |
 
-In **Crafting → Handcraft**, learn the skill for each recipe. Batch work enables ×5. Both starting paths allow one-unit Food sales. After 30 such sales learn Wholesale to open general trading. Each immediate attempt requires room for a positive amount, all ingredients, a nonempty common reserve for raw goods and 3 Calm. Self-care reduces the cost to 2 and Conservation to 1. Grant 2 base study points with Apprenticeships and zero otherwise. Consume the full inputs even when storage caps the result. Draw the following **fractional** output for each attempt, then charge Calm.
+**Crafting → Gathering** starts with Food. Forestry adds Timber after 40 Gathering or Materials attempts. Both starting paths allow one-unit Food sales. After 30 such sales learn Wholesale to open general trading.
+
+**Crafting → Workshop** appears as soon as the founder learns Herbal remedies (Medicine) or Smithing (Tools). Initially it shows only the learned basic recipes. Make eight batches of Tools and learn Workshop trades (`Engineering`) to add the trade selector. The basic recipes now sit under **Materials**, where Engine assembly later adds Engines.
+
+**Batch work** enables up to five consecutive attempts per tap for these five basic goods. Each successful attempt advances Crafts and any matching resource counter. Each immediate attempt requires room for a positive amount, all ingredients, a nonempty common reserve for raw goods and 3 Calm. Self-care reduces the cost to 2 and Conservation to 1. Grant 2 base study points with Apprenticeships and zero otherwise. Consume the full inputs even when storage caps the result. Draw the following **fractional** output for each attempt, then charge Calm.
 
 - Compute `Z = sqrt(−2 ln(1−U₁)) × cos(2πU₂)`. Per-resource quality parameters start at 1 and 0.1. The lognormal sampler treats them as median and log volatility, yielding `exp(0.1Z)`.
 - Multiply by the lowest-meter pay factor (0.50 below 35, 0.80 below 70, 1 below 90, 1.10 otherwise), by 1.5 for an Engineering partnership and by 1.5 for Handwork Proficiency. Add 1 for an equipped Home Workbench. Cap at free space and, for raw goods, remaining common supply.
@@ -915,6 +921,8 @@ In **Crafting → Handcraft**, learn the skill for each recipe. Batch work enabl
 [Wholesale screen](../src/components/game/Goods.tsx) · [Prices and settlement](../src/economy/district.ts) · [Scarcity](../src/economy/circulation.ts) · [Regional restocking](../src/economy/residents.ts)
 
 **Goods → Wholesale** displays the highlighted demand, stock, space, yard depth, inbound and delayed loads, spoilage forecast and cash activity. Buy or sell 1 or a custom whole lot (default 5, range 2 to capacity, shortcut L). Open the price trace to load the corresponding sale ticket. Activity shows the most recent five entries, expandable to 30. A manual trade requires the full lot, space, seller stock and buyer funds.
+
+**Workshop goods.** With Workshop trades and Wholesale, list each known product in stock below the basic goods. Show units, grade, demand and the [workshop price](#45-planning-quality-sales-and-automation). Sell one unit, the selected lot size if smaller than stock, or the entire lot. Omit duplicate choices. These sales use the workshop quote for every unit. The following yard calculation applies to the five basic goods.
 
 **Quote the entire lot.** Freeze all factors except pressure at the start of the quote. Multiply base price by each applicable common factor.
 
@@ -962,7 +970,11 @@ These controls prepare an editable ticket. Except for Dip buyer, start with the 
 
 [All recipes and workshop rules](../src/economy/fabrication.ts) · [Batch planner](../src/components/game/Fabrication.tsx) · [Names](../src/i18n/game/fabrication.ts) · [Balance checks](../tests/economy-balance.test.ts)
 
-**Crafting → Workshop** opens with the Workshop skill. Learn the specific trade for each recipe. Pick a trade and product to make a whole batch instantly with no clock or Calm cost. All directly and recursively required technologies must be known, even if a part is stocked. The table lists direct technology IDs from chapter 2. Capitalized inputs are warehouse goods. Lowercase IDs refer to other product rows. Amounts are for one batch. Base prices are dollars **per output unit** at grade 100 before premiums. Row order is also the demand rotation and dependency search order. Every product can be sold as a lot. **Also used for** lists the direct recipes that consume it and its special uses. Supply means a personal consumable in After hours. Retail means a resident can buy it. A bench upgrade affects the whole Workshop. Site gear affects one producer.
+**Crafting → Workshop → Bakery** opens with the Workshop trades skill. Start with Milled flour and Bakery loaves. Learn the other trades separately. Pick a product to make a whole batch instantly with no clock or Calm cost.
+
+**Recipe discovery.** Show a product only when the founder knows the trade skills and technologies for the product and every ingredient, even if a part is already stocked. Apply this rule to recipe cards, wholesale listings, guild orders, signature editions, retail catalogs and field trials. When a trade has a recipe missing only research, the question mark beside the rank points to Research in Career. With Research learned, suggest the first outstanding Institute subject on the path to the first such recipe. Keep the product name hidden.
+
+The table lists direct technology IDs from chapter 2. Capitalized inputs are warehouse goods. Lowercase IDs refer to other product rows. Amounts are for one batch. Base prices are dollars **per output unit** at grade 100 before premiums. Row order sets the demand rotation and the search order for ingredients. Every product can be sold as a lot. **Also used for** lists the direct recipes that consume it and its special uses. Supply means a personal consumable in After hours. Retail means a resident can buy it. A bench upgrade affects the whole Workshop. Site gear affects one producer.
 
 #### Bakery (bakery)
 
@@ -1037,7 +1049,15 @@ These controls prepare an editable ticket. Except for Dip buyer, start with the 
 
 ### 4.5 Planning, quality, sales and automation
 
-**Plan** targets another batch beyond current stock, a guild order or the quantity for an edition. Traverse targets and parts in catalog order. Reserve existing stock once across all branches, then recursively plan `ceil(shortfall / yield)` batches of each missing ingredient. Keep leftovers available to subsequent branches. Append each step after its inputs. Show raw costs for the remaining work, research prerequisites, next craft and upcoming steps. **Make next** executes one real attempt. Research can be queued from the plan when Science is open and no other plan exists.
+**Baking plans.** After four successful manual trade batches, learn Baking plans to reveal **Plan** on every known recipe. Until Multi-batch plans, choosing a recipe replaces the current project with one batch. Fix the stock target at the initial units on hand plus one batch yield. A bread plan starting with two loaves therefore finishes at four.
+
+**Multi-batch plans.** At 12 cumulative manual trade batches, learn Multi-batch plans to add recipes across trades and adjust quantities with + and −. For each product, record its stock when first added and target `initial + batches × yield` units. Remove a line at zero batches and close the plan when the last line disappears. Allow up to ten requested batches in total. Extra steps to make ingredients do not count toward the cap. Block additions that exceed the product’s storage limit.
+
+**Resolve the steps.** Recalculate from live stock after every change. Visit targets in descending recipe depth, breaking ties in catalog order. Depth is one plus the maximum depth of a fabricated part, or one for a recipe with only raw inputs. This lets bread consume flour before refilling a nearly full flour shelf. Reserve stock once across the whole plan. For each shortfall, plan `ceil(shortfall / yield)` batches, recursively reserving parts in catalog order, then adding raw costs and appending the batch step. Carry surplus into later steps. Planning itself consumes nothing.
+
+**Make next** crafts one batch per press. Show the remaining raw costs and step count, the next batch and up to three following steps. Disable the action if the next batch cannot be made and show the shortage or storage limit. Each successful step counts toward Batches, including intermediate recipes. On completion, **Repeat plan** keeps the quantities and sets new baselines from current stock if all new targets fit. Switching tabs preserves the draft. Closing it, changing city or multiplayer seat, or reloading clears it.
+
+**Fixed targets.** Guild orders and edition preparation replace the draft with the exact units requested, counting existing stock. These targets have no quantity controls or repeat action. A guild order shows required stock and payment with Artisan contracts. Guided steps require Baking plans. Preparing an edition through the planner requires Multi-batch plans.
 
 Each product stores whole units, a pooled grade and a lifetime batch counter. Its own limit equals warehouse capacity plus 60 if a tram is installed. Require space for the entire yield. Compute the grade before consuming inputs or counting this batch. The ingredient mean weights each distinct fabricated part once, ignoring quantities and raw goods. Use 100 when there are no parts.
 
@@ -1059,7 +1079,11 @@ For example, start with 4 Food, no upgrades and no experience. Make flour to obt
 
 **Automatic packing line.** Select one known product or select it again to stop. Require Automatic controls, Industrial robotics or a hired engineer. With eligibility, execute 1–3 operations each cycle after edition visits. At each operation descend through the first short ingredient until reaching a craft with enough parts. Make one batch there. Stop for that cycle on shortage, missing eligibility or lack of space. The target stays selected if automation is suspended.
 
-**Selling and using products.** Sell the full lot through wholesale if the yard can pay. Personal supplies in chapter 2, field trials, gear, upgrades, express lines and household retail in chapter 5 all draw on the same stock. Guild orders consume fixed quantities together and pay a fixed sum irrespective of grade. Cycle through these six orders, wrapping after the last. The Workshop's own revenue and unit counters include lot sales, commissions, edition sales and clearance.
+**Selling products.** With Workshop trades, sell the entire lot from its recipe. Learn Wholesale to split lots in **Goods → Wholesale**. Require a positive whole quantity within stock and enough cash in the wholesale fund for the entire order. Pay `quantity × regular price` using the grade before removal. Preserve the grade of any remainder. Record gross revenue, units sold and a sale in the ledger. After Wholesale, a sale from either screen also advances Sales by one and Turnover by the gross amount before profit sharing. Earlier workshop sales grant no business milestones and never count as Food sales.
+
+**Other uses.** Personal supplies in chapter 2, field trials, gear, upgrades, express lines and household retail in chapter 5 draw on the same stock. Commissions, edition sales and clearance also add to Workshop revenue and units sold.
+
+**Guild orders.** Learn Artisan contracts. Show the current order only when every requested recipe is known. Deliver all required units together when the wholesale fund can pay the fixed sum, irrespective of grade. Advance to the next order, wrapping after the last. Hide the order panel if the next order needs an undiscovered product.
 
 | Guild customer | Products required | Payment |
 |---|---|---:|
@@ -1074,7 +1098,7 @@ For example, start with 4 Food, no upgrades and no experience. Make flour to obt
 
 [Edition rules](../src/economy/editions.ts) · [Release and results screen](../src/components/game/Editions.tsx) · [Edition checks](../tests/editions.test.ts)
 
-At $2,000 Workshop revenue or Master in any trade, choose one of ten signature products for a numbered release. The player can plan missing stock first. Require the recipe, whole run and advertising cost. Deduct stock and ad spend immediately. Increment the serial from zero and freeze the lot grade, ordinary price P and launch cycle. Only one release can exist, including a closed release awaiting **Archive**.
+Learn Signature collections and reach either $2,000 in Workshop revenue or Master in any trade. Choose a numbered release from the ten signature products below. The picker and showcase list only known products. With Multi-batch plans, prepare any missing stock first. Require the recipe, whole run and advertising cost. Deduct stock and ad spend immediately. Increment the serial from zero and freeze the lot grade, ordinary price P and launch cycle. Only one release can exist, including a closed release awaiting **Archive**.
 
 | Product | Signature | Product | Signature |
 |---|---|---|---|
@@ -1143,7 +1167,7 @@ Open **Goods → Residents**. Households shows the shop, families and union. Bal
 | 55–79 · Comfortable | Fruit preserves, Berry shortcake, The City Weekly, Boxed lunches, Field hospital kit | +5 |
 | 80–100 · Affluent | Table radio, Press camera, Photo albums, Street atlas | +8 |
 
-**Corner store.** Set whole-dollar Food prices $1–20 and Medicine prices $1–50. Both start closed at 0. Keep a separate reserve of the same size for each staple, default 6, with choices 0, 1, 3, 6, 12, 24, 36, 48, 60, 80 or 100. Offer a unit only if stock is at least reserve + 1. The lowest-priced store wins if its price is at most `ceil(base × yard factor × (1 + pressure) × 1.15)`. With no yard stock the price ceiling disappears. Otherwise buy at that yard price if affordable. The seller's optional craft retail switch starts off. It keeps the last unit of each craft and charges `max(1, round(recipe price × lot grade / 100))`. Every private sale routes the family's payment through the household fund to the seller as operating revenue. Track gross receipts, total sales and separate craft, clinic and tuition counts.
+**Corner store.** Set whole-dollar Food prices $1–20 and Medicine prices $1–50. Both start closed at 0. Keep a separate reserve of the same size for each staple, default 6, with choices 0, 1, 3, 6, 12, 24, 36, 48, 60, 80 or 100. Offer a unit only if stock is at least reserve + 1. The lowest-priced store wins if its price is at most `ceil(base × yard factor × (1 + pressure) × 1.15)`. With no yard stock the price ceiling disappears. Otherwise buy at that yard price if affordable. The seller’s optional craft retail switch requires Retail stand and Workshop and starts off. Its catalog lists only known products and omits empty tiers. It keeps the last unit of each craft and charges `max(1, round(recipe price × lot grade / 100))`. Every private sale routes the family's payment through the household fund to the seller as operating revenue. Track gross receipts, total sales and separate craft, clinic and tuition counts.
 
 In rooms, shop just once per market across all founders. Rotate seat order left by `m mod founder count`. On tied offers the last seat in that rotation wins first, followed by the other seats in rotated order. Reserve stock immediately, then settle the other founders' receipts after the round.
 
@@ -1647,7 +1671,7 @@ For two market-order attempt rates B and S, transfer `min(B,S) × bias` from S t
 
 ### 8.2 Randomness and event times
 
-Use JavaScript double precision and unsigned 32-bit seed state. For deterministic replay retain the RNG state, exact clock deltas and ordering of inputs. A seed alone reproduces terrain but does not force the same prices if the sequence of actions or frame durations changes. Sleep length, handcraft samples and trading draw from the game stream. Systems calling a local seeded generator start a separate stream each time.
+Use JavaScript double precision and unsigned 32-bit seed state. For deterministic replay retain the RNG state, exact clock deltas and ordering of inputs. A seed alone reproduces terrain but does not force the same prices if the sequence of actions or frame durations changes. Sleep length, basic goods yields and trading draw from the game stream. Systems calling a local seeded generator start a separate stream each time.
 
 ```text
 U() — Mulberry32, >>> is zero-fill right shift, imul uses the low 32 bits
@@ -2160,6 +2184,8 @@ For exact field names and accepted ranges see [game state](../src/routes/game/cr
 | Just short | Reach 179 total paper shifts. Advance 300 seconds without duty. Standing shift stays queued at 179/180. | Grow food 11 times and take a break. Repeat that sequence twice. Expect Crafts 39 and no Work tab. |
 | Immediate unlock | Deliver one paper shift. Standing shift opens with the full 180 shifts still counting toward Library desk. | Grow once more. Forestry opens. With at least 30 Food, deliver the lunch order explicitly. Paid work opens with zero paid shifts. |
 | Automation | Clock in for papers. Advance 120 seconds. Twenty automatic shifts bring Handwork to 200. | Deliver 180 paper shifts to unlock Standing shift. Clock in for 12 seconds to reach 182, then advance another 12 seconds off duty. Expect the same 182. At 300, take one library shift. Expect 301 Handwork, 1 LibraryShifts and 4 study points. |
+
+**Bakery walkthrough.** Run `pnpm test:bakery` on the built game. Queue Multi-batch plans from Gathering. Gather 40 batches of Food and 35 of Timber, then make eight batches of Tools. Open the Bakery and check that only flour and bread appear, with Batches at 0/4. Make three flour batches and one bread batch. Plan a batch of bread and use Make next. At 12 total batches, mix flour and bread, test the ten-batch limit and return from Gathering to finish the plan. Unlock Wholesale, sell three of the 16 loaves in Goods and check that 13 remain in the Bakery. Finish with engine assembly in Materials.
 
 **A blocked plan.** In the [first business walkthrough](../scripts/play-opening.mjs), choose Paid work and queue Enterprise. After 180 paper shifts, Wholesale still shows 0/30 Food sales. Sell 30 individual portions. Goods opens with zero orders and turnover. On the Goods screen, sell eight single portions of Food. The order requirement is complete while turnover remains below $100. Buy and sell 24-unit lots until turnover reaches $100. Enterprise opens City. After building the first free Market garden, expect Builds 1 and Construction $0. Dispatch the first freight order to reach Shipments 1. The second qualifies for City charters.
 

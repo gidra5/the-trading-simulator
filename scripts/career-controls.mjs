@@ -37,12 +37,21 @@ export function controls(page) {
   };
   // Batch quality varies. Use the actual stock counters to decide when
   // to gather more materials, instead of assuming a fixed yield.
-  const stock = async (item) =>
-    Number(await page.locator(".stockbar span").filter({ hasText: item }).locator("b").innerText());
   const make = async (item, target) => {
-    if (!(await page.locator(".hand-workshop").count())) await tab("Crafting");
-    for (let attempt = 0; (await stock(item)) < target; attempt++) {
-      assert.ok(attempt < 10, "No progress making " + item);
+    const crafting = page.locator(".workspace .crafting");
+    const good = item === "Timber" ? "Commodities" : item;
+    const row = crafting.locator(`.hand-item[data-good="${good}"]`);
+    const stock = async () => Number(await row.locator(":scope > b > span").innerText());
+    const open = async () => {
+      if (!(await crafting.isVisible())) await tab("Crafting");
+      if (await row.isVisible()) return;
+      if (item === "Food" || item === "Timber") return tab("Gathering");
+      await tab("Workshop");
+      const materials = crafting.getByRole("radio", { name: "Materials", exact: true });
+      if (await materials.isVisible()) await materials.click();
+    };
+    await open();
+    while ((await stock()) < target) {
       if (item === "Medicine") await make("Food", 10);
       if (item === "Tools") await make("Timber", 10);
       if (item === "Engines") {
@@ -53,9 +62,12 @@ export function controls(page) {
         await tab("After hours");
         await click("Take a break");
         await page.locator("dialog[aria-modal=true]").waitFor({ state: "hidden" });
-        await tab("Crafting");
       }
-      await click(item === "Engines" ? "Build an engine" : "Craft up to five batches of " + item);
+      await open();
+      const before = await stock();
+      const actions = row.locator(".make-batch button");
+      await (item === "Engines" ? actions.first() : actions.last()).click();
+      assert.ok((await stock()) > before, "No progress making " + item);
     }
   };
   return { page, button, click, tab, cash, meter, milestone, skip, repeat, shifts, make };

@@ -17,6 +17,7 @@ import { Field } from "../../ui-kit/Field";
 import { Select } from "../../ui-kit/Select";
 import { Radio } from "../../ui-kit/Radio";
 import { formatAmount, formatMoney } from "./format";
+import { knownProduct } from "./workshop";
 import "./residents.css";
 
 const trained = actor.progression.isComplete;
@@ -74,26 +75,35 @@ function Storefront() {
         </Field>
       </div>
       <div class="retail-extras">
-        <div>
-          <label class="flex cursor-pointer items-center gap-2">
-            <Checkbox checked={till().craftRetail} onChange={(e) => street.craftRetail(e.currentTarget.checked)} />
-            <b>{t("people.craftRetail", { count: till().crafted })}</b>
-          </label>
-          <Show when={till().craftRetail}>
-            <div class="retail-catalog">
-              <For each={Object.keys(tierGoods) as (keyof typeof tierGoods)[]}>
-                {(tier) => (
-                  <small>
-                    <b>
-                      {t(`people.tier.${tier}`)} · {t(`people.range.${tier}`)}
-                    </b>{" "}
-                    {tierGoods[tier].map((item) => t(`bench.${item}`)).join(" · ")}
-                  </small>
-                )}
-              </For>
-            </div>
-          </Show>
-        </div>
+        <Show when={trained(N.Engineering)}>
+          <div>
+            <label class="flex cursor-pointer items-center gap-2">
+              <Checkbox checked={till().craftRetail} onChange={(e) => street.craftRetail(e.currentTarget.checked)} />
+              <b>{t("people.craftRetail", { count: till().crafted })}</b>
+            </label>
+            <Show when={till().craftRetail}>
+              <div class="retail-catalog">
+                <For each={Object.keys(tierGoods) as (keyof typeof tierGoods)[]}>
+                  {(tier) => {
+                    const products = createMemo(() => tierGoods[tier].filter(knownProduct));
+                    return (
+                      <Show when={products().length}>
+                        <small>
+                          <b>
+                            {t(`people.tier.${tier}`)} · {t(`people.range.${tier}`)}
+                          </b>{" "}
+                          {products()
+                            .map((item) => t(`bench.${item}`))
+                            .join(" · ")}
+                        </small>
+                      </Show>
+                    );
+                  }}
+                </For>
+              </div>
+            </Show>
+          </div>
+        </Show>
         <For each={["clinic", "college"] as const}>
           {(kind) => (
             <div>

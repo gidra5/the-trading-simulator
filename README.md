@@ -19,7 +19,7 @@ On Debian or Ubuntu, the **capital-city-amd64.deb** installer adds a Capital Cit
 - **Hard Winter** opens with $45 and Entrepreneurship. Deliver freight, then set aside the materials for two Exchange Tower stages by cycle 72. The first 36 cycles are snowy.
 - **Merchant Freeport** opens with $120 and access to both City and Exchange. Reach $1,500 in net worth by cycle 60. Moving money between your wallet and broker leaves that total unchanged.
 - **People’s Charter** starts you in City Hall with $33 of public debt. Win two elections and reach 70 average prosperity by cycle 120. Try funding three public works jobs in the second term.
-- **Open City** starts with all 94 skills, all four districts, rail freight, free construction and upgrades, and $100,000. The rest of the economy still runs.
+- **Open City** starts with all 96 skills, all four districts, rail freight, free construction and upgrades, and $100,000. The rest of the economy still runs.
 
 Timed scenarios start with the skills needed for their deadlines. First Avenue lets you choose every step yourself.
 
@@ -32,13 +32,14 @@ Your first livelihood is free. Choose paid work or grow food. A worker can buy a
 Open **Career** and tap a skill for its checklist. **Next step** takes you to the first missing prerequisite or activity. Progress is cumulative. Learning a skill leaves your achievements intact.
 
 - Queue **Standing shift** and complete 180 paid shifts. Clock in for automatic shifts once you qualify. Only actual shifts count.
-- Queue **Forestry** and make 40 batches by hand. Then make 35 batches of timber to learn **Smithing**. Take a break when Calm runs low.
+- Queue **Forestry** and make 40 batches by hand. Gather 35 batches of timber to learn **Smithing**. In **Crafting → Workshop**, make eight batches of Tools to qualify for **Workshop trades** and open the Bakery. Take a break when Calm runs low.
+- Mill flour and bake bread. After four manual batches across the workshop trades, learn **Baking plans** to follow a recipe with **Make next**. At 12 total, learn **Multi-batch plans** to mix up to ten batches in one plan. The separate **Batch work** skill lets you gather or make up to five batches of basic goods per tap.
 - Sell one Food at a time from either opening. After 30 sales, learn **Wholesale**. **Enterprise** needs eight wholesale deals worth at least $100 in total. Both purchases and sales count.
 - **Futures** needs **Options** and **Advanced orders**, 24 Exchange fills and four borough stock deals. **Queue** adds the missing prerequisites in order, counting shared skills once.
 
 The queue stops at the first unmet requirement. Move a ready skill ahead of it to learn that skill immediately. Removing a prerequisite also removes the goals that depend on it.
 
-The [opening playtests](docs/career-playtests.md) target roughly two minutes per skill including reading and planning. Faster play earns skills sooner. Study points fund Academy research, publishing and specialization. See the [skill catalog](docs/game-design.md#complete-skill-catalog) for all 94 skills.
+The [opening playtests](docs/career-playtests.md) target roughly two minutes per skill including reading and planning. Faster play earns skills sooner. Study points fund Academy research, publishing and specialization. See the [skill catalog](docs/game-design.md#complete-skill-catalog) for all 96 skills.
 
 **Save compatibility.** Use a fresh city or a `capital-city/5` save from the milestone-based build. Files with the previous shared learning balance lack the new activity counters.
 
@@ -81,7 +82,8 @@ A career letter in **Work** offers a one-time check or a lasting partnership. Le
 - In **Work**, learn **Night Line** and follow the story after the introductory period. Keep a neighborhood project on your own schedule or take a deadline for better pay. Three decisions shape this generation’s benefits and the family album.
 - In **Career → Training**, choose a focus after a career offer. Look ahead in the Institute’s three branches, queue a goal and study the prerequisites in order. Trade published field guides with neighbors for courses you haven’t learned.
 - **After hours** offers a boarding room, apartment or cottage once you learn Housekeeping. Clothing and water support paid shifts. Going without them keeps your ordinary pay. With Renovation and 24 supplied shifts, choose a home improvement.
-- In **Crafting → Workshop**, compare the inputs for 41 products in six trades. Plan a guild order to see which batch to make next. Fund equipment and build expertise. Learn Signature collections and reach master rank or combine that skill with $2,000 in workshop revenue to offer a numbered edition. Choose how to advertise, watch sales and decide when to mark down remaining stock.
+- In **Crafting → Workshop**, discover 41 products across six trades. Open the question mark beside your trade rank for a research lead. Sell the whole lot here or learn **Wholesale** and sell any quantity from **Goods → Wholesale**. Learn **Artisan contracts** to tune equipment and fill guild orders.
+- Learn **Signature collections** and reach either master rank in one trade or $2,000 in workshop revenue to offer a numbered edition. Choose how to advertise, watch sales and decide when to mark down remaining stock.
 - Learn Barter. In **Goods → Trade desk**, compare live exchange rates, inspect past closes or price a larger lot. Learn Standing instructions and set a limit, reserve and trigger to leave a standing order. A rule can watch another pair. A purchase uses money, a sale pays money and swaps use whole goods. All 30 directions across the six assets are available as you unlock them.
 - Selling to a neighbor on credit involves a risk of refusal. Check the escrow and choose between immediate settlement and a claim. Investors may receive a private tip. Reporting it, trading and settling an investigation lead to different payouts and possible suspensions.
 
@@ -150,7 +152,9 @@ After building, `pnpm test:challenge-guide` and `pnpm test:challenge-retry` serv
 
 Run `pnpm test:hints` after building to check help dialogs, keyboard and touch controls, focus restoration, solo time and small-screen layouts.
 
-Run `pnpm test:skill-planner` to queue a cross-branch goal, change its priority and inspect all 94 skills in each language. The built game also has phone and language walkthroughs. Run `pnpm test:mobile` for pinning and scroll restoration, `pnpm test:languages` for language changes and saves, and `pnpm test:localized-career`, `pnpm test:localized-city` and `pnpm test:localized-exchange` for localized journeys. Each starts its own local preview.
+Run `pnpm test:bakery` after building to play from Gathering through engine assembly. It checks recipe discovery, both planning skills, mixed batches, partial sales and layouts down to 320 px.
+
+Run `pnpm test:skill-planner` to queue a cross-branch goal, change its priority and inspect all 96 skills in each language. The built game also has phone and language walkthroughs. Run `pnpm test:mobile` for pinning and scroll restoration, `pnpm test:languages` for language changes and saves, and `pnpm test:localized-career`, `pnpm test:localized-city` and `pnpm test:localized-exchange` for localized journeys. Each starts its own local preview.
 
 Run `pnpm test:first-shift` for the grower opening or `node scripts/play-opening.mjs` to follow a worker to the first freight delivery. Use a second terminal against the preview server. These two scripts accept a game URL as their first argument. Older scenario walkthroughs listed below may still refer to the former cash-based licenses.
 

@@ -231,6 +231,29 @@ test("reversible staffing and setup preferences never count as assignments", () 
   d.crew.assign("engineer");
   expect(p.metrics().Assignments).toBe(1);
 });
+test("workshop plans unlock after four and twelve successful batches", () => {
+  const {
+    district: d,
+    actor: { progression: p, inventory },
+  } = game();
+  d.found("classic", "Jo");
+  p.grant(N.Engineering);
+  p.scheduler.toggle(N.BatchPlanning);
+  expect(p.scheduler.nodes()).toEqual([N.RecipePlanning, N.BatchPlanning]);
+  expect(p.scheduler.path(N.Artisan)).toEqual([N.Artisan]);
+  inventory.addResource(Resource.Food, 20);
+  const f = d.fabrication;
+  f.craft("bread");
+  expect(p.metrics().Batches).toBe(0);
+  // A milling batch supplies two bread batches.
+  for (let count = 1; count <= 12; count++) {
+    f.craft(count % 3 === 1 ? "flour" : "bread");
+    expect(p.metrics().Batches).toBe(count);
+    expect(p.isComplete(N.RecipePlanning)).toBe(count >= 4);
+    expect(p.isComplete(N.BatchPlanning)).toBe(count === 12);
+  }
+  expect(p.scheduler.nodes()).toEqual([]);
+});
 test("an apprentice must know how to make every intermediate component", () => {
   const g = game();
   const {

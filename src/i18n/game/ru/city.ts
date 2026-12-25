@@ -42,7 +42,7 @@ export default {
   "wonder.observatory": "Большая обсерватория",
   "wonder.observatory.first": "+50% к очкам знаний. Еда не портится в летнюю жару.",
   "wonder.observatory.second": "Всего +100% к очкам знаний и +1 ед. продукции в аптеках и на моторных заводах.",
-  "desk.works": "Достопримечательности",
+  "desk.works": "Символы города",
   "desk.wire": "Новости города",
   "desk.ready": "Готово к отправке · {{ count }}",
   "desk.build": "Стройматериалы готовы",

@@ -2,7 +2,8 @@ import { BadgePercent, CheckCircle2, Circle, Megaphone } from "lucide-solid";
 import { createSignal, For, Show } from "solid-js";
 import { channels, houseTarget, signatures, type Channel, type Signature } from "../../economy/editions";
 import { t } from "../../i18n/game";
-import { canProduce } from "../../progression/actions";
+import { knownProduct } from "./workshop";
+import { ProgressionNode } from "../../progression/data";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Collapse } from "../../ui-kit/Collapse";
@@ -14,7 +15,7 @@ import { formatMoney } from "./format";
 
 const { editions, lot } = district.fabrication;
 const media = () => channels.map((value) => ({ value, label: t(`editions.channel.${value}`) }));
-const available = () => signatures.filter((item) => canProduce(item, actor.progression.isComplete));
+const available = () => signatures.filter(knownProduct);
 const products = () =>
   available().map((value) => ({
     value,
@@ -72,9 +73,11 @@ function ReleaseDesk(props: EditionProps) {
           <Show
             when={stock() >= offer().size}
             fallback={
-              <Button size="sm" onClick={() => props.prepare(item(), offer().size)}>
-                {t("editions.prepare", { name: t(`bench.${item()}`), count: offer().size })}
-              </Button>
+              <Show when={actor.progression.isComplete(ProgressionNode.BatchPlanning)}>
+                <Button size="sm" onClick={() => props.prepare(item(), offer().size)}>
+                  {t("editions.prepare", { name: t(`bench.${item()}`), count: offer().size })}
+                </Button>
+              </Show>
             }
           >
             <Button
@@ -108,7 +111,7 @@ function Showcase() {
     >
       <p>{t("editions.hint")}</p>
       <ul>
-        <For each={signatures}>
+        <For each={available()}>
           {(id) => (
             <li classList={{ met: sold().includes(id) }} title={t(`editions.name.${id}`)}>
               <Show when={sold().includes(id)} fallback={<Circle size={14} />}>

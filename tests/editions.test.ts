@@ -72,7 +72,7 @@ test("marketing waits for mastery or revenue, then reserves a single real limite
 test("sale proceeds unlock marketing too, with no free launch for underfunded or missing stock", () => {
   const { bench, inventory, launch, hasBrand, brand, cash } = setup();
   for (const item of bench.plan({ tram: 2 }).steps) bench.craft(item);
-  bench.sell("tram");
+  bench.sell("tram", 2);
   expect(hasBrand()).toBe(true);
   launch("bread", "window");
   expect(brand().serial).toBe(0);

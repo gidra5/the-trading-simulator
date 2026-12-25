@@ -118,7 +118,28 @@ async function check(locale, scenario) {
     await click(home["home.open"]);
     await click(common["header.pause"]);
     const desk = (name, selector) => inspect(page, lang + "-" + name, selector);
-    if (scenario === "commons") {
+    if (scenario === "builder") {
+      const city = await strings("city");
+      const workshop = await strings("fabrication");
+      await tab(city["tabs.goods"]);
+      await page.locator(".commodity").first().locator("button.purchase").last().tap();
+      await tab(workshop["tabs.crafting"]);
+      await tab(workshop["craft.view.bench"]);
+      await tab(workshop["bench.materials"]);
+      await desk("materials", '[data-good="Engines"]');
+      await tab(workshop["bench.bakery"]);
+      const bread = page.locator(".bench-card").filter({ hasText: workshop["bench.bread"] });
+      await bread.getByRole("button", { name: workshop["bench.plan"] }).tap();
+      await page.locator('[data-target="bread"] button').last().tap();
+      await desk("batch-plan", ".bench-plan");
+      for (const item of ["flour", "bread", "bread"]) {
+        await click(workshop["bench.next"].replace("{{ name }}", workshop["bench." + item]));
+      }
+      await tab(city["tabs.goods"]);
+      await desk("bakery-sales", '[data-product="bread"]');
+      await page.locator('[data-product="bread"] button[data-quantity="1"]').tap();
+      assert.equal(await page.locator('[data-product="bread"] button[data-quantity="3"]').count(), 1);
+    } else if (scenario === "commons") {
       await desk("ballot", ".ward-tickets");
       await page.locator(".ward-tickets button").first().click();
       await desk("council", ".ward-header");
@@ -176,6 +197,7 @@ async function check(locale, scenario) {
 
 try {
   for (const locale of ["uk-UA", "ru-RU"]) {
+    await check(locale, "builder");
     await check(locale, "freeport");
     await check(locale, "commons");
   }

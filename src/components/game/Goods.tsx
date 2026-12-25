@@ -19,6 +19,7 @@ import {
   Wrench,
 } from "lucide-solid";
 import { cycleMs, goods, type Good } from "../../economy/district";
+import { items, type Item } from "../../economy/fabrication";
 import { Resource } from "../../economy/inventory";
 import { t } from "../../i18n/game";
 import { actor, district, time } from "../../routes/game/state";
@@ -30,6 +31,7 @@ import { Radio } from "../../ui-kit/Radio";
 import { DispatchOffice } from "./Workplace";
 import { MarketHall } from "./MarketHall";
 import { TradeDesk } from "./TradeDesk";
+import { knownProduct } from "./workshop";
 import { Panel } from "../../ui-kit/Panel";
 import { formatMoney, formatPriceChange } from "./format";
 import "./operations.css";
@@ -98,6 +100,18 @@ function Route(props: { good: Good }) {
   );
 }
 
+function createReceipt() {
+  const [receipt, setReceipt] = createSignal("");
+  let timeout: number;
+  onCleanup(() => window.clearTimeout(timeout));
+  const announce = (message: string) => {
+    setReceipt(message);
+    window.clearTimeout(timeout);
+    timeout = window.setTimeout(() => setReceipt(""), 2600);
+  };
+  return { receipt, announce };
+}
+
 function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) => void }) {
   const g = props.good;
   const Icon = symbols[g];
@@ -120,18 +134,14 @@ function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) =>
   });
   const blocked = () => Math.max(0, inbound() - Math.floor(district.capacity() - resources()[g]));
   const loss = createMemo(() => district.spoilage(g));
-  const [receipt, setReceipt] = createSignal("");
-  let timeout: number;
-  onCleanup(() => window.clearTimeout(timeout));
+  const { receipt, announce } = createReceipt();
   const sellOrBuy = (kind: "sale" | "purchase", count: number) => {
     const price = district.quoteTrade(g, count, kind).price;
     district.trade(g, count, kind);
-    setReceipt(t(`ops.traded.${kind}`, { count, price: formatMoney(price) }));
-    window.clearTimeout(timeout);
-    timeout = window.setTimeout(() => setReceipt(""), 2600);
+    announce(t(`ops.traded.${kind}`, { count, price: formatMoney(price) }));
   };
   return (
-    <Panel class="commodity" bodyClass="commodity-body">
+    <Panel class="commodity price-row" bodyClass="commodity-body">
       <div class="commodity-row" classList={{ "in-demand": hot() }}>
         <div class="commodity-name">
           <output class="trade-receipt">{receipt()}</output>
@@ -217,6 +227,78 @@ function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) =>
     </Panel>
   );
 }
+
+function WorkshopMarket(props: { lot: number }) {
+  const { fabrication: f } = district;
+  const stock = createMemo(() => items.filter((i) => f.lot(i).units && knownProduct(i)));
+  const { receipt, announce } = createReceipt();
+  const sell = (item: Item, count: number) => {
+    const amount = formatMoney(f.price(item) * count);
+    f.sell(item, count);
+    announce(t("bench.sold", { name: t(`bench.${item}`), count, amount }));
+  };
+  return (
+    <Show when={stock().length || receipt()}>
+      <section class="workshop-market">
+        <div class="article-title">
+          <h2>{t("ops.workshopGoods")}</h2>
+          <output class="met">{receipt()}</output>
+        </div>
+        <Show when={stock().length}>
+          <div class="price-board">
+            <For each={stock()}>
+              {(item) => {
+                const lot = () => f.lot(item);
+                const quantities = () => {
+                  const count = lot().units;
+                  return count === 1 ? [1] : props.lot < count ? [1, props.lot, count] : [1, count];
+                };
+                const hot = () => f.demand() === item;
+                return (
+                  <Panel class="price-row" bodyClass="commodity-body">
+                    <div class="commodity-row" classList={{ "in-demand": hot() }} data-product={item}>
+                      <div class="commodity-name">
+                        <div class="commodity-count">
+                          <h2>
+                            {t("bench.batch", { name: t(`bench.${item}`), count: lot().units })}
+                            <Show when={hot()}>
+                              <span class="market-surge">{t("bench.deal")}</span>
+                            </Show>
+                          </h2>
+                          <strong>{t("bench.grade", { percent: lot().grade })}</strong>
+                        </div>
+                      </div>
+                      <div class="commodity-quotes">
+                        <For each={quantities()}>
+                          {(count) => (
+                            <Button
+                              class="sale"
+                              size="sm"
+                              data-quantity={count}
+                              disabled={!f.canSell(item, count)}
+                              onClick={() => sell(item, count)}
+                            >
+                              <ArrowUpRight size={15} aria-hidden="true" />
+                              {t(count > 1 && count === lot().units ? "ops.sellAll" : "city.sell", {
+                                count,
+                                price: formatMoney(f.price(item) * count),
+                              })}
+                            </Button>
+                          )}
+                        </For>
+                      </div>
+                    </div>
+                  </Panel>
+                );
+              }}
+            </For>
+          </div>
+        </Show>
+      </section>
+    </Show>
+  );
+}
+
 function Wholesale(props: { inspectBid: (good: Good) => void }) {
   const [batch, setBatch] = createSignal(5);
   const [expanded, setExpanded] = createSignal(false);
@@ -282,6 +364,9 @@ function Wholesale(props: { inspectBid: (good: Good) => void }) {
           )}
         </For>
       </div>
+      <Show when={trained(N.Engineering)}>
+        <WorkshopMarket lot={batch()} />
+      </Show>
       <Show when={district.state().ledger.length}>
         <div class="market-journal">
           <div class="article-title">

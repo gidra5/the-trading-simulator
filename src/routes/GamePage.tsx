@@ -51,7 +51,8 @@ import { ProgressionNode } from "../progression/data";
 import { stages } from "../economy/district";
 import { gameSaves, useGameSaves } from "./game/saves";
 import type { GoodsView } from "../components/game/Goods";
-import { Career, Crafting, Life, type CraftView } from "../components/game/Career";
+import { createWorkshop } from "../components/game/workshop";
+import { Career, Crafting, Life } from "../components/game/Career";
 import { StockBar } from "../components/game/EconomyBody";
 import { formatMoney } from "../components/game/format";
 import "./game/city.css";
@@ -146,7 +147,7 @@ export default function GamePage() {
   phone.addEventListener("change", resize);
   onCleanup(() => phone.removeEventListener("change", resize));
   const goodsView = createSignal<GoodsView>("wholesale");
-  const craftView = createSignal<CraftView>("hand");
+  const workshop = createWorkshop();
   const journey = createCareerJourney(activeTab, setActiveTab);
   const inspectSite = (i: number) => {
     selectedSite = i;
@@ -182,8 +183,11 @@ export default function GamePage() {
   const onLearn = (key: ProgressionNode) => {
     const next = skillTabs[key];
     if (next) setActiveTab(next);
-    if (key === ProgressionNode.Engineering) craftView[1]("bench");
-    if (key === ProgressionNode.Crafting) craftView[1]("hand");
+    if (next === "crafting") {
+      const materials = [ProgressionNode.Smithing, ProgressionNode.Apothecary, ProgressionNode.Machining].includes(key);
+      workshop.view[1](key === ProgressionNode.Crafting ? "hand" : "bench");
+      workshop.station[1](materials ? "materials" : "bakery");
+    }
     if (key === ProgressionNode.Wholesale) goodsView[1]("wholesale");
   };
   const [won, setWon] = createSignal(false);
@@ -309,14 +313,14 @@ export default function GamePage() {
     on(city, () => {
       scrollPositions.clear();
       goodsView[1]("wholesale");
-      craftView[1]("hand");
+      workshop.reset();
     }),
   );
   createEffect(() => {
     if (mobile()) return;
     scrollPositions.clear();
     if (activeTab() !== "goods") goodsView[1]("wholesale");
-    if (activeTab() !== "crafting") craftView[1]("hand");
+    if (activeTab() !== "crafting" && !workshop.project[0]()) workshop.view[1]("hand");
   });
   const restorePosition = (tab: Tab) => {
     const saved = scrollPositions.get(tab);
@@ -581,8 +585,15 @@ export default function GamePage() {
                 <Career journey={journey} onLearn={onLearn} />
               </Match>
               <Match when={activeTab() === "crafting"}>
-                <LearningProgress journey={journey} />
-                <Crafting view={craftView} make={economy.makeResource} afterHours={() => setActiveTab("life")} />
+                <LearningProgress
+                  journey={journey}
+                  branch={
+                    workshop.view[0]() === "bench" && district.engineer() && workshop.station[0]() !== "materials"
+                      ? ProgressionNode.Engineering
+                      : ProgressionNode.Crafting
+                  }
+                />
+                <Crafting workshop={workshop} make={economy.makeResource} afterHours={() => setActiveTab("life")} />
               </Match>
               <Match when={activeTab() === "life"}>
                 <Life
@@ -595,7 +606,10 @@ export default function GamePage() {
                   pay={economy.pay()}
                   eat={economy.eatFood}
                   heal={economy.useMedicine}
-                  getFood={() => setActiveTab(trained(ProgressionNode.Crafting) ? "crafting" : "work")}
+                  getFood={() => {
+                    workshop.view[1]("hand");
+                    setActiveTab(trained(ProgressionNode.Crafting) ? "crafting" : "work");
+                  }}
                 />
               </Match>
               <Match when={activeTab() === "settings"}>

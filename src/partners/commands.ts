@@ -341,7 +341,7 @@ function registry(game: Game) {
     fabrication,
     {
       craft: [item],
-      sell: [item],
+      sell: [item, integer(1, Number.MAX_SAFE_INTEGER)],
       deliver: [],
       tune: [],
       assign: [item],

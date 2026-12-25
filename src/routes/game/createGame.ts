@@ -12,7 +12,7 @@ import { equipped } from "../../economy/household";
 import { createJobs } from "../../economy/jobs";
 import { Resource } from "../../economy/inventory";
 import { Need } from "../../economy/needs";
-import { handRecipes, goods, type Good } from "../../economy/district";
+import { handRecipes, goods, isRawGood, type Good } from "../../economy/district";
 import { batch, createMemo } from "solid-js";
 import { createMarketState, type MarketSnapshot } from "../../market";
 import { createTradingSimulationState, type TradingSimulationSnapshot } from "../../simulation";
@@ -195,7 +195,7 @@ export function createGame() {
     batch(() => {
       const { circulation, resources, removeResource, addResource } = actor.inventory;
       const inputs = handRecipes[resource];
-      const raw = resource === Resource.Food || resource === Resource.Commodities;
+      const raw = isRawGood(resource);
       const room = district.capacity() - resources()[resource];
       if (
         room <= 0 ||

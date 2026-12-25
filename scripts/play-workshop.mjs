@@ -39,6 +39,8 @@ try {
   const recipe = (name) => page.locator(".bench-card").filter({ hasText: name + " ·" });
   const flour = recipe("Milled flour");
   const bread = recipe("Bakery loaves");
+  assert.equal(await page.locator(".bench-card").count(), 2);
+  assert.equal(await page.getByText("Fruit preserves").count(), 0);
   const make = (card, units = 2) => card.getByRole("button", { name: "Make " + units, exact: true });
   assert.ok(await make(bread).isDisabled());
   for (let i = 0; i < 4; i++) {
@@ -91,14 +93,19 @@ try {
   await page.setViewportSize({ width: 1366, height: 768 });
   await tab("Crafting");
   await tab("Workshop");
+  await tab("Bakery");
   const before = await cash();
   await bread.getByRole("button", { name: /^Sell 7/ }).click();
   assert.ok((await cash()) > before);
   await tab("Rail works");
-  await page
-    .getByText(/Research Electrical engineering/)
-    .first()
-    .waitFor();
+  assert.ok(await recipe("Steel plate").isVisible());
+  assert.equal(await page.locator(".bench-card").count(), 1);
+  assert.equal(await page.getByText("Copper coils").count(), 0);
+  await page.locator(".fabrication .article-title .hint-trigger").click();
+  const hint = await page.locator(".hint-sheet").innerText();
+  assert.match(hint, /research|Institute/i);
+  assert.doesNotMatch(hint, /Copper coils/);
+  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: out + "/railshop.png", fullPage: true });
   assert.deepEqual(errors, []);

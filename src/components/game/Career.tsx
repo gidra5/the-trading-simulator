@@ -1,15 +1,4 @@
-import {
-  batch,
-  createEffect,
-  createMemo,
-  createSignal,
-  For,
-  on,
-  onCleanup,
-  onMount,
-  Show,
-  type Signal,
-} from "solid-js";
+import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import {
   ArrowRight,
   HeartHandshake,
@@ -40,7 +29,7 @@ import {
 } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { actor, district, economy } from "../../routes/game/state";
-import { goods, handRecipes as recipes, type Good } from "../../economy/district";
+import { goods, handRecipes as recipes, isRawGood, type Good } from "../../economy/district";
 import { Stock } from "./EconomyBody";
 import { routines } from "../../economy/routine";
 import { Need } from "../../economy/needs";
@@ -60,6 +49,7 @@ import { BuildLedger } from "./BuildLedger";
 import type { CareerJourney } from "./careerJourney";
 import { Household } from "./Household";
 import { Fabrication } from "./Fabrication";
+import type { createWorkshop } from "./workshop";
 import { formatAmount, formatMoney } from "./format";
 import "./operations.css";
 import "./career.css";
@@ -751,10 +741,9 @@ function Routines() {
 }
 
 type CraftingProps = { make: (g: Good) => void; afterHours: () => void };
-export type CraftView = "hand" | "bench";
-export function Crafting(props: CraftingProps & { view: Signal<CraftView> }) {
-  const [view, pick] = props.view;
-  const hasBench = () => progression.isComplete(ProgressionNode.Engineering) && district.fabrication.unlocked();
+export function Crafting(props: CraftingProps & { workshop: ReturnType<typeof createWorkshop> }) {
+  const [view, pick] = props.workshop.view;
+  const hasBench = () => goods.some((g) => !isRawGood(g) && progression.isComplete(handSkills[g]));
   const workshop = () => hasBench() && view() === "bench";
   const openSupplies = () => {
     props.afterHours();
@@ -780,20 +769,24 @@ export function Crafting(props: CraftingProps & { view: Signal<CraftView> }) {
           </Button>
         </div>
       </Show>
-      <Show when={workshop()} fallback={<Handcraft {...props} />}>
-        <Fabrication />
+      <Show when={workshop()} fallback={<ResourceCraft {...props} gathering={true} />}>
+        <Show when={district.engineer()} fallback={<ResourceCraft {...props} gathering={false} />}>
+          <Fabrication workshop={props.workshop}>
+            <ResourceCraft {...props} gathering={false} />
+          </Fabrication>
+        </Show>
       </Show>
     </div>
   );
 }
 
-function Handcraft(props: CraftingProps) {
+function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
   const [crafted, setCrafted] = createSignal("");
   const stock = inventory.resources;
   const cost = economy.craftCost;
   const calm = () => Math.floor(needs.needs().Stress);
   const canCraft = (g: Good) =>
-    ((g !== Resource.Food && g !== Resource.Commodities) || inventory.circulation.state().plots[g] > 0) &&
+    (!isRawGood(g) || inventory.circulation.state().plots[g] > 0) &&
     stock()[g] < district.capacity() &&
     needs.needs().Stress >= cost() &&
     district.has(recipes[g]);
@@ -807,7 +800,7 @@ function Handcraft(props: CraftingProps) {
   const batchCraft = () => progression.isComplete(ProgressionNode.BatchCraft);
   const wholesale = () => progression.isComplete(ProgressionNode.Wholesale);
   return (
-    <div class="hand-workshop" classList={{ professional: district.engineer() }}>
+    <div class="hand-workshop" classList={{ professional: !props.gathering }}>
       <Show when={crafted()}>
         <output class="met">{crafted()}</output>
       </Show>
@@ -815,7 +808,7 @@ function Handcraft(props: CraftingProps) {
         <small class="craft-cost">
           {t("opening.batch", { cost: cost() })}
           <Hint label={t("tabs.crafting")}>
-            <p>{t("opening.sale")}</p>
+            <p>{t(props.gathering ? "opening.sale" : "bench.materialsHelp")}</p>
             <Show when={batchCraft()}>
               <p>{t("ops.craft", { cost: cost() })}</p>
             </Show>
@@ -846,7 +839,7 @@ function Handcraft(props: CraftingProps) {
         </div>
       </Show>
       <div class="hand-bench">
-        <For each={goods}>
+        <For each={goods.filter((g) => isRawGood(g) === props.gathering)}>
           {(g) => {
             const label = () => t(`resource.${g}`);
             const quote = () => district.quoteTrade(g, 1, "sale").price;
@@ -858,12 +851,12 @@ function Handcraft(props: CraftingProps) {
             };
             return (
               <Show when={progression.isComplete(handSkills[g])}>
-                <div class="hand-item">
+                <div class="hand-item" data-good={g}>
                   <b>
                     {label()} <span>{Number(stock()[g].toFixed(2))}</span>
                   </b>
                   <Show
-                    when={Object.keys(recipes[g]).length}
+                    when={!props.gathering}
                     fallback={
                       <small>
                         {t(g === Resource.Food ? "common.harvest" : "common.forest", {

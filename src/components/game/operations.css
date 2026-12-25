@@ -59,13 +59,13 @@
   border: 1px solid #496572;
   overflow: hidden;
 }
-.price-board .commodity {
+.price-board .price-row {
   position: relative;
   border: 0;
   border-radius: 0;
   background: #1b3345;
 }
-.price-board .commodity + .commodity {
+.price-board .price-row + .price-row {
   border-top: 1px solid #45606c;
 }
 .price-board .commodity-body {
@@ -218,6 +218,19 @@
 }
 .price-board .commodity-row {
   position: relative;
+}
+.workshop-market {
+  display: grid;
+  gap: 8px;
+}
+.workshop-market .commodity-quotes {
+  display: flex;
+  flex-wrap: wrap;
+}
+.workshop-market .sale {
+  flex: 1 1 120px;
+  min-height: 44px;
+  white-space: normal;
 }
 .price-board .commodity-row:has(.trade-receipt:not(:empty)) {
   padding-bottom: 20px;

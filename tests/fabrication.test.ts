@@ -39,8 +39,8 @@ test("manual batches consume stored goods and components, carry quality and pay 
   expect(inv.resources().Tools).toBe(148);
   expect(b.grade("bread", false)).toBeGreaterThan(100);
   const value = b.price("bread") * 2;
-  b.sell("bread");
-  b.sell("bread");
+  b.sell("bread", 2);
+  b.sell("bread", 2);
   expect(b.lot("bread").units).toBe(0);
   expect(d.state().earned).toBe(value);
   expect(inv.resources().Money).toBe(100000 + value);
@@ -111,7 +111,7 @@ test("one loaf restores food and calm at the batch grade and can't be sold after
   expect(b.supplies()).toEqual([]);
   person.consumeNeed(Need.Food, 50);
   expect(b.use("bread", person)).toBeUndefined();
-  b.sell("bread");
+  b.sell("bread", 1);
   expect(d.state().earned).toBe(0);
   expect(b.bench().sold).toBe(0);
   for (let i = 0; i < 6; i++) b.craft("flour");
@@ -172,6 +172,22 @@ test("a bill of materials reuses leftovers across products and exactly matches e
   expect(b.plan(targets).steps).toEqual([]);
   for (const good of goods) expect(initial[good] - inv.resources()[good]).toBe(cost[good] ?? 0);
   expect(validFabrication(b.bench())).toBe(true);
+});
+
+test("a mixed plan bakes before replenishing flour at the storage limit", () => {
+  const { b, d } = start();
+  const cap = b.stockLimit();
+  d.restore({
+    ...d.state(),
+    fabrication: { ...b.bench(), lots: { flour: { units: cap - 2, grade: 100, made: 1 } } },
+  });
+  const targets = { flour: cap, bread: 4 };
+  for (const step of ["bread", "bread", "flour", "flour"] as const) {
+    expect(b.plan(targets).steps[0]).toBe(step);
+    expect(b.possible(step)).toBe(true);
+    b.craft(step);
+  }
+  expect(b.plan(targets).steps).toEqual([]);
 });
 
 test("six increasing guild orders pay once per delivery, including orders which reserve intermediate parts", () => {

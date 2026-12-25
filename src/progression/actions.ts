@@ -84,8 +84,12 @@ export function gateActions({ actor, district: d, economy: e }: Game) {
               if (metric === M.Sales) {
                 if (ready(N.Wholesale)) {
                   p.addMetric(M.Sales, 1);
-                  p.addMetric(M.Turnover, Math.abs(inventory.resources().Money - stock.Money));
-                } else p.addMetric(M.FoodSales, 1);
+                  const gross =
+                    key === "sell"
+                      ? d.state().fabrication.revenue - before.fabrication.revenue
+                      : Math.abs(inventory.resources().Money - stock.Money);
+                  p.addMetric(M.Turnover, gross);
+                } else if (key === "trade") p.addMetric(M.FoodSales, 1);
               } else if (metric === M.Builds) {
                 // A demolished starter shop can be rebuilt for free. Count that waiver only once.
                 const sites = key === "construct" ? before.blueprint : [{ i: args[0] as number }];
@@ -202,7 +206,7 @@ export function gateActions({ actor, district: d, economy: e }: Game) {
     f,
     {
       craft: (item) => workshopSkills[recipes[item].trade],
-      sell: N.Engineering,
+      sell: (item, quantity) => (quantity === f.lot(item).units || ready(N.Wholesale) ? N.Engineering : null),
       deliver: N.Artisan,
       tune: N.Artisan,
       assign: (item) => (f.bench().line === item || canProduce(item, ready) ? N.Apprentices : null),
@@ -210,7 +214,7 @@ export function gateActions({ actor, district: d, economy: e }: Game) {
       install: N.Tooling,
       use: N.Engineering,
     },
-    { craft: M.Batches },
+    { craft: M.Batches, sell: M.Sales },
   );
   guard(f.editions, { launch: N.Editions, markdown: N.Editions, archive: N.Editions });
   guard(

@@ -141,8 +141,8 @@ try {
     await bread.locator(".bench-margin").innerText(),
     inDemand ? "+$6.50 vs raw · +87% per batch" : "+$2.50 vs raw · +33% per batch",
   );
-  // Packed lunches also require the printing trade for the paper wrapper.
-  assert.equal(await page.locator(".bench-margin").count(), 5);
+  // Flour and bread are the only bakery recipes before research.
+  assert.equal(await page.locator(".bench-margin").count(), 2);
   await inspect();
   await photo("crafting-margins");
   await page.setViewportSize(phone);

@@ -96,7 +96,12 @@ try {
   await tab("Crafting");
   await tab("Workshop");
   await shown(page.locator(".bench-card").first());
-  await absent(page.locator(".bench-trades"));
+  await shown(radio("Bakery"));
+  await shown(radio("Materials"));
+  await absent(radio("Laboratory"));
+  await tab("Materials");
+  await shown(page.locator('[data-good="Tools"]'));
+  await absent(page.locator('[data-good="Food"]'));
   await tab("After hours");
   assert.equal(await page.locator(".routine-options button").count(), 1);
   await tab("Company");

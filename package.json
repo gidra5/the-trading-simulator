@@ -21,6 +21,7 @@
     "test:localized-city": "node scripts/play-localized-city.mjs dist",
     "test:localized-exchange": "node scripts/play-localized-exchange.mjs dist",
     "test:mobile": "node scripts/play-mobile-navigation.mjs dist",
+    "test:bakery": "node scripts/play-bakery.mjs dist",
     "test:skill-visibility": "node scripts/play-skill-visibility.mjs dist",
     "test:skill-planner": "node scripts/play-skill-planner.mjs dist",
     "test:hints": "node scripts/play-hints.mjs dist",

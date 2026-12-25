@@ -103,8 +103,8 @@ const destinations: Record<M, N | null> = {
   LunchOrders: N.Crafting,
   Crafts: N.Crafting,
   Timber: N.Crafting,
-  Tools: N.Crafting,
-  Medicine: N.Crafting,
+  Tools: N.Smithing,
+  Medicine: N.Apothecary,
   Meals: N.PersonalDevelopment,
   Walks: N.PersonalDevelopment,
   Readings: N.PersonalDevelopment,
@@ -125,11 +125,11 @@ const destinations: Record<M, N | null> = {
   LeveragedTime: N.Trading,
 };
 
-export function LearningProgress(props: { journey: CareerJourney }) {
+export function LearningProgress(props: { journey: CareerJourney; branch: N.Handwork | N.Crafting | N.Engineering }) {
   const planned = () => scheduler.nodes()[0];
   const next = createMemo(() => {
     if (planned()) return planned();
-    const branch = props.journey.active() === "work" ? N.Handwork : N.Crafting;
+    const branch = props.branch;
     const local = progression.frontier().filter((id) => graph[id].branch === branch);
     return (
       local.find((id) => progression.getStatus(id) === "available") ??
@@ -190,7 +190,7 @@ export function SkillRequirements(props: { node: N; agenda: boolean; inspect: Se
     if (!pending || (apprenticeship() && economy.canApprentice())) return;
     const target = destinations[pending.metric] ?? progression.origin()!;
     const label =
-      target === N.Engineering
+      target === N.Engineering || target === N.Smithing || target === N.Apothecary
         ? t("craft.view.bench")
         : target === N.Science
           ? t("ops.track.school")

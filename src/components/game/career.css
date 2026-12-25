@@ -716,7 +716,7 @@
 }
 @container (min-width:925px) {
   .professional .hand-bench {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 8px;
   }
   .professional .hand-item {
@@ -740,8 +740,9 @@
   .hand-inputs {
     justify-self: start;
   }
+  .professional .hand-item > b,
   .professional .hand-inputs {
-    grid-column: 2;
+    grid-column: 1 / -1;
   }
   .professional .cash-sale {
     padding: 4px 8px;

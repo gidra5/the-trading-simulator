@@ -180,7 +180,7 @@ export function Work(props: WorkProps) {
             </Show>
           </div>
         </Show>
-        <LearningProgress journey={journey} />
+        <LearningProgress journey={journey} branch={ProgressionNode.Handwork} />
         <Invitation office={office} journey={journey} />
         <Show when={!district.employed()} fallback={<ContractShift />}>
           <For each={jobs}>

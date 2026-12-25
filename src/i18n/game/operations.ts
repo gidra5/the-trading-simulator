@@ -29,6 +29,8 @@ export const operations = {
   "ops.diner": "Midnight diner",
   "ops.school": "Union Technical Institute",
   "ops.lot": "Lot size · L",
+  "ops.workshopGoods": "Workshop goods",
+  "ops.sellAll": "Sell all · {{ price }}",
   "ops.route":
     "Your depots can export {{ count }} units of each item per cycle. Set the amount to keep and the lowest price you’ll accept.",
   "ops.reserved": "Holding stock for your reserve",

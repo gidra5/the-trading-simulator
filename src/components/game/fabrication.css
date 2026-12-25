@@ -88,11 +88,6 @@
 .bench-plan .bench-row {
   gap: 7px 12px;
 }
-.bench-study {
-  border-top: 1px solid var(--edge);
-  padding-top: 10px;
-}
-.bench-study small svg,
 .bench-equipment b svg {
   display: inline;
   margin-right: 6px;
@@ -109,18 +104,40 @@
 .fabrication .bench-margin.text-warning {
   color: var(--key);
 }
-.bench-locked {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
-  gap: 14px 28px;
+
+.bench-target {
+  display: flex;
+  max-width: 100%;
+  gap: 4px;
+  align-items: center;
 }
-.bench-locked .bench-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 8px;
+.bench-target > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.bench-locked .bench-row button {
-  grid-area: 1 / 2 / span 3;
+.bench-target > button {
+  flex-shrink: 0;
+}
+.bench-target > b {
+  font-variant-numeric: tabular-nums;
+}
+.bench-target button {
+  min-height: 36px;
+  min-width: 36px;
+}
+@media (max-width: 800px) {
+  .bench-target button,
+  .bench-plan button,
+  .bench-card button:not(.hint-trigger) {
+    min-height: 44px;
+  }
+  .bench-target button {
+    min-width: 44px;
+  }
+  .bench-grid .bench-card > div:first-child {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
 }
 @container (max-width: 390px) {
   .fabrication .bench-trades {

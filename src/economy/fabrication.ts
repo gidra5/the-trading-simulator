@@ -50,7 +50,7 @@ export const items = [
   "robot",
 ] as const;
 export type Item = (typeof items)[number];
-type Ingredients = Partial<Record<Item, number>>;
+export type Ingredients = Partial<Record<Item, number>>;
 type Recipe = { trade: Trade; goods: Cargo; parts: Ingredients; yield: number; price: number; tech: Technology | null };
 export const recipes: Record<Item, Recipe> = {
   flour: { trade: "bakery", goods: { Food: 3 }, parts: {}, yield: 2, price: 6, tech: null },
@@ -228,6 +228,11 @@ export const recipes: Record<Item, Recipe> = {
     tech: "robotics",
   },
 };
+// Consume existing ingredients before filling their own stock targets. A plan for
+// bread and flour can then finish even when the last flour batch fills the shelf.
+const depth = (item: Item): number => 1 + Math.max(0, ...(Object.keys(recipes[item].parts) as Item[]).map(depth));
+const targetOrder = [...items].sort((a, b) => depth(b) - depth(a));
+
 // Allocate each intermediate batch across its yield, including parts left for later batches.
 export function rawBatchCost(item: Item): number {
   const { goods, parts } = recipes[item];
@@ -490,12 +495,17 @@ export function createFabrication(
     const issue = brand().current;
     if (issue && quote(issue).closed) change({ brand: { ...brand(), current: null } });
   };
-  const sell = (i: Item) =>
+  const canSell = (i: Item, qty: number) =>
+    Number.isInteger(qty) &&
+    qty > 0 &&
+    qty <= lot(i).units &&
+    known(i) &&
+    qty * price(i) <= inventory.circulation.balance("wholesale");
+  const sell = (i: Item, qty: number) =>
     batch(() => {
-      const qty = lot(i).units;
-      if (!qty) return;
+      if (!canSell(i, qty)) return;
+      // Quote before removing the last unit. Empty lots use the prospective batch grade.
       const amount = qty * price(i);
-      if (amount > inventory.circulation.balance("wholesale")) return;
       take(i, qty);
       recordSale(qty, amount);
     });
@@ -533,7 +543,7 @@ export function createFabrication(
         steps.push(i);
       }
     };
-    for (const i of items) if (targets[i]) reserve(i, targets[i]!);
+    for (const i of targetOrder) if (targets[i]) reserve(i, targets[i]!);
     return { steps, cost };
   };
   const tune = () =>
@@ -600,6 +610,7 @@ export function createFabrication(
     returnItem,
     benefits,
     use,
+    canSell,
     sell,
     tune,
     specialize,

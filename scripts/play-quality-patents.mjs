@@ -41,7 +41,8 @@ const craft = async (name) => {
   await card.getByRole("button", { name: "Plan", exact: true }).click();
   const next = page.getByRole("button", { name: /^Make next/ });
   for (let i = 0; i < 15 && (await next.count()); i++) await next.click();
-  await page.getByText("Batch complete", { exact: true }).waitFor();
+  await page.getByText("Plan complete", { exact: true }).waitFor();
+  await click("Close plan");
 };
 const license = page.getByRole("combobox", { name: "Patent license" });
 const garden = page.locator('[data-cell="276"]');
@@ -71,7 +72,10 @@ try {
       for (let n = 0; n < 150; n++) el.click();
     });
   await institute();
+  assert.equal(await page.locator(".field-trials").count(), 0);
   for (const cost of [36, 80, 150, 72, 48, 132]) await click("Study · " + cost + " pts");
+  assert.equal(await page.locator(".field-trials [data-branch]").count(), 1);
+  assert.ok(await page.locator('.field-trials [data-branch="apprentices"]').isVisible());
   await tab("Crafting");
   await tab("Workshop");
   await craft("Bakery loaves");
@@ -94,8 +98,9 @@ try {
   assert.equal(await page.locator(".resident-line .lifestyle").count(), 6);
   assert.deepEqual(await page.locator(".resident-line .lifestyle").allTextContents(), Array(6).fill("Essentials"));
   const catalog = await page.locator(".retail-catalog").innerText();
-  for (const name of ["Essentials", "Comfortable", "Affluent", "Bakery loaves", "Field hospital kit", "Street atlas"])
+  for (const name of ["Essentials", "Comfortable", "Affluent", "Bakery loaves", "The City Weekly", "Street atlas"])
     assert.ok(catalog.includes(name), name);
+  assert.doesNotMatch(catalog, /Field hospital kit|Fruit preserves|Hand soap/);
   await skip(24);
   await page.getByText(/Sell workshop goods.*1 sold/).waitFor();
   await page.locator(".lifestyle").filter({ hasText: "Comfortable" }).first().waitFor();
@@ -109,14 +114,15 @@ try {
   await license.selectOption("apprentices");
   const opening = await cash();
   await skip(24);
-  assert.equal((await cash()) - opening, 2000);
+  // Open City also pays the founder for automatic paper shifts.
+  assert.ok((await cash()) - opening >= 2000);
   await photo("patents", ".neighbor-directory");
   await tab("Goods");
-  await page
-    .locator(".market-journal .entry")
-    .filter({ hasText: "Patent royalties" })
-    .getByText("$6.00", { exact: true })
-    .waitFor();
+  for (const [kind, amount] of [
+    ["Patent royalties", "$6.00"],
+    ["Book royalties", "$14.00"],
+  ])
+    await page.locator(".market-journal .entry").filter({ hasText: kind }).getByText(amount, { exact: true }).waitFor();
   await institute();
   const before = await points();
   await click("Test · Arts & letters");

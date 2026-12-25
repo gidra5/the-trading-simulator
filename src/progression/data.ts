@@ -47,6 +47,8 @@ export enum ProgressionNode {
   Retail = "Retail",
   Neighbors = "Neighbors",
   Engineering = "Engineering",
+  RecipePlanning = "RecipePlanning",
+  BatchPlanning = "BatchPlanning",
   Laboratory = "Laboratory",
   Textiles = "Textiles",
   Metalwork = "Metalwork",
@@ -222,6 +224,8 @@ export const progressionGraph: ProgressionGraph = {
   [N.Neighbors]: course(N.Entrepreneur, [N.Wholesale], { Sales: 5, Turnover: 60 }),
 
   [N.Engineering]: course(N.Engineering, [N.Smithing], { Tools: 8 }),
+  [N.RecipePlanning]: course(N.Engineering, [N.Engineering], { Batches: 4 }),
+  [N.BatchPlanning]: course(N.Engineering, [N.RecipePlanning], { Batches: 12 }),
   [N.Laboratory]: course(N.Engineering, [N.Engineering, N.Apothecary], { Batches: 4, Medicine: 6 }),
   [N.Textiles]: course(N.Engineering, [N.Engineering], { Batches: 3 }),
   [N.Metalwork]: course(N.Engineering, [N.Engineering], { Batches: 6, Tools: 12 }),

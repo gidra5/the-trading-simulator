@@ -1,6 +1,6 @@
 import { createRoot } from "solid-js";
 import { expect, onTestFinished, test } from "vitest";
-import { cycleMs } from "../src/economy/district";
+import { cycleMs, goods, handRecipes, isRawGood } from "../src/economy/district";
 import { futures } from "../src/economy/finance";
 import { Resource } from "../src/economy/inventory";
 import { applyCommand } from "../src/partners/commands";
@@ -22,6 +22,10 @@ function setup(skill: N) {
   inventory.addResource(Resource.Money, 500);
   return { game, district, inventory, progression };
 }
+
+test("gathering only covers goods that need no ingredients", () => {
+  for (const good of goods) expect(isRawGood(good), good).toBe(Object.keys(handRecipes[good]).length === 0);
+});
 
 test("replacing the free starter shop keeps the waiver but earns no additional building credit", () => {
   const { game, district, progression, inventory } = setup(N.Entrepreneur);
