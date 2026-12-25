@@ -1,6 +1,6 @@
 # Capital City • Game design document
 
-**Implemented rules · 24 December 2026 · Milestone 14 · revision `3cc881c` · save format `capital-city/4`**
+**Implemented rules · 25 December 2026 · Milestone 16 · revision `d6dfd68` · save format `capital-city/4`**
 
 Capital City is a real-time career, trading and city-building game for one founder or a shared city of up to four. A founder starts by selling their labor. They can turn the proceeds into a profession, a business, a portfolio or political power. The city keeps running as the founder changes jobs. A missed shipment can hurt the Exchange, a wage law can make a factory unprofitable, and a family business can finance a different career in the next generation.
 
@@ -71,6 +71,21 @@ The title offers Start working or Continue, scenario setup, Play together and Ho
 
 A granted license gives the initial 10 Handwork metric if needed and pays its actual course price from the bank. This leaves the stated cash intact. No corresponding job history or study is fabricated. A challenge can finish once, in cycles 1 through its limit. Check at cycle end and on dispatch or tower investment. Freeport and Charter also react to wealth and prosperity changes between steps. Freeport sums the finance balance sheet and marked brokerage equity. Buildings and raw warehouse inventory do not count. Charter averages all six resident households before display rounding. Record the finish cycle only on successful payment from freight through the ordinary award ledger. The progress panel changes to a result, and the city continues after either outcome.
 
+**Timed challenge panel.** Show the gross prize and last eligible cycle in setup. During play, the [goal panel](../src/components/game/ChallengeProgress.tsx) appears at City Hall or in the current sidebar outside Settings. At widths up to 800 px a flag in the header jumps to it. When there is room the flag shows cycles remaining. The panel highlights the final five cycles, distinguishes the last actionable cycle from a miss and keeps updating the city totals even after the result is fixed.
+
+The [next move](../src/components/game/challengeGuide.ts) is advice. Recompute it from current inventory, cash, permits, contracts and government data. It spends nothing and never places orders.
+
+| Race | How to choose the next move |
+|---|---|
+| Rail Rush | Check the number of possible departures first. Each town has at most `max(0, 1 + floor((deadline − max(cycle, return)) / 3))` slots. Lead an unlicensed founder through shifts and the course fee. Suggest the free first shop. Prefer ready orders in expiry order, with undated loads last. Otherwise identify a truck that returns by the challenge deadline and strictly before order expiry. Show missing units rounded up. Suggest capping Engines when Motor works consumes Tools or Medicine needed for a load. |
+| Hard Winter | Check freight capacity against the second stage’s delivery gate. Work toward the next gate, then show missing cash and materials for that stage, including the snow bonus when short of Medicine. Once funded, direct the player to Landmarks. |
+| Merchant Freeport | Show the gap to target. Prefer a ready delivery. Reserve the cargo of orders with usable trucks and offer unlocked surplus the wholesale fund can afford. Release those reserves on the final cycle. With no viable load, suggest immediate income or explain the brokerage balance. |
+| People's Charter | Check whether three hearings per remaining term still fit. Track the actual pledge, favor cost, hearing close and projected vote. During the second term suggest three public jobs when prosperity is short. After two wins show the six-food relief requirement, cooldown and next market. At the last market check whether a permitted relief grant can still meet the average after household caps. |
+
+**Result and retry.** A winning payment takes precedence over the last-cycle pause. A missed award becomes final when the cycle exceeds the limit, even if the player meets the goal later. Both outcomes offer **Retry same seed**. Confirming reuses the mode, founder name and exact seed, including yesterday’s Rail Rush date. Reset to a new first generation at 1× with an empty rewind history and replace the resume save. Keep the manual checkpoint, preferences and local best. Cancel leaves the city in place.
+
+The [local record](../src/components/game/challengeRecords.ts) is the smallest positive paid finish cycle seen in solo play, including restored completed cities. Standard challenges share one record per mode across seeds. Rail Rush keeps one per dated seed. Store a decimal cycle under `capital-city:best:<mode>` or `capital-city:best:rush-<seed>` in local storage and compare with the stored value before writing. Without storage the current session still shows its record. These totals live outside the city file and have no economic effect.
+
 ### 1.3 Navigation and discovery
 
 The top tabs appear in this order as gates open. A permit normally means one completed freight delivery. A paid freight shift does **not** earn a permit.
@@ -97,6 +112,8 @@ Home is City with Entrepreneurship, otherwise City Hall in People's Charter, oth
 The normal solo clock waits whenever there is no license and no active duty, except in Rail Rush and Open City. Manual actions still work. In the other four modes, ordinary need decay is disabled until **20 cycles with a license** have elapsed. Clocking in early advances the city without using this allowance. Spending calm on freight or crafting still costs calm. A time skip explicitly advances the clock.
 
 Use Space or Pause, or choose 1×, 2×, 4× or 8×. A normal frame advances `min(real elapsed ms, 250) × speed`. Skip accepts a positive duration up to 120 seconds, default 30s, including compound input such as `1m 15s`. Skips, sleep and catch-up process at most 2,000 ms at a time, yielding between steps. Cancel preserves elapsed simulation and applied recovery. Normal frames stop while hidden, paused, loading, switching to a shared world, skipping, exhausted, or behind the title, search, feedback, catch-up, succession or victory dialogs. The player can pause to plan and transact. A hidden tab does not run a background solo city.
+
+**Last opportunity.** In a solo challenge, the first normal frame or fast-forward chunk entering the deadline cycle without a paid win pauses the clock. End a skip, catch-up, break or sleep at that chunk, applying the recovery already earned. The player can still dispatch, sell, build or count a vote. Resume or a new explicit skip can cross the deadline. The pause only triggers on entry.
 
 A production cycle begins whenever `floor(gameTimeMs / 6000)` exceeds the completed cycle count.
 
@@ -301,7 +318,23 @@ See [skill data](../src/progression/data.ts), [pricing and scheduler](../src/pro
 
 ### 2.5 Career invitations, honors and advanced practice
 
-Work displays the first eligible unanswered letter in the license order above. Each requires the corresponding license and the current threshold. Existing accomplishments count. Choose once per career per generation. Cash comes from employers and increases wages to date. Insufficient employer funds leave that decision open. Partnership grants the listed ongoing benefit. Either reply opens advanced practice. Honors have their own thresholds and require only the license and achievement. Use **Collect honor** on the time card to record each once.
+**Career focus.** As soon as a founder has a license, the time card replaces orientation with a [career guide](../src/components/game/careerJourney.ts). It stays available after the protected opening ends. Picking a license, answering a letter or choosing a practice path sets the focus. Without an explicit selection prefer the first pending invitation, then the first licensed path without an honor, then the first license. Preserve the choice across tabs and a challenge victory. Reset it on a new founder, a restored solo city or a change of room or seat. It is local interface state.
+
+Display the sender, capped invitation progress and a route to the next action. Use fills for the Trading invitation and profitable closed positions for its honor. Show the check or partnership received after a reply. Continue advising toward the honor, with a shortcut to Training after replying and a library shift when study is needed and the founder can work. Opening Training or the Institute pins the selected path so a new letter cannot change the purchase. Show the chosen mastery once trained. The honor cards below retain their own counters.
+
+| License | Guidance before the next achievement |
+|---|---|
+| Entrepreneurship | First shop, freight for the next tower stage, then stage funding |
+| Trading | Check a recurring plan and resting orders before closing, buying, depositing or earning more cash |
+| Handwork | Paid shifts or an active employment contract |
+| Engineering | Parts for a radio, listing funds, an eligible product, then bids and auction close |
+| Management | Name the company, book a dispatcher, then check active bookings |
+| Investment | Existing certificate maturity, otherwise the largest affordable principal and 12-cycle due date |
+| Science | Library prerequisites, a subject to research or a handbook to publish |
+| Personal development | Restore low needs or maintain healthy waking cycles |
+| Government | Chair access, ticket selection, hearings, countdown and voting |
+
+**Letters.** Work displays the focused invitation when available, otherwise the first eligible unanswered letter in license order. With multiple offers the player can switch letters before replying. **Read and reply** opens Work and moves keyboard focus to the letter. Each requires the corresponding license and the current threshold. Existing accomplishments count. Choose once per career per generation. Cash comes from employers and increases wages to date. Insufficient employer funds leave that decision open. Partnership grants the listed ongoing benefit. Either reply opens advanced practice. Honors have their own thresholds and require only the license and achievement. Use **Collect honor** on the time card to record each once.
 
 | Path and sender | Invitation threshold | Check | Partnership | Honor threshold |
 |---|---|---:|---|---|
@@ -1846,7 +1879,7 @@ Suppress ordinary shortcuts for text inputs, selects, text areas, editable conte
 
 **Immediate feedback.** On a workspace button or lot click outside Settings, compare the state before and after the action. Show signed changes to cash, goods, workshop quantities, study and needs at the origin, rounded to hundredths. Clear the receipt after 1.65 seconds, on scrolling or resizing, or when the origin disappears. The Goods trade result lasts 2.6 seconds. A failed action with no state change yields no numerical receipt.
 
-**News.** Display one current message for 3.8 seconds. A newer notice replaces the current notice. When multiple district changes arrive together, check civic events, Night Line, completed plans, fairs, strikes and projects, expansion or landmark stages, opportunities and freight. Other producers include career milestones, pay, price alerts, other founders and letters. The underlying ledger, order, invitation or decision remains the source of its actual deadline.
+**News.** Display one current message for 3.8 seconds. A newer notice replaces the current notice. When multiple district changes arrive together, check the challenge result or last-cycle pause first, then civic events, Night Line, completed plans, fairs, strikes and projects, expansion or landmark stages, opportunities and freight. Other producers include career milestones, pay, price alerts, other founders and letters. The underlying ledger, order, invitation or decision remains the source of its actual deadline.
 
 **Sound.** Master, music and effects each default to 70 on a 0–100 scale. A pointer or key gesture unlocks browser audio. Suspend after the short fade when muted, hidden or paused. Poll every 90 ms and schedule 220 ms ahead in real audio time so that accelerating the city does not accelerate playback. Boroughs, contracts, deliveries and the night cycle affect the score. For simultaneous actions select the first applicable cue for awards, projects, travel, research, hiring or transactions. Exchange fills and targets have their own feedback, with caution cues for liquidation and stops. Preserve tap and lot-selection sounds.
 
@@ -1930,6 +1963,8 @@ Use the following additional tests as boundary cases for a reconstruction. Each 
 | Area | Behavior to preserve | Reference |
 |---|---|---|
 | Journey and story | Gate the opening, start the right scenario and settle time-limited choices on the correct tick | [Campaign](../tests/campaign.test.ts), [Night Line](../tests/story.test.ts) |
+| Timed challenges | Start from normal funds, earn each award once, stop on the last cycle, retry and restore the old checkpoint | [Freight and Freeport runs](../tests/scenario-journeys.test.ts), [Charter runs](../tests/peoples-charter.test.ts), [deadline guidance](../tests/challenge-guide.test.ts), [retry walkthrough](../scripts/play-challenge-retry.mjs) |
+| Careers | Check all nine destinations, multiple pending invitations, training, honors, victory and room changes | [Focus rules](../tests/career-journey.test.ts), [browser journey](../scripts/play-career-journey.mjs) |
 | City and products | Check construction, supply and cash through a developed city, then verify price, grade and collection effects | [Full city](../tests/full-city.test.ts), [economy balance](../tests/economy-balance.test.ts), [Market Hall](../tests/market-hall-editions.test.ts) |
 | Completion | Check landmark costs, late projects, succession and retained family benefits | [Metropolis and dynasty](../tests/metropolis-endgame-dynasty.test.ts) |
 | Exchange | Match at price and time priority, reconstruct the book, compare seeded simulation measurements | [Book reconstruction](../tests/order-book-reconstruction.test.ts), [market calibration](../tests/market-calibration.test.ts) |
