@@ -60,7 +60,7 @@ export const campaign = {
   "home.help.grow":
     "Choose a specialty after two deliveries. Build a depot to export surplus. At four deliveries, open the city directory for development rights and Company to hire a crew.",
   "home.help.keys":
-    "Space pauses. Number keys open visible tabs. Escape returns to your job or city. Use Crafting to make supplies and After hours to eat and rest. Select the gear for saves or the skyline for this menu.",
+    "On a phone, swipe the bottom bar or open All to pin favorite tabs. Space pauses. Number keys open unlocked tabs. Escape returns to your job or city. Use Crafting to make supplies and After hours to eat and rest. Select the gear for saves or the skyline for this menu.",
   "home.title1": "Capital",
   "home.title2": "City",
   "home.current": "{{ name }} · Generation {{ number }}",

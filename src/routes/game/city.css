@@ -389,6 +389,83 @@ button:focus-visible {
     display: none;
   }
 }
+.game-shell .stock-compact {
+  flex-wrap: nowrap;
+  min-height: 40px;
+  padding: 0 8px;
+  gap: 6px;
+}
+.stock-compact .money {
+  padding-right: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.stock-summary {
+  flex: 1;
+  min-width: 0;
+}
+.stock-summary > button {
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  gap: 4px;
+  color: var(--light);
+}
+.stock-summary .stock-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stock-summary > button .stock-item {
+  flex: 1;
+  justify-content: center;
+}
+.stock-summary > button .stock-item span {
+  display: none;
+}
+.stock-summary > button[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.stock-summary .stock-details {
+  display: grid;
+  gap: 8px;
+  width: min(320px, 100vw - 16px);
+  max-height: calc(100dvh - 112px);
+  overflow: auto;
+  background: #142635;
+  box-shadow: 0 10px 24px #071422ab;
+}
+.stock-details .stock-item b {
+  margin-left: auto;
+}
+.stock-details .stock-ticker {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--edge);
+}
+@media (max-width: 540px) {
+  .stock-summary > button .stock-item {
+    gap: 1px;
+    flex-direction: column;
+  }
+  .stock-summary > button .stock-item b {
+    font:
+      650 12px/14px system-ui,
+      sans-serif;
+  }
+  .stock-summary > button {
+    gap: 1px;
+  }
+}
+@media (max-width: 355px) {
+  .stock-compact:has(.stock-summary) .money svg {
+    display: none;
+  }
+}
 @media (max-width: 800px) {
   .workspace > aside:has(.desk-tools) {
     display: grid;

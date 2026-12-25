@@ -1,12 +1,12 @@
 import { createEffect, createMemo, createSignal, For, Show, untrack, type Component } from "solid-js";
-import { Landmark, Radio } from "lucide-solid";
+import { ArrowDown, Landmark, Radio } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { Changes } from "../../ui-kit/Changes";
 import { Popover } from "../../ui-kit/Popover";
 import { Button } from "../../ui-kit/Button";
 import { formatNumber } from "../../utils";
 import { digits, formatAmount, formatMoney, signedPercent, exchangeMoney } from "./format";
-import { quotedPrice } from "./exchange";
+import { quotedPrice, revealExchange } from "./exchange";
 import { ProgressionNode } from "../../progression/data";
 import type { OrderBookHeatmapEntry, PriceCandle } from "../../market";
 import { Panel } from "../../ui-kit/Panel";
@@ -108,9 +108,10 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
   });
   const nextCourse = () =>
     [ProgressionNode.Journaling, ProgressionNode.TradingAdvanced].find((course) => !progression.isComplete(course));
+  const destination = () => (!account.portfolio().Stock && account.netWorth() <= 0 ? "transfer" : "order");
   const guide = () => {
     if (account.portfolio().Stock) return t("exchange.hold");
-    if (account.netWorth() <= 0) return t("exchange.start");
+    if (destination() === "transfer") return t("exchange.start");
     return t("exchange.watch");
   };
   const chartHistogram = createMemo(() => {
@@ -177,8 +178,23 @@ const MarketBody: Component<MarketBodyProps> = (props) => {
           <Radio size={14} aria-hidden="true" />
           {following() ? t("exchange.following") : t("exchange.live")}
         </Button>
+        <Button
+          class="exchange-jump"
+          size="sm"
+          aria-controls={`exchange-${destination()}`}
+          onClick={() => revealExchange(destination())}
+        >
+          <ArrowDown size={16} aria-hidden="true" />
+          {t(`exchange.jump.${destination()}`)}
+        </Button>
       </header>
-      <div class="flex flex-1 min-h-0">
+      <div
+        id="exchange-chart"
+        role="region"
+        aria-label={t("exchange.jump.chart")}
+        tabindex="-1"
+        class="flex flex-1 min-h-0"
+      >
         <Panel bodyClass="min-h-0 flex-1 p-0" class="min-w-0 flex-1">
           <Chart
             candleInterval={settings.candleInterval()}

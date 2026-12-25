@@ -39,6 +39,7 @@ const active = async (name) => {
 try {
   await page.goto("http://127.0.0.1:4351/game");
   await click("Choose a scenario");
+  await page.locator('.founder-fields input[inputmode="numeric"]').fill("17");
   await page.locator(".mode-pick").filter({ hasText: "Merchant Freeport" }).click();
   await click("Found this city");
   await click("Pause");
@@ -113,6 +114,97 @@ try {
   await tab("Work");
   await page.setViewportSize({ width: 390, height: 844 });
   await active("Work");
+  // Two pins stay reachable even when the selected tab is at the far end of the bar.
+  const pin = async (name) => menu.getByRole("button", { name: "Pin " + name, exact: true }).tap();
+  const openAll = async () => {
+    await strip.getByRole("button", { name: "All" }).tap();
+    await menu.waitFor();
+  };
+  const select = async (name) => {
+    await menu.getByRole("button", { name, exact: true }).tap();
+    await menu.waitFor({ state: "hidden" });
+  };
+  const reachable = async (name) => {
+    const button = strip.getByRole("radio", { name, exact: true });
+    await button.waitFor();
+    assert.ok(
+      await button.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.left >= 0 &&
+          r.right <= innerWidth &&
+          [r.left + 5, r.right - 5].every((x) => el.contains(document.elementFromPoint(x, r.top + r.height / 2)))
+        );
+      }),
+      name + " is obscured",
+    );
+  };
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openAll();
+  await pin("Settings");
+  await pin("Account Profile");
+  await select("Career");
+  await active("Career");
+  await reachable("Settings");
+  await reachable("Account Profile");
+  await reachable("Career");
+  // Tap the rendered pin. Locator.tap() would scroll the strip before the tap.
+  const touchPin = async (name) => {
+    const box = await strip.getByRole("radio", { name, exact: true }).boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await active(name);
+  };
+  await touchPin("Account Profile");
+  await reachable("Career");
+  await touchPin("Settings");
+  await shot("pinned-tools");
+  await openAll();
+  await pin("Account Profile");
+  await pin("Settings");
+  await select("Work");
+  await active("Work");
+  // The first shop starts freight and reveals all five goods in Freeport.
+  await tab("City");
+  await page.locator(".blueprints .plan").first().tap();
+  const lot = page.locator('[data-cell="274"]');
+  await lot.tap();
+  await lot.tap();
+  await page.locator(".land-reserve").waitFor();
+  await tab("Work");
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [740, 360],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await active("Work");
+    const stats = await page.locator(".stockbar").evaluate((el) => ({
+      height: el.clientHeight,
+      fits: el.scrollWidth <= el.clientWidth,
+      counts: Array.from(el.querySelectorAll("button b"), (n) => n.innerText),
+    }));
+    assert.ok(stats.height <= 44 && stats.fits);
+    assert.equal(stats.counts.length, 5);
+    await page.getByRole("button", { name: "Inventory", exact: true }).tap();
+    const details = page.locator(".stock-details");
+    await details.waitFor();
+    assert.deepEqual(await details.locator("b").allInnerTexts(), stats.counts);
+    assert.match(await details.innerText(), /storage per item/);
+    const box = await details.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height);
+    await shot("stock-" + width);
+    await page.keyboard.press("Escape");
+    await details.waitFor({ state: "hidden" });
+    await openAll();
+    assert.ok(
+      await menu
+        .locator(".tab-sheet")
+        .evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1),
+    );
+    await select("Work");
+    await active("Work");
+  }
   assert.deepEqual(errors, []);
   console.log("Pinned tabs, scroll restoration, touch, resize and desktop navigation passed");
 } catch (e) {

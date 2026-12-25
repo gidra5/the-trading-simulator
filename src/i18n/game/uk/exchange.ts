@@ -1,4 +1,7 @@
 export default {
+  "exchange.jump.transfer": "До переказу",
+  "exchange.jump.order": "До заявки",
+  "exchange.jump.chart": "Графік",
   "exchange.regime.calm": "Ринок спокійний",
   "exchange.regime.active": "Ринок активний",
   "exchange.regime.turbulent": "Ринок нестабільний",

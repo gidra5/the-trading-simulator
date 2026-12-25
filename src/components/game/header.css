@@ -76,6 +76,12 @@
     min-width: 40px;
   }
 }
+@media (max-height: 480px) {
+  .game-shell:has(.mobile-tabs) .topbar {
+    padding-block: 1px;
+    min-height: 44px;
+  }
+}
 @media (min-width: 801px) and (max-width: 960px) {
   .game-shell .topbar .brand span {
     display: inline;

@@ -135,7 +135,9 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
 export default function GamePage() {
   let selectedSite: number | null = null;
   const [activeTab, setActiveTab] = createSignal<Tab>("work");
-  const phone = window.matchMedia("(max-width: 800px)");
+  const phone = window.matchMedia(
+    "(max-width: 800px), (pointer: coarse) and (max-width: 960px) and (max-height: 480px)",
+  );
   const [mobile, setMobile] = createSignal(phone.matches);
   const [switching, setSwitching] = createSignal(false);
   const resize = () => setMobile(phone.matches);
@@ -296,7 +298,9 @@ export default function GamePage() {
     { equals: (a, b) => a.join() === b.join() },
   );
   let workspace!: HTMLDivElement;
-  const scrollPositions = new Map<Tab, number>();
+  const scrollPositions = new Map<Tab, { page: number; main: number; aside: number }>();
+  let main!: HTMLElement;
+  let aside!: HTMLElement;
   const goodsView = createSignal<GoodsView>("wholesale");
   const craftView = createSignal<CraftView>("hand");
   const city = createMemo(() => {
@@ -316,24 +320,30 @@ export default function GamePage() {
     if (activeTab() !== "goods") goodsView[1]("wholesale");
     if (activeTab() !== "crafting") craftView[1]("hand");
   });
+  const restorePosition = (tab: Tab) => {
+    const saved = scrollPositions.get(tab);
+    workspace.scrollTop = saved?.page ?? 0;
+    main.scrollTop = saved?.main ?? 0;
+    aside.scrollTop = saved?.aside ?? 0;
+  };
   const mobileTab = (next: Tab) => {
-    if (activeTab() !== "skills") scrollPositions.set(activeTab(), workspace.scrollTop);
     if (activeTab() === next) {
-      workspace.scrollTop = 0;
+      scrollPositions.delete(next);
+      restorePosition(next);
       return;
     }
+    if (activeTab() !== "skills")
+      scrollPositions.set(activeTab(), { page: workspace.scrollTop, main: main.scrollTop, aside: aside.scrollTop });
     setActiveTab(next);
-    queueMicrotask(() => {
-      workspace.scrollTop = scrollPositions.get(next) ?? 0;
-    });
+    queueMicrotask(() => restorePosition(next));
   };
   const navigate = (next: Tab) => (mobile() ? mobileTab(next) : setActiveTab(next));
   createEffect(() => {
     activeTab();
     if (workspace) {
       workspace.scrollTop = 0;
-      workspace.querySelector("main")!.scrollTop = 0;
-      workspace.querySelector("aside")!.scrollTop = 0;
+      main.scrollTop = 0;
+      aside.scrollTop = 0;
     }
   });
   const accountState = createAccountGameState();
@@ -496,7 +506,7 @@ export default function GamePage() {
         />
 
         <ActionReceipt />
-        <StockBar />
+        <StockBar mobile={mobile()} />
         <CityNews pay={economy.pay()} office={economy.office} />
         <Show when={saves.warning()}>
           <div role="alert" class="text-warning px-3">
@@ -504,7 +514,7 @@ export default function GamePage() {
           </div>
         </Show>
         <div ref={workspace} class="workspace" data-view={activeTab()}>
-          <main>
+          <main ref={main}>
             <Switch>
               <Match when={activeTab() === "market"}>
                 <Suspense>
@@ -583,7 +593,7 @@ export default function GamePage() {
               </Match>
             </Switch>
           </main>
-          <aside>
+          <aside ref={aside}>
             <Show when={activeTab() === "skills" && !online.seat() && district.state().campaign.ancestors.length}>
               <div class="p-3">
                 <FamilyAlbum />
@@ -659,7 +669,7 @@ export default function GamePage() {
         </div>
       </Dialog>
       <Show when={search()}>
-        <FindActions tabs={mainTabs()} workspace={workspace} close={() => find(false)} go={setActiveTab} />
+        <FindActions tabs={mainTabs()} workspace={workspace} close={() => find(false)} go={navigate} />
       </Show>
       <Show when={title()}>
         <Title resume={() => openMenu(false)} start={found} worlds={() => showWorlds(true)} />

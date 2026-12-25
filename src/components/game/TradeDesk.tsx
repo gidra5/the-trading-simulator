@@ -1,5 +1,5 @@
 import { ArrowDownUp, ArrowRight, ArrowUpToLine, ChevronDown, ClipboardList, Clock3, ScrollText } from "lucide-solid";
-import { batch, createMemo, createSignal, For, Show } from "solid-js";
+import { batch, createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { cycleMs, goods, type Good } from "../../economy/district";
 import { Resource } from "../../economy/inventory";
 import { type Instruction, orderLimit, signals } from "../../economy/tradeDesk";
@@ -234,6 +234,11 @@ export function TradeDesk(props: { sell: Good | null }) {
   const full = () => editing() === null && book().orders.length >= orderLimit;
   const canSubmit = () => (standing() ? !full() && !stale() && shown() !== "invalid" : shown() === "ready");
   let ticket!: HTMLFormElement;
+  let prices!: HTMLDivElement;
+  onMount(() => {
+    // Following a sale quote should land on its history, even below a stacked ticket.
+    if (props.sell) prices.scrollIntoView({ block: "start" });
+  });
   const change = (patch: Partial<Instruction>) => {
     setNote("");
     setRule((prev) => ({ ...prev, ...patch }));
@@ -551,7 +556,7 @@ export function TradeDesk(props: { sell: Good | null }) {
           </output>
         </Show>
       </form>
-      <div class="desk-column">
+      <div class="desk-column" ref={prices}>
         <PairMarket rule={rule()} useLot={useLot} />
         <OrderQueue edit={edit} sample={sample} />
       </div>

@@ -342,3 +342,93 @@
   background: #1b3444;
   border-radius: 6px;
 }
+.goods-short {
+  display: none;
+}
+.goods-notices {
+  display: contents;
+}
+@media (max-width: 800px) {
+  .workspace[data-view="goods"] {
+    scroll-padding-top: 54px;
+  }
+  .city-page.wholesale {
+    gap: 10px;
+    padding-top: 0;
+  }
+  .wholesale .course-picker {
+    display: contents;
+  }
+  .wholesale .course-picker .goods-views[role="radiogroup"] {
+    order: -1;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    width: 100%;
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+  }
+  .wholesale .goods-views [role="radio"] {
+    flex: 1;
+    padding: 0 2px;
+    min-height: 46px;
+    font-size: 12px;
+    line-height: 1.2;
+    outline-offset: -2px;
+  }
+  .goods-views .goods-name {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+  .goods-short {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+  }
+  .goods-notices:not(:empty) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .wholesale .city-banner > div {
+    padding: 12px 14px;
+    min-height: 0;
+    gap: 4px;
+    width: 100%;
+  }
+  .wholesale .city-banner > svg {
+    mask-image: linear-gradient(90deg, transparent 20%, #0004 54%, #000 85%);
+  }
+  .wholesale .city-banner > div > span {
+    display: none;
+  }
+  .wholesale .city-banner > div > h1 {
+    font-size: 21px;
+    width: 85%;
+  }
+  .wholesale .city-banner > div > p {
+    width: 90%;
+  }
+  .wholesale .trading-post {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    font-size: 14px;
+  }
+  .wholesale .trading-post svg {
+    flex: none;
+  }
+  .wholesale .wholesale-lot {
+    display: grid;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .wholesale .wholesale-lot input {
+    width: 76px;
+    height: 38px;
+    font-size: 16px;
+  }
+}

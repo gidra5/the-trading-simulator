@@ -16,7 +16,7 @@ import {
   Wallet,
   X,
 } from "lucide-solid";
-import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup } from "solid-js";
 import { t } from "../../i18n/game";
 import { Button } from "../../ui-kit/Button";
 import { Dialog } from "../../ui-kit/Dialog";
@@ -62,19 +62,28 @@ export function MobileTabs(props: {
     props.onOpenChange(value);
   };
   onCleanup(() => props.onOpenChange(false));
+  const available = createMemo<Tab[]>(() => [
+    ...props.tabs,
+    ...(props.tabs.includes("market") ? ["account" as const] : []),
+    "settings",
+  ]);
+  const favorites = createMemo(() => pins().filter((tab) => available().includes(tab)));
+  const fixed = () => Math.min(2, favorites().length);
   const options = createMemo(() => {
-    const order = [...pins(), "work", "economy", "goods", "market", "government", "invest", "company"];
+    const order: Tab[] = ["work", "economy", "goods", "market", "government", "invest", "company"];
+    const rest = props.tabs.filter((tab) => !favorites().includes(tab));
     const rank = (tab: Tab) => (order.includes(tab) ? order.indexOf(tab) : order.length);
-    const tabs = [...props.tabs];
-    if (tabs.length > 4 || pins().length) tabs.sort((a, b) => rank(a) - rank(b));
-    return tabs.map((value) => {
+    if (props.tabs.length > 4 || favorites().length) rest.sort((a, b) => rank(a) - rank(b));
+    return [...favorites(), ...rest].map((value) => {
       const Icon = icons[value];
+      const short = value === "account" || value === "settings";
       return {
         value,
         label: (
           <>
             <Icon aria-hidden="true" size={19} />
-            <span>{t(`tabs.${value}`)}</span>
+            <span classList={{ "tab-full-name": short }}>{t(`tabs.${value}`)}</span>
+            {short && <span aria-hidden="true">{t(`nav.short.${value}`)}</span>}
           </>
         ),
       };
@@ -91,14 +100,14 @@ export function MobileTabs(props: {
   };
   let navigation!: HTMLElement;
   createEffect(() => {
-    options();
-    props.active;
+    const index = options().findIndex((option) => option.value === props.active);
+    if (index < fixed()) return;
     queueMicrotask(() =>
       navigation.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }),
     );
   });
   return (
-    <nav ref={navigation} class="mobile-tabs" aria-label={t("nav.title")}>
+    <nav ref={navigation} class="mobile-tabs" data-fixed={fixed()} aria-label={t("nav.title")}>
       <Radio options={options()} value={props.active} onChange={props.go} />
       <Button
         variant="ghost"
@@ -119,9 +128,7 @@ export function MobileTabs(props: {
         </div>
         <p>{t("nav.hint")}</p>
         <div class="tab-choices">
-          <For
-            each={[...props.tabs, ...(props.tabs.includes("market") ? ["account" as const] : []), "settings" as const]}
-          >
+          <For each={available()}>
             {(tab) => {
               const Icon = icons[tab];
               const name = () => t(`tabs.${tab}`);
@@ -139,16 +146,14 @@ export function MobileTabs(props: {
                     <Icon aria-hidden="true" size={18} />
                     {name()}
                   </Button>
-                  <Show when={props.tabs.includes(tab)}>
-                    <Button
-                      variant="icon"
-                      aria-label={t("nav.pin", { name: name() })}
-                      aria-pressed={pinned()}
-                      onClick={() => toggle(tab)}
-                    >
-                      <Pin size={16} aria-hidden="true" fill={pinned() ? "currentColor" : "none"} />
-                    </Button>
-                  </Show>
+                  <Button
+                    variant="icon"
+                    aria-label={t("nav.pin", { name: name() })}
+                    aria-pressed={pinned()}
+                    onClick={() => toggle(tab)}
+                  >
+                    <Pin size={16} aria-hidden="true" fill={pinned() ? "currentColor" : "none"} />
+                  </Button>
                 </div>
               );
             }}

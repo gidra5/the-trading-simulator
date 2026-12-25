@@ -93,7 +93,7 @@ try {
   await sheet.getByRole("button", { name: "Закріпити «Дозвілля»" }).tap();
   const firstTab = page.locator(".mobile-tabs").getByRole("radio").first();
   assert.equal(await firstTab.innerText(), "Дозвілля");
-  await sheet.getByRole("button", { name: "Налаштування" }).tap();
+  await sheet.getByRole("button", { name: "Налаштування", exact: true }).tap();
   await click("Зберегти");
   await page.getByText("Контрольну точку збережено на цьому пристрої.").waitFor();
   await shot("uk-settings");

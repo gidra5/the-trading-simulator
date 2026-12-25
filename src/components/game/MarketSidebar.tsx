@@ -1,5 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, For, Show, type Component } from "solid-js";
-import { Bell, CalendarClock, Landmark, Ticket, Wallet, X } from "lucide-solid";
+import { ArrowUp, Bell, CalendarClock, Landmark, Ticket, Wallet, X } from "lucide-solid";
 import { t } from "../../i18n/game";
 import { limitModes } from "../../economy/account";
 import type { OrderSide } from "../../market";
@@ -12,7 +12,7 @@ import { Radio } from "../../ui-kit/Radio";
 import { TextInput } from "../../ui-kit/TextInput";
 import { formatNumber, parseDecimal } from "../../utils";
 import { digits, formatAmount, formatMoney, exchangeMoney } from "./format";
-import { quotedPrice } from "./exchange";
+import { quotedPrice, revealExchange } from "./exchange";
 import { orderKindValues, orderSideValues, type OrderKind } from "./types";
 import { openOffers } from "../../partners/exchange";
 import { online } from "../../partners/online";
@@ -336,10 +336,10 @@ export const MarketSidebar: Component = () => {
       <ChallengeProgress />
       <Panel
         title={
-          <>
+          <span id="exchange-transfer" class="broker-heading" tabindex="-1">
             <Wallet size={16} aria-hidden="true" />
             {t("market.transfer.title")}
-          </>
+          </span>
         }
       >
         <div class="grid gap-2">
@@ -399,15 +399,26 @@ export const MarketSidebar: Component = () => {
       </Panel>
       <Panel
         title={
-          <>
+          <span id="exchange-order" class="broker-heading" tabindex="-1">
             <Ticket size={16} aria-hidden="true" />
             {t("market.order.placement")}
-          </>
+          </span>
         }
         actions={
-          <span class="font-mono-primary-xs-rg">
-            {t("exchange.position")} {formatAmount(account.portfolio().Stock)}
-          </span>
+          <>
+            <span class="font-mono-primary-xs-rg">
+              {t("exchange.position")} {formatAmount(account.portfolio().Stock)}
+            </span>
+            <Button
+              class="exchange-jump"
+              size="sm"
+              aria-controls="exchange-chart"
+              onClick={() => revealExchange("chart")}
+            >
+              <ArrowUp size={16} aria-hidden="true" />
+              {t("exchange.jump.chart")}
+            </Button>
+          </>
         }
       >
         <div class="grid gap-2">
@@ -485,7 +496,7 @@ export const MarketSidebar: Component = () => {
                     active={parseDecimal(size()) === value}
                     onClick={() => setSize(String(value))}
                   >
-                    {value}
+                    {formatAmount(value)}
                   </Button>
                 )}
               </For>
@@ -499,7 +510,7 @@ export const MarketSidebar: Component = () => {
                 <span class="font-mono-primary-sm-rg">{exchangeMoney(order().total)}</span>
               </div>
               <div class="font-body-primary-xs-rg text-text-secondary">
-                {t("exchange.fee", { fee: "$" + formatNumber(order().fee, digits) })}
+                {t("exchange.fee", { fee: exchangeMoney(order().fee) })}
               </div>
               <Show when={order().size < parseDecimal(size())}>
                 <p class="font-body-primary-xs-rg text-warning">

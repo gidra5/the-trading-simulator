@@ -4,6 +4,9 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ChartLine,
+  Gavel,
+  Store,
+  UsersRound,
   ChevronDown,
   Cog,
   Flame,
@@ -298,7 +301,8 @@ function Wholesale(props: { inspectBid: (good: Good) => void }) {
     </>
   );
 }
-export type GoodsView = "wholesale" | "hall" | "network" | "desk" | "people";
+const viewIcons = { wholesale: Store, people: UsersRound, desk: ChartLine, network: Truck, hall: Gavel };
+export type GoodsView = keyof typeof viewIcons;
 export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsView> }) {
   const dispatch = () => Object.keys(district.state().network.shops).length >= 2;
   const hasHall = () => district.permits() >= 8 || district.engineer();
@@ -310,15 +314,34 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
         (v) =>
           v === "wholesale" || v === "people" || (v === "network" ? dispatch() : v === "desk" ? hasDesk() : hasHall()),
       )
-      .map((value) => ({ value, label: t(`hall.view.${value}`) })),
+      .map((value) => {
+        const Icon = viewIcons[value];
+        return {
+          value,
+          label: (
+            <>
+              <span class="goods-name">{t(`hall.view.${value}`)}</span>
+              <span class="goods-short" aria-hidden="true">
+                <Icon size={16} />
+                {t(`hall.short.${value}`)}
+              </span>
+            </>
+          ),
+        };
+      }),
   );
   const [selected, setSelected] = createSignal<Good | null>(null);
+  let page!: HTMLDivElement;
+  const open = (next: GoodsView) => {
+    setSelected(null);
+    setView(next);
+    // The phone's workspace scrolls, while on desktop only its main panel does.
+    page.scrollIntoView({ block: "start" });
+  };
   const inspectBid = (good: Good) => {
     setSelected(good);
     setView("desk");
-    page.scrollTo({ top: 0 });
   };
-  let page!: HTMLDivElement;
   const people = () => view() === "people";
   const network = () => view() === "network" && dispatch();
   const freight = createMemo(() =>
@@ -363,34 +386,34 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
       <Show when={options().length > 1}>
         <div class="course-picker">
           <Radio
+            class="goods-views"
             options={options()}
-            value={view()}
-            onChange={(v) => {
-              setSelected(null);
-              setView(v);
-            }}
+            value={options().some((option) => option.value === view()) ? view() : "wholesale"}
+            onChange={open}
           />
-          <Show when={dispatch() && !network() && (freight() || vacancies())}>
-            <Button class="commodity-fleet" size="sm" variant="ghost" onClick={() => setView("network")}>
-              <Truck size={15} aria-hidden="true" />
-              {t("desk.fleet", { units: freight(), jobs: vacancies() })}
-            </Button>
-          </Show>
-          <Show when={outstanding() && !desk()}>
-            <Button size="sm" variant="ghost" onClick={() => setView("desk")}>
-              {t("desk.summary", { count: outstanding() })}
-            </Button>
-          </Show>
-          <Show when={district.state().auction.live}>
-            {(live) => (
-              <small class="reward">
-                {t("hall.live", {
-                  price: formatMoney(live().bids.at(-1)!.amount),
-                  seconds: Math.max(0, Math.ceil((live().closes * cycleMs - time.time()) / 1000)),
-                })}
-              </small>
-            )}
-          </Show>
+          <div class="goods-notices">
+            <Show when={dispatch() && !network() && (freight() || vacancies())}>
+              <Button class="commodity-fleet" size="sm" variant="ghost" onClick={() => open("network")}>
+                <Truck size={15} aria-hidden="true" />
+                {t("desk.fleet", { units: freight(), jobs: vacancies() })}
+              </Button>
+            </Show>
+            <Show when={outstanding() && !desk()}>
+              <Button size="sm" variant="ghost" onClick={() => open("desk")}>
+                {t("desk.summary", { count: outstanding() })}
+              </Button>
+            </Show>
+            <Show when={district.state().auction.live}>
+              {(live) => (
+                <small class="reward">
+                  {t("hall.live", {
+                    price: formatMoney(live().bids.at(-1)!.amount),
+                    seconds: Math.max(0, Math.ceil((live().closes * cycleMs - time.time()) / 1000)),
+                  })}
+                </small>
+              )}
+            </Show>
+          </div>
         </div>
       </Show>
       <Show

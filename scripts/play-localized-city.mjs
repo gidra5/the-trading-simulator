@@ -37,9 +37,12 @@ async function inspect(page, name, selector) {
           const width = Math.ceil(measure.measureText(text).width);
           if (width > room + 1) failures.push(["select", room, width, text]);
         }
+        // The range and cursor extend into the plot's 8 px margins. Still check the whole figure.
+        const margin = node.matches(".price-trace-plot, .price-trace-guide") ? 8 : 1;
         const clipY = style.overflowY === "hidden" && node.scrollHeight > node.clientHeight + 1;
         const clipX =
-          node.scrollWidth > node.clientWidth + 1 && (node === root || !["auto", "scroll"].includes(style.overflowX));
+          node.scrollWidth > node.clientWidth + margin &&
+          (node === root || !["auto", "scroll"].includes(style.overflowX));
         if (clipX || clipY)
           failures.push([
             node.className || node.tagName,
@@ -54,6 +57,37 @@ async function inspect(page, name, selector) {
       errors.push(name + "-" + width);
       console.error(name, width, overflow);
     }
+  }
+}
+
+async function switchGoods(page, strings) {
+  const industry = await strings("industry");
+  const operations = await strings("operations");
+  const nav = page.locator(".goods-views");
+  const workspace = page.locator(".workspace");
+  for (const [width, height] of [
+    [320, 568],
+    [640, 360],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.locator(".trade-desk").evaluate((el) => el.scrollIntoView({ block: "end" }));
+    // Check reachability before Playwright can scroll the buttons into view.
+    const box = await nav.boundingBox();
+    const area = await workspace.boundingBox();
+    assert.ok(Math.abs(box.y - area.y) <= 1 && box.height < area.height / 3);
+    assert.ok(
+      await nav.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth && [...el.children].every((button) => button.offsetHeight >= 44),
+      ),
+    );
+    await nav.getByRole("radio", { name: industry["hall.view.network"] }).tap();
+    await page.locator(".dispatch-office").waitFor();
+    assert.equal(await workspace.evaluate((el) => el.scrollTop), 0);
+    await nav.getByRole("radio", { name: operations["hall.view.wholesale"] }).tap();
+    await page.locator(".commodity-tape").last().tap();
+    const prices = await page.locator(".desk-market").boundingBox();
+    assert.ok(prices.y >= box.y + box.height && prices.y < area.y + area.height);
+    assert.equal(await page.locator(".desk-pair select").last().inputValue(), "Money");
   }
 }
 
@@ -102,6 +136,13 @@ async function check(locale, scenario) {
       await lot.click();
       await page.locator(".land-reserve").waitFor();
       await desk("workshop", ".construction-bar");
+      // A second shop unlocks Logistics and two closes unlock sale histories.
+      await page.locator('[data-cell="275"]').tap();
+      await page.locator(".blueprints .plan").first().tap();
+      await click(common["header.speed"]);
+      await page.getByLabel(common["header.timeSkip.duration"]).fill("18s");
+      await click(common["header.timeSkip.submit"]);
+      await page.locator("dialog[aria-modal=true]").waitFor({ state: "hidden" });
       await tab(city["tabs.life"]);
       await desk("life", ".after-hours");
       if (await page.locator(".household").count()) {
@@ -123,6 +164,7 @@ async function check(locale, scenario) {
       await page.getByRole("combobox", { name: trade["desk.take"] }).selectOption("Tools");
       await desk("orders", ".trade-desk");
       await desk("signal", ".desk-conditions");
+      await switchGoods(page, strings);
     }
   } catch (error) {
     await page.screenshot({ path: output + "/failure-" + locale + "-" + scenario + ".png" });

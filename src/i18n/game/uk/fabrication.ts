@@ -182,7 +182,7 @@ export default {
   "editions.clearance": "Після останнього візиту залишки розпродадуть по {{ amount }} за штуку.",
   "editions.loyalty": "Лояльність {{ level }}/5 · +{{ bonus }}% до цін майстерні",
   "editions.compare": "Звичайний продаж · {{ amount }}",
-  "editions.launch": "Випустити «{{ count }}» · Сплатити {{ amount }}",
+  "editions.launch": "Випустити {{ count }} шт. · Сплатити {{ amount }}",
   "editions.markdown": "Знизити ціну на 25% · до +20 п. інтересу",
   "editions.reduced": "Ціну вже знижено на 25%",
   "editions.sold": "Продажі покупцям",

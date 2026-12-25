@@ -61,7 +61,7 @@ export const work = {
   "work.job.papers": "Deliver papers",
   "work.job.freight": "Unload boxcars",
   "work.job.library": "Sort library books",
-  "work.hint.papers": "The newsstand buys you lunch every fourth shift.",
+  "work.hint.papers": "The newsstand gives you 1 Food every fourth shift.",
   "work.hint.freight": "One timber every fourth shift. Heavy work costs calm.",
   "work.hint.library": "Earn {{ points }} study points each shift. Spend them on research.",
   "work.duty": "Clock in",

@@ -8,6 +8,7 @@ import { lotNumber } from "./location";
 import { residents } from "../../economy/neighbors";
 import { createMemo, createSignal, For, lazy, Show, Suspense } from "solid-js";
 import {
+  ChevronDown,
   Route,
   Flag,
   Handshake,
@@ -31,6 +32,7 @@ import {
 import { basePrice, baseValue, buildings, plans, goods, cycleMs, type Plan, type Cargo } from "../../economy/district";
 import { t } from "../../i18n/game";
 import { actor, district, settings, time } from "../../routes/game/state";
+import { Popover } from "../../ui-kit/Popover";
 import { Button } from "../../ui-kit/Button";
 import { Workshop } from "../../ui-kit/Workshop";
 import { formatMoney } from "./format";
@@ -63,38 +65,77 @@ export function Stock(props: { cargo: Cargo }) {
   );
 }
 
-export function StockBar() {
+export function StockBar(props: { mobile: boolean }) {
   const market = () => state().contracts.length || district.engineer() || district.management();
   const remaining = createMemo(() => Math.ceil((district.untilTide() * cycleMs - time.time()) / 1000));
+  const [open, setOpen] = createSignal(false);
+  const items = createMemo(() => goods.filter((g) => district.unlocked(g) && (market() || resources()[g] > 0)));
+  const stock = () => (
+    <For each={items()}>
+      {(g) => {
+        const Icon = icons[g];
+        return (
+          <span
+            class="stock-item"
+            classList={{
+              "in-demand": !!market() && district.event().good === g,
+              "at-capacity": resources()[g] >= district.capacity(),
+            }}
+            title={t("city.storage", { count: district.capacity() })}
+          >
+            <Icon size={16} aria-hidden="true" />
+            <span>{t(`resource.${g}`)}</span>
+            <b>{Math.floor(resources()[g])}</b>
+          </span>
+        );
+      }}
+    </For>
+  );
+  const ticker = () => (
+    <Show when={market()}>
+      <span class="stock-ticker" title={t(`city.news.${district.event().name}`)}>
+        <TrendingUp size={17} aria-hidden="true" />
+        {t("city.premium", { item: t(`resource.${district.event().good}`), seconds: remaining() })}
+      </span>
+    </Show>
+  );
   return (
-    <div class="stock stockbar">
+    <div class="stock stockbar" classList={{ "stock-compact": props.mobile }}>
       <span class="money">
         <Wallet size={18} />
         {formatMoney(resources().Money)}
       </span>
-      <For each={goods}>
-        {(g) => {
-          const Icon = icons[g];
-          return (
-            <Show when={district.unlocked(g) && (market() || resources()[g] > 0)}>
-              <span
-                classList={{
-                  "in-demand": !!market() && district.event().good === g,
-                  "at-capacity": resources()[g] >= district.capacity(),
-                }}
-                title={t("city.storage", { count: district.capacity() })}
-              >
-                <Icon size={16} /> {t(`resource.${g}`)} <b>{Math.floor(resources()[g])}</b>
-              </span>
-            </Show>
-          );
-        }}
-      </For>
-      <Show when={market()}>
-        <span class="stock-ticker" title={t(`city.news.${district.event().name}`)}>
-          <TrendingUp size={17} aria-hidden="true" />
-          {t("city.premium", { item: t(`resource.${district.event().good}`), seconds: remaining() })}
-        </span>
+      <Show
+        when={props.mobile && items().length}
+        fallback={
+          <>
+            {stock()}
+            {ticker()}
+          </>
+        }
+      >
+        <Popover
+          open={open()}
+          onOpenChange={setOpen}
+          class="stock-summary"
+          contentClass="stock-details"
+          trigger={
+            <Button
+              variant="ghost"
+              aria-expanded={open()}
+              aria-label={t("market.transfer.inventory")}
+              onClick={() => setOpen(!open())}
+            >
+              {stock()}
+              <ChevronDown size={16} aria-hidden="true" />
+            </Button>
+          }
+        >
+          <strong>{t("market.transfer.inventory")}</strong>
+          {stock()}
+          <small>{t("city.storage", { count: district.capacity() })}</small>
+          {ticker()}
+        </Popover>
       </Show>
     </div>
   );

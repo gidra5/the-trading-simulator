@@ -1,4 +1,7 @@
 export const exchange = {
+  "exchange.jump.transfer": "Cash transfer",
+  "exchange.jump.order": "Order ticket",
+  "exchange.jump.chart": "Chart",
   "exchange.regime.calm": "Tape: Calm",
   "exchange.regime.active": "Tape: Active",
   "exchange.regime.turbulent": "Tape: Turbulent",

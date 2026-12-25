@@ -10,6 +10,10 @@
   flex: 1;
   overflow-x: auto;
   overscroll-behavior-x: contain;
+  --slots: 4;
+  --step: calc((100% + 2px) / var(--slots));
+  --fixed: 0;
+  scroll-padding-inline-start: calc(var(--step) * var(--fixed));
   scroll-snap-type: x proximity;
   scrollbar-width: none;
   gap: 2px;
@@ -17,7 +21,6 @@
 .mobile-tabs > [role="radiogroup"] button,
 .mobile-tabs > .tab-menu {
   height: 50px;
-  min-width: max-content;
   padding: 2px;
   flex-direction: column;
   gap: 3px;
@@ -30,7 +33,38 @@
 }
 .mobile-tabs [role="radio"] {
   scroll-snap-align: start;
-  flex: 1 0 max(77px, calc((100% - 6px) / 4));
+  flex: 1 0 calc(var(--step) - 2px);
+  min-width: 0;
+}
+.mobile-tabs .tab-full-name {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.mobile-tabs[data-fixed="1"] > [role="radiogroup"] {
+  --fixed: 1;
+}
+.mobile-tabs[data-fixed="2"] > [role="radiogroup"] {
+  --fixed: 2;
+}
+/* Keep both favorites in the same keyboard group as the scrolling tabs. */
+.mobile-tabs:not([data-fixed="0"]) [role="radio"]:first-child,
+.mobile-tabs[data-fixed="2"] [role="radio"]:nth-child(2) {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  scroll-snap-align: none;
+  transition-property: color, border-color;
+  box-shadow: 0 0 0 2px #101e2b;
+}
+.mobile-tabs[data-fixed="2"] [role="radio"]:nth-child(2) {
+  inset-inline-start: var(--step);
+}
+.mobile-tabs:not([data-fixed="0"]) [role="radio"]:first-child[aria-checked="false"],
+.mobile-tabs[data-fixed="2"] [role="radio"]:nth-child(2)[aria-checked="false"] {
+  color: #ffdb9e;
+  background: #243648;
 }
 .mobile-tabs > .tab-menu {
   flex: none;
@@ -43,7 +77,7 @@
   padding: 0;
 }
 [data-dialog-backdrop] > .tab-sheet {
-  width: min(100%, 560px);
+  width: min(100%, 580px);
   border-radius: 18px 18px 0 0;
   padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
 }
@@ -53,8 +87,8 @@
     serif;
   color: var(--paper);
 }
-.tab-sheet p {
-  margin: 0 0 12px;
+.game-shell .tab-sheet p {
+  margin: 4px 0 12px;
   font-size: 13px;
   color: var(--light);
 }
@@ -70,7 +104,7 @@
 }
 .tab-sheet button {
   min-height: 46px;
-  min-width: 42px;
+  min-width: 44px;
 }
 .tab-choice button:first-child {
   flex: 1;
@@ -91,12 +125,23 @@
 .tab-choice [aria-current] {
   background: #3a392d;
 }
-@media (max-width: 370px) {
+@media (max-width: 470px) {
   .tab-choice button:first-child svg {
     display: none;
   }
-  .mobile-tabs [role="radio"] {
-    flex-basis: calc((100% - 4px) / 3);
+  .tab-choice button:first-child {
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 380px) {
+  .mobile-tabs > [role="radiogroup"] {
+    --slots: 3;
+  }
+  [data-dialog-backdrop] > .tab-sheet {
+    padding-inline: 8px;
+  }
+  .tab-choice button:first-child {
+    font-size: 12px;
   }
 }
 @media (max-height: 480px) {
@@ -106,12 +151,22 @@
     flex-direction: row;
   }
   .mobile-tabs > [role="radiogroup"] button svg,
-  .mobile-tabs > .tab-menu svg {
+  .mobile-tabs > .tab-menu svg,
+  .tab-choice button:first-child svg {
     display: none;
   }
-}
-@media (max-width: 355px) {
+  [data-dialog-backdrop] > .tab-sheet {
+    width: 100%;
+    padding-block: 4px calc(6px + env(safe-area-inset-bottom));
+  }
   .tab-sheet .tab-choices {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(152px, 1fr));
+  }
+  .tab-choice button:first-child {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  .game-shell .tab-sheet p {
+    margin: 0 0 6px;
   }
 }

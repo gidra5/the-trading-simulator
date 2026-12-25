@@ -20,7 +20,13 @@ async function check(locale, other) {
   const [home, common, city, work, ops, mastery] = await Promise.all(
     ["campaign", "common", "city", "work", "operations", "mastery"].map((file) => dictionary(lang, file)),
   );
-  const page = await browser.newPage({ locale, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  const page = await browser.newPage({
+    locale,
+    viewport: { width: 320, height: 568 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
   page.on("pageerror", (e) => errors.push(e.message));
   const { click, tab } = controls(page);
   const inspect = async (name, selector) => {
@@ -65,7 +71,29 @@ async function check(locale, other) {
     await page.goto("http://127.0.0.1:4360/game");
     await click(home["home.start"]);
     await click(common["header.pause"]);
-    await shifts("papers", 10);
+    const papers = page.locator("[data-job=papers] .job-actions button").last();
+    for (const [width, height] of [
+      [375, 667],
+      [740, 360],
+      [568, 320],
+      [844, 390],
+      [320, 568],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const area = await page.locator(".workspace").boundingBox();
+      const btn = await papers.boundingBox();
+      assert.ok(
+        btn.height >= 44 && btn.y >= area.y && btn.y + btn.height <= area.y + area.height,
+        lang + " " + width + " first shift",
+      );
+    }
+    await page.screenshot({ path: output + "/" + lang + "-first-shift.png", animations: "disabled" });
+    const box = await papers.boundingBox();
+    // Clocking in unlocks after shift three. Repeated taps must still earn the next wage.
+    for (let i = 0; i < 4; i++) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    assert.equal(await page.locator(".shift-progress progress").getAttribute("value"), "4");
+    assert.equal(await page.locator("[data-job=papers] [aria-pressed]").getAttribute("aria-pressed"), "false");
+    await shifts("papers", 6);
     const clock = page.locator("[data-job=papers] button").first();
     await clock.click();
     await inspect("office", ".job-board");

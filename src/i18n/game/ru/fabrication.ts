@@ -181,7 +181,7 @@ export default {
   "editions.clearance": "После последнего визита остатки распродадут по {{ amount }} за штуку.",
   "editions.loyalty": "Лояльность {{ level }}/5 · +{{ bonus }}% к ценам мастерской",
   "editions.compare": "Обычная продажа · {{ amount }}",
-  "editions.launch": "Выпустить «{{ count }}» · Заплатить {{ amount }}",
+  "editions.launch": "Выпустить {{ count }} шт. · Заплатить {{ amount }}",
   "editions.markdown": "Снизить цену на 25% · до +20 п. интереса",
   "editions.reduced": "Цена уже снижена на 25%",
   "editions.sold": "Продажи покупателям",
