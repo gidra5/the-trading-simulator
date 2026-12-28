@@ -7,6 +7,8 @@ export default {
   "nav.hint": "Закріпи улюблені вкладки. Дві останні залишаться на місці, коли гортатимеш панель.",
   "nav.short.account": "Рахунок",
   "nav.short.settings": "Опції",
+  "nav.skillsReady": "Можна опанувати навички · {{ count }}",
+  "nav.priceAlert": "Спрацювало сповіщення про ціну",
   "nav.pin": "Закріпити «{{ name }}»",
   "find.title": "Знайти дію",
   "find.shortcut": "Знайти дію  /",

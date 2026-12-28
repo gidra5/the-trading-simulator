@@ -20,6 +20,7 @@
 }
 .mobile-tabs > [role="radiogroup"] button,
 .mobile-tabs > .tab-menu {
+  position: relative;
   height: 50px;
   padding: 2px;
   flex-direction: column;
@@ -30,6 +31,15 @@
   font-weight: 600;
   outline-offset: -2px;
   border-radius: 8px;
+}
+.mobile-tabs > [role="radiogroup"] .attention-pip,
+.mobile-tabs > .tab-menu .attention-pip {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+.tab-choice .attention-pip {
+  margin-left: auto;
 }
 .mobile-tabs [role="radio"] {
   scroll-snap-align: start;
@@ -140,6 +150,13 @@
   }
 }
 @media (max-height: 480px) {
+  .mobile-tabs > [role="radiogroup"] .attention-pip,
+  .mobile-tabs > .tab-menu .attention-pip {
+    top: 0;
+    height: 12px;
+    min-width: 12px;
+    font-size: 9px;
+  }
   .mobile-tabs > [role="radiogroup"] button,
   .mobile-tabs > .tab-menu {
     height: 44px;

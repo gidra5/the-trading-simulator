@@ -1,4 +1,25 @@
 # Career playtests
+## 2026-12-28 · Milestone 31 · Tactile controls, attention badges and 1-click actions
+
+Measured on the fresh production build (`dist/`) across desktop (`1440 × 900`) and phone (`390 × 844`, `320 × 568`) viewports in English, Ukrainian and Russian.
+
+### Impact measurements
+
+| Metric | Before (M30) | After (M31) |
+|---|---:|---:|
+| Clicks to learn an available skill from `Work` or `Crafting` | 2 (strip → Career → Learn) | **1** (direct `Learn` button on progress strip) |
+| Clicks to take a break when Calm < 35% on `Crafting` | 2 (Open After hours → Take a break) | **1** (direct `Take a break` button in warning banner) |
+| Concurrent floating receipts during rapid clicks | 1 (replaced previous) | **Up to 6** (stacked with horizontal jitter) |
+| Style recalculations over 120 rapid clicks (receipt layout batching) | 850 | **251** (−70.5%) |
+| `StockBar` icon-to-quantity gap in `.stock-many` mode | Split across 2 full columns | **5 px** centered pair above good label |
+| First Avenue `play-hints` at `320 × 568` (`Work` / `After hours` / `Career`) | 388 / 409 / 1,339 px (0 overflow) | **388 / 409 / 1,339 px (0 overflow)** |
+
+### Verification summary
+
+- **Typecheck & unit suite**: `pnpm check` passed; all **699/699** Vitest tests across 75 files passed (including 8 new `tests/attention.test.ts` cases and 11 `tests/career-journey.test.ts` cases).
+- **Playwright gameplay suites (`dist/`)**: `test:hints`, `test:mobile`, `test:localized-career`, `test:localized-city`, `test:skill-planner` (all 101 skills in `en`/`uk`/`ru`), and `test:journey` all passed with zero errors and zero horizontal/vertical overflow.
+- **Visual checks**: Verified gold Art Deco primary bevels and legible dark cost text on promoted `After hours` recovery buttons, `AttentionPip` indicators across desktop tabs, mobile bottom bar, `All` sheet and footer vitals, `.bank-seal` clearance (`116 px`), and tab-aware `CareerFocus` defaults (`City Hall` → `Public office`, `Work` → `Paid work`).
+
 ## 2026-12-25 · Milestone 25 · Skills earned through specific actions
 
 The [94-skill catalog](game-design.md#complete-skill-catalog) now uses 28 counters. The first livelihood is a free choice. Later skills check completed actions, prerequisites and, for the other livelihood, an explicit purchase or delivery. Learning preserves progress toward related goals. Academy study points pay for research, publishing and specialization.

@@ -71,10 +71,17 @@ export function Footer(props: { onLife: () => void; onSettings: () => void; onFe
           <For each={Object.values(Need)}>
             {(n) => {
               const Icon = needIcons[n];
-              const percent = createMemo(() => Math.ceil(actor.needs.needs()[n]));
+              const percent = createMemo(() => Math.floor(actor.needs.needs()[n]));
               const label = () => t(`needs.need.${n}`) + " " + percent() + "%";
               return (
-                <Button variant="ghost" size="sm" title={label()} aria-label={label()} onClick={props.onLife}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  classList={{ low: percent() < 70, urgent: percent() < 35 }}
+                  title={label()}
+                  aria-label={label()}
+                  onClick={props.onLife}
+                >
                   <Icon size={15} class={percent() < 35 ? "text-danger" : percent() < 70 ? "text-warning" : "met"} />
                   <span>{percent()}%</span>
                 </Button>

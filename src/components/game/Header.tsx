@@ -11,6 +11,7 @@ import { Radio } from "../../ui-kit/Radio";
 import { TextInput } from "../../ui-kit/TextInput";
 import { challenges } from "../../economy/campaign";
 import { district, settings } from "../../routes/game/state";
+import type { TabAttention } from "./attention";
 import "./header.css";
 
 type HeaderProps = {
@@ -21,6 +22,7 @@ type HeaderProps = {
   isTimeSkipRunning: boolean;
   onTimeSkip: (durationMs: number) => void;
   tabs: readonly Tab[];
+  attention: TabAttention;
   onTabChange: (tab: Tab) => void;
 };
 
@@ -44,7 +46,18 @@ export type Tab =
 export const Header: Component<HeaderProps> = (props) => {
   const [isSpeedOpen, setIsSpeedOpen] = createSignal(false);
   const [timeSkipInput, setTimeSkipInput] = createSignal("30s");
-  const tabs = createMemo(() => props.tabs.map((value) => ({ value, label: t(`tabs.${value}`) })));
+  const tabs = createMemo(() =>
+    props.tabs.map((value) => ({
+      value,
+      label: t(`tabs.${value}`),
+      get badge() {
+        return props.attention(value);
+      },
+      get description() {
+        return props.attention(value)?.reason;
+      },
+    })),
+  );
   const timeSkipDuration = createMemo(() => {
     const ms = parseSimulationDuration(timeSkipInput());
     return ms && ms <= 120_000 ? ms : null;

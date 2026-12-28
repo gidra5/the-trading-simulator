@@ -1,9 +1,12 @@
 import clsx from "clsx";
-import { createMemo, For, type JSX } from "solid-js";
+import { createMemo, For, Show, type JSX } from "solid-js";
+import { AttentionPip, type AttentionTone } from "./AttentionPip";
 import { buttonSizes, buttonVariants } from "./Button";
 
 type RadioOption<Value extends string> = {
   label: JSX.Element;
+  badge?: { tone: AttentionTone; count: number } | null;
+  description?: string;
   value: Value;
 };
 
@@ -57,6 +60,8 @@ export function Radio<Value extends string>(props: RadioProps<Value>) {
           return (
             <button
               aria-checked={isActive()}
+              aria-description={option.description}
+              title={option.description}
               class={clsx(
                 "inline-flex appearance-none items-center justify-center gap-2 rounded border transition disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
                 buttonSizes.md,
@@ -70,6 +75,7 @@ export function Radio<Value extends string>(props: RadioProps<Value>) {
               onClick={() => props.onChange(option.value)}
             >
               {option.label}
+              <Show when={option.badge}>{(badge) => <AttentionPip tone={badge().tone} count={badge().count} />}</Show>
             </button>
           );
         }}

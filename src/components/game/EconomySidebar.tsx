@@ -37,6 +37,7 @@ import { CityLandmark } from "../../ui-kit/CityLandmark";
 import { Select } from "../../ui-kit/Select";
 import { HousingStatus, Stock } from "./EconomyBody";
 import { formatMoney, signedPercent } from "./format";
+import { landmarkReady } from "./attention";
 
 const NeighborNote = lazy(() => import("./Neighbors").then(({ NeighborNote }) => ({ default: NeighborNote })));
 const { state, has, canDispatch } = district;
@@ -154,7 +155,7 @@ function Megaprojects() {
 
 export function EconomySidebar(props: {
   onNeighbors: () => void;
-  onWork: () => void;
+  onWork: (() => void) | undefined;
   wage: number;
   onLegacy: () => void;
 }) {
@@ -212,14 +213,7 @@ export function EconomySidebar(props: {
     return "choice";
   });
   const shipments = createMemo(() => state().contracts.filter(canDispatch).length);
-  const towerReady = () => {
-    const next = stage();
-    return !!next && state().deliveries >= next.deliveries && has(next.cargo) && resources().Money >= next.cash;
-  };
-  const canBuild = createMemo(() => {
-    const local = expansion();
-    return landmark() && (local ? district.site(local)?.ready : towerReady());
-  });
+  const canBuild = createMemo(() => landmarkReady(area()));
   const letters = () => trained(N.Neighbors) && !!state().neighbors.offer;
   const ready = () => district.depots() > 0 && Object.keys(state().routes).length > 0;
   const seconds = createMemo(() => Math.floor(time.time() / 1000));
@@ -328,7 +322,7 @@ export function EconomySidebar(props: {
           </Show>
           <For each={state().contracts}>
             {(c) => (
-              <div class="manifest" classList={{ ready: canDispatch(c) }}>
+              <div class="manifest" classList={{ ready: canDispatch(c), urgent: !!c.due && until(c.due) < 18 }}>
                 <strong title={t("city.reputation", { count: state().relationships[c.town] })}>
                   {t(`city.town.${c.town}`)}
                   <Show when={state().relationships[c.town]}>
@@ -337,9 +331,7 @@ export function EconomySidebar(props: {
                 </strong>
                 <b class="reward">{formatMoney(Math.round(c.reward * (1 + bonus() / 100) * district.freightRate()))}</b>
                 <Stock cargo={c.cargo} />
-                <small classList={{ "text-warning": !!c.due && until(c.due) < 18 }}>
-                  {c.due ? t("city.time", { seconds: until(c.due) }) : t("city.untimed")}
-                </small>
+                <small>{c.due ? t("city.time", { seconds: until(c.due) }) : t("city.untimed")}</small>
                 <Button
                   size="sm"
                   disabled={!canDispatch(c)}
@@ -413,7 +405,7 @@ export function EconomySidebar(props: {
                       {state().deliveries}/{s().deliveries} {t("city.shipments")}
                     </p>
                     <Stock cargo={s().cargo} />
-                    <Button disabled={!towerReady()} variant="primary" onClick={district.invest}>
+                    <Button disabled={!canBuild()} variant="primary" onClick={district.invest}>
                       {t("city.invest", { price: formatMoney(s().cash) })}
                     </Button>
                   </>
@@ -541,7 +533,7 @@ export function EconomySidebar(props: {
       </Show>
       <Show when={trained(N.Handwork)}>
         <div class="work">
-          <Button onClick={props.onWork}>
+          <Button onClick={props.onWork} disabled={!props.onWork}>
             <BriefcaseBusiness size={17} />
             {t("city.shift", { amount: formatMoney(props.wage) })}
           </Button>

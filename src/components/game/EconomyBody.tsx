@@ -6,7 +6,8 @@ import { online } from "../../partners/online";
 import { boroughOf, type Borough } from "../../economy/metropolis";
 import { lotNumber } from "./location";
 import { residents } from "../../economy/neighbors";
-import { createMemo, createSignal, For, lazy, Show, Suspense } from "solid-js";
+import { createEffect, createMemo, createSignal, For, lazy, on, Show, Suspense } from "solid-js";
+import { resourceValues } from "../../economy/inventory";
 import {
   ChevronDown,
   Route,
@@ -83,6 +84,20 @@ export function Stock(props: { cargo: Cargo }) {
 }
 
 export function StockBar(props: { mobile: boolean }) {
+  let bar!: HTMLDivElement;
+  const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
+  createEffect(
+    on(resources, (after, before) => {
+      if (!before || !motion.matches) return;
+      for (const key of resourceValues) {
+        if (after[key] <= before[key]) continue;
+        for (const el of bar.querySelectorAll(`[data-stock="${key}"]`)) {
+          el.classList.add("stock-rise");
+          for (const pulse of el.getAnimations()) pulse.currentTime = 0;
+        }
+      }
+    }),
+  );
   const market = () => state().contracts.length || district.engineer() || district.management();
   const remaining = createMemo(() => Math.ceil((district.untilTide() * cycleMs - time.time()) / 1000));
   const [open, setOpen] = createSignal(false);
@@ -97,6 +112,7 @@ export function StockBar(props: { mobile: boolean }) {
         return (
           <span
             class="stock-item"
+            data-stock={g}
             classList={{
               "in-demand": !!market() && district.event().good === g,
               "at-capacity": resources()[g] >= district.capacity(),
@@ -121,10 +137,12 @@ export function StockBar(props: { mobile: boolean }) {
   );
   return (
     <div
+      ref={bar}
       class="stock stockbar"
+      onAnimationEnd={(event) => event.target.classList.remove("stock-rise")}
       classList={{ "stock-compact": props.mobile, "stock-many": !props.mobile && extra() > 0 }}
     >
-      <span class="money">
+      <span class="money" data-stock="Money">
         <Wallet size={18} />
         {formatMoney(resources().Money)}
       </span>

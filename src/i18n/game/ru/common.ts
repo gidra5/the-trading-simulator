@@ -7,6 +7,8 @@ export default {
   "nav.hint": "Закрепи любимые вкладки. Две последние останутся на месте при прокрутке панели.",
   "nav.short.account": "Счёт",
   "nav.short.settings": "Настройки",
+  "nav.skillsReady": "Можно освоить навыки · {{ count }}",
+  "nav.priceAlert": "Сработало оповещение о цене",
   "nav.pin": "Закрепить «{{ name }}»",
   "find.title": "Найти действие",
   "find.shortcut": "Найти действие  /",

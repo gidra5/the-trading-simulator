@@ -1,5 +1,6 @@
 import { Hint, HintHost } from "../ui-kit/Hint";
 import { Changes } from "../ui-kit/Changes";
+import { AttentionPip } from "../ui-kit/AttentionPip";
 import { boroughOf, boroughs, newMetropolis } from "../economy/metropolis";
 import { CityPoster, Skyline } from "../ui-kit/CityPoster";
 import { NeighborhoodGallery } from "../components/game/Neighbors";
@@ -1044,6 +1045,17 @@ export default function UiKitPage() {
 
               <div class="flex flex-wrap gap-2 items-center">
                 <Button variant="primary">Primary</Button>
+                <Button variant="primary" attention="ready">
+                  Ready
+                </Button>
+                <Button variant="primary" attention="urgent">
+                  Urgent
+                </Button>
+                <div class="flex items-center gap-2">
+                  <AttentionPip tone="ready" /> Ready
+                  <AttentionPip tone="notice" count={3} /> Notice
+                  <AttentionPip tone="urgent" count={12} /> Urgent
+                </div>
                 <Button variant="primary" size="sm">
                   Primary
                 </Button>

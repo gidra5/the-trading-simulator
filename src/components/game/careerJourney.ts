@@ -151,6 +151,7 @@ export function createCareerJourney(active: Accessor<Tab>, go: (tab: Tab) => voi
   const [picked, pick] = createSignal<CareerPath>();
   const [view, setView] = createSignal<View>("licenses");
   const licenses = createMemo(() => careerPaths.filter(actor.progression.isComplete));
+  const tabPath = () => licenses().find((key) => key !== ProgressionNode.Engineering && skillTabs[key] === active());
   const pending = createMemo(() =>
     actor.progression.isComplete(ProgressionNode.Negotiation) ? licenses().filter(office.invited) : [],
   );
@@ -171,17 +172,20 @@ export function createCareerJourney(active: Accessor<Tab>, go: (tab: Tab) => voi
       { defer: true },
     ),
   );
-  createEffect(() => {
-    if (active() !== "skills") {
-      setView("licenses");
-      setTarget(undefined);
-    }
-  });
+  createEffect(
+    on(active, (tab) => {
+      if (tabPath()) pick(undefined);
+      if (tab !== "skills") {
+        setView("licenses");
+        setTarget(undefined);
+      }
+    }),
+  );
   const focus = createMemo(() => {
     const path = picked();
-    return path && licenses().includes(path)
-      ? path
-      : (pending()[0] ?? licenses().find((key) => !state().work.honors.includes(key)) ?? licenses()[0]);
+    if (path && licenses().includes(path)) return path;
+    if (active() === "work" && pending().length) return pending()[0];
+    return tabPath() ?? pending()[0] ?? licenses().find((key) => !state().work.honors.includes(key)) ?? licenses()[0];
   });
   const open = (destination: Destination | "training") =>
     batch(() => {

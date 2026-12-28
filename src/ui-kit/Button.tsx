@@ -8,6 +8,7 @@ type ButtonSize = "sm" | "md";
 type ButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
   tooltip?: string;
   active?: boolean;
+  attention?: "ready" | "urgent";
   size?: ButtonSize;
   variant?: ButtonVariant;
 };
@@ -34,7 +35,7 @@ const iconButtonSizes: Record<ButtonSize, string> = {
 };
 
 export const Button: Component<ButtonProps> = (props) => {
-  const [local, buttonProps] = splitProps(props, ["active", "class", "size", "variant", "tooltip"]);
+  const [local, buttonProps] = splitProps(props, ["active", "attention", "class", "size", "variant", "tooltip"]);
   const variant = () => local.variant ?? "secondary";
   const size = () => local.size ?? "md";
   const sizeClass = () => (variant() === "icon" ? iconButtonSizes[size()] : buttonSizes[size()]);
@@ -42,11 +43,13 @@ export const Button: Component<ButtonProps> = (props) => {
   return (
     <button
       {...buttonProps}
+      data-attention={local.attention}
       data-tooltip={local.tooltip}
       aria-description={local.tooltip ?? buttonProps["aria-description"]}
       class={clsx(
         "inline-flex appearance-none items-center justify-center gap-2 rounded border transition disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
         buttonVariants[variant()],
+        variant() === "primary" && "button-primary",
         sizeClass(),
         local.active && "ring-1 ring-accent-primary",
         local.class,

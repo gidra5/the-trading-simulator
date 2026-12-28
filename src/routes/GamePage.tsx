@@ -4,6 +4,7 @@ import { online } from "../partners/online";
 import { WorldSettings } from "../partners/WorldSettings";
 import { FindActions } from "../components/game/FindActions";
 import { ActionReceipt } from "../components/game/ActionReceipt";
+import { createAttention } from "../components/game/attention";
 import { createCareerJourney, skillTabs } from "../components/game/careerJourney";
 import { LearningProgress } from "../components/game/SkillRequirements";
 import { FirstTrade, Work, TimeCard } from "../components/game/Work";
@@ -49,6 +50,7 @@ import { Resource } from "../economy/inventory";
 import { t } from "../i18n/game";
 import { ProgressionNode } from "../progression/data";
 import { stages } from "../economy/district";
+import { jobs } from "../economy/jobs";
 import { gameSaves, useGameSaves } from "./game/saves";
 import type { GoodsView } from "../components/game/Goods";
 import { createWorkshop } from "../components/game/workshop";
@@ -180,7 +182,10 @@ export default function GamePage() {
       if (ready) setActiveTab(home());
     }),
   );
-  const onLearn = (key: ProgressionNode) => {
+  const visit = (key: ProgressionNode) => {
+    const path = journey.licenses().find((license) => license === key);
+    if (path) journey.pick(path);
+    if (key === ProgressionNode.Science) journey.open("school");
     const next = skillTabs[key];
     if (next) setActiveTab(next);
     if (next === "crafting") {
@@ -191,6 +196,19 @@ export default function GamePage() {
     }
     if (key === ProgressionNode.Wholesale) goodsView[1]("wholesale");
   };
+  const onLearn = (key: ProgressionNode) =>
+    batch(() => {
+      actor.progression.advanceFrontier(key);
+      visit(key);
+    });
+  const { office } = economy;
+  const bestJob = createMemo(() =>
+    jobs
+      .filter(office.canWork)
+      .sort((a, b) => office.pay(b) - office.pay(a))
+      .at(0),
+  );
+  const quickJob = () => bestJob() ?? "papers";
   const [won, setWon] = createSignal(false);
   let previousStage = 0;
   let previousComplete = false;
@@ -302,6 +320,7 @@ export default function GamePage() {
     [] as Tab[],
     { equals: (a, b) => a.join() === b.join() },
   );
+  const attention = createAttention(mainTabs, journey);
   let workspace!: HTMLDivElement;
   const scrollPositions = new Map<Tab, { page: number; main: number; aside: number }>();
   let main!: HTMLElement;
@@ -395,6 +414,11 @@ export default function GamePage() {
     timeSkipRunId += 1;
     resetNextAnimationFrameElapsed = true;
     setIsTimeSkipRunning(false);
+  };
+  const rest = (timber: boolean) => {
+    if (online.seat()) return online.personal(timber ? "comfort" : "break");
+    if (timber) actor.inventory.removeResource(Resource.Commodities, 1);
+    timeSkip(economy.breakMs, timber ? "comfort" : "break");
   };
   const sleep = (durationMs: number): void => {
     if (online.seat()) return online.personal("sleep");
@@ -510,6 +534,7 @@ export default function GamePage() {
           activeTab={activeTab()}
           isTimeSkipRunning={isTimeSkipRunning()}
           tabs={mainTabs()}
+          attention={attention}
           onTabChange={navigate}
           onTimeSkip={timeSkip}
         />
@@ -544,7 +569,7 @@ export default function GamePage() {
                 <AccountBody />
               </Match>
               <Match when={activeTab() === "work"}>
-                <Work journey={journey} office={economy.office} />
+                <Work journey={journey} office={office} bestJob={bestJob()} onLearn={onLearn} />
               </Match>
               <Match when={activeTab() === "government"}>
                 <Suspense>
@@ -583,27 +608,29 @@ export default function GamePage() {
                 </Suspense>
               </Match>
               <Match when={activeTab() === "skills"}>
-                <Career journey={journey} onLearn={onLearn} />
+                <Career journey={journey} onLearn={onLearn} visit={visit} />
               </Match>
               <Match when={activeTab() === "crafting"}>
                 <LearningProgress
                   journey={journey}
+                  onLearn={onLearn}
                   branch={
                     workshop.view[0]() === "bench" && district.engineer() && workshop.station[0]() !== "materials"
                       ? ProgressionNode.Engineering
                       : ProgressionNode.Crafting
                   }
                 />
-                <Crafting workshop={workshop} make={economy.makeResource} afterHours={() => setActiveTab("life")} />
+                <Crafting
+                  workshop={workshop}
+                  make={economy.makeResource}
+                  afterHours={() => setActiveTab("life")}
+                  rest={() => rest(false)}
+                />
               </Match>
               <Match when={activeTab() === "life"}>
                 <Life
                   sleep={() => sleep(60_000)}
-                  rest={(timber: boolean) => {
-                    if (online.seat()) return online.personal(timber ? "comfort" : "break");
-                    if (timber) actor.inventory.removeResource(Resource.Commodities, 1);
-                    timeSkip(economy.breakMs, timber ? "comfort" : "break");
-                  }}
+                  rest={rest}
                   pay={economy.pay()}
                   eat={economy.eatFood}
                   heal={economy.useMedicine}
@@ -657,8 +684,8 @@ export default function GamePage() {
                 >
                   <EconomySidebar
                     onNeighbors={() => setActiveTab("neighbors")}
-                    wage={economy.office.pay("papers")}
-                    onWork={() => economy.office.shift("papers")}
+                    wage={office.pay(quickJob())}
+                    onWork={bestJob() && (() => office.shift(quickJob()))}
                     onLegacy={legacy}
                   />
                 </Match>
@@ -673,7 +700,13 @@ export default function GamePage() {
         <Show when={gates.skills()}>
           <Footer onFeedback={showFeedback} onLife={() => navigate("life")} onSettings={() => navigate("settings")} />
           <Show when={mobile()}>
-            <MobileTabs active={activeTab()} tabs={mainTabs()} go={mobileTab} onOpenChange={setSwitching} />
+            <MobileTabs
+              active={activeTab()}
+              tabs={mainTabs()}
+              attention={attention}
+              go={mobileTab}
+              onOpenChange={setSwitching}
+            />
           </Show>
         </Show>
       </div>

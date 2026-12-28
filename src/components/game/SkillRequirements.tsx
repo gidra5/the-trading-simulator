@@ -128,7 +128,11 @@ const destinations: Record<M, N | null> = {
   LeveragedTime: N.Trading,
 };
 
-export function LearningProgress(props: { journey: CareerJourney; branch: N.Handwork | N.Crafting | N.Engineering }) {
+export function LearningProgress(props: {
+  journey: CareerJourney;
+  branch: N.Handwork | N.Crafting | N.Engineering;
+  onLearn: SelectSkill;
+}) {
   const planned = () => scheduler.nodes()[0];
   const next = createMemo(() => {
     if (planned()) return planned();
@@ -145,6 +149,10 @@ export function LearningProgress(props: { journey: CareerJourney; branch: N.Hand
     if (!node) return;
     return milestones(node).find((g) => !g.met());
   });
+  const ready = createMemo(() => {
+    const node = next();
+    return node && progression.getStatus(node) === "available" ? node : null;
+  });
   const open = () => {
     const node = next();
     if (node) props.journey.openSkill(node);
@@ -152,29 +160,44 @@ export function LearningProgress(props: { journey: CareerJourney; branch: N.Hand
   };
   return (
     <Show when={progression.frontier().length}>
-      <Button class="practice-strip" onClick={open} variant="ghost">
-        <Show
-          when={goal()}
-          fallback={
-            <Show when={next()}>
-              <strong>{t("progression.status.available")}</strong>
-            </Show>
-          }
-        >
-          {(g) => (
-            <span class="shift-progress">
-              <strong>
-                {g().task()} <span>{g().count()}</span>
-              </strong>
-              <progress data-metric={g().metric} aria-label={g().task()} max={g().total} value={g().value()} />
-            </span>
+      <div class="practice-row">
+        <Button class="practice-strip" onClick={open} variant="ghost">
+          <Show
+            when={goal()}
+            fallback={
+              <Show when={next()}>
+                <strong>{t("progression.status.available")}</strong>
+              </Show>
+            }
+          >
+            {(g) => (
+              <span class="shift-progress">
+                <strong>
+                  {g().task()} <span>{g().count()}</span>
+                </strong>
+                <progress data-metric={g().metric} aria-label={g().task()} max={g().total} value={g().value()} />
+              </span>
+            )}
+          </Show>
+          <span class="practice-plan">
+            {next() ? title(next()!) : t("opening.plan")}
+            <ArrowRight size={15} aria-hidden="true" />
+          </span>
+        </Button>
+        <Show when={ready()}>
+          {(node) => (
+            <Button
+              variant="primary"
+              size="sm"
+              attention="ready"
+              aria-label={t("ops.enroll", { title: title(node()) })}
+              onClick={() => props.onLearn(node())}
+            >
+              {t("city.learn")}
+            </Button>
           )}
         </Show>
-        <span class="practice-plan">
-          {next() ? title(next()!) : t("opening.plan")}
-          <ArrowRight size={15} aria-hidden="true" />
-        </span>
-      </Button>
+      </div>
     </Show>
   );
 }

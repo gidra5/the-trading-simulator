@@ -82,6 +82,18 @@
   background: linear-gradient(90deg, #423d30, #1d3946 65%);
   box-shadow: inset 3px 0 #f6b560;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .commodity-row.in-demand {
+    animation: demand-glow 3.5s ease-in-out infinite;
+  }
+  @keyframes demand-glow {
+    50% {
+      box-shadow:
+        inset 3px 0 #ffda84,
+        inset 24px 0 35px #f7bd4d21;
+    }
+  }
+}
 .commodity-name h2 {
   display: flex;
   align-items: center;

@@ -106,11 +106,13 @@
   min-height: 44px;
   justify-content: space-between;
   padding: 5px 10px 5px 13px;
+}
+.need-row button:not(.button-primary) {
   color: #e4ebee;
   background: #27485d;
   border-color: #517689;
 }
-.need-row button:not(:disabled):hover {
+.need-row button:not(.button-primary):enabled:hover {
   background: #39657e;
 }
 .need-row kbd {
@@ -160,7 +162,7 @@
 .hand-item button:first-child {
   flex: 1;
 }
-.hand-item .make-batch button:last-child {
+.hand-item .make-batch button + button {
   color: #ffd68f;
 }
 .after-hours output,
@@ -766,9 +768,10 @@
   border-radius: 4px;
 }
 .crafting .bench-break small {
+  margin-right: auto;
   color: #ffd9a8;
 }
-.bench-break button {
+.bench-break button:not(.button-primary) {
   background: #643e2a;
   border-color: #bf8960;
   color: #ffe7c0;

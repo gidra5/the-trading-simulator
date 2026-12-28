@@ -1,0 +1,47 @@
+.attention-pip {
+  --pip: #82eac1;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 9px;
+  height: 9px;
+  border-radius: 99px;
+  color: #0c202a;
+  background: var(--pip);
+  box-shadow:
+    0 0 0 1px #0f2433,
+    0 0 5px var(--pip);
+  pointer-events: none;
+}
+.attention-pip[data-tone="notice"] {
+  --pip: #ffce72;
+}
+.attention-pip[data-tone="urgent"] {
+  --pip: #ff907b;
+}
+.attention-pip[data-count] {
+  min-width: 15px;
+  height: 15px;
+  padding-inline: 3px;
+  font:
+    800 10px/1 system-ui,
+    sans-serif;
+}
+.attention-pip[data-count]::after {
+  content: attr(data-count);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .attention-pip {
+    animation: pip-glow 2.8s ease-in-out infinite;
+  }
+  .attention-pip[data-tone="urgent"] {
+    animation-duration: 1.6s;
+  }
+  @keyframes pip-glow {
+    50% {
+      box-shadow:
+        0 0 0 1px #0f2433,
+        0 0 9px 1px var(--pip);
+    }
+  }
+}

@@ -37,6 +37,8 @@ export const dict = {
   "nav.hint": "Pin your favorites. The two most recent pins stay in place as you swipe the bar.",
   "nav.short.account": "Account",
   "nav.short.settings": "Settings",
+  "nav.skillsReady": "Skills ready to learn · {{ count }}",
+  "nav.priceAlert": "Price alert triggered",
   "nav.pin": "Pin {{ name }}",
   "find.title": "Find an action",
   "find.shortcut": "Find an action  /",

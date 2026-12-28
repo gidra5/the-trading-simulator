@@ -77,9 +77,12 @@
 .bank-seal {
   display: grid;
   align-self: center;
-  place-items: center;
-  width: 64px;
-  height: 64px;
+  place-content: center;
+  gap: 3px;
+  text-align: center;
+  width: 116px;
+  aspect-ratio: 1;
+  flex: none;
   border: 4px double #d6bd7f;
   outline: 1px dashed #23604f;
   outline-offset: 3px;
@@ -90,6 +93,14 @@
     serif;
   border-radius: 50%;
   transform: rotate(-8deg);
+}
+.bank-seal span {
+  max-width: 92px;
+  font:
+    bold 10.5px/1.12 Georgia,
+    "Liberation Serif",
+    serif;
+  text-wrap: balance;
 }
 .bank-certificate h3 {
   text-align: center;
@@ -264,11 +275,6 @@
   }
   .bank-certificate {
     gap: 12px;
-  }
-  .bank-seal {
-    width: 52px;
-    height: 52px;
-    font-size: 18px;
   }
 }
 .disclosure-desk {

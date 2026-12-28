@@ -1,3 +1,73 @@
+button.button-primary {
+  --bevel: inset 0 1px #fff3c9, inset 0 -2px #af6a24;
+  border: 1px solid #e6a84c;
+  background: linear-gradient(175deg, #ffe2a1, #ffcb68 48%, #efab45);
+  color: #241a0e;
+  text-shadow: 0 1px #fff4cf66;
+  box-shadow:
+    var(--bevel),
+    0 2px 4px #07162555;
+  transition:
+    box-shadow 150ms,
+    translate 90ms;
+}
+button.button-primary:enabled:hover {
+  opacity: 1;
+  border-color: #ffe4a0;
+  box-shadow:
+    var(--bevel),
+    0 0 13px #ffbf5573;
+}
+button.button-primary:enabled:active {
+  translate: 0 2px;
+  box-shadow: inset 0 2px 4px #81461680;
+  transition-duration: 40ms;
+}
+button.button-primary small {
+  color: inherit;
+}
+button[data-attention]:enabled {
+  --glow: #ffbe5377;
+  filter: drop-shadow(0 0 4px var(--glow));
+}
+button[data-attention="urgent"]:enabled {
+  --glow: #ff765daa;
+  border-color: #ff9879;
+}
+@media (prefers-reduced-motion: reduce) {
+  button.button-primary:enabled:active {
+    translate: none;
+    transition: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button[data-attention]:enabled {
+    animation: button-glow 2.6s ease-in-out infinite;
+  }
+  button[data-attention="urgent"]:enabled {
+    animation:
+      button-glow 1.7s ease-in-out infinite,
+      button-nudge 4s ease-in-out infinite;
+  }
+  @keyframes button-glow {
+    50% {
+      filter: drop-shadow(0 0 9px var(--glow));
+    }
+  }
+  @keyframes button-nudge {
+    3%,
+    9% {
+      transform: translateX(-1.5px);
+    }
+    6% {
+      transform: translateX(1.5px);
+    }
+    12%,
+    100% {
+      transform: none;
+    }
+  }
+}
 button[data-tooltip] {
   position: relative;
 }

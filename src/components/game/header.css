@@ -27,6 +27,7 @@
 }
 .topbar .navigation [role="radio"] {
   min-height: 38px;
+  gap: 5px;
   white-space: nowrap;
   outline-offset: -2px;
 }

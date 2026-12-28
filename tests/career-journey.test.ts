@@ -248,3 +248,31 @@ test("cash guidance for contracted founders explains batch pay instead of regula
   for (const path of [Trading, Investment] as const) expect(j.step(path).next?.hint).toMatch(/contract batch/);
   j.dispose();
 });
+
+test("focus follows each licensed desk, respects manual choices and surfaces unread letters on Work", () => {
+  const j = setup();
+  const desks = [
+    ["economy", ProgressionNode.Entrepreneur],
+    ["government", Government],
+    ["invest", Investment],
+    ["company", Management],
+    ["market", Trading],
+    ["life", ProgressionNode.PersonalDevelopment],
+    ["work", Handwork],
+  ] as const;
+  for (const [, path] of desks) train(path);
+  for (const [tab, path] of desks) {
+    j.open(tab);
+    expect(j.focus()).toBe(path);
+    j.pick(Investment);
+    expect(j.focus()).toBe(Investment);
+  }
+  actor.progression.addMetric(ProgressionMetric.Trades, 4);
+  j.open("government");
+  expect(j.focus()).toBe(Government);
+  j.open("work");
+  expect(j.focus()).toBe(Trading);
+  office.reply(Trading, "partner");
+  expect(j.focus()).toBe(Handwork);
+  j.dispose();
+});

@@ -560,8 +560,9 @@ function Catalogue(
   );
 }
 
-export function Career(props: { onLearn: Learn; journey: CareerJourney }) {
+export function Career(props: { onLearn: Learn; visit: Learn; journey: CareerJourney }) {
   const { view, setView, pick } = props.journey;
+  const { onLearn: learn, visit } = props;
   const [selected, select] = createSignal<ProgressionNode>(
     props.journey.target() ?? scheduler.nodes()[0] ?? progression.origin() ?? Handwork,
   );
@@ -575,16 +576,6 @@ export function Career(props: { onLearn: Learn; journey: CareerJourney }) {
         label: t(`ops.track.${value}`),
       })),
   );
-  const visit: Learn = (node) => {
-    const path = licenses().find((key) => key === node);
-    if (path) pick(path);
-    if (node === ProgressionNode.Science) setView("school");
-    props.onLearn(node);
-  };
-  const learn: Learn = (node) => {
-    progression.advanceFrontier(node);
-    visit(node);
-  };
   let page!: HTMLDivElement;
   const inspect: Learn = (node) => {
     select(node);
@@ -740,7 +731,7 @@ function Routines() {
   );
 }
 
-type CraftingProps = { make: (g: Good) => void; afterHours: () => void };
+type CraftingProps = { make: (g: Good) => void; afterHours: () => void; rest: () => void };
 export function Crafting(props: CraftingProps & { workshop: ReturnType<typeof createWorkshop> }) {
   const [view, pick] = props.workshop.view;
   const hasBench = () => goods.some((g) => !isRawGood(g) && progression.isComplete(handSkills[g]));
@@ -790,6 +781,8 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
     stock()[g] < district.capacity() &&
     needs.needs().Stress >= cost() &&
     district.has(recipes[g]);
+  const products = goods.filter((g) => isRawGood(g) === props.gathering);
+  const primary = createMemo(() => products.find((g) => progression.isComplete(handSkills[g]) && canCraft(g)));
   const make = (g: Good, quantity: number) => {
     const start = stock()[g];
     batch(() => {
@@ -837,6 +830,10 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
       <Show when={needs.needs().Stress < 35}>
         <div class="bench-break">
           <small>{t("ops.tired")}</small>
+          <Button size="sm" variant="primary" attention="ready" onClick={props.rest}>
+            <Coffee size={16} aria-hidden="true" />
+            {t("ops.action.Stress")}
+          </Button>
           <Button size="sm" onClick={props.afterHours}>
             <ArrowRight size={16} aria-hidden="true" />
             {t("craft.recover")}
@@ -844,7 +841,7 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
         </div>
       </Show>
       <div class="hand-bench">
-        <For each={goods.filter((g) => isRawGood(g) === props.gathering)}>
+        <For each={products}>
           {(g) => {
             const label = () => t(`resource.${g}`);
             const quote = () => district.quoteTrade(g, 1, "sale").price;
@@ -870,7 +867,12 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
                     </div>
                   )}
                   <div class="make-batch">
-                    <Button size="sm" disabled={!canCraft(g)} onClick={() => make(g, 1)}>
+                    <Button
+                      size="sm"
+                      variant={primary() === g ? "primary" : "secondary"}
+                      disabled={!canCraft(g)}
+                      onClick={() => make(g, 1)}
+                    >
                       {t(`economy.needs.make.${g}`)}
                     </Button>
                     <Show when={batchCraft()}>
@@ -980,6 +982,12 @@ export function Life(props: {
     Stress: () => false,
     Sleep: () => false,
   };
+  const recovery = createMemo(() => {
+    const scores = needs.needs();
+    return Object.values(Need)
+      .filter((n) => scores[n] < 70 && !disabled[n]())
+      .sort((a, b) => scores[a] - scores[b])[0];
+  });
   const effects = (n: Need) => {
     if (personal() && (n === Need.Food || n === Need.Stress)) return t(n === Need.Food ? "ops.meal" : "ops.relax");
     return t(`ops.effect.${n}`);
@@ -1053,6 +1061,8 @@ export function Life(props: {
                 </div>
                 <Button
                   size="sm"
+                  variant={recovery() === n ? "primary" : "secondary"}
+                  attention={recovery() === n ? (score() < 35 ? "urgent" : "ready") : undefined}
                   onClick={actions[n]}
                   disabled={disabled[n]()}
                   aria-keyshortcuts={breaks[n].key}

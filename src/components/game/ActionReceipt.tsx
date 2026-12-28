@@ -1,10 +1,11 @@
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, onMount } from "solid-js";
 import { items } from "../../economy/fabrication";
 import { goods } from "../../economy/district";
 import { Need } from "../../economy/needs";
 import { t } from "../../i18n/game";
 import { actor, district } from "../../routes/game/state";
 import { Changes } from "../../ui-kit/Changes";
+import { clamp } from "../../utils";
 import { formatMoney } from "./format";
 
 const values = () => ({
@@ -35,9 +36,43 @@ function changes(before: ReturnType<typeof values>) {
 // Bracket a single action. Passive income and simulation ticks must never
 // generate a stream of popups while the player is reading or watching.
 export function ActionReceipt() {
-  const [receipt, set] = createSignal<{ entries: Entry[]; origin: Element }>();
+  type Receipt = { entries: Entry[]; origin: Element; offset: number };
+  const [receipts, set] = createSignal<Receipt[]>([]);
+  let layer!: HTMLDivElement;
+  let observer: MutationObserver | undefined;
+  let sequence = 0;
+  const offsets = [0, -14, 10, -7, 15, -10];
+  // Measure wrapped deltas before moving older bursts out of the way.
+  createEffect(() => {
+    const active = receipts();
+    if (!active.length) {
+      observer?.disconnect();
+      return;
+    }
+    const stack = active.map(({ origin, offset }, i) => {
+      const el = layer.children[i] as HTMLElement;
+      const box = origin.getBoundingClientRect();
+      const margin = el.offsetWidth / 2 + 10;
+      const x = clamp(box.left + box.width / 2 + offset, margin, innerWidth - margin);
+      return { el, box, x, height: el.offsetHeight };
+    });
+    let above = innerHeight;
+    let below = 0;
+    for (const { el, box, x, height } of stack.reverse()) {
+      const top = Math.min(above, box.top) - height - 4;
+      const y = top >= 24 ? top : Math.max(below, box.bottom) + 10;
+      if (top >= 24) above = y;
+      else below = y + height;
+      el.classList.toggle("below", top < 24);
+      el.style.left = x + "px";
+      el.style.top = clamp(y, 24, innerHeight - height - 10) + "px";
+    }
+  });
   onMount(() => {
-    let timer: number;
+    const clear = () => set([]);
+    observer = new MutationObserver(() => {
+      if (receipts().some((r) => !r.origin.isConnected)) set((stack) => stack.filter((r) => r.origin.isConnected));
+    });
     let pending: { event: MouseEvent; before: ReturnType<typeof values>; origin: Element } | null = null;
     const start = (event: MouseEvent) => {
       if (!(event.target instanceof Element)) return;
@@ -52,17 +87,18 @@ export function ActionReceipt() {
       if (!origin.isConnected) return;
       const entries = changes(before);
       if (!entries.length) return;
-      clearTimeout(timer);
-      set({ entries, origin });
-      timer = window.setTimeout(() => set(), 1650);
+      const offset = offsets[sequence++ % offsets.length];
+      if (!receipts().length) observer!.observe(origin.closest(".workspace")!, { childList: true, subtree: true });
+      set((stack) =>
+        [...stack.filter((r) => r.origin.isConnected), { entries, origin, offset }].slice(-offsets.length),
+      );
     };
-    const clear = () => set();
     window.addEventListener("resize", clear);
     window.addEventListener("scroll", clear, true);
     window.addEventListener("click", start, true);
     window.addEventListener("click", finish);
     onCleanup(() => {
-      clearTimeout(timer);
+      observer?.disconnect();
       window.removeEventListener("resize", clear);
       window.removeEventListener("scroll", clear, true);
       window.removeEventListener("click", start, true);
@@ -70,34 +106,18 @@ export function ActionReceipt() {
     });
   });
   return (
-    <div role="status" aria-atomic="true">
-      <Show keyed when={receipt()}>
-        {(data) => (
-          <div
-            class="action-receipt"
-            ref={(el) =>
-              onMount(() => {
-                const { origin } = data;
-                const workspace = origin.closest(".workspace");
-                if (!workspace) return set();
-                const observer = new MutationObserver(() => {
-                  if (!origin.isConnected) set();
-                });
-                observer.observe(workspace, { childList: true, subtree: true });
-                onCleanup(() => observer.disconnect());
-                const box = origin.getBoundingClientRect();
-                const margin = el.offsetWidth / 2 + 10;
-                const x = box.x + box.width / 2;
-                el.style.left = Math.max(margin, Math.min(innerWidth - margin, x)) + "px";
-                const above = box.y - el.offsetHeight - 8;
-                el.style.top = (above > 10 ? above : box.bottom + 8) + "px";
-              })
-            }
-          >
-            <Changes entries={data.entries} />
-          </div>
-        )}
-      </Show>
+    <div ref={layer} role="status" aria-atomic="false" aria-relevant="additions">
+      <For each={receipts()}>
+        {(data) => {
+          const timer = window.setTimeout(() => set((stack) => stack.filter((r) => r !== data)), 1350);
+          onCleanup(() => clearTimeout(timer));
+          return (
+            <div class="action-receipt">
+              <Changes entries={data.entries} />
+            </div>
+          );
+        }}
+      </For>
     </div>
   );
 }

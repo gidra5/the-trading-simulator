@@ -14,7 +14,7 @@ import {
   Star,
 } from "lucide-solid";
 import { createMemo, For, Show } from "solid-js";
-import { createJobs, invitations, jobs, jobSkills, shiftStudy } from "../../economy/jobs";
+import { createJobs, invitations, jobs, jobSkills, shiftStudy, type Job } from "../../economy/jobs";
 import { masteryCost } from "../../economy/knowledge";
 import { Resource } from "../../economy/inventory";
 import { ProgressionNode, type CareerPath } from "../../progression/data";
@@ -158,7 +158,7 @@ function Invitation(props: WorkProps) {
   );
 }
 
-export function Work(props: WorkProps) {
+export function Work(props: WorkProps & { bestJob: Job | undefined; onLearn: (node: ProgressionNode) => void }) {
   const { office, journey } = props;
   const duty = () => state().work.duty;
   const foodPrice = () => district.quoteTrade(Resource.Food, 1, "sale").price;
@@ -180,7 +180,7 @@ export function Work(props: WorkProps) {
             </Show>
           </div>
         </Show>
-        <LearningProgress journey={journey} branch={ProgressionNode.Handwork} />
+        <LearningProgress journey={journey} branch={ProgressionNode.Handwork} onLearn={props.onLearn} />
         <Invitation office={office} journey={journey} />
         <Show when={!district.employed()} fallback={<ContractShift />}>
           <For each={jobs}>
@@ -222,7 +222,7 @@ export function Work(props: WorkProps) {
                         </Button>
                       </Show>
                       <Button
-                        variant={job === "papers" ? "primary" : "secondary"}
+                        variant={job === props.bestJob ? "primary" : "secondary"}
                         disabled={!office.canWork(job)}
                         onClick={() => office.shift(job)}
                       >
@@ -267,8 +267,8 @@ function CareerFocus(props: WorkProps) {
   const { focus, licenses, pending } = journey;
   const points = () => district.academy().points;
   const read = (path: CareerPath) => {
-    journey.pick(path);
     if (trained(ProgressionNode.Handwork)) journey.open("work");
+    journey.pick(path);
     reveal("career-letter");
   };
   const options = createMemo(() =>

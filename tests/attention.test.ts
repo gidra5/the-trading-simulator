@@ -1,0 +1,177 @@
+import { createRoot, createSignal } from "solid-js";
+import { afterEach, expect, test, vi } from "vitest";
+import { combineAttention, createAttention } from "../src/components/game/attention";
+import { createCareerJourney } from "../src/components/game/careerJourney";
+import type { Tab } from "../src/components/game/Header";
+import { cycleMs } from "../src/economy/district";
+import { Resource } from "../src/economy/inventory";
+import { Need } from "../src/economy/needs";
+import { online } from "../src/partners/online";
+import { ProgressionMetric as M, ProgressionNode as N } from "../src/progression/data";
+import { actor, district, economy, resetProgress, settings } from "../src/routes/game/state";
+
+const { train, office } = economy;
+let dispose: () => void;
+function session(...tabs: Tab[]) {
+  district.found("classic", "Jan");
+  train(N.Handwork);
+  return createRoot((stop) => {
+    dispose = stop;
+    const [active, go] = createSignal<Tab>("work");
+    const [unlocked, unlock] = createSignal(tabs);
+    return { attention: createAttention(unlocked, createCareerJourney(active, go)), unlock };
+  });
+}
+afterEach(() => {
+  vi.restoreAllMocks();
+  dispose();
+  settings.clearTriggeredAlerts();
+  resetProgress();
+});
+
+test("only unlocked tabs report ready skills and the count follows learning", () => {
+  const { attention, unlock } = session("work");
+  actor.progression.addMetric(M.Handwork, 180);
+  expect(attention("skills")).toBeNull();
+  unlock(["work", "skills"]);
+  expect(attention("skills")).toMatchObject({ tone: "ready", count: 2 });
+  actor.progression.advanceFrontier(N.Freight);
+  expect(attention("skills")?.count).toBe(1);
+  actor.progression.advanceFrontier(N.Duty);
+  expect(attention("skills")).toBeNull();
+});
+
+test("freight only lights up with dispatchable cargo and clears on delivery", () => {
+  const { attention } = session("economy");
+  train(N.Entrepreneur);
+  const order = { town: "orchard" as const, cargo: { Food: 3 }, reward: 55, due: 0 };
+  district.restore({ ...district.state(), contracts: [order] });
+  expect(attention("economy")).toBeNull();
+  actor.inventory.addResource(Resource.Food, 3);
+  expect(attention("economy")).toMatchObject({ tone: "ready", count: 1 });
+  district.dispatch(order);
+  expect(attention("economy")).toBeNull();
+});
+
+test("settling protects vitals until Calm falls below 70, then the worst need sets the tone", () => {
+  const { attention } = session("life");
+  actor.needs.consumeNeed(Need.Food, 40);
+  actor.needs.consumeNeed(Need.Stress, 30);
+  expect(attention("life")).toBeNull();
+  actor.needs.consumeNeed(Need.Stress, 35);
+  expect(attention("life")).toMatchObject({ tone: "notice", count: 2 });
+  actor.needs.consumeNeed(Need.Stress, 0.1);
+  expect(attention("life")).toMatchObject({ tone: "urgent", count: 2 });
+  actor.needs.fulfillNeed(Need.Stress, 40);
+  district.restore({ ...district.state(), orientation: 20 });
+  expect(attention("life")).toMatchObject({ tone: "notice", count: 1, reason: "Food" });
+});
+
+test("a neighbor's letter and a career invitation disappear after replies", () => {
+  const { attention } = session("work", "neighbors");
+  train(N.Neighbors);
+  train(N.Negotiation);
+  actor.progression.addMetric(M.Handwork, 30);
+  district.restore({ ...district.state(), deliveries: 3 });
+  district.advance(cycleMs);
+  expect(attention("neighbors")?.count).toBe(1);
+  expect(attention("work")?.count).toBe(1);
+  district.respond(district.state().neighbors.offer!, "pass");
+  office.reply(N.Handwork, "partner");
+  expect(attention("neighbors")).toBeNull();
+  expect(attention("work")).toBeNull();
+});
+
+test("City Hall waits between hearings and announces the election", () => {
+  const { attention } = session("government");
+  train(N.Government);
+  district.council.stand("labor");
+  for (let round = 1; round <= 3; round++) {
+    expect(attention("government")?.tone).toBe("notice");
+    district.council.move("forum", 0);
+    expect(attention("government")).toBeNull();
+    district.advance(round * 3 * cycleMs);
+  }
+  expect(attention("government")?.tone).toBe("ready");
+  district.council.election();
+  expect(attention("government")).toBeNull();
+});
+
+test("only triggered alerts count, and All combines hidden counts with urgent needs first", () => {
+  const { attention } = session("market", "life");
+  train(N.PriceAlerts);
+  settings.addPriceAlert("above", 1);
+  expect(attention("market")).toBeNull();
+  settings.checkPriceAlerts(2);
+  expect(attention("market")?.count).toBe(1);
+  actor.needs.consumeNeed(Need.Stress, 80);
+  expect(combineAttention([attention("market"), attention("life"), null])).toMatchObject({ count: 2, tone: "urgent" });
+  settings.clearTriggeredAlerts();
+  expect(attention("market")).toBeNull();
+});
+
+test("a registered company can book an idle crew slot only once", () => {
+  const { attention } = session("company");
+  train(N.Management);
+  expect(attention("company")).toBeNull();
+  district.register("City Works");
+  expect(attention("company")).toMatchObject({ tone: "ready", count: 1 });
+  district.crew.assign("dispatcher");
+  expect(attention("company")).toBeNull();
+});
+
+test("paused workshops, observed council chairs, other creditors and untrained alerts stay quiet", () => {
+  const [seat, setSeat] = createSignal<"red" | "blue" | null>(null);
+  const [chair, setChair] = createSignal<"red" | "blue" | null>(null);
+  const [creditor, setCreditor] = createSignal<"red" | "blue" | null>(null);
+  vi.spyOn(online, "seat").mockImplementation(seat);
+  vi.spyOn(online, "chair").mockImplementation(chair);
+  vi.spyOn(online, "creditor").mockImplementation(creditor);
+
+  const { attention } = session("economy", "government", "neighbors", "market");
+  train(N.Entrepreneur);
+  train(N.Government);
+  train(N.Neighbors);
+  district.build(274, "mill");
+  const base = district.state();
+  const shop = base.network.shops[274];
+  district.restore({
+    ...base,
+    deliveries: 3,
+    plots: { ...base.plots, 274: { ...base.plots[274], paused: true } },
+    network: { ...base.network, shops: { ...base.network.shops, 274: { ...shop, shift: "vacant" } } },
+  });
+  expect(attention("economy")).toBeNull();
+
+  district.council.stand("labor");
+  expect(attention("government")?.tone).toBe("notice");
+  setSeat("blue");
+  setChair("red");
+  expect(attention("government")).toBeNull();
+
+  setCreditor("red");
+  district.restore({
+    ...district.state(),
+    neighbors: {
+      ...district.state().neighbors,
+      offer: null,
+      invoice: {
+        borough: "riverside",
+        phase: "default",
+        wait: 0,
+        units: 2,
+        face: 15,
+        held: 5,
+        risk: 20,
+        standing: { riverside: 0, foundry: 0, uptown: 0, heights: 0 },
+      },
+    },
+  });
+  expect(attention("neighbors")).toBeNull();
+  setCreditor("blue");
+  expect(attention("neighbors")?.tone).toBe("urgent");
+
+  settings.addPriceAlert("above", 1);
+  settings.checkPriceAlerts(2);
+  expect(attention("market")).toBeNull();
+});
