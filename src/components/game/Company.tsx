@@ -21,6 +21,7 @@ import { Hint } from "../../ui-kit/Hint";
 import { Field } from "../../ui-kit/Field";
 import { TextInput } from "../../ui-kit/TextInput";
 import { Stock } from "./EconomyBody";
+import { subviewAttention } from "./attention";
 import { ProgressionNode as N } from "../../progression/data";
 import { formatMoney } from "./format";
 import "./operations.css";
@@ -387,8 +388,8 @@ function WorkSite(props: { project: Project }) {
   const count = (cargo: Cargo) => goods.reduce((sum, g) => sum + (cargo[g] ?? 0), 0);
   const total = () => count(progressBid(props.project, company().wins[props.project]).cargo);
   const supplied = () => total() - count(company().remaining);
-  const load = () =>
-    goods.reduce((sum, g) => sum + Math.min(company().remaining[g] ?? 0, Math.floor(resources()[g])), 0);
+  const delivery = createMemo(district.projectDelivery);
+  const canSend = () => delivery().load > 0 && !delivery().awaitingFreight;
   const seconds = createMemo(() => Math.max(0, Math.ceil((company().deadline * cycleMs - time.time()) / 1000)));
   return (
     <div class="active-contract">
@@ -406,18 +407,21 @@ function WorkSite(props: { project: Project }) {
         </b>
         <div class="cargo-progress">
           <i style={{ width: (supplied() / total()) * 100 + "%" }} />
-          <span style={{ width: (load() / total()) * 100 + "%" }} />
+          <span style={{ width: (delivery().load / total()) * 100 + "%" }} />
         </div>
-        <small>{t("ops.shipments", { supplied: supplied(), total: total(), load: load() })}</small>
+        <small>{t("ops.shipments", { supplied: supplied(), total: total(), load: delivery().load })}</small>
         <Stock cargo={company().remaining} />
         <Button
-          variant={load() ? "primary" : "secondary"}
-          attention={load() ? (seconds() <= 18 ? "urgent" : "ready") : undefined}
-          disabled={!load()}
+          variant={canSend() ? "primary" : "secondary"}
+          attention={canSend() ? (seconds() <= 18 ? "urgent" : "ready") : undefined}
+          disabled={!canSend()}
           onClick={district.supply}
         >
           {t("firm.supply")}
         </Button>
+        <Show when={delivery().awaitingFreight}>
+          <small>{t("firm.freightWait")}</small>
+        </Show>
       </div>
     </div>
   );
@@ -487,7 +491,16 @@ export function Company(props: { view: Signal<CompanyDesk> }) {
   const [view, setView] = props.view;
   const trained = actor.progression.isComplete;
   const choices = createMemo(() =>
-    (["crew", "office"] as const).map((value) => ({ value, label: t(`ops.desk.${value}`) })),
+    (["crew", "office"] as const).map((value) => ({
+      value,
+      label: t(`ops.desk.${value}`),
+      get badge() {
+        return subviewAttention[value]();
+      },
+      get description() {
+        return this.badge?.reason;
+      },
+    })),
   );
   return (
     <div class="city-page operations company-page">

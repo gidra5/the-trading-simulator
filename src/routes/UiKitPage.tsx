@@ -1041,7 +1041,14 @@ export default function UiKitPage() {
 
               <div class="grid gap-2">
                 <For each={collapseSamples}>
-                  {(sample) => <Collapse title={sample.title}>{sample.content}</Collapse>}
+                  {(sample) => (
+                    <Collapse
+                      title={sample.title}
+                      badge={sample.value === "risk" ? { tone: "notice", count: 2 } : null}
+                    >
+                      {sample.content}
+                    </Collapse>
+                  )}
                 </For>
               </div>
 

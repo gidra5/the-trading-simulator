@@ -163,6 +163,13 @@
 .academy {
   grid-template-columns: minmax(0, 1fr);
 }
+.academy section.study-path {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+.academy .study-path > button > span:first-child {
+  white-space: normal;
+}
 .subject-inspector {
   --field: #9ddeeb;
   gap: 10px;

@@ -25,6 +25,7 @@ import { Field } from "../../ui-kit/Field";
 import { Radio } from "../../ui-kit/Radio";
 import { DispatchOffice } from "./Workplace";
 import { MarketHall } from "./MarketHall";
+import { subviewAttention } from "./attention";
 import { TradeDesk } from "./TradeDesk";
 import { goodIcons } from "./EconomyBody";
 import { knownProduct } from "./workshop";
@@ -450,6 +451,12 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
         const Icon = viewIcons[value];
         return {
           value,
+          get badge() {
+            return value === "hall" ? subviewAttention.hall() : null;
+          },
+          get description() {
+            return this.badge?.reason;
+          },
           label: (
             <>
               <span class="goods-name">{t(`hall.view.${value}`)}</span>

@@ -46,6 +46,7 @@ import { ProgressionScheduleQueue } from "../ProgressionScheduleQueue";
 import { milestones } from "./skillMilestones";
 import { RequirementSummary, SkillLinks, SkillRequirements } from "./SkillRequirements";
 import { Academy } from "./Academy";
+import { pendingMastery, scholarshipOffered, subviewAttention } from "./attention";
 import { BuildLedger } from "./BuildLedger";
 import type { CareerJourney } from "./careerJourney";
 import { Household } from "./Household";
@@ -163,7 +164,6 @@ function Purchase(props: { node: ProgressionNode; learn: Learn; details: boolean
 
 const licenses = () => careerPaths.filter(progression.isComplete);
 const hasMentoring = () => progression.isComplete(ProgressionNode.Mentoring);
-const pendingMastery = () => (hasMentoring() ? careerPaths.filter(district.canMaster) : []);
 
 function Specialties(props: { journey: CareerJourney }) {
   const current = props.journey.focus;
@@ -588,12 +588,22 @@ export function Career(props: { onLearn: Learn; visit: Learn; journey: CareerJou
   );
   const hasSchool = () => progression.isComplete(ProgressionNode.Science);
   const school = () => hasSchool() && view() === "school";
+  const scholarshipPrimary = () =>
+    view() === "skills" ||
+    (view() === "licenses" && !subviewAttention.licenses()) ||
+    (view() === "careerGraph" && progression.getStatus(selected()) !== "available");
   const choices = createMemo(() =>
     (["licenses", "careerGraph", "skills", "school"] as const)
       .filter((key) => (key === "school" ? hasSchool() : key !== "skills" || hasMentoring()))
       .map((value) => ({
         value,
         label: t(`ops.track.${value}`),
+        get badge() {
+          return value === "careerGraph" ? null : subviewAttention[value]();
+        },
+        get description() {
+          return this.badge?.reason;
+        },
       })),
   );
   let page!: HTMLDivElement;
@@ -630,8 +640,15 @@ export function Career(props: { onLearn: Learn; visit: Learn; journey: CareerJou
             {t("mastery.ready", { count: pendingMastery().length })}
           </Button>
         </Show>
-        <Show when={progression.isComplete(ProgressionNode.Scholarships) && district.offered().length && !school()}>
-          <small class="reward">{t("ops.newOffer")}</small>
+        <Show when={scholarshipOffered() && !school()}>
+          <Button
+            size="sm"
+            variant={scholarshipPrimary() ? "primary" : "secondary"}
+            attention={scholarshipPrimary() ? "ready" : undefined}
+            onClick={() => setView("school")}
+          >
+            {t("ops.newOffer")}
+          </Button>
         </Show>
       </div>
       <Show when={!school()} fallback={<Academy />}>
@@ -764,7 +781,18 @@ export function Crafting(props: CraftingProps & { workshop: ReturnType<typeof cr
       title?.scrollIntoView({ block: "start" });
     });
   };
-  const choices = () => (["hand", "bench"] as const).map((value) => ({ value, label: t(`craft.view.${value}`) }));
+  const choices = createMemo(() =>
+    (["hand", "bench"] as const).map((value) => ({
+      value,
+      label: t(`craft.view.${value}`),
+      get badge() {
+        return value === "bench" ? subviewAttention.bench() : null;
+      },
+      get description() {
+        return this.badge?.reason;
+      },
+    })),
+  );
   return (
     <div class="city-page operations crafting">
       <Show when={hasBench()}>

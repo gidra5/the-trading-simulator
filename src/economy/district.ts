@@ -647,19 +647,33 @@ export const createDistrict = (
         deposit: offer.deposit,
       });
     });
+  const projectDelivery = () => {
+    const c = company();
+    const deliveries: Cargo = {};
+    const remaining = { ...c.remaining };
+    let load = 0;
+    for (const g of goods) {
+      const need = remaining[g];
+      if (!need) continue;
+      const units = Math.min(Math.floor(resources()[g]), need);
+      if (!units) continue;
+      deliveries[g] = units;
+      load += units;
+      if (units === need) delete remaining[g];
+      else remaining[g] = need - units;
+    }
+    const done = !Object.keys(remaining).length;
+    const awaitingFreight = load > 0 && done && circulation.balance("freight") < c.payment + c.deposit;
+    return { deliveries, remaining, load, done, awaitingFreight };
+  };
   const supply = () =>
     batch(() => {
       const c = company();
-      if (!c.project || circulation.balance("freight") < c.payment + c.deposit) return;
-      const remaining = { ...c.remaining };
-      for (const g of goods) {
-        if (!remaining[g]) continue;
-        const units = Math.min(Math.floor(resources()[g]), remaining[g]!);
-        removeResource(g, units);
-        remaining[g]! -= units;
-        if (!remaining[g]) delete remaining[g];
-      }
-      if (Object.keys(remaining).length) {
+      if (!c.project) return;
+      const { deliveries, remaining, load, done, awaitingFreight } = projectDelivery();
+      if (!load || awaitingFreight) return;
+      consume(deliveries);
+      if (!done) {
         updateCompany({ remaining });
         return;
       }
@@ -1617,6 +1631,7 @@ export const createDistrict = (
     setProfitShare,
     payroll,
     bidFor,
+    projectDelivery,
     supply,
     restore: (snapshot: DistrictSnapshot) => set(snapshot),
     advance,

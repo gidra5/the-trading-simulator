@@ -4,7 +4,6 @@ import { houses, clothes, improvements, projectGoal } from "../../economy/househ
 import { ProgressionNode } from "../../progression/data";
 import { actor, economy } from "../../routes/game/state";
 import { t } from "../../i18n/game";
-import { AttentionPip } from "../../ui-kit/AttentionPip";
 import { Button } from "../../ui-kit/Button";
 import { Collapse } from "../../ui-kit/Collapse";
 import { Hint } from "../../ui-kit/Hint";
@@ -169,14 +168,12 @@ export function Household() {
     <Show when={home.visible()}>
       <Collapse
         class="household"
+        badge={improvementReady() ? { tone: "ready" } : null}
         description={improvementReady() ? t("house.pick") : undefined}
         title={
           <strong>
             <House size={18} />
             {housingStatus()}
-            <Show when={improvementReady()}>
-              <AttentionPip tone="ready" />
-            </Show>
           </strong>
         }
       >

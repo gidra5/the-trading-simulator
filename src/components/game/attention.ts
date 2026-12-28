@@ -1,6 +1,6 @@
 import { createMemo, type Accessor } from "solid-js";
 import { roles } from "../../economy/company";
-import { goods, stages } from "../../economy/district";
+import { stages } from "../../economy/district";
 import type { Item } from "../../economy/fabrication";
 import { projectGoal } from "../../economy/household";
 import { masteryCost } from "../../economy/knowledge";
@@ -8,7 +8,7 @@ import { boroughs, type Borough } from "../../economy/metropolis";
 import { Need } from "../../economy/needs";
 import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
-import { ProgressionNode as N } from "../../progression/data";
+import { careerPaths, ProgressionNode as N } from "../../progression/data";
 import { actor, district, economy, settings } from "../../routes/game/state";
 import type { AttentionTone } from "../../ui-kit/AttentionPip";
 import type { CareerJourney } from "./careerJourney";
@@ -62,38 +62,82 @@ export function combineAttention(items: (Attention | null)[]): Attention | null 
   };
 }
 
+export const pendingMastery = () => (trained(N.Mentoring) ? careerPaths.filter(district.canMaster) : []);
+
+export function readySeminars() {
+  if (!trained(N.Teaching)) return 0;
+  return boroughs.filter((area) => {
+    const seminar = district.seminar(area);
+    return seminar?.ready && district.learned(seminar.offer);
+  }).length;
+}
+
+export const scholarshipOffered = () => trained(N.Scholarships) && district.offered().length > 0;
+
+const ready = (reason: string, count: number): Attention | null => (count ? { tone: "ready", count, reason } : null);
+
+export const subviewAttention = {
+  licenses() {
+    const count = progression.frontier().filter((node) => progression.getStatus(node) === "available").length;
+    return ready(t("nav.skillsReady", { count }), count);
+  },
+  skills() {
+    if (district.academy().points < masteryCost) return null;
+    const count = pendingMastery().length;
+    return ready(t("mastery.ready", { count }), count);
+  },
+  school() {
+    const count = readySeminars();
+    return combineAttention([
+      scholarshipOffered() ? ready(t("ops.newOffer"), 1) : null,
+      ready(t("school.seminars", { count }), count),
+    ]);
+  },
+  hall(): Attention | null {
+    const { live } = state().auction;
+    if (!trained(N.Auctions) || !live) return null;
+    return district.auction.canClose()
+      ? ready(t("hall.accept", { price: formatMoney(live.bids.at(-1)!.amount) }), 1)
+      : { tone: "notice", count: 1, reason: t("hall.view.hall") };
+  },
+  bench() {
+    const { line } = fabrication.bench();
+    return combineAttention([
+      editionReady() ? ready(t("editions.archive"), 1) : null,
+      trained(N.Apprentices) && line && apprenticeStalled(line)
+        ? { tone: "notice", count: 1, reason: t("bench.needs") }
+        : null,
+    ]);
+  },
+  crew() {
+    const slots = Math.min(crew.capacity() - crew.active(), roles.filter(crew.canAssign).length);
+    return ready(t("ops.desk.crew"), slots);
+  },
+  office() {
+    const { project, deadline, strikes, staff } = district.company();
+    const items: Attention[] = [];
+    if (project) {
+      const urgent = deadline - state().cycle <= 2;
+      const { load, awaitingFreight } = district.projectDelivery();
+      if (load && !awaitingFreight)
+        items.push({ tone: urgent ? "urgent" : "ready", count: 1, reason: t("firm.supply") });
+      else if (urgent) items.push({ tone: "urgent", count: 1, reason: t(`firm.job.${project}`) });
+    }
+    if (strikes && !staff.length) items.push({ tone: "notice", count: 1, reason: t("firm.quit") });
+    return combineAttention(items);
+  },
+};
+
 function read(tab: Tab, journey: CareerJourney) {
   const items: Attention[] = [];
   const add = (tone: AttentionTone, reason: string, count = 1) => {
     if (count) items.push({ tone, count, reason });
   };
   switch (tab) {
-    case "skills": {
-      const skills = progression.frontier().filter((node) => progression.getStatus(node) === "available");
-      if (skills.length) add("ready", t("nav.skillsReady", { count: skills.length }), skills.length);
-      if (trained(N.Scholarships) && district.offered().length) add("ready", t("ops.newOffer"));
-      if (trained(N.Teaching)) {
-        const count = boroughs.filter((area) => {
-          const seminar = district.seminar(area);
-          return seminar && district.learned(seminar.offer) && seminar.ready;
-        }).length;
-        add("ready", t("school.seminars", { count }), count);
-      }
-      if (trained(N.Mentoring) && district.academy().points >= masteryCost) {
-        const count = journey.licenses().filter(district.canMaster).length;
-        add("ready", t("mastery.ready", { count }), count);
-      }
-      break;
-    }
-    case "goods": {
-      const { live } = state().auction;
-      if (trained(N.Auctions) && live) {
-        if (district.auction.canClose())
-          add("ready", t("hall.accept", { price: formatMoney(live.bids.at(-1)!.amount) }));
-        else add("notice", t("hall.view.hall"));
-      }
-      break;
-    }
+    case "skills":
+      return combineAttention([subviewAttention.licenses(), subviewAttention.school(), subviewAttention.skills()]);
+    case "goods":
+      return subviewAttention.hall();
     case "work": {
       add("ready", t("work.letters"), journey.pending().length);
       if (trained(N.Honors)) {
@@ -117,14 +161,8 @@ function read(tab: Tab, journey: CareerJourney) {
       if (bulletin?.phase === "sealed") add("ready", t("bulletin.title"));
       break;
     }
-    case "crafting": {
-      if (editionReady()) add("ready", t("editions.archive"));
-      if (trained(N.Apprentices)) {
-        const { line } = fabrication.bench();
-        if (line && apprenticeStalled(line)) add("notice", t("bench.needs"));
-      }
-      break;
-    }
+    case "crafting":
+      return subviewAttention.bench();
     case "life": {
       if (office.household.visible() && improvementReady()) add("ready", t("house.pick"));
       const scores = actor.needs.needs();
@@ -185,20 +223,10 @@ function read(tab: Tab, journey: CareerJourney) {
       else if (!due && ticket && hearing < 3) add("notice", t("council.guide.hearing"));
       break;
     }
-    case "company": {
-      const { name, project, remaining, deadline, strikes, staff } = district.company();
-      if (!name) add("ready", t("firm.register"));
-      if (project) {
-        const urgent = deadline - state().cycle <= 2;
-        const deliverable = goods.some((g) => remaining[g] && inventory.resources()[g] >= 1);
-        if (deliverable) add(urgent ? "urgent" : "ready", t("firm.supply"));
-        else if (urgent) add("urgent", t(`firm.job.${project}`));
-      }
-      if (strikes && !staff.length) add("notice", t("firm.quit"));
-      const slots = Math.min(crew.capacity() - crew.active(), roles.filter(crew.canAssign).length);
-      add("ready", t("ops.desk.crew"), slots);
-      break;
-    }
+    case "company":
+      return district.company().name
+        ? combineAttention([subviewAttention.office(), subviewAttention.crew()])
+        : ready(t("firm.register"), 1);
     case "market":
       if (trained(N.PriceAlerts))
         add("notice", t("nav.priceAlert"), settings.priceAlerts().filter((a) => a.triggered).length);

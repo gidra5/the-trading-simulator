@@ -1,11 +1,12 @@
 import { createRoot, createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
-import { combineAttention, createAttention } from "../src/components/game/attention";
+import { combineAttention, createAttention, readySeminars, subviewAttention } from "../src/components/game/attention";
 import { createCareerJourney } from "../src/components/game/careerJourney";
 import type { Tab } from "../src/components/game/Header";
 import { cycleMs } from "../src/economy/district";
 import { opening } from "../src/economy/editions";
 import { projectGoal } from "../src/economy/household";
+import { masteryCost } from "../src/economy/knowledge";
 import { Resource } from "../src/economy/inventory";
 import { Need } from "../src/economy/needs";
 import { t } from "../src/i18n/game";
@@ -38,6 +39,7 @@ test("only unlocked tabs report ready skills and the count follows learning", ()
   expect(attention("skills")).toBeNull();
   unlock(["work", "skills"]);
   expect(attention("skills")).toMatchObject({ tone: "ready", count: 2 });
+  expect(subviewAttention.licenses()).toEqual(attention("skills"));
   actor.progression.advanceFrontier(N.Freight);
   expect(attention("skills")?.count).toBe(1);
   actor.progression.advanceFrontier(N.Duty);
@@ -185,8 +187,10 @@ test("Crafting combines a closed edition and a stalled apprentice until both are
   district.hire("engineer");
   fabrication.assign("bread");
   expect(attention("crafting")).toMatchObject({ tone: "ready", count: 2 });
+  expect(subviewAttention.bench()).toEqual(attention("crafting"));
   fabrication.editions.archive();
   expect(attention("crafting")).toEqual({ tone: "notice", count: 1, reason: t("bench.needs") });
+  expect(subviewAttention.bench()).toEqual(attention("crafting"));
   actor.inventory.addResource(Resource.Food, 3);
   expect(attention("crafting")).toBeNull();
   district.hire("engineer");
@@ -216,10 +220,12 @@ test("Company switches from registration to idle crew slots and reports a walkou
   expect(attention("company")).toEqual({ tone: "ready", count: 1, reason: t("firm.register") });
   district.register("City Works");
   expect(attention("company")).toEqual({ tone: "ready", count: 1, reason: t("ops.desk.crew") });
+  expect(subviewAttention.crew()).toEqual(attention("company"));
   district.crew.assign("dispatcher");
   expect(attention("company")).toBeNull();
   district.restore({ ...district.state(), company: { ...district.company(), strikes: 1 } });
   expect(attention("company")).toEqual({ tone: "notice", count: 1, reason: t("firm.quit") });
+  expect(subviewAttention.office()).toEqual(attention("company"));
   district.hire("agent");
   expect(attention("company")).toBeNull();
 });
@@ -238,6 +244,30 @@ test("Company warns of the last two cycles even when the project has no delivera
   expect(attention("company")).toEqual({ tone: "urgent", count: 1, reason: t("firm.supply") });
   district.supply();
   expect(attention("company")).toEqual({ tone: "urgent", count: 1, reason: t("firm.job.metro") });
+});
+
+test("Company and Staff & projects distinguish partial loads, unfunded payouts and urgent deadlines", () => {
+  const { attention } = session("company");
+  train(N.Projects);
+  const { addResource, circulation } = actor.inventory;
+  addResource(Resource.Money, 180);
+  district.register("City Works");
+  district.crew.assign("dispatcher");
+  district.bidFor("metro");
+  circulation.transfer("freight", "bank", circulation.balance("freight"));
+  addResource(Resource.Tools, 18);
+  expect(attention("company")).toEqual({ tone: "ready", count: 1, reason: t("firm.supply") });
+  expect(subviewAttention.office()).toEqual(attention("company"));
+  district.supply();
+  addResource(Resource.Commodities, 30);
+  expect(attention("company")).toBeNull();
+  expect(subviewAttention.office()).toBeNull();
+  district.restore({ ...district.state(), cycle: district.company().deadline - 2 });
+  expect(attention("company")).toEqual({ tone: "urgent", count: 1, reason: t("firm.job.metro") });
+  expect(subviewAttention.office()).toEqual(attention("company"));
+  circulation.transfer("bank", "freight", district.company().payment + district.company().deposit);
+  expect(attention("company")).toEqual({ tone: "urgent", count: 1, reason: t("firm.supply") });
+  expect(subviewAttention.office()).toEqual(attention("company"));
 });
 
 test("paused workshops, observed council chairs, other creditors and untrained alerts stay quiet", () => {
@@ -304,11 +334,14 @@ test("Goods follows the live auction from listing through acceptance and settlem
   expect(attention("goods")).toBeNull();
   district.auction.list("radio", false, false);
   expect(attention("goods")).toEqual({ tone: "notice", count: 1, reason: "Market Hall" });
+  expect(subviewAttention.hall()).toEqual(attention("goods"));
   district.advance(4 * cycleMs);
   const price = district.state().auction.live!.bids.at(-1)!.amount;
   expect(attention("goods")).toEqual({ tone: "ready", count: 1, reason: `Take $${price}.00 now` });
+  expect(subviewAttention.hall()).toEqual(attention("goods"));
   district.auction.close();
   expect(attention("goods")).toBeNull();
+  expect(subviewAttention.hall()).toBeNull();
 });
 
 test("Career counts seminar exchanges only when the handbook is ready and clears them after teaching", () => {
@@ -325,11 +358,40 @@ test("Career counts seminar exchanges only when the handbook is ready and clears
   for (const area of ["riverside", "foundry"] as const) Object.assign(neighbors.firms[area], { active: true, made: 3 });
   district.restore({ ...district.state(), neighbors });
   expect(attention("skills")).toBeNull();
+  expect(readySeminars()).toBe(0);
   district.publish("agronomy");
   district.publish("forestry");
   expect(attention("skills")).toEqual({ tone: "ready", count: 2, reason: "Exchange handbooks · 2" });
+  expect(readySeminars()).toBe(2);
+  expect(subviewAttention.school()).toEqual(attention("skills"));
+  district.restore({ ...district.state(), earned: 250 });
+  expect(subviewAttention.school()).toEqual({
+    tone: "ready",
+    count: 3,
+    reason: `${t("ops.newOffer")} · ${t("school.seminars", { count: 2 })}`,
+  });
+  expect(attention("skills")).toEqual(subviewAttention.school());
+  district.selectPerk(district.offered()[0]);
   district.teach("riverside");
   expect(attention("skills")?.count).toBe(1);
+  expect(readySeminars()).toBe(1);
   district.teach("foundry");
+  expect(attention("skills")).toBeNull();
+  expect(readySeminars()).toBe(0);
+});
+
+test("Career and Specialties sub-tab mastery alerts both require enough study points", () => {
+  const { attention } = session("skills");
+  train(N.Mentoring);
+  const work = district.state().work;
+  district.setWork({ ...work, deals: { ...work.deals, Handwork: "partner" } });
+  district.restore({ ...district.state(), academy: { ...district.academy(), points: masteryCost - 1 } });
+  expect(subviewAttention.skills()).toBeNull();
+  expect(attention("skills")).toBeNull();
+  district.restore({ ...district.state(), academy: { ...district.academy(), points: masteryCost } });
+  expect(subviewAttention.skills()).toEqual({ tone: "ready", count: 1, reason: t("mastery.ready", { count: 1 }) });
+  expect(attention("skills")).toEqual(subviewAttention.skills());
+  district.specialize(N.Handwork, "specialist");
+  expect(subviewAttention.skills()).toBeNull();
   expect(attention("skills")).toBeNull();
 });

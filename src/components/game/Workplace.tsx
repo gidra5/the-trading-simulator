@@ -255,6 +255,12 @@ export function WorkshopStaff(props: { i: number }) {
   const tool = () => actor.inventory.resources().Tools >= 1;
   const available = () => ops.available(boroughOf(props.i));
   const idle = () => shop().shift === "vacant";
+  const strike = () => trained(N.Labor) && actor.inventory.circulation.strike() === props.i;
+  const canSettle = () => strike() && actor.inventory.resources().Money >= district.residents.settlement();
+  const broken = () => plot().level > 1 && wear() >= 100;
+  const canMaintain = () => broken() && (tool() || actor.inventory.resources().Money >= 8);
+  const maintenancePrimary = () => canMaintain() && !canSettle();
+  const hirePrimary = () => idle() && available() > 0 && !plot().paused && !canSettle() && !canMaintain();
   const floor = () => state().council.code.wages;
   const offers = createMemo(() =>
     wageBands
@@ -278,14 +284,19 @@ export function WorkshopStaff(props: { i: number }) {
       </strong>
       <Show when={!shop().partner?.hire && shop().shift !== "owner" && shop().shift !== "machine"}>
         <Show when={actor.progression.getStatus(N.LocalHiring) === "available"}>
-          <Button size="sm" variant="primary" onClick={() => actor.progression.advanceFrontier(N.LocalHiring)}>
+          <Button
+            size="sm"
+            variant={!plot().paused && !canSettle() && !canMaintain() ? "primary" : "secondary"}
+            onClick={() => actor.progression.advanceFrontier(N.LocalHiring)}
+          >
             {t("ops.enroll", { title: t("progression.node.title.LocalHiring") })}
           </Button>
         </Show>
         <Show when={trained(N.LocalHiring)}>
           <Button
             size="sm"
-            variant={idle() ? "primary" : "ghost"}
+            variant={hirePrimary() ? "primary" : "ghost"}
+            attention={hirePrimary() ? "ready" : undefined}
             disabled={idle() && !available()}
             onClick={() => ops.employ(props.i)}
           >
@@ -357,6 +368,8 @@ export function WorkshopStaff(props: { i: number }) {
         </small>
         <Button
           size="sm"
+          variant={maintenancePrimary() ? "primary" : "secondary"}
+          attention={maintenancePrimary() ? "urgent" : undefined}
           disabled={!wear() || (!tool() && actor.inventory.resources().Money < 8)}
           onClick={() => district.maintain(props.i)}
         >
@@ -381,10 +394,12 @@ export function WorkshopStaff(props: { i: number }) {
           {t("deals.title")}
         </Button>
       </Show>
-      <Show when={trained(N.Labor) && actor.inventory.circulation.strike() === props.i}>
+      <Show when={strike()}>
         <Button
           size="sm"
-          disabled={actor.inventory.resources().Money < district.residents.settlement()}
+          variant={canSettle() ? "primary" : "secondary"}
+          attention={canSettle() ? "urgent" : undefined}
+          disabled={!canSettle()}
           onClick={district.residents.settleStrike}
         >
           {t("people.settle", { cost: district.residents.settlement() })}

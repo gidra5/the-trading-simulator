@@ -1,5 +1,33 @@
 # Career playtests
 
+## 2026-12-28 · Milestone 36 · Subview alerts and municipal deliveries
+
+I compared production builds of `31225ac` and Milestone 36 in Chromium. I used the same paused Open City save on seed 17 at 1,440 × 900. One snapshot had 3 of 48 project supplies in stock and another had all 48. Both had $0 in the freight fund.
+
+| Action or state                                                                        |   Before |   After |
+| -------------------------------------------------------------------------------------- | -------: | ------: |
+| Click the scholarship notice on the first Career screen, then open Institute if needed | 2 clicks | 1 click |
+| Go straight to Institute from that screen                                              |  1 click | 1 click |
+| Sub-tabs with relevant alerts across Career, Company, Crafting and Goods               |   0 of 7 |  7 of 7 |
+| Collapsed alerts for Seminars and Price alerts                                         |   0 of 2 |  2 of 2 |
+| Highlighted Academy actions with two handbooks ready and points for research           |        3 |       1 |
+| Disabled primary actions for Add alert and Hire with no available workers              |        2 |       0 |
+| Highlighted Hire actions at a paused sawmill                                           |        1 |       0 |
+| Supplies delivered in one click with only three tools in stock                         |        0 |       3 |
+
+The old scholarship notice ignored the first click. The new button opens the three choices directly. Career showed one skill to learn, one specialty to choose and three Institute actions. Those three actions were one scholarship decision and two ready seminars. After I chose a perk and shared both handbooks, the research highlight returned.
+
+Company showed separate alerts for a free crew slot and a shipment. With all 48 units ready but no money for the $850 reward and $180 deposit, the shipment button stayed disabled and explained the delay. Only the crew badge remained. Workshop counted one closed edition and one stalled apprentice. Market Hall changed from notice to ready when the bid could be accepted.
+
+At a broken sawmill on strike, the only highlighted action changed from Hire to Settle strike. Settling made Maintain the next urgent action.
+
+### Verification
+
+- A shipment with no matching whole units and a final delivery $1 short both returned `false` without changing the district, stock or circulation. Funding the last dollar paid $1,030 once, with total money held exactly equal to money issued.
+- All 171 Chromium layout checks had 0 px horizontal overflow. I checked 19 states at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian. These included the four sub-tab groups, open and closed Seminars and Price alerts, Household, the UI kit badge, both shipment states, both auction states and the workshop controls. The first 320 px pass exposed 13 px of overflow in English and 10 px in Ukrainian on the seminar header. Allowing its title to wrap fixed both.
+- All six Chromium suites passed sequentially against `dist/` — `hints`, `mobile`, `home-tenders`, `localized-city`, `journey` and `industries`. The last used Vite preview on port 4417. The first localized-city run exceeded the 10 s wait for an 18 s simulation skip and passed unchanged on retry.
+- Under Node 26.3.1 the typecheck, production build, partners build, all 19 room checks and all 36 targeted tests passed. The standard suite passed all 738 tests across 78 files with one Vitest worker and a 60 s default timeout. Prettier passed on the changed source and test files, and `git diff --check` passed.
+
 ## 2026-12-28 · Milestone 35 · Late-game alerts, primary actions and return routes
 
 I compared production builds of `4f8e5b0` and Milestone 35 in Chromium at 390 × 844. Both runs used the same paused Open City save on seed 17. I counted visible primary buttons in the main panel, excluding navigation and the sidebar.

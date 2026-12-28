@@ -37,12 +37,15 @@ const buySizes = (funds: number) => shareSizes(funds / (market.marketPriceSpread
 const suggestedCash = (cash: number) => Math.min(10, Math.floor(cash * 10_000) / 10_000 || cash || 10);
 
 function PriceAlerts() {
+  const triggeredCount = createMemo(() => settings.priceAlerts().filter((alert) => alert.triggered).length);
   const [direction, setDirection] = createSignal<AlertDirection>("above");
   const [price, setPrice] = createSignal("");
   const quote = () => setPrice(formatNumber(market.midPrice() * (direction() === "above" ? 1.02 : 0.98), digits));
   return (
     <Collapse
       class="broker-permit"
+      badge={triggeredCount() ? { tone: "notice", count: triggeredCount() } : null}
+      description={triggeredCount() ? t("nav.priceAlert") : undefined}
       title={
         <>
           <Bell size={15} aria-hidden="true" />
@@ -73,7 +76,7 @@ function PriceAlerts() {
         </div>
         <Button
           size="sm"
-          variant="primary"
+          variant="secondary"
           disabled={settings.priceAlerts().length >= maxPriceAlerts || !validAlertPrice(parseDecimal(price()))}
           onClick={() => {
             settings.addPriceAlert(direction(), parseDecimal(price()));

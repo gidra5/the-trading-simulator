@@ -47,6 +47,7 @@ import { t } from "../../i18n/game";
 import { ProgressionGraph, type GraphNode } from "../../ui-kit/ProgressionGraph";
 import { Radio } from "../../ui-kit/Radio";
 import { Button } from "../../ui-kit/Button";
+import { readySeminars, scholarshipOffered } from "./attention";
 import { formatMoney } from "./format";
 import { knownProduct } from "./workshop";
 import "./academy.css";
@@ -95,15 +96,22 @@ const libraryRate = () => studyGain(district.state(), shiftStudy("library", dist
 const shiftsNeeded = (price: number) => Math.ceil((price - academy().points) / libraryRate());
 
 function Seminars() {
+  const readyCount = createMemo(readySeminars);
   const firms = createMemo(() =>
     boroughs.filter((area) => {
       const seminar = district.seminar(area);
       return seminar && learned(seminar.offer);
     }),
   );
+  const featuredSeminar = createMemo(() => firms().find((area) => district.seminar(area)?.ready));
   return (
     <Show when={firms().length}>
-      <Collapse class="study-path" title={t("school.seminars", { count: firms().length })}>
+      <Collapse
+        class="study-path"
+        title={t("school.seminars", { count: firms().length })}
+        badge={readyCount() ? { tone: "ready", count: readyCount() } : null}
+        description={readyCount() ? t("school.seminars", { count: readyCount() }) : undefined}
+      >
         <p>{t("school.exchange")}</p>
         <For each={firms()}>
           {(area) => (
@@ -116,7 +124,8 @@ function Seminars() {
                   </div>
                   <Button
                     size="sm"
-                    variant={offer().ready ? "primary" : "secondary"}
+                    variant={featuredSeminar() === area ? "primary" : "secondary"}
+                    attention={featuredSeminar() === area ? "ready" : undefined}
                     disabled={!offer().ready}
                     onClick={() => district.teach(area)}
                   >
@@ -257,7 +266,11 @@ function ResearchTree() {
   const future = createMemo(() => techs.filter((k) => !ready(k) && !academy().plan.includes(k)).length);
   const [view, setView] = createSignal<"list" | "graph">("list");
   const featured = createMemo(
-    () => !planned().length && techs.find((id) => ready(id) && !learned(id) && academy().points >= research[id].points),
+    () =>
+      !planned().length &&
+      !scholarshipOffered() &&
+      !readySeminars() &&
+      techs.find((id) => ready(id) && !learned(id) && academy().points >= research[id].points),
   );
   const inspected = () => selection() ?? planned()[0] ?? branches[0];
   return (
@@ -379,8 +392,8 @@ export function Academy() {
   const tutorLeft = () => academy().tutorUntil - district.state().cycle;
   return (
     <div class="academy">
-      <Show when={skilled(ProgressionNode.Scholarships) && offered().length}>
-        <h2>
+      <Show when={scholarshipOffered()}>
+        <h2 class="reward">
           <Award size={20} />
           {t("school.perks", { amount: formatMoney(thresholds[academy().perks.length]) })}
         </h2>

@@ -1,8 +1,10 @@
 import clsx from "clsx";
 import { ChevronDown } from "lucide-solid";
-import { createSignal, type JSX } from "solid-js";
+import { createSignal, Show, type JSX } from "solid-js";
+import { AttentionPip, type AttentionTone } from "./AttentionPip";
 
 type CollapseProps = {
+  badge?: { tone: AttentionTone; count?: number } | null;
   children: JSX.Element;
   class?: string;
   description?: string;
@@ -25,11 +27,14 @@ export function Collapse(props: CollapseProps) {
         onClick={() => setOpen((open) => !open)}
       >
         <span class="font-title-primary-sm-rg text-text-primary min-w-0 truncate">{props.title}</span>
-        <ChevronDown
-          aria-hidden="true"
-          class={clsx("h-4 w-4 shrink-0 text-text-secondary transition-transform", open() && "rotate-180")}
-          strokeWidth={1.8}
-        />
+        <span class="shrink-0 inline-flex items-center gap-2">
+          <Show when={props.badge}>{(badge) => <AttentionPip tone={badge().tone} count={badge().count} />}</Show>
+          <ChevronDown
+            aria-hidden="true"
+            class={clsx("h-4 w-4 shrink-0 text-text-secondary transition-transform", open() && "rotate-180")}
+            strokeWidth={1.8}
+          />
+        </span>
       </button>
 
       <div

@@ -141,6 +141,8 @@ export const city = {
   "firm.reward.hospital": "Each new ward raises storage by 10 per item, up to 100 extra.",
   "firm.accept": "Post deposit · {{ amount }}",
   "firm.supply": "Send available supplies",
+  "firm.freightWait":
+    "The last shipment has to wait until the freight fund can pay the reward and return your deposit.",
   "city.ledger.wages": "Payroll",
   "city.ledger.bid": "Public works deposit",
   "city.ledger.award": "Public works payment",
