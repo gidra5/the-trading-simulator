@@ -9,6 +9,16 @@ import { TextInput } from "../../ui-kit/TextInput";
 import type { Tab } from "./Header";
 import "./find-actions.css";
 
+const normalize = (text: string) => text.trim().replace(/\s+/g, " ");
+
+// Compact tabs render both the full name and an aria-hidden abbreviation.
+function visibleText(node: Node): string {
+  if (node instanceof Text) return node.data;
+  if (!(node instanceof HTMLElement) || node.getAttribute("aria-hidden") === "true" || !node.getClientRects().length)
+    return "";
+  return Array.from(node.childNodes, visibleText).join(" ");
+}
+
 export function FindActions(props: {
   tabs: readonly Tab[];
   workspace: HTMLElement;
@@ -29,12 +39,12 @@ export function FindActions(props: {
   // lets the player review price and terms before committing to an action.
   for (const control of props.workspace.querySelectorAll<HTMLButtonElement>("button:enabled:not(.hint-trigger)")) {
     if (!control.getClientRects().length || control.closest("[inert], [aria-hidden=true]")) continue;
-    const name = control.getAttribute("aria-label") || control.innerText.trim().replace(/\s+/g, " ") || control.title;
+    const name = normalize(control.getAttribute("aria-label") || visibleText(control)) || normalize(control.title);
     if (!name) continue;
-    const section = control.closest("article,section")?.querySelector("h2,h3,h4")?.textContent;
+    const heading = control.closest("article,section")?.querySelector("h2,h3,h4");
     choices.push({
       name,
-      hint: section || t("find.action"),
+      hint: normalize(heading ? visibleText(heading) : "") || t("find.action"),
       choose() {
         control.focus({ preventScroll: true });
         control.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });

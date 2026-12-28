@@ -16,6 +16,7 @@ import { Panel } from "../../ui-kit/Panel";
 import { Field } from "../../ui-kit/Field";
 import { Select } from "../../ui-kit/Select";
 import { Radio } from "../../ui-kit/Radio";
+import { subviewAttention } from "./attention";
 import { formatAmount, formatMoney } from "./format";
 import { knownProduct } from "./workshop";
 import "./residents.css";
@@ -179,6 +180,7 @@ function Households(props: { trace: (id: string) => void }) {
 }
 function Union(props: { inspect: (i: number) => void }) {
   const remaining = () => c.state().relief - cycle();
+  const canSettle = () => trained(N.Labor) && resources().Money >= street.settlement();
   return (
     <Panel
       class="labor-office"
@@ -204,15 +206,20 @@ function Union(props: { inspect: (i: number) => void }) {
       }
       actions={<b class="reward">{t("people.voice", { amount: c.state().influence, count: c.state().walkouts })}</b>}
     >
-      <Show when={trained(N.Entrepreneur) && c.strike() !== null}>
+      <Show when={subviewAttention.households()}>
         <p class="text-warning">{t("people.strike")}</p>
         <div class="line flex-wrap">
           <Show when={trained(N.Labor)}>
-            <Button disabled={resources().Money < street.settlement()} onClick={street.settleStrike}>
+            <Button
+              variant={canSettle() ? "primary" : "secondary"}
+              attention={canSettle() ? "urgent" : undefined}
+              disabled={!canSettle()}
+              onClick={street.settleStrike}
+            >
               {t("people.settle", { cost: street.settlement() })}
             </Button>
           </Show>
-          <Button variant="primary" onClick={() => props.inspect(c.strike()!)}>
+          <Button variant={canSettle() ? "secondary" : "primary"} onClick={() => props.inspect(c.strike()!)}>
             {t("people.inspect")}
           </Button>
         </div>
@@ -344,6 +351,18 @@ function Holdings() {
 }
 export function Residents(props: { inspect: (i: number) => void }) {
   const [view, pick] = createSignal<(typeof pages)[number]>("market");
+  const options = createMemo(() =>
+    pages.map((value) => ({
+      value,
+      label: t(`people.${value}`),
+      get badge() {
+        return value === "market" ? subviewAttention.households() : null;
+      },
+      get description() {
+        return this.badge?.reason;
+      },
+    })),
+  );
   const [focus, filter] = createSignal("");
   const trace = (id: string) => {
     filter(id);
@@ -357,7 +376,7 @@ export function Residents(props: { inspect: (i: number) => void }) {
   const visible = createMemo(() => c.state().history.filter((e) => !focus() || focus() === e.to || focus() === e.from));
   return (
     <div class="residents">
-      <Radio options={pages.map((value) => ({ value, label: t(`people.${value}`) }))} value={view()} onChange={pick} />
+      <Radio options={options()} value={view()} onChange={pick} />
       <Show when={view() === "market"}>
         <Storefront />
         <Households trace={trace} />

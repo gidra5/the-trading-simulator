@@ -38,7 +38,7 @@ const summary = (r: Instruction) =>
 const status = (r: Instruction, code: ReturnType<typeof desk.state>) =>
   t(`desk.status.${code}`, {
     item: asset(r.give),
-    seconds: ((district.state().auction.nextSwap - district.state().cycle) * cycleMs) / 1000,
+    seconds: Math.max(0, ((district.state().auction.nextSwap - district.state().cycle) * cycleMs) / 1000),
   });
 const initial = (sell: Good | null): Instruction => {
   const pair = { give: sell ?? Money, take: sell ? Money : Food, units: 1 };
@@ -160,7 +160,7 @@ function OrderQueue(props: { edit: (o: Order) => void; sample: () => void }) {
                 <small>
                   {t("desk.duration", {
                     interval: (r.interval * cycleMs) / 1000,
-                    left: ((r.expires - district.state().cycle) * cycleMs) / 1000,
+                    left: Math.max(0, ((r.expires - district.state().cycle) * cycleMs) / 1000),
                   })}
                 </small>
                 <div class="desk-actions">
@@ -276,7 +276,7 @@ export function TradeDesk(props: { sell: Good | null }) {
       setMode("rule");
       setNote("");
       setEditing(r.id);
-      setRule({ ...r, repeats: r.left, lifetime: r.expires - district.state().cycle });
+      setRule({ ...r, repeats: r.left, lifetime: Math.max(1, r.expires - district.state().cycle) });
       ticket.scrollIntoView({ block: "start" });
       ticket.querySelector("select")?.focus({ preventScroll: true });
     });
@@ -571,7 +571,7 @@ export function TradeDesk(props: { sell: Good | null }) {
                   : status(rule(), shown())}
             </span>
           </Show>
-          <Button variant="primary" type="submit" disabled={!canSubmit()}>
+          <Button variant={canSubmit() ? "primary" : "secondary"} type="submit" disabled={!canSubmit()}>
             {t(!standing() ? "desk.manual" : editing() === null ? "desk.place" : "desk.replace")}
           </Button>
         </div>

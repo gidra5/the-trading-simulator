@@ -51,6 +51,11 @@ export function landmarkReady(area: Borough): boolean {
   );
 }
 
+export function otherReadyLandmark() {
+  const { current, open } = state().metro;
+  return open.find((area) => area !== current && landmarkReady(area));
+}
+
 export function combineAttention(items: (Attention | null)[]): Attention | null {
   const active = items.filter((item) => item !== null);
   if (!active.length) return null;
@@ -99,6 +104,15 @@ export const subviewAttention = {
     return district.auction.canClose()
       ? ready(t("hall.accept", { price: formatMoney(live.bids.at(-1)!.amount) }), 1)
       : { tone: "notice", count: 1, reason: t("hall.view.hall") };
+  },
+  households(): Attention | null {
+    if (
+      !trained(N.Entrepreneur) ||
+      !(trained(N.Outreach) || trained(N.Labor)) ||
+      inventory.circulation.strike() === null
+    )
+      return null;
+    return { tone: "urgent", count: 1, reason: t("industry.strike") };
   },
   bench() {
     const { line } = fabrication.bench();

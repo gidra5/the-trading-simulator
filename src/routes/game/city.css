@@ -322,6 +322,12 @@ button:focus-visible {
 .fair-link span {
   margin-left: auto;
 }
+.city-side .landmark-jump {
+  display: flex;
+  width: calc(100% - 24px);
+  min-height: 36px;
+  margin: 12px;
+}
 .city-side .works-heading {
   position: relative;
   isolation: isolate;
@@ -973,6 +979,7 @@ button:focus-visible {
 .map-frame .travel {
   z-index: 1;
   pointer-events: auto;
+  overflow: visible;
   max-width: 62%;
   border-color: #fae4a5a8;
   color: var(--paper);
@@ -1014,6 +1021,14 @@ button:focus-visible {
   }
   .map-lookup button {
     padding-inline: 8px;
+  }
+}
+@media (max-width: 380px) {
+  .map-lookup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .map-lookup button {
+    grid-column: 1 / -1;
   }
 }
 .directory h2 {

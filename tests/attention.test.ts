@@ -1,6 +1,12 @@
 import { createRoot, createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
-import { combineAttention, createAttention, readySeminars, subviewAttention } from "../src/components/game/attention";
+import {
+  combineAttention,
+  createAttention,
+  otherReadyLandmark,
+  readySeminars,
+  subviewAttention,
+} from "../src/components/game/attention";
 import { createCareerJourney } from "../src/components/game/careerJourney";
 import type { Tab } from "../src/components/game/Header";
 import { cycleMs } from "../src/economy/district";
@@ -56,6 +62,50 @@ test("freight only lights up with dispatchable cargo and clears on delivery", ()
   expect(attention("economy")).toMatchObject({ tone: "ready", count: 1 });
   district.dispatch(order);
   expect(attention("economy")).toBeNull();
+});
+
+test("the landmark shortcut skips the current borough and follows available materials", () => {
+  const { attention } = session("economy");
+  train(N.CityPlanning);
+  const { metro } = district.state();
+  district.restore({
+    ...district.state(),
+    metro: {
+      ...metro,
+      open: ["riverside", "foundry", "uptown"],
+      sites: { ...metro.sites, foundry: { Tools: 1 }, uptown: { Food: 2 } },
+    },
+  });
+  expect(otherReadyLandmark()).toBeUndefined();
+  actor.inventory.addResource(Resource.Tools, 1);
+  expect(otherReadyLandmark()).toBe("foundry");
+  district.visit("foundry");
+  expect(otherReadyLandmark()).toBeUndefined();
+  expect(attention("economy")).toEqual({ tone: "ready", count: 1, reason: t("desk.build") });
+  actor.inventory.addResource(Resource.Food, 1);
+  expect(otherReadyLandmark()).toBe("uptown");
+  district.fund("uptown");
+  expect(otherReadyLandmark()).toBeUndefined();
+  district.fund("foundry");
+  expect(attention("economy")).toBeNull();
+});
+
+test.each([N.Outreach, N.Labor])("Households flags strikes only with Union access through %s", (skill) => {
+  session("goods");
+  actor.inventory.circulation.update({ strike: 0 });
+  expect(subviewAttention.households()).toBeNull();
+  train(N.Entrepreneur);
+  expect(subviewAttention.households()).toBeNull();
+  train(skill);
+  expect(subviewAttention.households()).toEqual({ tone: "urgent", count: 1, reason: t("industry.strike") });
+  actor.inventory.addResource(Resource.Money, district.residents.settlement());
+  if (skill === N.Outreach) {
+    district.residents.settleStrike();
+    expect(subviewAttention.households()?.tone).toBe("urgent");
+    train(N.Labor);
+  }
+  district.residents.settleStrike();
+  expect(subviewAttention.households()).toBeNull();
 });
 
 test("settling protects vitals until Calm falls below 70, then the worst need sets the tone", () => {

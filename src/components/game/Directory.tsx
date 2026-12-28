@@ -12,7 +12,7 @@ import {
   TreePine,
   X,
 } from "lucide-solid";
-import { createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import {
   offsetOf,
@@ -26,11 +26,13 @@ import {
 import { ProgressionNode as N } from "../../progression/data";
 import { actor, district } from "../../routes/game/state";
 import { t } from "../../i18n/game";
+import { AttentionPip } from "../../ui-kit/AttentionPip";
 import { Button } from "../../ui-kit/Button";
 import { worldPosition, worldId, worldMin, worldMax } from "../../economy/world";
 import { Field } from "../../ui-kit/Field";
 import { TextInput } from "../../ui-kit/TextInput";
 import { Dialog } from "../../ui-kit/Dialog";
+import { landmarkReady, otherReadyLandmark } from "./attention";
 import { formatMoney } from "./format";
 import { Stock } from "./EconomyBody";
 import type { MapFounder } from "./sharedMap";
@@ -48,6 +50,21 @@ export function Directory(props: { jump: (i: number) => void; founders: MapFound
   };
   const visibleBoroughs = () => (actor.progression.isComplete(N.CityPlanning) ? boroughs : metro().open);
   const permits = (area: Borough) => area !== "riverside" && !metro().open.includes(area) && canAnnex(state(), area);
+  const canBuy = (area: Borough) =>
+    permits(area) && actor.inventory.resources().Money >= concessions[area as Expansion].price;
+  const nextBuy = createMemo(() => visibleBoroughs().find(canBuy));
+  const ready = createMemo(() => {
+    const expansion = nextBuy();
+    const landmark = otherReadyLandmark();
+    return (
+      [
+        expansion && `${t("borough.next")} · ${t(`borough.${expansion}`)}`,
+        landmark && `${t(`borough.landmark.${landmark}`)} · ${t("desk.build")}`,
+      ]
+        .filter(Boolean)
+        .join(" · ") || undefined
+    );
+  });
   const position = () => worldPosition(metro().center);
   const locate = (i: number) => {
     props.jump(i);
@@ -59,7 +76,13 @@ export function Directory(props: { jump: (i: number) => void; founders: MapFound
   };
   return (
     <>
-      <Button size="sm" class="map-label travel" aria-label={t("borough.directory")} onClick={show}>
+      <Button
+        size="sm"
+        class="map-label travel"
+        aria-label={t("borough.directory")}
+        aria-description={ready()}
+        onClick={show}
+      >
         <Dynamic component={icons[metro().current]} size={16} />
         {t(`borough.${metro().current}`)}
         <span class="map-coordinates">
@@ -67,6 +90,9 @@ export function Directory(props: { jump: (i: number) => void; founders: MapFound
         </span>
         <Show when={visibleBoroughs().some(permits)}>
           <b>{t("borough.next")}</b>
+        </Show>
+        <Show when={ready()}>
+          <AttentionPip tone="ready" />
         </Show>
         <ChevronDown size={16} />
       </Button>
@@ -80,7 +106,7 @@ export function Directory(props: { jump: (i: number) => void; founders: MapFound
             <X size={20} />
           </Button>
         </div>
-        <div class="line">
+        <div class="line flex-wrap">
           <strong>{t("borough.progress", { done: boroughs.filter((b) => levelOf(state(), b) === 3).length })}</strong>
           <b>{formatMoney(actor.inventory.resources().Money)}</b>
         </div>
@@ -197,13 +223,17 @@ export function Directory(props: { jump: (i: number) => void; founders: MapFound
             const count = () => district.local(b).length;
             const owns = () => metro().open.includes(b);
             const here = () => metro().current === b;
+            const build = () => owns() && landmarkReady(b);
             return (
               <article classList={{ here: here() }}>
                 <Dynamic component={icons[b]} size={23} />
                 <div>
                   <h3>{t(`borough.${b}`)}</h3>
-                  <small>
+                  <small class="inline-flex items-center gap-2">
                     {t(`borough.landmark.${b}`)} · {levelOf(state(), b)}/3
+                    <Show when={build()}>
+                      <AttentionPip tone="ready" />
+                    </Show>
                   </small>
                   <p>{t(`borough.perk.${b}`)}</p>
                   <Show
@@ -226,10 +256,10 @@ export function Directory(props: { jump: (i: number) => void; founders: MapFound
                 </div>
                 <Button
                   size="sm"
-                  variant={owns() ? "secondary" : "primary"}
-                  disabled={
-                    !owns() && (!permits(b) || actor.inventory.resources().Money < concessions[b as Expansion].price)
-                  }
+                  variant={nextBuy() === b ? "primary" : "secondary"}
+                  attention={nextBuy() === b ? "ready" : undefined}
+                  aria-description={build() ? t("desk.build") : undefined}
+                  disabled={!owns() && !canBuy(b)}
                   onClick={() => travel(b)}
                 >
                   {owns()
@@ -284,7 +314,13 @@ export function LocalWorks(props: { area: Expansion; output: number | undefined 
               </small>
             </Show>
             <Stock cargo={project().remaining ?? project().plan.cargo} />
-            <Button size="sm" disabled={!project().ready} variant="primary" onClick={() => district.fund(props.area)}>
+            <Button
+              size="sm"
+              disabled={!project().ready}
+              variant={project().ready ? "primary" : "secondary"}
+              attention={project().ready ? "ready" : undefined}
+              onClick={() => district.fund(props.area)}
+            >
               {project().remaining
                 ? t("borough.supply")
                 : t("borough.permit", { amount: formatMoney(project().plan.cash) })}

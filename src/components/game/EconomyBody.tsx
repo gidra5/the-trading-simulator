@@ -325,8 +325,13 @@ export function EconomyBody(props: { initial: number | null; openSkill: (node: N
   const area = () => state().metro.current;
   const [housingGoal] = milestones(N.Housebuilding);
   const [focus, setFocus] = createSignal({ i: props.initial ?? state().metro.center });
-  const jump = (i: number) => {
+  let cameraCenter = focus().i;
+  const onCenter = (i: number) => {
+    cameraCenter = i;
     district.center(i);
+  };
+  const jump = (i: number) => {
+    onCenter(i);
     setFocus({ i });
   };
 
@@ -390,6 +395,20 @@ export function EconomyBody(props: { initial: number | null; openSkill: (node: N
     jump(i);
     select(i);
   };
+  const locate = (i: number) => {
+    if (!moving() && !picking()) select(null);
+    jump(i);
+  };
+  // Follow visits from the sidebar without snapping the camera during a pan.
+  createEffect(
+    on(
+      createMemo(() => state().metro.center),
+      (i) => {
+        if (i !== cameraCenter) locate(i);
+      },
+      { defer: true },
+    ),
+  );
   const finish = (build: boolean) => {
     if (build) district.construct();
     else district.discard();
@@ -544,7 +563,7 @@ export function EconomyBody(props: { initial: number | null; openSkill: (node: N
             network={view().network}
             owners={view().owners}
             focus={focus()}
-            onCenter={district.center}
+            onCenter={onCenter}
             progress={(time.time() % cycleMs) / cycleMs}
             publicWorks={district.company().wins}
             seed={settings.seed()}
@@ -573,14 +592,7 @@ export function EconomyBody(props: { initial: number | null; openSkill: (node: N
           />
         </Suspense>
         <HiringHall area={area()} inspect={inspect} />
-        <Directory
-          founders={view().founders}
-          inspect={inspect}
-          jump={(i) => {
-            if (!moving() && !picking()) select(null);
-            jump(i);
-          }}
-        />
+        <Directory founders={view().founders} inspect={inspect} jump={locate} />
         <Show when={state().contracts.length}>
           <div class="map-clock">
             <Clock3 size={15} />

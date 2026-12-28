@@ -1,5 +1,30 @@
 # Career playtests
 
+## 2026-12-28 · Milestone 37 · City directory, landmarks, strikes and trade orders
+
+I compared production builds of `93e171b` and Milestone 37 in Chromium. I used the same paused Open City saves on seed 17 at cycle 8. The baseline and revised builds started each route at 1,440 × 900.
+
+| Starting state                                                                                |    Before |   After |
+| --------------------------------------------------------------------------------------------- | --------: | ------: |
+| Disabled gold buttons across three borough claims, Break ground, Exchange Tower and Trade now |         6 |       0 |
+| Riverside Landmarks → Ironworks with three tools ready for Grand Terminal                     |  2 clicks | 1 click |
+| Union Hall → settle an $8 strike by following the highlighted buttons                         |  2 clicks | 1 click |
+| Union Hall → select Settle strike directly                                                    |   1 click | 1 click |
+| Households strike alerts visible from Balances                                                |         0 |       1 |
+| Time shown for an order that expired two cycles ago                                           |     −12 s |     0 s |
+| Initial lifetime when editing that order                                                      | −2 cycles | 1 cycle |
+
+The old map route took City directory and Center here. Changing boroughs automatically opened Landmarks, so counting the initial Landmarks click from City gives three clicks before and two after. The new shortcut named Ironworks and Grand Terminal, moved the map to cell 852 and showed Send materials. Delivering the tools cleared the checkmark. When Uptown was also affordable, the directory kept its ready indicator for the claim.
+
+The old highlighted strike route went through Find striking crew. With Labor and $8 available, the new primary action settled the strike immediately and cleared the Households alert. With an empty wallet, Find striking crew remained primary.
+
+### Verification
+
+- All 117 Chromium layout checks showed 0 px horizontal overflow. I checked the map trigger and directory, Landmarks and its cross-borough shortcut, local construction, Households, Union Hall, Balances, the trade ticket and order editor, and Find an action at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian. On the first 320 px pass, both Slavic coordinate labels overflowed by 16 px and the Russian progress row by 74 px. Moving Go to below the coordinates and allowing the balance to wrap fixed both.
+- In the 320 px Goods view, Find an action listed four commands with duplicate short labels, including “Trade desk Trade.” After excluding decorative text, all four showed just their full names. The directory announced both available actions when a claim and construction were ready together, without changing its visible label.
+- All six Chromium suites passed sequentially against `dist/` — Trade Desk on port 4418, Hints, Mobile, Home Tenders, Localized City and Journey. The old Trade Desk setup waited for a retired $5 Trading lesson. I used the existing training fixture on the exported founder and kept City locked. The test now checks the Account Profile command before and after the trading unlock, a single Trade desk label on mobile, the disabled ticket and the overdue order after import.
+- Under Node 26.3.1, `pnpm check`, the production build, all 40 targeted tests with one Vitest worker and `git diff --check` passed. Prettier passed on the changed code and this entry. It flagged ten tables in the original playtest log, which I left intact.
+
 ## 2026-12-28 · Milestone 36 · Subview alerts and municipal deliveries
 
 I compared production builds of `31225ac` and Milestone 36 in Chromium. I used the same paused Open City save on seed 17 at 1,440 × 900. One snapshot had 3 of 48 project supplies in stock and another had all 48. Both had $0 in the freight fund.

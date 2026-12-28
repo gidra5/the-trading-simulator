@@ -35,7 +35,7 @@ import { CityLandmark } from "../../ui-kit/CityLandmark";
 import { Select } from "../../ui-kit/Select";
 import { HousingStatus, Stock } from "./EconomyBody";
 import { formatMoney, signedPercent } from "./format";
-import { landmarkReady } from "./attention";
+import { landmarkReady, otherReadyLandmark } from "./attention";
 import { FocusCard, type Focus } from "./FocusCard";
 import { cityMilestone, freightBonus, freightReward, type CityDesk } from "./nextGoal";
 
@@ -168,8 +168,10 @@ export function EconomySidebar(props: {
   const charter = () => trained(N.Charters) && district.permits() >= 2 && !state().charter;
   const desksUnlocked = () => district.permits() >= 2 || !!event() || !!state().civicEvent.effect;
   const landmark = () => trained(expansion() ? N.CityPlanning : N.Charters);
+  const canBuild = createMemo(() => landmarkReady(area()));
+  const other = createMemo(otherReadyLandmark);
   const fairs = () => trained(N.Fairs) && state().stage === stages.length;
-  const works = () => landmark() || trained(N.Ordinances) || trained(N.Wonders) || fairs();
+  const works = () => landmark() || !!other() || trained(N.Ordinances) || trained(N.Wonders) || fairs();
   const [selected, select] = props.focus.desk;
   const desk = () => (selected() === "works" && !works() ? "freight" : selected());
   let panel!: HTMLDivElement;
@@ -209,7 +211,6 @@ export function EconomySidebar(props: {
     return "choice";
   });
   const shipments = createMemo(() => state().contracts.filter(canDispatch).length);
-  const canBuild = createMemo(() => landmarkReady(area()));
   const letters = () => trained(N.Neighbors) && !!state().neighbors.offer;
   const ready = () => district.depots() > 0 && Object.keys(state().routes).length > 0;
   const seconds = createMemo(() => Math.floor(time.time() / 1000));
@@ -244,7 +245,7 @@ export function EconomySidebar(props: {
                   <Show when={id === "freight" && shipments()}>
                     <b title={t("desk.ready", { count: shipments() })}>{shipments()}</b>
                   </Show>
-                  <Show when={id === "works" && canBuild()}>
+                  <Show when={id === "works" && (canBuild() || other())}>
                     <b title={t("desk.build")}>
                       <Check size={12} />
                     </b>
@@ -353,6 +354,21 @@ export function EconomySidebar(props: {
         </section>
       </Show>
       <Show when={props.full && desksUnlocked() && desk() === "works"}>
+        <Show when={other()} keyed>
+          {(borough) => (
+            <Button
+              class="landmark-jump"
+              size="sm"
+              variant={canBuild() ? "secondary" : "primary"}
+              attention={canBuild() ? undefined : "ready"}
+              aria-description={t("desk.build")}
+              onClick={() => district.visit(borough)}
+            >
+              {t(`borough.${borough}`)} · {t(`borough.landmark.${borough}`)}
+              <ChevronRight size={16} aria-hidden="true" />
+            </Button>
+          )}
+        </Show>
         <Show when={landmark()}>
           <header class="works-heading">
             <svg viewBox="-109 -253 218 301" aria-hidden="true">
@@ -410,7 +426,12 @@ export function EconomySidebar(props: {
                       {state().deliveries}/{s().deliveries} {t("city.shipments")}
                     </p>
                     <Stock cargo={s().cargo} />
-                    <Button disabled={!canBuild()} variant="primary" onClick={district.invest}>
+                    <Button
+                      disabled={!canBuild()}
+                      variant={canBuild() ? "primary" : "secondary"}
+                      attention={canBuild() ? "ready" : undefined}
+                      onClick={district.invest}
+                    >
                       {t("city.invest", { price: formatMoney(s().cash) })}
                     </Button>
                   </>
