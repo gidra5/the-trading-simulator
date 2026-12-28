@@ -166,6 +166,7 @@ function Catalog() {
             const limited = auction.limited(id);
             const left = () => auction.editions() - record().sold[id];
             const featured = () => auction.featured() === id;
+            const canList = () => auction.canList(id, promoted());
             return (
               <article class="auction-lot" classList={{ featured: featured() }}>
                 <LotPoster product={id} />
@@ -189,8 +190,8 @@ function Catalog() {
                   </div>
                   <Button
                     size="sm"
-                    variant={featured() ? "primary" : "secondary"}
-                    disabled={!auction.canList(id, promoted())}
+                    variant={featured() && canList() ? "primary" : "secondary"}
+                    disabled={!canList()}
                     aria-label={
                       limited && !left()
                         ? t("hall.exhausted")

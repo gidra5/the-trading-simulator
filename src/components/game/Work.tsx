@@ -28,6 +28,7 @@ import type { Tab } from "./Header";
 import "./work.css";
 import { formatAmount, formatMoney } from "./format";
 import { housingStatus } from "./Household";
+import { FocusCard, type Focus } from "./FocusCard";
 import { LearningProgress } from "./SkillRequirements";
 import { NightLine } from "./NightLine";
 
@@ -262,8 +263,15 @@ export function Work(props: WorkProps & { bestJob: Job | undefined; onLearn: (no
   );
 }
 
-function CareerFocus(props: WorkProps) {
-  const { journey, office } = props;
+type RecordProps = { office: WorkProps["office"]; focus: Focus };
+
+function CareerFocus(props: RecordProps) {
+  const { office } = props;
+  const { journey, goal } = props.focus;
+  const suggested = (tab: Tab | "school") => {
+    const action = goal()?.action;
+    return action?.kind === "tab" ? action.tab === tab : action?.kind === "school" && tab === "school";
+  };
   const { focus, licenses, pending } = journey;
   const points = () => district.academy().points;
   const read = (path: CareerPath) => {
@@ -326,7 +334,11 @@ function CareerFocus(props: WorkProps) {
                   <progress value={step().progress} max={step().goal} aria-label={t(`work.metric.${path}`)} />
                 </div>
               </Show>
-              <Show when={step().invited}>
+              <Show
+                when={
+                  step().invited && (journey.active() === "work" || !suggested("work") || path !== journey.pending()[0])
+                }
+              >
                 <Button variant="primary" size="sm" onClick={() => read(path)}>
                   <Mail size={16} />
                   {t("work.read")}
@@ -334,7 +346,12 @@ function CareerFocus(props: WorkProps) {
               </Show>
               <Show when={step().next}>
                 {(next) => (
-                  <Show when={next().tab === "school" ? journey.view() !== "school" : journey.active() !== next().tab}>
+                  <Show
+                    when={
+                      !suggested(next().tab) &&
+                      (next().tab === "school" ? journey.view() !== "school" : journey.active() !== next().tab)
+                    }
+                  >
                     <Button size="sm" onClick={() => journey.open(next().tab)}>
                       {t("work.visit", { place: destination(next().tab) })}
                       <ArrowRight size={15} />
@@ -387,15 +404,17 @@ function CareerFocus(props: WorkProps) {
   );
 }
 
-export function TimeCard(props: WorkProps & { succeed: () => void }) {
+export function TimeCard(props: RecordProps & { succeed: () => void }) {
+  const { journey } = props.focus;
   const shifts = props.office.progress;
   const pay = () => formatMoney(state().work.income);
   const home = props.office.household;
-  const { active, licenses: completed } = props.journey;
+  const { active, licenses: completed } = journey;
   const showRecord = () => active() === "work" || active() === "skills";
-  const planned = () => progression.scheduler.nodes()[0];
+  const started = () =>
+    shifts() > 0 || progression.metrics().Crafts > 0 || completed().length > 1 || trained(ProgressionNode.Entrepreneur);
   const showFocus = () => {
-    if (props.journey.pending().length) return true;
+    if (journey.pending().length) return true;
     if (!showRecord() && active() !== "government") return false;
     return completed().length > 1 || trained(ProgressionNode.Negotiation);
   };
@@ -403,25 +422,15 @@ export function TimeCard(props: WorkProps & { succeed: () => void }) {
     completed().filter(
       (id) =>
         active() === "skills" ||
-        (active() === "work" && id === props.journey.focus()) ||
+        (active() === "work" && id === journey.focus()) ||
         (!state().work.honors.includes(id) && props.office.earned[id]() >= props.office.targets[id]),
     ),
   );
   const duty = () => state().work.duty;
   return (
     <div class="work-record">
-      <Show when={(active() === "work" || active() === "crafting") && planned()}>
-        {(node) => (
-          <section class="orientation">
-            <Button size="sm" onClick={() => props.journey.openSkill(node())}>
-              {t("opening.next", { title: t(`progression.node.title.${node()}`) })}
-            </Button>
-            <Hint label={t("planner.requirements")}>
-              <p>{t("opening.how")}</p>
-              <p>{t("opening.change")}</p>
-            </Hint>
-          </section>
-        )}
+      <Show when={started()}>
+        <FocusCard focus={props.focus} />
       </Show>
       <Show when={showRecord() && trained(ProgressionNode.Handwork) && shifts() > 0}>
         <section class="time-card">
@@ -448,10 +457,10 @@ export function TimeCard(props: WorkProps & { succeed: () => void }) {
         </section>
       </Show>
       <Show when={!trained(ProgressionNode.Handwork)}>
-        <Invitation office={props.office} journey={props.journey} />
+        <Invitation office={props.office} journey={journey} />
       </Show>
       <Show when={completed().length && showFocus()}>
-        <CareerFocus journey={props.journey} office={props.office} />
+        <CareerFocus focus={props.focus} office={props.office} />
       </Show>
       <Show when={trained(ProgressionNode.Honors) && goals().length}>
         <section>

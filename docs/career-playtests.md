@@ -1,5 +1,29 @@
 # Career playtests
 
+## 2026-12-28 · Milestone 33 · One next move and its payoff
+
+I compared production builds of `6ebf766` and Milestone 33 in Chromium at 1,440 × 900 and 390 × 844. I started each task from a paused save with the same qualifications, supplies and offers in each build. Counts include tab changes and action buttons. They exclude loading the save, scrolling and checking the result.
+
+| Task and starting tab                 | Milestone 32 route         | Before | After |
+| ------------------------------------- | -------------------------- | -----: | ----: |
+| Learn Freight shifts from After hours | Career → Learn             |      2 |     1 |
+| Restore Calm from Work                | After hours → Take a break |      2 |     1 |
+| Dispatch a ready order from Work      | City → Deliver             |      2 |     1 |
+| View the top bid from Work            | Goods → Market Hall        |      2 |     1 |
+| **Total per viewport**                |                            |  **8** | **4** |
+
+The four tasks took 50% fewer clicks at both sizes. Freight shifts appeared on Work, Calm rose from 30% to 58%, and the delivery added the advertised $55 to cash. Market Hall opened on the $211 bid and left acceptance to the player. The shortcut disappeared on arrival.
+
+At 320 × 568 the opening Work screen still had 20 words, a 388 px workspace and an empty sidebar. The first shift button ended 170 px from the top of the workspace. After hours and Career retained their 409 px and 1,339 px workspace heights. All three screens had 0 px horizontal overflow. Mobile navigation kept a minimum 50 px touch target at 320, 375, 390 and 430 px.
+
+### Verification
+
+- Across 36 mobile checks (six card states, three languages, 320 and 390 px), the card and its contents had 0 px horizontal and vertical overflow. Task and motivation each occupied one or two lines. The skill payoff appeared in the desktop progress strip and stayed hidden on phones.
+- Chromium followed a specialty shortcut to Freight, switched back from City wire, then opened Landmarks in Ironworks for Grand Terminal. Pausing an unstaffed sawmill removed the hiring banner. Restarting it restored the vacancy.
+- Both viewports showed a single highlighted affordable subject without a research plan, a highlighted ready seminar, and no disabled primary listing button. The apprenticeship shortcut opened the right skill once the seed kit was affordable.
+- All eight Playwright suites passed sequentially against `dist/` — `hints`, `mobile`, `localized-career`, `localized-city`, `skill-planner`, `journey`, `bakery` and `skill-visibility`. The planner covered 101 skills each in English, Ukrainian and Russian.
+- `pnpm check`, `pnpm build`, Prettier and `git diff --check` passed under Node 26.3.1. All 40 targeted tests and all 718 tests across 76 files passed with one Vitest worker. I finished the suite in batches after interruptions. Order book reconstruction and editions passed on retry with their original limits. The Exchange Tower simulation exceeded its 5 s limit under load and passed in 5.46 s with a 30 s command-line timeout for the district file.
+
 ## 2026-12-28 · Milestone 32 · Fewer controls and shorter trade flows
 
 Goods dropped from 32 trade buttons to 16. The three lot presets and the shorter sidebar brought the number of buttons in the desktop viewport down from 71 to 50. On a phone, the Goods workspace was 1,104 px shorter (49%).

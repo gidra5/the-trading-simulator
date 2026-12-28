@@ -480,7 +480,10 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
     district.state().network.trips.reduce((total, t) => (t.good ? total + t.units : total), 0),
   );
   const vacancies = createMemo(
-    () => Object.values(district.state().network.shops).filter((s) => s.shift === "vacant").length,
+    () =>
+      Object.entries(district.state().network.shops).filter(
+        ([i, s]) => s.shift === "vacant" && !s.partner?.hire && !district.state().plots[+i]?.paused,
+      ).length,
   );
   const hall = () => hasHall() && view() === "hall";
   const desk = () => hasDesk() && view() === "desk";

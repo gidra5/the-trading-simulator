@@ -36,7 +36,7 @@ import {
 import { basePrice, baseValue, buildings, plans, goods, cycleMs, type Plan, type Cargo } from "../../economy/district";
 import { t } from "../../i18n/game";
 import { buildingSkills } from "../../progression/actions";
-import { milestones } from "./SkillRequirements";
+import { milestones } from "./skillMilestones";
 import { ProgressionNode as N } from "../../progression/data";
 import { actor, district, settings, time } from "../../routes/game/state";
 import { Popover } from "../../ui-kit/Popover";

@@ -103,6 +103,10 @@ try {
   await page.locator(".hiring-hall button").filter({ hasText: "Sawmill" }).click();
   await inspect();
   await photo("vacancy");
+  await click("Stop");
+  assert.equal(await page.locator(".hiring-hall").count(), 0);
+  await click("Start");
+  await page.locator(".hiring-hall button").filter({ hasText: "Sawmill" }).waitFor();
   assert.equal(await page.getByRole("button", { name: /^Hire ·/ }).count(), 0);
   await click("Learn Local hiring");
   await click("Hire · $1.00 per batch");
@@ -142,8 +146,10 @@ try {
   await checkHint(/Choose your City Charter/);
   await tab("Goods");
   assert.equal(await page.locator(".specialty,.desk-tools").count(), 0);
-  await page.locator(".city-callout").getByText("Permanent specialty").waitFor();
-  await click("Open City");
+  // Unclaimed skills take priority over the specialty in the shared card.
+  const focus = page.locator(".focus-card");
+  await focus.getByText("Learn Freight shifts").waitFor();
+  await tab("City");
   await page.locator(".specialty").filter({ hasText: "Manufacturer" }).click();
   await checkHint(/Exchange Tower.*0\/3/);
   await checkScreens();
@@ -166,6 +172,18 @@ try {
     "Housebuilding",
   ]);
   assert.ok(save.district.network.shops[275].batches > 0);
+  // Check the specialty shortcut once the earlier skills have been learned.
+  const specialty = structuredClone(save);
+  specialty.district.charter = null;
+  trainSeat(specialty, "Freight", "Duty", "Blueprints", "Renovations", "Neighbors", "Trading", "Investment");
+  await load(specialty);
+  await tab("Goods");
+  await focus.getByText("Permanent specialty").waitFor();
+  await focus.getByRole("button", { name: "Open City" }).click();
+  await page.locator(".city-side[data-desk=freight] .specialty").first().waitFor();
+  assert.equal(await focus.locator("button").count(), 0);
+  await click("Settings");
+
   // A single delivery can unlock several trained plans, even when dispatched outside City.
   const freight = structuredClone(save);
   trainSeat(freight, "Warehousing");

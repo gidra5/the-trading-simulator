@@ -2,10 +2,7 @@ import { online } from "../../partners/online";
 import { ChallengeProgress } from "./ChallengeProgress";
 import { LocalWorks } from "./Directory";
 import {
-  boroughs,
-  completedLandmarks,
   levelOf,
-  offsetOf,
   ordinances,
   wonders,
   wonderStages,
@@ -39,6 +36,8 @@ import { Select } from "../../ui-kit/Select";
 import { HousingStatus, Stock } from "./EconomyBody";
 import { formatMoney, signedPercent } from "./format";
 import { landmarkReady } from "./attention";
+import { FocusCard, type Focus } from "./FocusCard";
+import { cityMilestone, freightBonus, freightReward, type CityDesk } from "./nextGoal";
 
 const NeighborNote = lazy(() => import("./Neighbors").then(({ NeighborNote }) => ({ default: NeighborNote })));
 const { state, has, canDispatch } = district;
@@ -46,7 +45,6 @@ const { resources } = actor.inventory;
 const trained = actor.progression.isComplete;
 
 const desks = ["freight", "works", "wire"] as const;
-type Desk = (typeof desks)[number];
 const deskIcons = { freight: Truck, works: Landmark, wire: Newspaper };
 const stageIds = ["foundation", "tradingFloor", "skyline"] as const;
 
@@ -156,7 +154,7 @@ function Megaprojects() {
 
 export function EconomySidebar(props: {
   full: boolean;
-  onCity: () => void;
+  focus: Focus;
   onNeighbors: () => void;
   onWork: (() => void) | undefined;
   wage: number;
@@ -168,22 +166,14 @@ export function EconomySidebar(props: {
   const fair = () => state().league;
   const event = () => trained(N.Crisis) && state().civicEvent.active;
   const charter = () => trained(N.Charters) && district.permits() >= 2 && !state().charter;
-  const cityAction = createMemo<{ desk: Desk; label: string; borough?: Borough } | undefined>(() => {
-    if (props.full) return;
-    const crisis = event();
-    if (crisis) return { desk: "wire", label: t(`civic.${crisis}`) };
-    if (charter()) return { desk: "freight", label: t("city.charter") };
-    const borough = state().metro.open.find(landmarkReady);
-    if (borough) return { desk: "works", label: t(`borough.landmark.${borough}`), borough };
-  });
   const desksUnlocked = () => district.permits() >= 2 || !!event() || !!state().civicEvent.effect;
   const landmark = () => trained(expansion() ? N.CityPlanning : N.Charters);
   const fairs = () => trained(N.Fairs) && state().stage === stages.length;
   const works = () => landmark() || trained(N.Ordinances) || trained(N.Wonders) || fairs();
-  const [selected, select] = createSignal<Desk>(expansion() ? "works" : "freight");
+  const [selected, select] = props.focus.desk;
   const desk = () => (selected() === "works" && !works() ? "freight" : selected());
   let panel!: HTMLDivElement;
-  const open = (next: Desk) => {
+  const open = (next: CityDesk) => {
     select(next);
     panel.scrollIntoView({ block: "start" });
   };
@@ -205,21 +195,15 @@ export function EconomySidebar(props: {
       return units;
     }),
   );
-  const nextStep = createMemo<"build" | "first" | "second" | "charter" | "borough" | "tower" | "landmarks" | undefined>(
-    () => {
-      const city = state();
-      if (district.builder() || completedLandmarks(city) === boroughs.length) return;
-      if (!city.deliveries) return Object.keys(city.plots).length ? "first" : "build";
-      if (city.deliveries === 1) return "second";
-      if (!city.charter) return trained(N.Charters) ? "charter" : undefined;
-      if (city.deliveries < 4 && trained(N.CityPlanning)) return "borough";
-      if (city.stage < stages.length) return trained(N.Charters) ? "tower" : undefined;
-      return trained(N.CityPlanning) ? "landmarks" : undefined;
-    },
-  );
+  const nextStep = createMemo(cityMilestone);
   const firstStaff = createMemo(() => {
     const network = state().network;
-    if (Object.values(network.shops).some((s) => s.shift === "vacant")) return "vacant";
+    if (
+      Object.entries(network.shops).some(
+        ([i, s]) => s.shift === "vacant" && !s.partner?.hire && !state().plots[+i]?.paused,
+      )
+    )
+      return "vacant";
     if (Object.values(network.shops).some((s) => s.shift === "commute")) return "commute";
     if (Object.keys(network.shops).length > 1) return trained(N.Rail) && trained(N.Clinics) ? "route" : undefined;
     return "choice";
@@ -235,8 +219,6 @@ export function EconomySidebar(props: {
     props.full ? state().contracts : state().contracts.filter((c) => canDispatch(c) || urgent(c.due)),
   );
   const freight = () => props.full && (!desksUnlocked() || desk() === "freight");
-  const bonus = () =>
-    state().lastDispatch >= 0 && until(state().lastDispatch + 7) > 0 ? Math.min(state().streak, 4) * 10 : 0;
   return (
     <div
       class="city-side"
@@ -287,25 +269,7 @@ export function EconomySidebar(props: {
         </div>
       </Show>
       <ChallengeProgress />
-      <Show when={cityAction()}>
-        {(action) => (
-          <section class="city-callout">
-            <strong>{action().label}</strong>
-            <Button
-              size="sm"
-              onClick={() => {
-                const target = action().borough;
-                if (target && target !== area()) district.center(offsetOf(target) + 276);
-                select(action().desk);
-                props.onCity();
-              }}
-            >
-              {t("ops.visit", { place: t("tabs.economy") })}
-              <ChevronRight size={15} aria-hidden="true" />
-            </Button>
-          </section>
-        )}
-      </Show>
+      <FocusCard focus={props.focus} />
       <Show when={freight() && charter()}>
         <section>
           <h2>
@@ -338,17 +302,7 @@ export function EconomySidebar(props: {
               <Show when={!desksUnlocked()}>{t("city.orders")}</Show>
               <small>{t("city.delivered", { count: state().deliveries })}</small>
               <Hint label={t("city.orders")}>
-                <Show when={nextStep()}>
-                  {(step) => (
-                    <p class="journey-step">
-                      {t(`journey.step.${step()}`, {
-                        deliveries: state().deliveries,
-                        stage: state().stage,
-                        landmarks: completedLandmarks(state()),
-                      })}
-                    </p>
-                  )}
-                </Show>
+                <Show when={nextStep()}>{(step) => <p class="journey-step">{step().title}</p>}</Show>
                 <Show when={district.builder() && !Object.keys(state().plots).length}>
                   <p>{t("home.free")}</p>
                 </Show>
@@ -364,10 +318,10 @@ export function EconomySidebar(props: {
                 <p>{t("city.ordersHint")}</p>
               </Hint>
             </h2>
-            <Show when={(state().deliveries > 1 || state().campaign.mode === "rush") && bonus()}>
+            <Show when={(state().deliveries > 1 || state().campaign.mode === "rush") && freightBonus()}>
               <div class="reward line">
                 <Zap size={15} />
-                {t("city.bonus", { bonus: bonus(), seconds: until(state().lastDispatch + 7) })}
+                {t("city.bonus", { bonus: freightBonus(), seconds: until(state().lastDispatch + 7) })}
               </div>
             </Show>
           </Show>
@@ -380,7 +334,7 @@ export function EconomySidebar(props: {
                     <span class="trust-bonus">+{Math.min(10, state().relationships[c.town]) * 5}%</span>
                   </Show>
                 </strong>
-                <b class="reward">{formatMoney(Math.round(c.reward * (1 + bonus() / 100) * district.freightRate()))}</b>
+                <b class="reward">{freightReward(c)}</b>
                 <Stock cargo={c.cargo} />
                 <small>{c.due ? t("city.time", { seconds: until(c.due) }) : t("city.untimed")}</small>
                 <Button

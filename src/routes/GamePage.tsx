@@ -6,6 +6,8 @@ import { FindActions } from "../components/game/FindActions";
 import { ActionReceipt } from "../components/game/ActionReceipt";
 import { createAttention } from "../components/game/attention";
 import { createCareerJourney, skillTabs } from "../components/game/careerJourney";
+import { FocusCard } from "../components/game/FocusCard";
+import { nextGoal, type CityDesk } from "../components/game/nextGoal";
 import { LearningProgress } from "../components/game/SkillRequirements";
 import { FirstTrade, Work, TimeCard } from "../components/game/Work";
 import { Title } from "../components/game/Title";
@@ -149,6 +151,7 @@ export default function GamePage() {
   phone.addEventListener("change", resize);
   onCleanup(() => phone.removeEventListener("change", resize));
   const goodsView = createSignal<GoodsView>("wholesale");
+  const desk = createSignal<CityDesk>("freight");
   const workshop = createWorkshop();
   const journey = createCareerJourney(activeTab, setActiveTab);
   const inspectSite = (i: number) => {
@@ -333,6 +336,7 @@ export default function GamePage() {
     on(city, () => {
       scrollPositions.clear();
       goodsView[1]("wholesale");
+      desk[1](district.state().metro.current === "riverside" ? "freight" : "works");
       workshop.reset();
     }),
   );
@@ -416,6 +420,16 @@ export default function GamePage() {
     if (online.seat()) return online.personal(timber ? "comfort" : "break");
     if (timber) actor.inventory.removeResource(Resource.Commodities, 1);
     timeSkip(economy.breakMs, timber ? "comfort" : "break");
+  };
+  const focus = {
+    journey,
+    goal: createMemo(() => nextGoal(journey)),
+    desk,
+    goodsView,
+    workshopView: workshop.view[0],
+    onLearn,
+    onRest: () => rest(false),
+    onCraft: (target?: ProgressionNode) => visit(target ?? ProgressionNode.Crafting),
   };
   const sleep = (durationMs: number): void => {
     if (online.seat()) return online.personal("sleep");
@@ -644,6 +658,9 @@ export default function GamePage() {
           </main>
           <aside ref={aside}>
             <Show when={!choosing()}>
+              <Show when={["market", "account", "settings"].includes(activeTab()) && focus.goal()?.tone === "urgent"}>
+                <FocusCard focus={focus} />
+              </Show>
               <Show when={activeTab() === "skills" && !online.seat() && district.state().campaign.ancestors.length}>
                 <div class="p-3">
                   <FamilyAlbum />
@@ -672,7 +689,7 @@ export default function GamePage() {
                       <ChallengeProgress />
                     </div>
                   </Show>
-                  <TimeCard journey={journey} office={economy.office} succeed={legacy} />
+                  <TimeCard focus={focus} office={economy.office} succeed={legacy} />
                 </Match>
                 <Match
                   when={["economy", "goods", "crafting", "life", "company", "neighbors", "invest"].includes(
@@ -681,7 +698,7 @@ export default function GamePage() {
                 >
                   <EconomySidebar
                     full={activeTab() === "economy"}
-                    onCity={() => navigate("economy")}
+                    focus={focus}
                     onNeighbors={() => setActiveTab("neighbors")}
                     wage={office.pay(quickJob())}
                     onWork={bestJob() && (() => office.shift(quickJob()))}

@@ -1,0 +1,54 @@
+.workspace .focus-card {
+  --signal: #e7c68c;
+  flex: none;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--signal) 32%, var(--edge));
+  border-inline-start: 3px double var(--signal);
+  border-radius: 5px;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--signal) 6%, var(--panel)), #152938);
+}
+.focus-card.focus-urgent {
+  --signal: #ff9986;
+}
+.focus-card.focus-ready {
+  --signal: #8de5bf;
+}
+.city-side .focus-card,
+.workspace > aside > .focus-card {
+  margin: 12px 12px 0;
+}
+.focus-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  color: var(--paper);
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.focus-body .kicker {
+  color: var(--signal);
+  gap: 6px;
+}
+.focus-body .kicker::after {
+  content: "";
+  flex: 1;
+  border-top: 3px double currentColor;
+  opacity: 0.32;
+}
+.focus-body small {
+  color: var(--light);
+  font-size: 12px;
+}
+.focus-body button {
+  justify-self: start;
+  max-width: 100%;
+  margin-top: 3px;
+  min-height: 36px;
+  padding-inline: 12px;
+}
+@media (max-width: 800px) {
+  .workspace .focus-body button {
+    min-height: 44px;
+  }
+}

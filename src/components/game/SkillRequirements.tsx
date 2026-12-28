@@ -1,43 +1,16 @@
 import { ArrowRight, Check, Circle } from "lucide-solid";
 import { createMemo, For, Show } from "solid-js";
 import { t } from "../../i18n/game";
-import { lunchOrderSize, ProgressionMetric as M, ProgressionNode as N, seedKitPrice } from "../../progression/data";
+import { lunchOrderSize, ProgressionNode as N, seedKitPrice } from "../../progression/data";
 import { actor, economy } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { skillTabs, type CareerJourney } from "./careerJourney";
+import { milestones, nextMilestone } from "./skillMilestones";
 import "./skill-requirements.css";
 
 const { progression } = actor;
 const { graph, scheduler, isComplete } = progression;
 const title = (node: N) => t(`progression.node.title.${node}`);
-
-export function milestones(node: N) {
-  const { milestones } = graph[node];
-  return (Object.keys(milestones) as M[]).map((metric) => {
-    const target = milestones[metric]!;
-    const kit = metric === M.SeedKits;
-    const lunch = metric === M.LunchOrders;
-    const exposure = metric === M.LeveragedTime;
-    const scale = exposure ? 1000 : 1;
-    const total = kit ? seedKitPrice : lunch ? lunchOrderSize : target / scale;
-    const met = () => progression.metrics()[metric] >= target;
-    // The second trade requires an explicit payment. Show the resources on
-    // hand until the player pays, then retain the completed amount.
-    const value = () => {
-      if (met()) return total;
-      const resources = actor.inventory.resources;
-      const current = kit ? resources().Money : lunch ? resources().Food : progression.metrics()[metric] / scale;
-      return Math.min(total, Math.floor(current));
-    };
-    const count = () => {
-      if (exposure) return t("planner.exposure", { value: value(), total });
-      if (kit || metric === M.Turnover || metric === M.Construction)
-        return t("planner.dollars", { value: value(), total });
-      return value() + "/" + total;
-    };
-    return { metric, value, total, count, met, payment: kit || lunch, task: () => t(`planner.task.${metric}`) };
-  });
-}
 
 // Keep the list and the Exchange sidebar focused on what's still missing.
 export function RequirementSummary(props: { node: N }) {
@@ -92,42 +65,6 @@ export function SkillLinks(props: { nodes: N[]; kind: "require" | "opens"; inspe
   );
 }
 
-// Both starting trades have a direct food sale. Use the player's first trade
-// for that shortcut, even before the Goods tab opens.
-const destinations: Record<M, N | null> = {
-  Handwork: N.Handwork,
-  FreightShifts: N.Handwork,
-  Letters: N.Handwork,
-  LibraryShifts: N.Handwork,
-  SeedKits: N.Handwork,
-  LunchOrders: N.Crafting,
-  Crafts: N.Crafting,
-  Timber: N.Crafting,
-  Stone: N.Crafting,
-  Iron: N.Crafting,
-  Copper: N.Crafting,
-  Tools: N.Smithing,
-  Medicine: N.Apothecary,
-  Meals: N.PersonalDevelopment,
-  Walks: N.PersonalDevelopment,
-  Readings: N.PersonalDevelopment,
-  FoodSales: null,
-  Sales: N.Wholesale,
-  Turnover: N.Wholesale,
-  Builds: N.Entrepreneur,
-  Construction: N.Entrepreneur,
-  Shipments: N.Entrepreneur,
-  Studies: N.Science,
-  Books: N.Science,
-  Batches: N.Engineering,
-  Assignments: N.Management,
-  Banking: N.Investment,
-  StockDeals: N.Investment,
-  Council: N.Government,
-  Trades: N.Trading,
-  LeveragedTime: N.Trading,
-};
-
 export function LearningProgress(props: {
   journey: CareerJourney;
   branch: N.Handwork | N.Crafting | N.Engineering;
@@ -140,14 +77,14 @@ export function LearningProgress(props: {
     const local = progression.frontier().filter((id) => graph[id].branch === branch);
     return (
       local.find((id) => progression.getStatus(id) === "available") ??
-      local.find((id) => milestones(id).some((g) => destinations[g.metric] === branch && !g.met())) ??
+      local.find((id) => milestones(id).some((g) => g.destination() === branch && !g.met())) ??
       local[0]
     );
   });
   const goal = createMemo(() => {
     const node = next();
     if (!node) return;
-    return milestones(node).find((g) => !g.met());
+    return nextMilestone(node);
   });
   const ready = createMemo(() => {
     const node = next();
@@ -183,6 +120,9 @@ export function LearningProgress(props: {
             {next() ? title(next()!) : t("opening.plan")}
             <ArrowRight size={15} aria-hidden="true" />
           </span>
+          <Show when={next()}>
+            {(node) => <small class="practice-why">{t(`progression.node.description.${node()}`)}</small>}
+          </Show>
         </Button>
         <Show when={ready()}>
           {(node) => (
@@ -212,9 +152,8 @@ export function SkillRequirements(props: { node: N; agenda: boolean; inspect: Se
     const first = path()[0];
     if (!first) return;
     if (first !== node) return { label: title(first), open: () => props.inspect(first) };
-    const pending = goals.find((goal) => !goal.met());
-    if (!pending || (apprenticeship() && economy.canApprentice())) return;
-    const target = destinations[pending.metric] ?? progression.origin()!;
+    const target = goals.find((goal) => !goal.met())?.destination();
+    if (!target) return;
     const label =
       target === N.Engineering || target === N.Smithing || target === N.Apothecary
         ? t("craft.view.bench")

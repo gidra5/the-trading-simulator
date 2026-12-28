@@ -262,17 +262,6 @@ button:focus-visible {
 .city-side {
   min-height: 100%;
 }
-.city-side-compact .city-callout {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  font-size: 13px;
-  color: var(--key);
-}
-.city-callout button {
-  padding-inline: 8px;
-}
 .desk-tools {
   position: sticky;
   top: 0;
@@ -743,7 +732,7 @@ button:focus-visible {
     width: 45px;
   }
 }
-.city-side.city-side-compact section {
+.city-side.city-side-compact > section:not(.focus-card, .challenge-progress) {
   padding: 12px;
   gap: 8px;
 }

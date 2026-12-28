@@ -2,7 +2,7 @@ import { createMemo, type Accessor } from "solid-js";
 import { roles } from "../../economy/company";
 import { goods, stages } from "../../economy/district";
 import { masteryCost } from "../../economy/knowledge";
-import type { Borough } from "../../economy/metropolis";
+import { boroughs, type Borough } from "../../economy/metropolis";
 import { Need } from "../../economy/needs";
 import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
@@ -10,6 +10,7 @@ import { ProgressionNode as N } from "../../progression/data";
 import { actor, district, economy, settings } from "../../routes/game/state";
 import type { AttentionTone } from "../../ui-kit/AttentionPip";
 import type { CareerJourney } from "./careerJourney";
+import { formatMoney } from "./format";
 import type { Tab } from "./Header";
 
 type Attention = { tone: AttentionTone; count: number; reason: string };
@@ -52,9 +53,25 @@ function read(tab: Tab, journey: CareerJourney) {
       const skills = progression.frontier().filter((node) => progression.getStatus(node) === "available");
       if (skills.length) add("ready", t("nav.skillsReady", { count: skills.length }), skills.length);
       if (trained(N.Scholarships) && district.offered().length) add("ready", t("ops.newOffer"));
+      if (trained(N.Teaching)) {
+        const count = boroughs.filter((area) => {
+          const seminar = district.seminar(area);
+          return seminar && district.learned(seminar.offer) && seminar.ready;
+        }).length;
+        add("ready", t("school.seminars", { count }), count);
+      }
       if (trained(N.Mentoring) && district.academy().points >= masteryCost) {
         const count = journey.licenses().filter(district.canMaster).length;
         add("ready", t("mastery.ready", { count }), count);
+      }
+      break;
+    }
+    case "goods": {
+      const { live } = state().auction;
+      if (trained(N.Auctions) && live) {
+        if (district.auction.canClose())
+          add("ready", t("hall.accept", { price: formatMoney(live.bids.at(-1)!.amount) }));
+        else add("notice", t("hall.view.hall"));
       }
       break;
     }

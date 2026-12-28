@@ -12,11 +12,10 @@ export const openingEn = {
   "opening.plan": "Plan skills",
   "opening.how":
     "Work shifts to unlock jobs. Make goods by hand to unlock recipes. Sell spare food to open Wholesale. Each skill lists the actions that count.",
-  "opening.next": "Next · {{ title }}",
   "opening.learned": "Skill learned · {{ title }}",
   "opening.sale": "Grow food for meals in After hours. Sell spare food one unit at a time for cash.",
   "opening.batch": "−{{ cost }} Calm / batch",
-  "opening.papers": "Take shifts at the newsstand. Plan automatic duty to keep earning while you explore.",
+  "opening.papers": "Deliver papers to unlock automatic shifts.",
 };
 export const openingUk = {
   "opening.title": "Як заробиш на перший обід?",
@@ -31,11 +30,10 @@ export const openingUk = {
   "opening.plan": "План навчання",
   "opening.how":
     "Бери зміни, щоб відкривати нову роботу. Майструй вручну, щоб відкривати рецепти. Продавай надлишок їжі для доступу до опту. У кожної навички є список потрібних дій.",
-  "opening.next": "Далі · {{ title }}",
   "opening.learned": "Нову навичку опановано · {{ title }}",
   "opening.sale": "Вирощуй їжу, щоб поїсти у вкладці «Дозвілля». Продавай надлишок по одній одиниці.",
   "opening.batch": "−{{ cost }} спокою за партію",
-  "opening.papers": "Бери зміни в кіоску. Заплануй чергування, щоб заробляти автоматично, поки знайомишся з містом.",
+  "opening.papers": "Рознось газети, щоб відкрити автоматичні зміни.",
 };
 export const openingRu = {
   "opening.title": "Как заработаешь на первый обед?",
@@ -51,10 +49,8 @@ export const openingRu = {
   "opening.plan": "План обучения",
   "opening.how":
     "Бери смены, чтобы открывать новую работу. Мастери вручную, чтобы открывать рецепты. Продавай излишки еды для доступа к опту. У каждого навыка есть список нужных действий.",
-  "opening.next": "Далее · {{ title }}",
   "opening.learned": "Новый навык освоен · {{ title }}",
   "opening.sale": "Выращивай еду, чтобы поесть во вкладке «Досуг». Продавай излишки по одной единице.",
   "opening.batch": "−{{ cost }} спокойствия за партию",
-  "opening.papers":
-    "Бери смены в киоске. Запланируй дежурство, чтобы зарабатывать автоматически, пока знакомишься с городом.",
+  "opening.papers": "Разноси газеты, чтобы открыть автоматические смены.",
 };

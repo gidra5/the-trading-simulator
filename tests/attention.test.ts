@@ -175,3 +175,41 @@ test("paused workshops, observed council chairs, other creditors and untrained a
   settings.checkPriceAlerts(2);
   expect(attention("market")).toBeNull();
 });
+
+test("Goods follows the live auction from listing through acceptance and settlement", () => {
+  const { attention } = session("goods");
+  train(N.Auctions);
+  actor.inventory.addResource(Resource.Commodities, 12);
+  actor.inventory.addResource(Resource.Tools, 5);
+  expect(attention("goods")).toBeNull();
+  district.auction.list("radio", false, false);
+  expect(attention("goods")).toEqual({ tone: "notice", count: 1, reason: "Market Hall" });
+  district.advance(4 * cycleMs);
+  const price = district.state().auction.live!.bids.at(-1)!.amount;
+  expect(attention("goods")).toEqual({ tone: "ready", count: 1, reason: `Take $${price}.00 now` });
+  district.auction.close();
+  expect(attention("goods")).toBeNull();
+});
+
+test("Career counts seminar exchanges only when the handbook is ready and clears them after teaching", () => {
+  const { attention } = session("skills");
+  train(N.Teaching);
+  train(N.ResearchPlan);
+  train(N.Scholarships);
+  train(N.Patents);
+  district.study(600);
+  district.planResearch("library");
+  district.planResearch("agronomy");
+  district.planResearch("forestry");
+  const neighbors = structuredClone(district.state().neighbors);
+  for (const area of ["riverside", "foundry"] as const) Object.assign(neighbors.firms[area], { active: true, made: 3 });
+  district.restore({ ...district.state(), neighbors });
+  expect(attention("skills")).toBeNull();
+  district.publish("agronomy");
+  district.publish("forestry");
+  expect(attention("skills")).toEqual({ tone: "ready", count: 2, reason: "Exchange handbooks · 2" });
+  district.teach("riverside");
+  expect(attention("skills")?.count).toBe(1);
+  district.teach("foundry");
+  expect(attention("skills")).toBeNull();
+});

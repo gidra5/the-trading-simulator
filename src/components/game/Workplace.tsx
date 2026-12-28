@@ -42,7 +42,10 @@ export function zoneLabel(i: number) {
 export function HiringHall(props: { area: Borough; inspect: (i: number) => void }) {
   const vacancies = createMemo(() =>
     Object.entries(network().shops)
-      .filter(([i, s]) => boroughOf(+i) === props.area && s.shift === "vacant" && !s.partner?.hire)
+      .filter(
+        ([i, s]) =>
+          boroughOf(+i) === props.area && s.shift === "vacant" && !s.partner?.hire && !state().plots[+i]?.paused,
+      )
       .map(([i]) => +i),
   );
   return (

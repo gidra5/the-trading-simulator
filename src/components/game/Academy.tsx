@@ -114,7 +114,12 @@ function Seminars() {
                     <strong>{t(`neighbor.${area}.firm`)}</strong>
                     <p>{t("school.manual", { offer: name(offer().offer), take: name(offer().take) })}</p>
                   </div>
-                  <Button size="sm" disabled={!offer().ready} onClick={() => district.teach(area)}>
+                  <Button
+                    size="sm"
+                    variant={offer().ready ? "primary" : "secondary"}
+                    disabled={!offer().ready}
+                    onClick={() => district.teach(area)}
+                  >
                     {t("school.teach", { name: name(offer().offer) })}
                   </Button>
                 </div>
@@ -155,7 +160,7 @@ const researchNodes = () =>
     }),
   );
 
-function SubjectDetails(props: { tech: Technology; expanded: boolean }) {
+function SubjectDetails(props: { tech: Technology; expanded: boolean; featured: boolean }) {
   const tech = props.tech;
   const { points, prior } = research[tech];
   const queued = () => planned().includes(tech);
@@ -222,7 +227,12 @@ function SubjectDetails(props: { tech: Technology; expanded: boolean }) {
               </small>
             }
           >
-            <Button size="sm" disabled={academy().points < points} onClick={() => district.learn(tech)}>
+            <Button
+              size="sm"
+              variant={props.featured ? "primary" : "secondary"}
+              disabled={academy().points < points}
+              onClick={() => district.learn(tech)}
+            >
               {t("school.buy", { count: points })}
             </Button>
           </Show>
@@ -246,6 +256,9 @@ function ResearchTree() {
   const [selection, select] = createSignal<Technology | null>(null);
   const future = createMemo(() => techs.filter((k) => !ready(k) && !academy().plan.includes(k)).length);
   const [view, setView] = createSignal<"list" | "graph">("list");
+  const featured = createMemo(
+    () => !planned().length && techs.find((id) => ready(id) && !learned(id) && academy().points >= research[id].points),
+  );
   const inspected = () => selection() ?? planned()[0] ?? branches[0];
   return (
     <>
@@ -288,7 +301,7 @@ function ResearchTree() {
               <h3>
                 {name(tech)} · {t("school.points", { count: research[tech].points })}
               </h3>
-              <SubjectDetails tech={tech} expanded={true} />
+              <SubjectDetails tech={tech} featured={featured() === tech} expanded={true} />
             </article>
           )}
         </Show>
@@ -341,7 +354,7 @@ function ResearchTree() {
                               <ChevronDown size={15} />
                             </Show>
                           </Button>
-                          <SubjectDetails tech={tech} expanded={selected()} />
+                          <SubjectDetails tech={tech} featured={featured() === tech} expanded={selected()} />
                         </article>
                       );
                     }}
