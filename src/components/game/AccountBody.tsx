@@ -5,13 +5,15 @@ import { Hint } from "../../ui-kit/Hint";
 import { t } from "../../i18n/game";
 import { ProgressionNode } from "../../progression/data";
 import { actor, district } from "../../routes/game/state";
+import { Button } from "../../ui-kit/Button";
 import { Metric } from "../../ui-kit/Metric";
 import { Panel } from "../../ui-kit/Panel";
 import { formatNumber } from "../../utils";
 import { formatAmount, formatMoney, digits, exchangeMoney } from "./format";
+import type { Tab } from "./Header";
 import "./exchange.css";
 
-export const AccountBody = () => {
+export const AccountBody = (props: { onOpen: (tab: Tab) => void }) => {
   const { account, inventory, progression } = actor;
   const trading = () => progression.isComplete(ProgressionNode.Trading);
   const fills = createMemo(() =>
@@ -38,8 +40,24 @@ export const AccountBody = () => {
   return (
     <div class="account-folio">
       <header class="account-worth">
-        <h1>{t("account.footer.netWorth", { value: formatMoney(district.netWorth()) })}</h1>
-        <Hint label={t("exchange.snapshot")}>{t("exchange.net")}</Hint>
+        <div class="flex items-center gap-2 min-w-0">
+          <h1>{t("account.footer.netWorth", { value: formatMoney(district.netWorth()) })}</h1>
+          <Hint label={t("exchange.snapshot")}>{t("exchange.net")}</Hint>
+        </div>
+        <div class="account-jumps">
+          <Show when={trading()}>
+            <Button size="sm" onClick={() => props.onOpen("market")}>
+              <ChartCandlestick size={15} aria-hidden="true" />
+              {t("tabs.market")}
+            </Button>
+          </Show>
+          <Show when={district.investor()}>
+            <Button size="sm" onClick={() => props.onOpen("invest")}>
+              <Landmark size={15} aria-hidden="true" />
+              {t("tabs.invest")}
+            </Button>
+          </Show>
+        </div>
       </header>
       <Panel
         class="account-statement"

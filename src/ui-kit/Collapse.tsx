@@ -5,6 +5,7 @@ import { createSignal, type JSX } from "solid-js";
 type CollapseProps = {
   children: JSX.Element;
   class?: string;
+  description?: string;
   title: JSX.Element;
   open?: boolean;
 };
@@ -15,6 +16,7 @@ export function Collapse(props: CollapseProps) {
   return (
     <section class={clsx("overflow-hidden rounded", props.class)}>
       <button
+        aria-description={props.description}
         aria-expanded={open()}
         class={clsx(
           "flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition hover:bg-black-high/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary",

@@ -54,6 +54,7 @@ import { ProgressionNode } from "../progression/data";
 import { stages } from "../economy/district";
 import { jobs } from "../economy/jobs";
 import { gameSaves, useGameSaves } from "./game/saves";
+import type { CompanyDesk } from "../components/game/Company";
 import type { GoodsView } from "../components/game/Goods";
 import { createWorkshop } from "../components/game/workshop";
 import { Career, Crafting, Life } from "../components/game/Career";
@@ -151,6 +152,7 @@ export default function GamePage() {
   phone.addEventListener("change", resize);
   onCleanup(() => phone.removeEventListener("change", resize));
   const goodsView = createSignal<GoodsView>("wholesale");
+  const companyView = createSignal<CompanyDesk>("crew");
   const desk = createSignal<CityDesk>("freight");
   const workshop = createWorkshop();
   const journey = createCareerJourney(activeTab, setActiveTab);
@@ -336,6 +338,7 @@ export default function GamePage() {
     on(city, () => {
       scrollPositions.clear();
       goodsView[1]("wholesale");
+      companyView[1]("crew");
       desk[1](district.state().metro.current === "riverside" ? "freight" : "works");
       workshop.reset();
     }),
@@ -577,7 +580,7 @@ export default function GamePage() {
                 </Suspense>
               </Match>
               <Match when={activeTab() === "account"}>
-                <AccountBody />
+                <AccountBody onOpen={navigate} />
               </Match>
               <Match when={activeTab() === "work"}>
                 <Work journey={journey} office={office} bestJob={bestJob()} onLearn={onLearn} />
@@ -610,7 +613,7 @@ export default function GamePage() {
               </Match>
               <Match when={activeTab() === "company"}>
                 <Suspense>
-                  <Company />
+                  <Company view={companyView} />
                 </Suspense>
               </Match>
               <Match when={activeTab() === "goods"}>

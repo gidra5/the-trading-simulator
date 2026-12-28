@@ -128,6 +128,8 @@ function Invitation(props: WorkProps) {
           <div>
             <Button
               size="sm"
+              variant="primary"
+              attention="ready"
               onClick={() => {
                 journey.pick(id);
                 office.reply(id, "partner");
@@ -164,11 +166,17 @@ export function Work(props: WorkProps & { bestJob: Job | undefined; onLearn: (no
   const duty = () => state().work.duty;
   const foodPrice = () => district.quoteTrade(Resource.Food, 1, "sale").price;
   const food = () => actor.inventory.resources().Food;
+  const storyReady = () => {
+    if (online.seat() || !trained(ProgressionNode.Story) || !office.story.visible() || !office.story.available())
+      return false;
+    const active = office.story.story().active;
+    return office.story.canAid() || (!!active && office.story.fulfilled(active));
+  };
 
   return (
     <div class="workplace">
       <Show when={!online.seat() && trained(ProgressionNode.Story) && office.story.visible()}>
-        <NightLine guide={office.story} />
+        <NightLine guide={office.story} quiet={!!journey.pending().length} />
       </Show>
       <div class="job-board">
         <Show when={district.employed() || journey.licenses().length > 1 || trained(ProgressionNode.Freight)}>
@@ -223,7 +231,9 @@ export function Work(props: WorkProps & { bestJob: Job | undefined; onLearn: (no
                         </Button>
                       </Show>
                       <Button
-                        variant={job === props.bestJob ? "primary" : "secondary"}
+                        variant={
+                          !journey.pending().length && !storyReady() && job === props.bestJob ? "primary" : "secondary"
+                        }
                         disabled={!office.canWork(job)}
                         onClick={() => office.shift(job)}
                       >

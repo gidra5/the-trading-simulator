@@ -71,6 +71,39 @@ test("an available plan wins over the frontier before automatic enrollment, then
   expect(goal()?.action?.kind).not.toBe("skill");
 });
 
+test("a disclosure hearing follows low vitals and ready skills but outranks unread letters until settled", () => {
+  const { goal } = session(N.Directors);
+  update({
+    cycle: 6,
+    finance: {
+      ...state().finance,
+      bulletin: {
+        borough: "riverside",
+        phase: "hearing",
+        news: "award",
+        release: 6,
+        entry: 150,
+        close: 174,
+        standing: 0,
+      },
+    },
+  });
+  actor.needs.consumeNeed(Need.Stress, 66);
+  expect(goal()?.action?.kind).toBe("break");
+  actor.needs.fulfillNeed(Need.Stress, 66);
+  addMetric(M.Handwork, 180);
+  expect(goal()?.action).toMatchObject({ kind: "skill", node: N.Duty });
+  advanceFrontier(N.Duty);
+  expect(goal()).toEqual({
+    title: t("bulletin.phase.hearing"),
+    motivation: t("focus.why.disclosure"),
+    tone: "urgent",
+    action: { kind: "tab", tab: "invest", label: t("tabs.invest") },
+  });
+  district.bank.disclosures.answer(state().finance.bulletin!, "confess");
+  expect(goal()?.action).toMatchObject({ kind: "tab", tab: "work", label: t("work.read") });
+});
+
 test("an unread letter follows ready skills and precedes City actions until answered", () => {
   const { goal } = session(N.Negotiation, N.Entrepreneur, N.Crisis);
   update({ civicEvent: { ...state().civicEvent, active: "railStrike" } });

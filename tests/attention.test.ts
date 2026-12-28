@@ -4,8 +4,11 @@ import { combineAttention, createAttention } from "../src/components/game/attent
 import { createCareerJourney } from "../src/components/game/careerJourney";
 import type { Tab } from "../src/components/game/Header";
 import { cycleMs } from "../src/economy/district";
+import { opening } from "../src/economy/editions";
+import { projectGoal } from "../src/economy/household";
 import { Resource } from "../src/economy/inventory";
 import { Need } from "../src/economy/needs";
+import { t } from "../src/i18n/game";
 import { online } from "../src/partners/online";
 import { ProgressionMetric as M, ProgressionNode as N } from "../src/progression/data";
 import { actor, district, economy, resetProgress, settings } from "../src/routes/game/state";
@@ -121,14 +124,120 @@ test("only triggered alerts count, and All combines hidden counts with urgent ne
   expect(attention("market")).toBeNull();
 });
 
-test("a registered company can book an idle crew slot only once", () => {
-  const { attention } = session("company");
-  train(N.Management);
-  expect(attention("company")).toBeNull();
+test("Invest flags sealed reports and hearings only for directors and clears on settlement", () => {
+  const { attention } = session("invest");
+  train(N.Investment);
+  actor.inventory.addResource(Resource.Money, 20);
+  district.restore({
+    ...district.state(),
+    finance: {
+      ...district.state().finance,
+      bulletin: { borough: "riverside", phase: "sealed", news: "award", release: 6, entry: 0, close: 0, standing: 0 },
+    },
+  });
+  const board = district.bank.disclosures;
+  const file = () => district.state().finance.bulletin!;
+  expect(attention("invest")).toBeNull();
+  train(N.Directors);
+  expect(attention("invest")).toEqual({ tone: "ready", count: 1, reason: t("bulletin.title") });
+  board.answer(file(), "trade");
+  expect(attention("invest")).toBeNull();
+  district.advance(file().release * cycleMs);
+  expect(attention("invest")).toEqual({ tone: "urgent", count: 1, reason: t("bulletin.phase.hearing") });
+  board.answer(file(), "confess");
+  expect(attention("invest")).toBeNull();
+});
+
+test("Crafting combines a closed edition and a stalled apprentice until both are handled", () => {
+  const { attention } = session("crafting");
+  const { fabrication } = district;
+  const current = { ...opening("bread", "window", 100, 8, 0), visits: 6 };
+  district.restore({
+    ...district.state(),
+    fabrication: {
+      ...fabrication.bench(),
+      revenue: 2000,
+      brand: { ...fabrication.editions.brand(), serial: 1, current },
+    },
+  });
+  expect(attention("crafting")).toBeNull();
+  train(N.Editions);
+  district.restore({
+    ...district.state(),
+    fabrication: {
+      ...fabrication.bench(),
+      revenue: 0,
+      brand: { ...fabrication.editions.brand(), serial: 1, current },
+    },
+  });
+  expect(attention("crafting")).toBeNull();
+  district.restore({
+    ...district.state(),
+    fabrication: {
+      ...fabrication.bench(),
+      revenue: 2000,
+      brand: { ...fabrication.editions.brand(), serial: 1, current },
+    },
+  });
+  expect(attention("crafting")).toEqual({ tone: "ready", count: 1, reason: t("editions.archive") });
+  train(N.Apprentices);
   district.register("City Works");
-  expect(attention("company")).toMatchObject({ tone: "ready", count: 1 });
+  district.hire("engineer");
+  fabrication.assign("bread");
+  expect(attention("crafting")).toMatchObject({ tone: "ready", count: 2 });
+  fabrication.editions.archive();
+  expect(attention("crafting")).toEqual({ tone: "notice", count: 1, reason: t("bench.needs") });
+  actor.inventory.addResource(Resource.Food, 3);
+  expect(attention("crafting")).toBeNull();
+  district.hire("engineer");
+  expect(attention("crafting")?.tone).toBe("notice");
+  fabrication.assign("bread");
+  expect(attention("crafting")).toBeNull();
+});
+
+test("After hours shows a ready renovation even while settling and clears it after a choice", () => {
+  const { attention } = session("life");
+  train(N.Housing);
+  const work = district.state().work;
+  const household = { ...work.household, house: "townhouse" as const, enabled: true };
+  district.setWork({ ...work, household: { ...household, shifts: projectGoal - 1 } });
+  train(N.Renovation);
+  expect(district.settling()).toBe(true);
+  expect(attention("life")).toBeNull();
+  district.setWork({ ...work, household: { ...household, shifts: projectGoal } });
+  expect(attention("life")).toEqual({ tone: "ready", count: 1, reason: t("house.pick") });
+  office.household.improve("garden");
+  expect(attention("life")).toBeNull();
+});
+
+test("Company switches from registration to idle crew slots and reports a walkout until rehiring", () => {
+  const { attention } = session("company");
+  train(N.Hiring);
+  expect(attention("company")).toEqual({ tone: "ready", count: 1, reason: t("firm.register") });
+  district.register("City Works");
+  expect(attention("company")).toEqual({ tone: "ready", count: 1, reason: t("ops.desk.crew") });
   district.crew.assign("dispatcher");
   expect(attention("company")).toBeNull();
+  district.restore({ ...district.state(), company: { ...district.company(), strikes: 1 } });
+  expect(attention("company")).toEqual({ tone: "notice", count: 1, reason: t("firm.quit") });
+  district.hire("agent");
+  expect(attention("company")).toBeNull();
+});
+
+test("Company warns of the last two cycles even when the project has no deliverable supplies", () => {
+  const { attention } = session("company");
+  train(N.Projects);
+  actor.inventory.addResource(Resource.Money, 180);
+  district.register("City Works");
+  district.crew.assign("dispatcher");
+  district.bidFor("metro");
+  expect(attention("company")).toBeNull();
+  actor.inventory.addResource(Resource.Tools, 1);
+  expect(attention("company")).toEqual({ tone: "ready", count: 1, reason: t("firm.supply") });
+  district.restore({ ...district.state(), cycle: district.company().deadline - 2 });
+  expect(attention("company")).toEqual({ tone: "urgent", count: 1, reason: t("firm.supply") });
+  district.supply();
+  expect(attention("company")).toEqual({ tone: "urgent", count: 1, reason: t("firm.job.metro") });
 });
 
 test("paused workshops, observed council chairs, other creditors and untrained alerts stay quiet", () => {

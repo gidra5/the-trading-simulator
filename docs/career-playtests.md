@@ -1,5 +1,36 @@
 # Career playtests
 
+## 2026-12-28 · Milestone 35 · Late-game alerts, primary actions and return routes
+
+I compared production builds of `4f8e5b0` and Milestone 35 in Chromium at 390 × 844. Both runs used the same paused Open City save on seed 17. I counted visible primary buttons in the main panel, excluding navigation and the sidebar.
+
+| Starting state                                        | Before             | After               |
+| ----------------------------------------------------- | ------------------ | ------------------- |
+| Company with three affordable contracts               | 3 crew assignments | 1 rush assignment   |
+| Work with an unread letter                            | 1 shift            | 1 partnership offer |
+| Workshop with a closed edition and materials in stock | 1 recipe           | 1 Archive release   |
+
+After accepting the partnership or archiving the release, the shift or recipe regained its highlight. With two crew slots, the first booking highlighted the next most profitable available job. Filling the last slot cleared the highlight.
+
+| Return route                              | Before | After |
+| ----------------------------------------- | -----: | ----: |
+| Goods → Company, back to Staff & projects | 2 taps | 1 tap |
+| Account Profile → Exchange                | 2 taps | 1 tap |
+| Account Profile → Invest                  | 2 taps | 1 tap |
+
+For both Account routes I opened the profile from Career with the destination scrolled off the tab strip. The previous route used All and then the destination. A tab already in view still takes one tap. Company also kept Staff & projects across a visit to City.
+
+### Verification
+
+- The urgent hearing shortcut opened Invest ahead of an unread letter. Settling returned $16 and cleared the warning. Publishing a sealed report paid $3.
+- A rush courier job took priority over higher fees. The delivery button showed ready at 24 seconds, urgent at 18 and no glow after the last available supplies left.
+- Imported overdue crew and Night Line assignments both showed 0 seconds. Crew progress stopped at 12 of 12. A secured Night Line assignment highlighted Collect and paid $15.
+- Household stayed collapsed with a ready indicator at 24 shifts. Its title text was unchanged. Choosing the garden cleared the indicator.
+- All 72 layout checks had 0 px horizontal overflow. I checked Contract crew, Staff & projects, Account Profile, closed and open Household, a closed edition, an unread letter and a disclosure hearing at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian.
+- All six Chromium suites passed sequentially against `dist/` — `hints`, `mobile`, `home-tenders`, `localized-city`, `journey` and `editions`. The last ran through Vite preview on port 4416.
+- Under Node 26.3.1, the typecheck, production build and all 35 targeted attention, next-goal and language tests passed.
+- Prettier flagged ten tables in earlier reports. I preserved those entries and checked the new section separately.
+
 ## 2026-12-28 · Milestone 34 · Complementary routes and solo bot collaboration in Neighbors
 
 I compared direct trade with Keel & Co. Remedies against wholesale on First Avenue, seed 17, at cycle 1 with zero deliveries. Only Riverside was open. The founder had Engineering to allow wholesale Medicine purchases. I gave the firm five Medicine and varied its trust from 0 to 4, with no festival, charter or Agent. The demand surge was for Timber. I restored the same inventory before each trade and measured the wallet change for all five units, including the price change after each wholesale unit.

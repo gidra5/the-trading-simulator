@@ -155,6 +155,14 @@ export function nextGoal(journey: CareerJourney): Goal | null {
       action: { kind: "skill", node, label: t("city.learn") },
     };
 
+  if (trained(N.Directors) && state().finance.bulletin?.phase === "hearing")
+    return {
+      title: t("bulletin.phase.hearing"),
+      motivation: t("focus.why.disclosure"),
+      tone: "urgent",
+      action: destination("invest"),
+    };
+
   const path = journey.pending()[0];
   if (path)
     return {

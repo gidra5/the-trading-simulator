@@ -31,6 +31,9 @@ const money = () => actor.inventory.resources().Money;
 const listed = () => state().metro.open.filter((b) => state().neighbors.firms[b].active);
 
 const trained = actor.progression.isComplete;
+const disclosureActive = () =>
+  trained(ProgressionNode.Directors) &&
+  (finance().bulletin?.phase === "hearing" || finance().bulletin?.phase === "sealed");
 function DisclosureDesk() {
   const office = bank.disclosures;
   const left = (cycle: number) => Math.max(0, cycle - state().cycle);
@@ -79,7 +82,12 @@ function DisclosureDesk() {
                 </p>
                 <Show when={file().phase === "sealed"}>
                   <div class="actions flex-wrap">
-                    <Button variant="primary" size="sm" onClick={() => office.answer(file(), "publish")}>
+                    <Button
+                      variant="primary"
+                      attention="ready"
+                      size="sm"
+                      onClick={() => office.answer(file(), "publish")}
+                    >
                       {t("bulletin.publish", { amount: formatMoney(office.disclosureFee) })}
                     </Button>
                     <Button
@@ -100,7 +108,12 @@ function DisclosureDesk() {
                   </small>
                 </Show>
                 <Show when={file().phase === "hearing"}>
-                  <Button variant="primary" size="sm" onClick={() => office.answer(file(), "confess")}>
+                  <Button
+                    variant="primary"
+                    attention="urgent"
+                    size="sm"
+                    onClick={() => office.answer(file(), "confess")}
+                  >
                     <Scale size={16} /> {t("bulletin.confess", { amount: formatMoney(office.refund) })}
                   </Button>
                 </Show>
@@ -323,7 +336,7 @@ function InvestmentDesk() {
   const active = () => finance().venture?.sold === null;
   const canDeposit = () => money() >= stake() && finance().savings + stake() <= 50;
   const preferredFirm = createMemo(() => {
-    if (active() || money() < stake()) return;
+    if (disclosureActive() || active() || money() < stake()) return;
     const { firms } = state().neighbors;
     return listed()
       .filter((b) => firms[b].stock > 0 && !bank.disclosures.blocked(b))
@@ -440,7 +453,7 @@ function InvestmentDesk() {
           </Show>
           <Button
             size="sm"
-            variant={!finance().savings && canDeposit() ? "primary" : "secondary"}
+            variant={!disclosureActive() && !finance().savings && canDeposit() ? "primary" : "secondary"}
             disabled={!canDeposit()}
             onClick={() => bank.save(stake())}
           >
@@ -790,7 +803,7 @@ function Markets() {
           <div class="actions">
             <Button
               size="sm"
-              variant="primary"
+              variant={!disclosureActive() && !finance().debt && state().stage >= 3 ? "primary" : "secondary"}
               disabled={!!finance().debt || state().stage < 3}
               onClick={() => (confirm() ? bank.list() : setConfirm(true))}
             >

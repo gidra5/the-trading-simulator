@@ -1,4 +1,4 @@
-import { For, Match, Show, Switch, createMemo, createSignal } from "solid-js";
+import { For, Match, Show, Switch, createMemo, createSignal, type Signal } from "solid-js";
 import { BadgeCheck, Clock3, Landmark, Shuffle } from "lucide-solid";
 import {
   companyBenefits,
@@ -173,7 +173,7 @@ function Registration() {
           <Shuffle size={17} aria-hidden="true" />
         </Button>
       </div>
-      <Button variant="primary" type="submit" disabled={!name().trim()}>
+      <Button variant="primary" type="submit" disabled={!name().trim()} attention={name().trim() ? "ready" : undefined}>
         {t("firm.register")}
       </Button>
     </form>
@@ -284,6 +284,17 @@ function Staff() {
 
 function ContractCrew() {
   const { crew } = district;
+  const contracts = ["dispatcher", "agent", "engineer"] as const;
+  const best = createMemo(
+    () =>
+      contracts
+        .filter(crew.canAssign)
+        .map((role) => {
+          const { priority, payment, cost } = crew.quote(role);
+          return { role, priority, profit: payment - cost };
+        })
+        .sort((a, b) => Number(b.priority) - Number(a.priority) || b.profit - a.profit)[0]?.role,
+  );
   const next = () => (crew.completed() < 4 ? 4 : 10);
   return (
     <div class="crew-hall">
@@ -300,11 +311,11 @@ function ContractCrew() {
       </div>
 
       <div class="staff-directory">
-        <For each={["dispatcher", "agent", "engineer"] as const}>
+        <For each={contracts}>
           {(role) => {
             const current = () => company().crew.bookings[role];
             const offer = () => current() ?? crew.quote(role);
-            const seconds = createMemo(() => Math.ceil((offer().due * cycleMs - time.time()) / 1000));
+            const seconds = createMemo(() => Math.max(0, Math.ceil((offer().due * cycleMs - time.time()) / 1000)));
             const duration = () => ((offer().due - offer().start) * cycleMs) / 1000;
             return (
               <article class="staff-file" classList={{ onShift: !!current() }}>
@@ -332,7 +343,8 @@ function ContractCrew() {
                     fallback={
                       <Button
                         size="sm"
-                        variant={crew.canAssign(role) ? "primary" : "secondary"}
+                        variant={role === best() ? "primary" : "secondary"}
+                        attention={role === best() ? "ready" : undefined}
                         disabled={!crew.canAssign(role)}
                         onClick={() => crew.assign(role)}
                       >
@@ -348,7 +360,11 @@ function ContractCrew() {
                       <Clock3 size={15} aria-hidden="true" />
                       {t("crew.work", { amount: formatMoney(offer().payment), seconds: seconds() })}
                     </span>
-                    <progress aria-label={t(`crew.task.${role}`)} value={duration() - seconds()} max={duration()} />
+                    <progress
+                      aria-label={t(`crew.task.${role}`)}
+                      value={Math.max(0, duration() - seconds())}
+                      max={duration()}
+                    />
                   </Show>
                 </div>
               </article>
@@ -394,7 +410,12 @@ function WorkSite(props: { project: Project }) {
         </div>
         <small>{t("ops.shipments", { supplied: supplied(), total: total(), load: load() })}</small>
         <Stock cargo={company().remaining} />
-        <Button variant="primary" disabled={!load()} onClick={district.supply}>
+        <Button
+          variant={load() ? "primary" : "secondary"}
+          attention={load() ? (seconds() <= 18 ? "urgent" : "ready") : undefined}
+          disabled={!load()}
+          onClick={district.supply}
+        >
           {t("firm.supply")}
         </Button>
       </div>
@@ -460,9 +481,10 @@ function Projects() {
   );
 }
 
-export function Company() {
-  type Desk = "office" | "crew";
-  const [view, setView] = createSignal<Desk>("crew");
+export type CompanyDesk = "office" | "crew";
+
+export function Company(props: { view: Signal<CompanyDesk> }) {
+  const [view, setView] = props.view;
   const trained = actor.progression.isComplete;
   const choices = createMemo(() =>
     (["crew", "office"] as const).map((value) => ({ value, label: t(`ops.desk.${value}`) })),

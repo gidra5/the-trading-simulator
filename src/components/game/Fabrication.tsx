@@ -36,6 +36,7 @@ import { Panel } from "../../ui-kit/Panel";
 import { Button } from "../../ui-kit/Button";
 import { Collapse } from "../../ui-kit/Collapse";
 import { Hint } from "../../ui-kit/Hint";
+import { apprenticeStalled, editionReady } from "./attention";
 import { Editions } from "./Editions";
 import { formatMoney, signedPercent } from "./format";
 import "./fabrication.css";
@@ -196,7 +197,11 @@ function ProjectPlan(props: {
           >
             <Button
               size="sm"
-              variant="primary"
+              variant={
+                !editionReady() && actor.inventory.circulation.balance("wholesale") >= f.commission().pay
+                  ? "primary"
+                  : "secondary"
+              }
               disabled={actor.inventory.circulation.balance("wholesale") < f.commission().pay}
               onClick={deliver}
             >
@@ -213,7 +218,12 @@ function ProjectPlan(props: {
             </div>
           </Show>
           <div class="bench-row">
-            <Button size="sm" variant="primary" disabled={!f.possible(next())} onClick={() => props.make(next())}>
+            <Button
+              size="sm"
+              variant={!editionReady() && f.possible(next()) ? "primary" : "secondary"}
+              disabled={!f.possible(next())}
+              onClick={() => props.make(next())}
+            >
               <ArrowRight size={14} />
               {t("bench.next", { name: itemName(next()) })}
             </Button>
@@ -275,7 +285,7 @@ export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>
   const specialty = createMemo(() => items.filter((i) => recipes[i].trade === trade() && canProduce(i, trained)));
   const available = createMemo(() => specialty().filter(f.known));
   const featured = createMemo(() => {
-    if (project()) return;
+    if (project() || editionReady()) return;
     const demand = f.demand();
     return available().includes(demand) && f.possible(demand) ? demand : available().find(f.possible);
   });
@@ -506,7 +516,7 @@ export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>
           {(i) => (
             <div class="bench-row bench-equipment">
               <b>{t("bench.active", { product: itemName(i()), next: itemName(f.next(i())) })}</b>
-              <Show when={!f.possible(f.next(i())) || !f.canAutomate() || f.full(i())}>
+              <Show when={apprenticeStalled(i())}>
                 <span class="text-warning">{t("bench.needs")}</span>
               </Show>
               <Button size="sm" onClick={() => f.assign(i())}>

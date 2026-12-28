@@ -1,6 +1,8 @@
 import { createMemo, type Accessor } from "solid-js";
 import { roles } from "../../economy/company";
 import { goods, stages } from "../../economy/district";
+import type { Item } from "../../economy/fabrication";
+import { projectGoal } from "../../economy/household";
 import { masteryCost } from "../../economy/knowledge";
 import { boroughs, type Borough } from "../../economy/metropolis";
 import { Need } from "../../economy/needs";
@@ -17,11 +19,25 @@ type Attention = { tone: AttentionTone; count: number; reason: string };
 export type TabAttention = (tab: Tab) => Attention | null;
 const { progression, inventory } = actor;
 const trained = progression.isComplete;
-const { state, crew } = district;
+const { state, crew, fabrication } = district;
 const { office } = economy;
 
 export const localContact = () =>
   trained(N.Neighbors) || district.builder() || district.permits() >= 3 || district.investor() || district.management();
+
+export function improvementReady() {
+  const home = office.household.read();
+  return trained(N.Renovation) && !!home.house && !home.improvement && home.shifts >= projectGoal;
+}
+
+export function editionReady() {
+  if (!trained(N.Editions) || !fabrication.editions.hasBrand()) return false;
+  const issue = fabrication.editions.brand().current;
+  return !!issue && fabrication.editions.quote(issue).closed;
+}
+
+export const apprenticeStalled = (line: Item) =>
+  !fabrication.possible(fabrication.next(line)) || !fabrication.canAutomate() || fabrication.full(line);
 
 export function landmarkReady(area: Borough): boolean {
   if (area !== "riverside") return trained(N.CityPlanning) && Boolean(district.site(area)?.ready);
@@ -94,7 +110,23 @@ function read(tab: Tab, journey: CareerJourney) {
       }
       break;
     }
+    case "invest": {
+      if (!trained(N.Directors)) break;
+      const { bulletin } = state().finance;
+      if (bulletin?.phase === "hearing") add("urgent", t("bulletin.phase.hearing"));
+      if (bulletin?.phase === "sealed") add("ready", t("bulletin.title"));
+      break;
+    }
+    case "crafting": {
+      if (editionReady()) add("ready", t("editions.archive"));
+      if (trained(N.Apprentices)) {
+        const { line } = fabrication.bench();
+        if (line && apprenticeStalled(line)) add("notice", t("bench.needs"));
+      }
+      break;
+    }
     case "life": {
+      if (office.household.visible() && improvementReady()) add("ready", t("house.pick"));
       const scores = actor.needs.needs();
       if (district.settling() && scores.Stress >= 70) break;
       for (const need of Object.values(Need)) {
@@ -154,8 +186,15 @@ function read(tab: Tab, journey: CareerJourney) {
       break;
     }
     case "company": {
-      const { project, remaining } = district.company();
-      if (project && goods.some((g) => remaining[g] && inventory.resources()[g] >= 1)) add("ready", t("firm.supply"));
+      const { name, project, remaining, deadline, strikes, staff } = district.company();
+      if (!name) add("ready", t("firm.register"));
+      if (project) {
+        const urgent = deadline - state().cycle <= 2;
+        const deliverable = goods.some((g) => remaining[g] && inventory.resources()[g] >= 1);
+        if (deliverable) add(urgent ? "urgent" : "ready", t("firm.supply"));
+        else if (urgent) add("urgent", t(`firm.job.${project}`));
+      }
+      if (strikes && !staff.length) add("notice", t("firm.quit"));
       const slots = Math.min(crew.capacity() - crew.active(), roles.filter(crew.canAssign).length);
       add("ready", t("ops.desk.crew"), slots);
       break;

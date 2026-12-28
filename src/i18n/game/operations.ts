@@ -7,6 +7,7 @@ export const operations = {
   "focus.dispatch": "Deliver to {{ town }} · {{ amount }}",
   "focus.surge": "{{ item }} × {{ count }} · +65% at wholesale",
   "focus.why.recover": "Keep every need at 70% or more for full pay and 100% crafting yield.",
+  "focus.why.disclosure": "Settle now to recover most of your deposit and keep trading.",
   "focus.why.letter": "Take cash now or a lasting perk for the same work.",
   "focus.why.crisis": "Compare the options to save cash or supplies.",
   "focus.why.charter": "Raise output or sale prices with a permanent bonus.",

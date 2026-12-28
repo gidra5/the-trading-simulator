@@ -8,8 +8,16 @@
   background: linear-gradient(100deg, #3b403d, #193443 52%);
   min-height: 46px;
 }
+.household > button > span {
+  overflow: visible;
+}
 .household > button strong {
   color: #ffda8b;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.household > button strong > svg {
+  flex-shrink: 0;
 }
 .household strong,
 .household small,

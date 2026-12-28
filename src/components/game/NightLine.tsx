@@ -85,7 +85,7 @@ function Choices(props: StoryProps) {
   );
 }
 
-export function NightLine(props: StoryProps) {
+export function NightLine(props: StoryProps & { quiet: boolean }) {
   const g = props.guide;
   const data = g.story;
   const count = () => data().finished.length;
@@ -140,7 +140,7 @@ export function NightLine(props: StoryProps) {
               <p class="night-deck">{plot()}</p>
               <Show when={g.canAid()}>
                 <div class="line flex-wrap">
-                  <Button size="sm" variant="primary" onClick={g.aid}>
+                  <Button size="sm" variant={props.quiet ? "secondary" : "primary"} onClick={g.aid}>
                     {t("night.relief")}
                   </Button>
                   <small>{t("night.assist")}</small>
@@ -166,7 +166,7 @@ export function NightLine(props: StoryProps) {
                           {g.fulfilled(a())
                             ? t("night.secured")
                             : a().due
-                              ? t("night.timer", { seconds: ((a().due - cycle()) * cycleMs) / 1000 })
+                              ? t("night.timer", { seconds: Math.max(0, ((a().due - cycle()) * cycleMs) / 1000) })
                               : t("night.untimed")}
                         </small>
                       </div>
@@ -179,7 +179,13 @@ export function NightLine(props: StoryProps) {
                       <progress aria-label={t(`night.task.${task()}`)} value={g.value(a())} max={terms().target} />
                       <div class="line flex-wrap">
                         <p>{t(`night.bonus.${g.chapter()}.${terms().route}`)}</p>
-                        <Button variant="primary" size="sm" disabled={!g.fulfilled(a())} onClick={g.signOff}>
+                        <Button
+                          variant={g.fulfilled(a()) && !props.quiet ? "primary" : "secondary"}
+                          size="sm"
+                          attention={g.fulfilled(a()) && !props.quiet ? "ready" : undefined}
+                          disabled={!g.fulfilled(a())}
+                          onClick={g.signOff}
+                        >
                           {t("night.collect", { amount: formatMoney(terms().prize) })}
                         </Button>
                       </div>
