@@ -1,5 +1,32 @@
 # Career playtests
 
+## 2026-12-28 · Milestone 38 · City Works, City Hall, Market Hall, Exchange and Net Worth
+
+I compared production builds of `424e68c` and Milestone 38 in Chromium. I used the same paused saves on seed 17 at cycle 8. I checked the seven disabled actions at 1,440 × 900 and started each Account Profile route from Work.
+
+| Action or state                                                                 |    Before |    After |
+| ------------------------------------------------------------------------------- | --------: | -------: |
+| Disabled gold buttons across the seven cases                                    |         7 |        0 |
+| Open Account Profile at 390 × 844 using All before and Net Worth after          |    2 taps |    1 tap |
+| Open Account Profile at 1,440 × 900 using the header before and Net Worth after |   1 click |  1 click |
+| Gold actions with a live $204 bid and an available barter                       |         2 |        1 |
+| Time shown for a deliberation two cycles overdue                                | −2 cycles | 0 cycles |
+
+The seven actions were Enact, Fund stage 1, a pledged minimum wage bill with no favor, Trade goods without food, Deposit with a zero amount, Place Order with a zero size and Start recurring buys with a zero limit. All seven stayed disabled. The invalid deposit also lost its ready pulse.
+
+The header icon already opened Account Profile in one click on desktop and mobile. The new footer shortcut saves a tap compared with All → Account Profile. With Investment unlocked and Trading still locked, Net Worth opened Invest in one tap.
+
+### Verification
+
+- City Works highlighted Build, the Ironworks shortcut and Send materials in turn. With no landmark ready, the selected wonder took priority. Switching to an unaffordable wonder or funding the last affordable stage returned the highlight to Enact.
+- City Hall showed Choose a pledge before a term and after counting votes. Choosing a ticket changed the badge to a hearing notice. Accept the settlement showed urgent attention. The affordable pledge, Count the votes and Take $204 now showed ready attention.
+- The overdue deliberation’s progress value fell from 5 to 3 out of 3. With five cycles left, progress was 0 out of 3. Grants and public services showed one remaining cycle while active. Both builds hid expired countdowns.
+- A live auction and a featured consignment each kept an available Trade goods action secondary. Accepting the bid with no featured lot available made Trade goods primary. Exchange highlighted Deposit for an empty account and the valid order or schedule after funding.
+- All 87 layout checks showed 0 px horizontal overflow across the footer, City Works, City Hall, Market Hall and Exchange at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian. On the first pass, the four order types exceeded the space available at 320 px by 33 px in Ukrainian and 84 px in Russian. Letting them wrap also fixed 54 px of overflow in the Russian desktop sidebar and 37 px at 390 px.
+- The footer measured 36 px high on desktop and 32 px on both phones. At 390 px the vitals kept their percentages beneath the icons. At 320 px they used icons with accessible labels. Net Worth opened Account Profile in one click in all nine combinations of viewport and language.
+- All six Chromium suites passed sequentially against `dist/` — Hints, Mobile Navigation, Home Tenders, Localized City, Journey and Trade Desk. Trade Desk used a disposable Vite preview on port 4419.
+- Under Node 26.3.1, `pnpm check`, the production build, Prettier on the changed code, `git diff --check` and all 41 targeted tests passed. Vitest used one worker. The City Hall tests covered an unclaimed chair, a non-chair observer and the return to the ballot after an election.
+
 ## 2026-12-28 · Milestone 37 · City directory, landmarks, strikes and trade orders
 
 I compared production builds of `93e171b` and Milestone 37 in Chromium. I used the same paused Open City saves on seed 17 at cycle 8. The baseline and revised builds started each route at 1,440 × 900.

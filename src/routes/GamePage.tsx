@@ -717,7 +717,12 @@ export default function GamePage() {
         </div>
 
         <Show when={gates.skills()}>
-          <Footer onFeedback={showFeedback} onLife={() => navigate("life")} onSettings={() => navigate("settings")} />
+          <Footer
+            onFeedback={showFeedback}
+            onLife={() => navigate("life")}
+            onWorth={() => navigate(gates.market() ? "account" : "invest")}
+            onSettings={() => navigate("settings")}
+          />
           <Show when={mobile()}>
             <MobileTabs
               active={activeTab()}

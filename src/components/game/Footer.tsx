@@ -30,7 +30,12 @@ const saveIcons = {
   error: { icon: FileX, tone: "text-danger" },
   checking: { icon: TriangleAlert, tone: "text-warning" },
 };
-export function Footer(props: { onLife: () => void; onSettings: () => void; onFeedback: (open: boolean) => void }) {
+export function Footer(props: {
+  onLife: () => void;
+  onWorth: () => void;
+  onSettings: () => void;
+  onFeedback: (open: boolean) => void;
+}) {
   const save = gameSaves.autosaveStatus;
   const saveTitle = () => t(`autosave.status.${save()}`);
   const direct = () => online.transport() === "p2p";
@@ -51,6 +56,7 @@ export function Footer(props: { onLife: () => void; onSettings: () => void; onFe
   const status = () => (online.seat() ? presence() : t("partners.one"));
   const seconds = createMemo(() => Math.floor(time.time() / 1000));
   const balance = createMemo(district.netWorth);
+  const trading = () => actor.progression.isComplete(ProgressionNode.Trading);
   const clock = () => [Math.floor(seconds() / 60), seconds() % 60].map((n) => String(n).padStart(2, "0")).join(":");
   return (
     <footer>
@@ -90,8 +96,16 @@ export function Footer(props: { onLife: () => void; onSettings: () => void; onFe
           </For>
         </div>
       </Show>
-      <Show when={actor.progression.isComplete(ProgressionNode.Trading) || district.investor()}>
-        <span class="worth">{t("account.footer.netWorth", { value: formatMoney(balance()) })}</span>
+      <Show when={trading() || district.investor()}>
+        <Button
+          class="worth"
+          size="sm"
+          variant="ghost"
+          title={t(trading() ? "tabs.account" : "tabs.invest")}
+          onClick={props.onWorth}
+        >
+          {t("account.footer.netWorth", { value: formatMoney(balance()) })}
+        </Button>
       </Show>
       <Show when={district.state().charter}>{(charter) => <span class="license">{t(`city.${charter()}`)}</span>}</Show>
       <Feedback onOpenChange={props.onFeedback} />

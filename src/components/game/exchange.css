@@ -213,6 +213,7 @@
   border-color: #ffa18c;
 }
 .broker-ticket {
+  flex-wrap: wrap;
   background: #112331;
   padding: 3px;
   border-radius: 6px;

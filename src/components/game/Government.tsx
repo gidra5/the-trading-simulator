@@ -28,6 +28,7 @@ import "./government.css";
 const { council } = district;
 const trained = actor.progression.isComplete;
 const office = () => district.state().council;
+const cyclesLeft = (until: number) => Math.max(0, until - district.state().cycle);
 const observing = () => !!online.seat() && !!online.chair() && online.seat() !== online.chair();
 const code = () => office().code;
 const icons = { labor: HardHat, mainStreet: Store, industry: Factory };
@@ -65,7 +66,7 @@ function Ballot() {
             <h2>{t("council.aid", { amount: formatMoney(council.settlement()) })}</h2>
             <p>{t("council.conditions")}</p>
           </div>
-          <Button size="sm" onClick={council.restructure}>
+          <Button size="sm" variant="primary" attention="urgent" onClick={council.restructure}>
             {t("council.accept")}
           </Button>
         </div>
@@ -344,7 +345,7 @@ function Grants() {
           <div class="ward-pledge ward-kept">
             <b>{t(`council.grant.${b}`)}</b>
             <span>{t(`council.benefit.${b}`)}</span>
-            <strong>{t("council.remaining", { cycles: office().grant!.until - district.state().cycle })}</strong>
+            <strong>{t("council.remaining", { cycles: cyclesLeft(office().grant!.until) })}</strong>
           </div>
         )}
       </Show>
@@ -450,7 +451,7 @@ function PublicServices() {
                         >
                           <small class="met">
                             {t("council.remaining", {
-                              cycles: office().publicServices[service].until[b] - district.state().cycle,
+                              cycles: cyclesLeft(office().publicServices[service].until[b]),
                             })}
                           </small>
                         </Show>
@@ -631,6 +632,7 @@ function CityAccounts() {
 function Bill(props: { issue: Law; level: Level; pact: number }) {
   const draft = createMemo(() => council.preview(props.issue, props.level));
   const price = () => draft().price;
+  const canPass = () => price() <= office().favor;
   const direction = () => t(props.level > code()[props.issue] ? "council.up" : "council.down");
   const pledge = () => pledges[office().ticket!] === props.issue && props.level === office().promised;
   return (
@@ -657,8 +659,9 @@ function Bill(props: { issue: Law; level: Level; pact: number }) {
       </div>
       <Button
         size="sm"
-        variant={pledge() ? "primary" : "secondary"}
-        disabled={price() > office().favor}
+        variant={pledge() && canPass() ? "primary" : "secondary"}
+        attention={pledge() && canPass() ? "ready" : undefined}
+        disabled={!canPass()}
         aria-label={t("council.action", { law: name(props.issue) }) + " · " + direction()}
         onClick={() => council.move(props.issue, props.level)}
       >
@@ -723,7 +726,7 @@ function Hearing(props: { pact: number }) {
 }
 
 function Deliberation() {
-  const left = () => office().due - district.state().cycle;
+  const left = () => cyclesLeft(office().due);
   const last = () => office().last!;
   return (
     <article class="ward-deliberation" aria-live="polite">
@@ -731,7 +734,11 @@ function Deliberation() {
       <div>
         <h2>{last() === "forum" ? t("council.delay") : t("council.passed", { law: name(last() as Law) })}</h2>
         <p>{t(observing() ? "council.shared.wait" : "council.wait", { cycles: left() })}</p>
-        <progress value={3 - left()} max={3} aria-label={t("council.reading", { n: office().hearing + 1 })} />
+        <progress
+          value={Math.max(0, 3 - left())}
+          max={3}
+          aria-label={t("council.reading", { n: office().hearing + 1 })}
+        />
       </div>
       <Show when={!online.seat() && settings.isSimulationPaused()}>
         <Button size="sm" onClick={() => settings.setIsSimulationPaused(false)}>
@@ -837,7 +844,7 @@ function Chamber(props: { ticket: Bloc }) {
                 </Hint>
               </span>
             </div>
-            <Button class="ward-count" variant="primary" onClick={council.election}>
+            <Button class="ward-count" variant="primary" attention="ready" onClick={council.election}>
               <Vote size={18} />
               {t("council.count")}
             </Button>

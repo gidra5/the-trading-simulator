@@ -10,7 +10,7 @@ import {
   type Borough,
   type Expansion,
 } from "../../economy/metropolis";
-import { lazy, Suspense, createMemo, createEffect, createSignal, on, For, Show } from "solid-js";
+import { lazy, Suspense, createMemo, createEffect, createSignal, on, For, Show, type Signal } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import {
   Trophy,
@@ -48,8 +48,9 @@ const desks = ["freight", "works", "wire"] as const;
 const deskIcons = { freight: Truck, works: Landmark, wire: Newspaper };
 const stageIds = ["foundation", "tradingFloor", "skyline"] as const;
 
-function Ordinances(props: { area: Borough }) {
+function Ordinances(props: { area: Borough; quiet: boolean }) {
   const active = () => state().metro.ordinances[props.area];
+  const canEnact = () => resources().Money >= district.ordinanceCost();
   const [preview, choose] = createSignal(active() ?? ordinances[0]);
   return (
     <section class="ordinances">
@@ -90,8 +91,8 @@ function Ordinances(props: { area: Borough }) {
         >
           <Button
             size="sm"
-            variant="primary"
-            disabled={resources().Money < district.ordinanceCost()}
+            variant={!props.quiet && canEnact() ? "primary" : "secondary"}
+            disabled={!canEnact()}
             onClick={() => district.setOrdinance(props.area, preview())}
           >
             {district.ordinanceCost() === 0
@@ -104,10 +105,16 @@ function Ordinances(props: { area: Borough }) {
   );
 }
 
-function Megaprojects() {
-  const [project, select] = createSignal<Wonder>(wonders[0]);
-  const level = (id: Wonder) => state().metro.wonders[id];
-  const next = () => wonderStages[project()][level(project())];
+const level = (id: Wonder) => state().metro.wonders[id];
+const nextStage = (id: Wonder) => wonderStages[id][level(id)];
+function canFundWonder(id: Wonder) {
+  const plan = nextStage(id);
+  return !!plan && district.wondersUnlocked() && has(plan.cargo) && resources().Money >= plan.cash;
+}
+
+function Megaprojects(props: { project: Signal<Wonder>; quiet: boolean }) {
+  const [project, select] = props.project;
+  const canFund = () => canFundWonder(project());
   return (
     <section class="megaprojects">
       <h2>
@@ -133,14 +140,15 @@ function Megaprojects() {
           </div>
         )}
       </For>
-      <Show when={next()}>
+      <Show when={nextStage(project())}>
         {(plan) => (
           <Show when={district.wondersUnlocked()} fallback={<small>{t("wonder.locked")}</small>}>
             <Stock cargo={plan().cargo} />
             <Button
               size="sm"
-              variant="primary"
-              disabled={!has(plan().cargo) || resources().Money < plan().cash}
+              variant={!props.quiet && canFund() ? "primary" : "secondary"}
+              attention={!props.quiet && canFund() ? "ready" : undefined}
+              disabled={!canFund()}
               onClick={() => district.fundWonder(project())}
             >
               {t("wonder.fund", { stage: level(project()) + 1, price: formatMoney(plan().cash) })}
@@ -170,6 +178,9 @@ export function EconomySidebar(props: {
   const landmark = () => trained(expansion() ? N.CityPlanning : N.Charters);
   const canBuild = createMemo(() => landmarkReady(area()));
   const other = createMemo(otherReadyLandmark);
+  const landmarkBusy = () => canBuild() || !!other();
+  const project = createSignal<Wonder>(wonders[0]);
+  const wonderReady = () => trained(N.Wonders) && canFundWonder(project[0]());
   const fairs = () => trained(N.Fairs) && state().stage === stages.length;
   const works = () => landmark() || !!other() || trained(N.Ordinances) || trained(N.Wonders) || fairs();
   const [selected, select] = props.focus.desk;
@@ -245,7 +256,7 @@ export function EconomySidebar(props: {
                   <Show when={id === "freight" && shipments()}>
                     <b title={t("desk.ready", { count: shipments() })}>{shipments()}</b>
                   </Show>
-                  <Show when={id === "works" && (canBuild() || other())}>
+                  <Show when={id === "works" && landmarkBusy()}>
                     <b title={t("desk.build")}>
                       <Check size={12} />
                     </b>
@@ -441,10 +452,10 @@ export function EconomySidebar(props: {
           </Show>
         </Show>
         <Show when={trained(N.Ordinances) && area()} keyed>
-          {(borough) => <Ordinances area={borough} />}
+          {(borough) => <Ordinances area={borough} quiet={landmarkBusy() || wonderReady()} />}
         </Show>
         <Show when={trained(N.Wonders)}>
-          <Megaprojects />
+          <Megaprojects project={project} quiet={landmarkBusy()} />
         </Show>
         <Show when={fairs()}>
           <section>

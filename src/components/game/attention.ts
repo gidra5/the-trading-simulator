@@ -233,8 +233,10 @@ function read(tab: Tab, journey: CareerJourney) {
     case "government": {
       if (online.chair() && online.seat() !== online.chair()) break;
       const { due, ticket, hearing } = state().council;
-      if (!due && hearing === 3) add("ready", t("council.count"));
-      else if (!due && ticket && hearing < 3) add("notice", t("council.guide.hearing"));
+      if (due) break;
+      if (!ticket) add("ready", t("council.pick"));
+      else if (hearing === 3) add("ready", t("council.count"));
+      else add("notice", t("council.guide.hearing"));
       break;
     }
     case "company":

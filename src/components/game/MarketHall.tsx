@@ -263,7 +263,7 @@ function Bidding() {
             </small>
           }
         >
-          <Button size="sm" variant="primary" onClick={auction.close}>
+          <Button size="sm" variant="primary" attention="ready" onClick={auction.close}>
             <Gavel size={17} aria-hidden="true" />
             {t("hall.accept", { price: formatMoney(leader().amount) })}
           </Button>
@@ -280,6 +280,8 @@ function Barter() {
   const [receipt, setReceipt] = createSignal("");
   const names = createMemo(() => goods.map((value) => ({ value, label: t(`resource.${value}`) })));
   const terms = createMemo(() => auction.quote(give(), take(), units()));
+  const barterPrimary = () =>
+    !record().live && terms().status === "ready" && !auction.canList(auction.featured(), false);
   const summary = () =>
     t("hall.swapSummary", {
       count: terms().cost,
@@ -329,7 +331,11 @@ function Barter() {
             onInput={(e) => setUnits(e.currentTarget.valueAsNumber)}
           />
         </Field>
-        <Button variant="primary" disabled={terms().status !== "ready"} onClick={swap}>
+        <Button
+          variant={barterPrimary() ? "primary" : "secondary"}
+          disabled={terms().status !== "ready"}
+          onClick={swap}
+        >
           {t("hall.swap")}
         </Button>
       </div>

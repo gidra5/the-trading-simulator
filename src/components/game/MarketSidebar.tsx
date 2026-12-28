@@ -122,7 +122,7 @@ function PriceAlerts() {
   );
 }
 
-function Schedule() {
+function Schedule(props: { depositFirst: boolean }) {
   const { account } = actor;
   const previous = account.recurring();
   const [side, setSide] = createSignal<OrderSide>(previous?.side ?? "buy");
@@ -224,7 +224,11 @@ function Schedule() {
           </Field>
         </div>
         <Show when={issue()}>{(reason) => <p class="text-warning">{t(`exchange.auto.issue.${reason()}`)}</p>}</Show>
-        <Button variant="primary" disabled={!!issue()} onClick={() => account.startRecurring(options())}>
+        <Button
+          variant={!props.depositFirst && !issue() ? "primary" : "secondary"}
+          disabled={!!issue()}
+          onClick={() => account.startRecurring(options())}
+        >
           {t(`exchange.auto.start.${side()}`)}
         </Button>
       </Show>
@@ -293,6 +297,7 @@ export const MarketSidebar: Component = () => {
         ),
   );
   const canTransfer = (available: number) => parseDecimal(amount()) > 0 && parseDecimal(amount()) <= available;
+  const depositPrimary = () => depositFirst() && canTransfer(cash());
   const transfer = (action: "deposit" | "withdraw") =>
     batch(() => {
       const deposit = action === "deposit";
@@ -306,8 +311,9 @@ export const MarketSidebar: Component = () => {
     changeSide(account.portfolio().Stock > 0 ? "sell" : "buy");
     setSize(String(Math.abs(account.portfolio().Stock)));
   };
+  const canPlace = () => !order().issue && (!order().borrowing || borrow());
   const submit = () => {
-    if (order().issue || (order().borrowing && !borrow())) return;
+    if (!canPlace()) return;
     if (kind() === "ladder") {
       const orders = account.placeLadderOrder(...ladder());
       if (orders) setReceipt(t("exchange.ladder.placed", { steps: orders.length, size: size() }));
@@ -399,8 +405,8 @@ export const MarketSidebar: Component = () => {
             <Button
               size="sm"
               class="px-2!"
-              variant={depositFirst() ? "primary" : "secondary"}
-              attention={depositFirst() ? "ready" : undefined}
+              variant={depositPrimary() ? "primary" : "secondary"}
+              attention={depositPrimary() ? "ready" : undefined}
               disabled={!canTransfer(cash())}
               onClick={() => transfer("deposit")}
             >
@@ -474,7 +480,7 @@ export const MarketSidebar: Component = () => {
               }}
             />
           </Show>
-          <Show when={kind() !== "recurring"} fallback={<Schedule />}>
+          <Show when={kind() !== "recurring"} fallback={<Schedule depositFirst={depositFirst()} />}>
             <div class="flex items-center justify-between gap-1">
               <Radio class="broker-direction" options={sideTabs()} value={side()} onChange={changeSide} />
               <Show when={account.portfolio().Stock !== 0}>
@@ -580,8 +586,8 @@ export const MarketSidebar: Component = () => {
               )}
             </Show>
             <Button
-              variant={depositFirst() ? "secondary" : "primary"}
-              disabled={!!order().issue || (order().borrowing && !borrow())}
+              variant={!depositFirst() && canPlace() ? "primary" : "secondary"}
+              disabled={!canPlace()}
               onClick={submit}
             >
               {t("market.order.place")}

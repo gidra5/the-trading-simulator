@@ -148,6 +148,22 @@ test("a neighbor's letter and a career invitation disappear after replies", () =
   expect(attention("work")).toBeNull();
 });
 
+test("City Hall invites players to choose a pledge unless another player chairs the council", () => {
+  const [chair, setChair] = createSignal<"red" | "blue" | null>(null);
+  vi.spyOn(online, "seat").mockReturnValue("blue");
+  vi.spyOn(online, "chair").mockImplementation(chair);
+  const { attention } = session("government");
+  train(N.Government);
+  const ballot = { tone: "ready", count: 1, reason: t("council.pick") };
+  expect(attention("government")).toEqual(ballot);
+  setChair("red");
+  expect(attention("government")).toBeNull();
+  setChair("blue");
+  expect(attention("government")).toEqual(ballot);
+  district.council.stand("labor");
+  expect(attention("government")).toEqual({ tone: "notice", count: 1, reason: t("council.guide.hearing") });
+});
+
 test("City Hall waits between hearings and announces the election", () => {
   const { attention } = session("government");
   train(N.Government);
@@ -158,9 +174,9 @@ test("City Hall waits between hearings and announces the election", () => {
     expect(attention("government")).toBeNull();
     district.advance(round * 3 * cycleMs);
   }
-  expect(attention("government")?.tone).toBe("ready");
+  expect(attention("government")).toEqual({ tone: "ready", count: 1, reason: t("council.count") });
   district.council.election();
-  expect(attention("government")).toBeNull();
+  expect(attention("government")).toEqual({ tone: "ready", count: 1, reason: t("council.pick") });
 });
 
 test("only triggered alerts count, and All combines hidden counts with urgent needs first", () => {

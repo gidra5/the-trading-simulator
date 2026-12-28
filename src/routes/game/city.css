@@ -892,6 +892,12 @@ button:focus-visible {
 .save-status {
   margin-left: auto;
 }
+.game-shell > footer .worth {
+  min-height: 30px;
+  padding: 1px 4px;
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
 .license {
   color: var(--key);
 }
@@ -903,7 +909,6 @@ button:focus-visible {
   .vitals {
     gap: 6px;
   }
-  .worth,
   .license,
   .save-status span {
     display: none;
@@ -1451,5 +1456,26 @@ button:focus-visible {
   }
   .game-shell > footer .vitals button {
     gap: 2px !important;
+  }
+  .game-shell > footer .worth {
+    flex: 1;
+    padding-inline: 1px;
+    white-space: normal;
+    text-wrap: balance;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .game-shell > footer:has(.worth) .vitals button {
+    flex-direction: column;
+    min-height: 30px;
+    padding-block: 0 !important;
+    gap: 0 !important;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+}
+@media (max-width: 375px) {
+  .game-shell > footer:has(.worth) .vitals span {
+    display: none;
   }
 }
