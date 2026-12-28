@@ -130,6 +130,10 @@ try {
   await tab("Trade desk");
   await shown(page.locator(".trade-desk"));
   await absent(radio("Standing order"));
+  await tab("Crafting");
+  await shown(page.getByRole("radio", { name: "Materials", exact: true, checked: true }));
+  await tab("Goods");
+  await shown(page.getByRole("radio", { name: "Trade desk", exact: true, checked: true }));
   await tab("Career");
   await absent(radio("Training"));
   await absent(radio("Institute"));

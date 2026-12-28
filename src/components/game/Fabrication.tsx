@@ -274,6 +274,11 @@ export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>
   const tools = () => 2 * (f.bench().tools + 1);
   const specialty = createMemo(() => items.filter((i) => recipes[i].trade === trade() && canProduce(i, trained)));
   const available = createMemo(() => specialty().filter(f.known));
+  const featured = createMemo(() => {
+    if (project()) return;
+    const demand = f.demand();
+    return available().includes(demand) && f.possible(demand) ? demand : available().find(f.possible);
+  });
   const suggestion = () => {
     const item = specialty().find((i) => !f.known(i));
     if (item) return program(f.requiredTech(item)!, district.academy().tech)[0];
@@ -406,7 +411,12 @@ export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>
                     </For>
                   </div>
                   <div class="bench-row">
-                    <Button size="sm" variant="primary" disabled={!f.possible(i)} onClick={() => make(i)}>
+                    <Button
+                      size="sm"
+                      variant={featured() === i ? "primary" : "secondary"}
+                      disabled={!f.possible(i)}
+                      onClick={() => make(i)}
+                    >
                       <ArrowRight size={14} />
                       {t("bench.craft", { units: r.yield })}
                     </Button>

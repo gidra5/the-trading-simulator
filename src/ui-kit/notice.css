@@ -1,0 +1,18 @@
+.notice {
+  border: 1px solid #d4a454;
+  box-shadow:
+    inset 0 0 0 2px #142635,
+    inset 0 0 0 3px #d4a45455,
+    0 4px 14px #07162566;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .notice {
+    animation: notice-enter 200ms ease-out;
+  }
+  @keyframes notice-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}

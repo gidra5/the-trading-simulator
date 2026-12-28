@@ -241,6 +241,7 @@ export const MarketSidebar: Component = () => {
   const [mode, setMode] = createSignal<(typeof limitModes)[number]>("gtc");
   const [exitMode, setExitMode] = createSignal<"fixed" | "trailing">("fixed");
   const cash = () => inventory.resources().Money;
+  const depositFirst = () => cash() > 0 && account.portfolio().Money === 0 && account.portfolio().Stock === 0;
   const funds = () => account.withdrawable() || cash();
   const [size, setSize] = createSignal(String(buySizes(funds()).starter));
   const presets = () =>
@@ -392,7 +393,14 @@ export const MarketSidebar: Component = () => {
               value={amount()}
               onInput={(e) => setAmount(e.currentTarget.value)}
             />
-            <Button size="sm" class="px-2!" disabled={!canTransfer(cash())} onClick={() => transfer("deposit")}>
+            <Button
+              size="sm"
+              class="px-2!"
+              variant={depositFirst() ? "primary" : "secondary"}
+              attention={depositFirst() ? "ready" : undefined}
+              disabled={!canTransfer(cash())}
+              onClick={() => transfer("deposit")}
+            >
               {t("market.transfer.deposit")}
             </Button>
             <Button
@@ -568,7 +576,11 @@ export const MarketSidebar: Component = () => {
                 </p>
               )}
             </Show>
-            <Button variant="primary" disabled={!!order().issue || (order().borrowing && !borrow())} onClick={submit}>
+            <Button
+              variant={depositFirst() ? "secondary" : "primary"}
+              disabled={!!order().issue || (order().borrowing && !borrow())}
+              onClick={submit}
+            >
               {t("market.order.place")}
             </Button>
             <Show when={account.liquidationPrice() !== null}>

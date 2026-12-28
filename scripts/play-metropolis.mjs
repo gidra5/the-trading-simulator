@@ -128,7 +128,8 @@ const playBlock = async (area) =>
 const trade = async (stockpile) =>
   page.evaluate(
     (reserves) => {
-      const panels = [...document.querySelectorAll(".commodity")];
+      // Only the five freight goods have production reserves.
+      const panels = [...document.querySelectorAll(".commodity")].slice(0, reserves.length);
       const change = (input, value) => {
         input.value = String(value);
         input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -136,12 +137,11 @@ const trade = async (stockpile) =>
       panels.forEach((panel, index) => {
         const line = panel.querySelector(".freight-rule");
         if (line) {
-          const reserve = line.querySelector("input");
-          if (line.classList.contains("shipping") && reserve.valueAsNumber === reserves[index]) return;
-          change(reserve, reserves[index]);
           line.querySelector("button").click();
+          change(line.querySelector("input"), reserves[index]);
+          line.querySelector("button.button-primary").click();
         } else {
-          const sell = panel.querySelectorAll("button.sale")[1];
+          const sell = panel.querySelector("button.sale");
           for (
             let n = 0;
             n < 12 && sell && !sell.disabled && parseInt(panel.querySelector("strong").textContent) >= 36;
@@ -150,7 +150,9 @@ const trade = async (stockpile) =>
             sell.click();
         }
       });
-      return panels.length === 5 && panels.every((panel) => panel.querySelector(".freight-rule.shipping"));
+      return (
+        panels.length === reserves.length && panels.every((panel) => panel.querySelector(".freight-rule.shipping"))
+      );
     },
     // Leave room for local production until the Spire reaches its last stage.
     stockpile ? [900, 420, 550, 720, 680] : [66, 62, 46, 54, 24],

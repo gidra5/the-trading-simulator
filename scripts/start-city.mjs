@@ -41,16 +41,17 @@ export async function startCity(page) {
   const food = page.locator(".commodity").first();
   // Eight tiny orders meet the transaction count alone. Only actual
   // turnover on Goods orders counts towards the second requirement.
-  await repeat(food.locator(".sale").first(), 8);
+  await click("×1");
+  await repeat(food.locator(".sale"), 8);
   assert.equal(await city.count(), 0);
   await tab("Career");
   assert.equal(await agenda.locator('[data-metric="Sales"]').count(), 0);
   assert.ok(await turnover.isVisible());
   await agenda.locator(".next-step").click();
   await page.locator(".wholesale-lot input").fill("24");
-  await food.locator(".purchase").last().click();
-  await food.locator(".sale").last().click();
-  if (!(await city.count())) await food.locator(".purchase").last().click();
+  await food.locator(".purchase").click();
+  await food.locator(".sale").click();
+  if (!(await city.count())) await food.locator(".purchase").click();
   await tab("City");
   await page.locator(".city-map").waitFor();
   assert.equal(await clock.innerText(), before);
@@ -70,8 +71,8 @@ export async function startTrading(page) {
   const food = page.locator(".commodity").first();
   await page.locator(".wholesale-lot input").fill("10");
   for (let n = 0; n < 4; n++) {
-    await food.locator(".purchase").last().click();
-    await food.locator(".sale").last().click();
+    await food.locator(".purchase").click();
+    await food.locator(".sale").click();
   }
   await tab("City");
 }

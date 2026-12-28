@@ -1,4 +1,30 @@
 # Career playtests
+
+## 2026-12-28 · Milestone 32 · Fewer controls and shorter trade flows
+
+Goods dropped from 32 trade buttons to 16. The three lot presets and the shorter sidebar brought the number of buttons in the desktop viewport down from 71 to 50. On a phone, the Goods workspace was 1,104 px shorter (49%).
+
+| Tab       | Desktop buttons in view | Desktop buttons rendered | Phone workspace height (px) |
+| --------- | ----------------------: | -----------------------: | --------------------------: |
+| Goods     |                 71 → 50 |                  72 → 50 |               2,235 → 1,131 |
+| Invest    |                 42 → 34 |                  55 → 46 |                 1,449 → 660 |
+| Crafting  |                 52 → 44 |                  53 → 44 |                 1,616 → 835 |
+| Neighbors |                 39 → 31 |                  40 → 31 |                 1,431 → 660 |
+| Company   |                 37 → 29 |                  38 → 29 |                 1,249 → 660 |
+| City      |                 59 → 62 |                  60 → 63 |               1,539 → 1,561 |
+
+I compared production builds of `5cca5c9` and Milestone 32 in Chromium with English text, reduced motion and a fresh Open City on seed 17. I paused immediately after founding and opened each tab at its initial scroll position. Desktop counts at 1,440 × 900 include navigation, radio buttons and disabled buttons. “In view” counts buttons with a nonzero intersection with the viewport after clipping. “Rendered” includes buttons reachable by scrolling. Phone heights at 390 × 844 are `.workspace.scrollHeight`. All six workspaces fit horizontally in both builds.
+
+The new City filters cost three buttons and 22 px on the phone. All 16 plans remain visible by default. One tap narrows the list to seven production plans, including Windmill and Power Substation, or nine City & Rail plans, including Road. On other tabs the sidebar keeps dispatchable and urgent orders visible. In this starting state none of the three orders qualified.
+
+### Verification
+
+With the lot set to five, a single click sold the three remaining units of Timber, filled the last three Food storage spaces or bought the two Tools left at wholesale. The compact sidebar showed one ready order and one urgent order while hiding a third unready order. Dispatching from Goods announced both Freight depot and Cold Vault.
+
+- `pnpm check`, `pnpm build`, Prettier and `git diff --check` passed under Node 26.3.1.
+- All 21 targeted tests and all 699 tests across 75 files passed with one Vitest worker. After an interruption, I ran the remaining files in batches. The two tests that had exceeded 30 seconds passed separately with their original limits.
+- All eight Playwright suites passed sequentially against `dist/` — `hints`, `mobile`, `localized-career`, `localized-city`, `skill-planner`, `journey`, `bakery` and `skill-visibility`. The planner covered 101 skills in each language. Long Ukrainian and Russian blueprint names fit their buttons at 320 and 390 px.
+
 ## 2026-12-28 · Milestone 31 · Tactile controls, attention badges and 1-click actions
 
 Measured on the fresh production build (`dist/`) across desktop (`1440 × 900`) and phone (`390 × 844`, `320 × 568`) viewports in English, Ukrainian and Russian.

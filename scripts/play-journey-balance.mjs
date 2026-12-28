@@ -140,6 +140,10 @@ try {
   await photo("apartments");
   await click("Close");
   await checkHint(/Choose your City Charter/);
+  await tab("Goods");
+  assert.equal(await page.locator(".specialty,.desk-tools").count(), 0);
+  await page.locator(".city-callout").getByText("Permanent specialty").waitFor();
+  await click("Open City");
   await page.locator(".specialty").filter({ hasText: "Manufacturer" }).click();
   await checkHint(/Exchange Tower.*0\/3/);
   await checkScreens();
@@ -162,6 +166,26 @@ try {
     "Housebuilding",
   ]);
   assert.ok(save.district.network.shops[275].batches > 0);
+  // A single delivery can unlock several trained plans, even when dispatched outside City.
+  const freight = structuredClone(save);
+  trainSeat(freight, "Warehousing");
+  freight.actor.inventory.resources.Food = 3;
+  freight.district.trucks.orchard = 0;
+  freight.district.contracts = [
+    { town: "orchard", cargo: { Food: 3 }, reward: 55, due: 0 },
+    { town: "quarry", cargo: { Tools: 8 }, reward: 66, due: freight.district.cycle + 2 },
+    { town: "station", cargo: { Tools: 8 }, reward: 66, due: freight.district.cycle + 10 },
+  ];
+  await load(freight);
+  await tab("Goods");
+  assert.equal(await page.locator(".city-side-compact .manifest").count(), 2);
+  assert.equal(await page.locator(".manifest.urgent button:disabled").count(), 1);
+  await page.locator(".manifest.ready button").click();
+  await page
+    .locator(".city-news")
+    .getByText(/Freight depot · Cold Vault unlocked/)
+    .waitFor();
+  await click("Settings");
   trainSeat(save, "Power", "Clinics");
   const { inventory } = save.actor;
   inventory.circulation.balances.bank -= 1200 - inventory.resources.Money;

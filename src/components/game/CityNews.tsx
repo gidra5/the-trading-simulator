@@ -178,8 +178,10 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
         return announce(t("school.notice"));
       if (s.stage > prev.stage && s.stage < stages.length) return announce(t("city.floorBuilt"));
       if (s.deliveries > prev.deliveries) {
-        const plan = buildings.find((kind) => plans[kind].unlock === s.deliveries);
-        const unlock = plan && trained(buildingSkills[plan]) ? t(`building.${plan}`) : "";
+        const unlock = buildings
+          .filter((kind) => plans[kind].unlock === s.deliveries && trained(buildingSkills[kind]))
+          .map((kind) => t(`building.${kind}`))
+          .join(" · ");
         const order = s.ledger.find((entry) => entry.kind === "order");
         if (order && (unlock || s.ledger[0] === order))
           announce(

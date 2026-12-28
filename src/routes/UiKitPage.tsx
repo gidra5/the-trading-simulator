@@ -595,6 +595,7 @@ function SceneSamples() {
 
 export default function UiKitPage() {
   const [activeTab, setActiveTab] = createSignal<(typeof kitTabs)[number]["value"]>("market");
+  const [showNotice, setShowNotice] = createSignal(true);
   const [heatmapEnabled, setHeatmapEnabled] = createSignal(true);
   const [histogramEnabled, setHistogramEnabled] = createSignal(false);
   const [language, setLanguage] = createSignal("en");
@@ -895,8 +896,15 @@ export default function UiKitPage() {
             )}
           </For>
         </Panel>
-        <Panel title="Live updates">
-          <Notice message="Freight delivered · +$55.00" />
+        <Panel
+          title="Notice"
+          actions={
+            <Button size="sm" onClick={() => setShowNotice(!showNotice())}>
+              {showNotice() ? "Dismiss" : "Show notice"}
+            </Button>
+          }
+        >
+          <Notice message={showNotice() ? "Freight delivered · +$55.00" : ""} />
         </Panel>
         <Panel title="Palette">
           <div class="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">

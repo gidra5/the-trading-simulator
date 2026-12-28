@@ -113,10 +113,18 @@
 .bank-certificate > button {
   margin-top: auto;
   min-height: 38px;
+}
+.bank-certificate > button.button-primary {
+  border-color: #7c5119;
+}
+.bank-certificate > button.button-primary:enabled:hover {
+  border-color: #5c3a0f;
+}
+.bank-certificate > button:not(.button-primary) {
   background: #174552;
   color: #ffefcf;
 }
-.bank-certificate > button:hover:not(:disabled) {
+.bank-certificate > button:not(.button-primary):enabled:hover {
   background: #206051;
 }
 .bank-notes {

@@ -117,15 +117,17 @@ function Queue(props: { inspect: Learn; visit: Learn }) {
 
 function Purchase(props: { node: ProgressionNode; learn: Learn; details: boolean }) {
   const node = props.node;
+  const available = () => progression.getStatus(node) === "available";
   const queued = () => scheduler.getNodeOrder(node);
   const count = createMemo(() => scheduler.additions(node));
   return (
     <>
-      <Show when={props.details || progression.getStatus(node) === "available"}>
+      <Show when={props.details || available()}>
         <Button
           size="sm"
-          variant="secondary"
-          disabled={progression.getStatus(node) !== "available"}
+          variant={available() ? "primary" : "secondary"}
+          attention={available() ? "ready" : undefined}
+          disabled={!available()}
           aria-label={t("ops.enroll", { title: title(node) })}
           onClick={() => props.learn(node)}
         >
@@ -448,6 +450,11 @@ function Catalogue(
   const [branch, setBranch] = createSignal<Branch | "">(graph[props.initial].branch);
   const [filter, setFilter] = createSignal("");
   const [query, search] = createSignal("");
+  const ready = createMemo(() =>
+    query().trim() || filter()
+      ? []
+      : progression.frontier().filter((node) => progression.getStatus(node) === "available"),
+  );
   const reset = () => {
     setBranch("");
     setFilter("");
@@ -480,6 +487,18 @@ function Catalogue(
   );
   return (
     <>
+      <Show when={ready().length}>
+        <div class="ready-skills">
+          <strong>{t("nav.skillsReady", { count: ready().length })}</strong>
+          <For each={ready()}>
+            {(node) => (
+              <Button size="sm" variant="primary" data-ready-skill={node} onClick={() => props.learn(node)}>
+                {t("ops.enroll", { title: title(node) })}
+              </Button>
+            )}
+          </For>
+        </div>
+      </Show>
       <div class="catalogue-controls">
         <TextInput
           type="search"

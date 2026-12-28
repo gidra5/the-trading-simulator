@@ -321,6 +321,14 @@ function FuturesDesk() {
 function InvestmentDesk() {
   const [stake, choose] = createSignal<(typeof principals)[number]>(principals[0]);
   const active = () => finance().venture?.sold === null;
+  const canDeposit = () => money() >= stake() && finance().savings + stake() <= 50;
+  const preferredFirm = createMemo(() => {
+    if (active() || money() < stake()) return;
+    const { firms } = state().neighbors;
+    return listed()
+      .filter((b) => firms[b].stock > 0 && !bank.disclosures.blocked(b))
+      .sort((a, b) => firms[b].stock - firms[a].stock)[0];
+  });
   const payout = (won: boolean) => formatMoney(bank.proceeds(active() ? finance().venture!.stake : stake(), won));
   const transactions = createMemo(() =>
     state()
@@ -369,7 +377,8 @@ function InvestmentDesk() {
             {(amount) => (
               <Button
                 size="sm"
-                variant={stake() === amount ? "primary" : "secondary"}
+                variant="secondary"
+                active={stake() === amount}
                 aria-pressed={stake() === amount}
                 onClick={() => choose(amount)}
               >
@@ -431,7 +440,8 @@ function InvestmentDesk() {
           </Show>
           <Button
             size="sm"
-            disabled={money() < stake() || finance().savings + stake() > 50}
+            variant={!finance().savings && canDeposit() ? "primary" : "secondary"}
+            disabled={!canDeposit()}
             onClick={() => bank.save(stake())}
           >
             {t("bank.deposit", { amount: formatMoney(stake()) })}
@@ -510,7 +520,7 @@ function InvestmentDesk() {
                         <small>{t("bank.activity", { ready: firm().stock, sold: firm().sold })}</small>
                       </div>
                       <Button
-                        variant="primary"
+                        variant={preferredFirm() === b ? "primary" : "secondary"}
                         size="sm"
                         disabled={bank.disclosures.blocked(b) || money() < stake()}
                         onClick={() => bank.back(b, stake())}

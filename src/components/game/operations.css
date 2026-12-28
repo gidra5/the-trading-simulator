@@ -43,6 +43,19 @@
 .operations .market-surge {
   color: var(--key);
 }
+.lot-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.lot-controls button {
+  min-width: 42px;
+  padding-inline: 8px;
+  border-radius: 20px;
+}
+.lot-controls button[aria-pressed="true"] {
+  color: var(--key);
+}
 .operations .wholesale-lot {
   display: flex;
   align-items: center;
@@ -161,7 +174,7 @@
 }
 .commodity-quotes {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 .commodity-quotes button {
@@ -169,20 +182,22 @@
   padding: 5px 4px;
   font-size: 12px;
   gap: 3px;
-  background: #284657;
-  border-color: #537586;
   line-height: 1.4;
 }
-.commodity-quotes .sale {
+.commodity-quotes .purchase {
+  background: #284657;
+  border-color: #537586;
+}
+.commodity-quotes .sale:not(.button-primary) {
   color: #adf7d8;
   background: #204a48;
   border-color: #3e7d72;
 }
-.commodity-quotes button:not(:disabled):hover {
+.commodity-quotes .purchase:enabled:hover {
   background: #365b72;
   border-color: #8cb5c8;
 }
-.commodity-quotes .sale:not(:disabled):hover {
+.commodity-quotes .sale:not(.button-primary):enabled:hover {
   background: #236658;
   border-color: #85ceaa;
 }
@@ -200,15 +215,23 @@
 }
 .freight-rule {
   background: #132b3b;
-  padding: 6px 12px;
+  padding: 3px 12px;
   color: #8ca8b8;
-  gap: 14px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .freight-rule > svg {
   flex-shrink: 0;
 }
-.freight-rule.shipping > :is(svg, small) {
+.freight-rule small {
+  flex: 1 1 260px;
+  color: #cee1e5;
+}
+.freight-rule small span {
+  display: block;
+}
+.freight-rule.shipping > svg,
+.freight-rule small span {
   color: #81e7ba;
 }
 .freight-rule .field {
@@ -283,9 +306,6 @@
   color: #f2b89e;
 }
 @container (max-width: 830px) {
-  .commodity-quotes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .commodity-row {
     grid-template-columns: minmax(188px, 1fr) minmax(0, 2fr);
   }
@@ -417,20 +437,28 @@
     gap: 6px;
   }
   .wholesale .trading-post {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
     font-size: 14px;
   }
   .wholesale .trading-post svg {
     flex: none;
   }
+  .wholesale .lot-controls {
+    width: 100%;
+    align-items: center;
+  }
+  .wholesale .lot-controls button {
+    flex: 1;
+    min-height: 38px;
+  }
   .wholesale .wholesale-lot {
-    display: grid;
+    display: flex;
+    min-width: 0;
     gap: 3px;
     font-size: 12px;
   }
   .wholesale .wholesale-lot input {
-    width: 76px;
+    width: 68px;
+    flex: none;
     height: 38px;
     font-size: 16px;
   }

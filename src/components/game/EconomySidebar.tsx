@@ -5,6 +5,7 @@ import {
   boroughs,
   completedLandmarks,
   levelOf,
+  offsetOf,
   ordinances,
   wonders,
   wonderStages,
@@ -154,6 +155,8 @@ function Megaprojects() {
 }
 
 export function EconomySidebar(props: {
+  full: boolean;
+  onCity: () => void;
   onNeighbors: () => void;
   onWork: (() => void) | undefined;
   wage: number;
@@ -164,6 +167,15 @@ export function EconomySidebar(props: {
   const stage = () => stages[state().stage];
   const fair = () => state().league;
   const event = () => trained(N.Crisis) && state().civicEvent.active;
+  const charter = () => trained(N.Charters) && district.permits() >= 2 && !state().charter;
+  const cityAction = createMemo<{ desk: Desk; label: string; borough?: Borough } | undefined>(() => {
+    if (props.full) return;
+    const crisis = event();
+    if (crisis) return { desk: "wire", label: t(`civic.${crisis}`) };
+    if (charter()) return { desk: "freight", label: t("city.charter") };
+    const borough = state().metro.open.find(landmarkReady);
+    if (borough) return { desk: "works", label: t(`borough.landmark.${borough}`), borough };
+  });
   const desksUnlocked = () => district.permits() >= 2 || !!event() || !!state().civicEvent.effect;
   const landmark = () => trained(expansion() ? N.CityPlanning : N.Charters);
   const fairs = () => trained(N.Fairs) && state().stage === stages.length;
@@ -218,11 +230,21 @@ export function EconomySidebar(props: {
   const ready = () => district.depots() > 0 && Object.keys(state().routes).length > 0;
   const seconds = createMemo(() => Math.floor(time.time() / 1000));
   const until = (cycle: number) => Math.max(0, (cycle * cycleMs) / 1000 - seconds());
+  const urgent = (due: number) => !!due && until(due) < 18;
+  const manifests = createMemo(() =>
+    props.full ? state().contracts : state().contracts.filter((c) => canDispatch(c) || urgent(c.due)),
+  );
+  const freight = () => props.full && (!desksUnlocked() || desk() === "freight");
   const bonus = () =>
     state().lastDispatch >= 0 && until(state().lastDispatch + 7) > 0 ? Math.min(state().streak, 4) * 10 : 0;
   return (
-    <div class="city-side" ref={panel} data-desk={desk()}>
-      <Show when={desksUnlocked()}>
+    <div
+      class="city-side"
+      classList={{ "city-side-compact": !props.full }}
+      ref={panel}
+      data-desk={props.full ? desk() : undefined}
+    >
+      <Show when={props.full && desksUnlocked()}>
         <div class="desk-tools">
           <div class="desk-switch" role="group" aria-label={t("desk.panel")}>
             <For each={desks.filter((id) => id !== "works" || works())}>
@@ -265,64 +287,93 @@ export function EconomySidebar(props: {
         </div>
       </Show>
       <ChallengeProgress />
-      <Show when={!desksUnlocked() || desk() === "freight"}>
-        <Show when={trained(N.Charters) && district.permits() >= 2 && !state().charter}>
-          <section>
-            <h2>
-              <Award size={20} />
-              {t("city.charter")}
-            </h2>
-            <For each={charters}>
-              {(k) => (
-                <Button class="specialty" onClick={() => district.choose(k)}>
-                  <b>{t(`city.${k}`)}</b>
-                  <small>{t(`city.perk.${k}`)}</small>
-                </Button>
-              )}
-            </For>
+      <Show when={cityAction()}>
+        {(action) => (
+          <section class="city-callout">
+            <strong>{action().label}</strong>
+            <Button
+              size="sm"
+              onClick={() => {
+                const target = action().borough;
+                if (target && target !== area()) district.center(offsetOf(target) + 276);
+                select(action().desk);
+                props.onCity();
+              }}
+            >
+              {t("ops.visit", { place: t("tabs.economy") })}
+              <ChevronRight size={15} aria-hidden="true" />
+            </Button>
           </section>
-        </Show>
+        )}
+      </Show>
+      <Show when={freight() && charter()}>
         <section>
-          <h2 class="freight-title flex-wrap">
-            <Truck size={19} />
-            <Show when={!desksUnlocked()}>{t("city.orders")}</Show>
-            <small>{t("city.delivered", { count: state().deliveries })}</small>
-            <Hint label={t("city.orders")}>
-              <Show when={nextStep()}>
-                {(step) => (
-                  <p class="journey-step">
-                    {t(`journey.step.${step()}`, {
-                      deliveries: state().deliveries,
-                      stage: state().stage,
-                      landmarks: completedLandmarks(state()),
-                    })}
-                  </p>
-                )}
-              </Show>
-              <Show when={district.builder() && !Object.keys(state().plots).length}>
-                <p>{t("home.free")}</p>
-              </Show>
-              <Show when={!district.permits()}>
-                <Show when={!state().contracts.length}>
-                  <p>{t("city.first")}</p>
-                </Show>
-                <p>{t(shipments() ? "city.firstReady" : state().contracts.length ? "city.wait" : "city.welcome")}</p>
-              </Show>
-              <Show when={state().campaign.mode === "classic" && state().deliveries === 1 && firstStaff()}>
-                {(tip) => <p>{t(`city.mentor.${tip()}`)}</p>}
-              </Show>
-              <p>{t("city.ordersHint")}</p>
-            </Hint>
+          <h2>
+            <Award size={20} />
+            {t("city.charter")}
           </h2>
-          <Show when={(state().deliveries > 1 || state().campaign.mode === "rush") && bonus()}>
-            <div class="reward line">
-              <Zap size={15} />
-              {t("city.bonus", { bonus: bonus(), seconds: until(state().lastDispatch + 7) })}
-            </div>
+          <For each={charters}>
+            {(k) => (
+              <Button class="specialty" onClick={() => district.choose(k)}>
+                <b>{t(`city.${k}`)}</b>
+                <small>{t(`city.perk.${k}`)}</small>
+              </Button>
+            )}
+          </For>
+        </section>
+      </Show>
+      <Show when={freight() || (!props.full && manifests().length)}>
+        <section>
+          <Show
+            when={props.full}
+            fallback={
+              <h2>
+                <Truck size={17} />
+                {t("city.orders")}
+              </h2>
+            }
+          >
+            <h2 class="freight-title flex-wrap">
+              <Truck size={19} />
+              <Show when={!desksUnlocked()}>{t("city.orders")}</Show>
+              <small>{t("city.delivered", { count: state().deliveries })}</small>
+              <Hint label={t("city.orders")}>
+                <Show when={nextStep()}>
+                  {(step) => (
+                    <p class="journey-step">
+                      {t(`journey.step.${step()}`, {
+                        deliveries: state().deliveries,
+                        stage: state().stage,
+                        landmarks: completedLandmarks(state()),
+                      })}
+                    </p>
+                  )}
+                </Show>
+                <Show when={district.builder() && !Object.keys(state().plots).length}>
+                  <p>{t("home.free")}</p>
+                </Show>
+                <Show when={!district.permits()}>
+                  <Show when={!state().contracts.length}>
+                    <p>{t("city.first")}</p>
+                  </Show>
+                  <p>{t(shipments() ? "city.firstReady" : state().contracts.length ? "city.wait" : "city.welcome")}</p>
+                </Show>
+                <Show when={state().campaign.mode === "classic" && state().deliveries === 1 && firstStaff()}>
+                  {(tip) => <p>{t(`city.mentor.${tip()}`)}</p>}
+                </Show>
+                <p>{t("city.ordersHint")}</p>
+              </Hint>
+            </h2>
+            <Show when={(state().deliveries > 1 || state().campaign.mode === "rush") && bonus()}>
+              <div class="reward line">
+                <Zap size={15} />
+                {t("city.bonus", { bonus: bonus(), seconds: until(state().lastDispatch + 7) })}
+              </div>
+            </Show>
           </Show>
-          <For each={state().contracts}>
+          <For each={manifests()}>
             {(c) => (
-              <div class="manifest" classList={{ ready: canDispatch(c), urgent: !!c.due && until(c.due) < 18 }}>
+              <div class="manifest" classList={{ ready: canDispatch(c), urgent: urgent(c.due) }}>
                 <strong title={t("city.reputation", { count: state().relationships[c.town] })}>
                   {t(`city.town.${c.town}`)}
                   <Show when={state().relationships[c.town]}>
@@ -347,7 +398,7 @@ export function EconomySidebar(props: {
           </For>
         </section>
       </Show>
-      <Show when={desksUnlocked() && desk() === "works"}>
+      <Show when={props.full && desksUnlocked() && desk() === "works"}>
         <Show when={landmark()}>
           <header class="works-heading">
             <svg viewBox="-109 -253 218 301" aria-hidden="true">
@@ -461,7 +512,7 @@ export function EconomySidebar(props: {
           </section>
         </Show>
       </Show>
-      <Show when={desksUnlocked() && desk() === "wire"}>
+      <Show when={props.full && desksUnlocked() && desk() === "wire"}>
         <Show when={event()} keyed>
           {(kind) => (
             <section class="civic-event">

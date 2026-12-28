@@ -337,10 +337,7 @@ export default function GamePage() {
     }),
   );
   createEffect(() => {
-    if (mobile()) return;
-    scrollPositions.clear();
-    if (activeTab() !== "goods") goodsView[1]("wholesale");
-    if (activeTab() !== "crafting" && !workshop.project[0]()) workshop.view[1]("hand");
+    if (!mobile()) scrollPositions.clear();
   });
   const restorePosition = (tab: Tab) => {
     const saved = scrollPositions.get(tab);
@@ -683,6 +680,8 @@ export default function GamePage() {
                   )}
                 >
                   <EconomySidebar
+                    full={activeTab() === "economy"}
+                    onCity={() => navigate("economy")}
                     onNeighbors={() => setActiveTab("neighbors")}
                     wage={office.pay(quickJob())}
                     onWork={bestJob() && (() => office.shift(quickJob()))}

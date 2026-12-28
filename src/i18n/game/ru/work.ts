@@ -1,5 +1,5 @@
 export default {
-  "mail.received": "Во вкладке «Карьера» ждёт письмо. Отправитель — {{ name }}.",
+  "mail.received": "Пришло письмо. Отправитель — {{ name }}.",
   "mail.duration": "На всю жизнь",
   "mail.cash": "Взять {{ amount }}",
   "mail.partner": "Стать партнёром",

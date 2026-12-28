@@ -141,10 +141,10 @@ button:focus-visible {
   border-left: 1px solid var(--edge);
   background: #142635;
 }
-.workspace:has(> aside > :is(.work-record, .broker-journal):only-child:empty) {
+.workspace:has(> aside > :is(.work-record, .broker-journal, .city-side-compact):only-child:empty) {
   grid-template-columns: minmax(0, 1fr);
 }
-.workspace > aside:has(> :is(.work-record, .broker-journal):only-child:empty) {
+.workspace > aside:has(> :is(.work-record, .broker-journal, .city-side-compact):only-child:empty) {
   display: none;
 }
 .workspace[data-view="market"] > aside {
@@ -249,6 +249,11 @@ button:focus-visible {
   height: 53px;
   overflow: visible;
 }
+.plan > span {
+  min-width: 0;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
 .plan b {
   display: block;
   color: var(--key);
@@ -256,6 +261,17 @@ button:focus-visible {
 }
 .city-side {
   min-height: 100%;
+}
+.city-side-compact .city-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--key);
+}
+.city-callout button {
+  padding-inline: 8px;
 }
 .desk-tools {
   position: sticky;
@@ -727,6 +743,10 @@ button:focus-visible {
     width: 45px;
   }
 }
+.city-side.city-side-compact section {
+  padding: 12px;
+  gap: 8px;
+}
 @media (max-width: 800px) {
   .topbar {
     flex-wrap: wrap;
@@ -1158,6 +1178,30 @@ button:focus-visible {
 .layout-line,
 .layout-options {
   flex-wrap: wrap;
+}
+.plan-groups {
+  display: flex;
+  gap: 6px;
+}
+.plan-groups button {
+  padding: 4px 9px;
+  min-height: 32px;
+  border-radius: 18px;
+}
+.plan-groups button[aria-pressed="true"] {
+  color: var(--key);
+}
+@container (max-width: 690px) {
+  .plan-groups {
+    order: 1;
+    width: 100%;
+  }
+  .plan-groups button {
+    flex-grow: 1;
+    min-height: 38px;
+    padding-inline: 5px;
+    font-size: 12px;
+  }
 }
 .layout-options {
   display: flex;

@@ -4,7 +4,7 @@ import { story } from "./story";
 export const work = {
   ...household,
   ...story,
-  "mail.received": "A letter from {{ name }} is waiting in Career.",
+  "mail.received": "A letter from {{ name }} has arrived.",
   "mail.duration": "For life",
   "mail.cash": "Take {{ amount }}",
   "mail.partner": "Become a partner",

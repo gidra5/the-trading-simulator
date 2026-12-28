@@ -88,11 +88,14 @@ try {
   await page.keyboard.press("Escape");
   await page.locator(".hint-sheet").waitFor({ state: "hidden" });
   await repeat(flour.getByRole("button", { name: "Make 2" }), 3);
+  assert.equal(await page.locator(".bench-card .button-primary").count(), 1);
   await absent(button("Plan"));
   await bread.getByRole("button", { name: "Make 2" }).click();
   const plan = page.locator(".bench-plan");
   const planBread = bread.getByRole("button", { name: "Plan", exact: true });
   await planBread.click();
+  assert.equal(await page.locator(".bench-card .button-primary").count(), 0);
+  assert.equal(await plan.locator(".button-primary").count(), 1);
   const more = button("Add one batch of Bakery loaves");
   await absent(more);
   await click("Make next · Bakery loaves");
@@ -142,7 +145,9 @@ try {
   assert.ok((await cash()) > before);
   const rocks = page.locator(".commodity").filter({ has: page.getByRole("heading", { name: /^Stone/ }) });
   const beforeStone = await cash();
-  await rocks.locator("button.sale").first().click();
+  await click("×1");
+  assert.equal(await listed.locator('button[data-quantity="1"]').count(), 1);
+  await rocks.locator("button.sale").click();
   assert.ok((await cash()) > beforeStone);
   await page.setViewportSize({ width: 320, height: 640 });
   await overflow();

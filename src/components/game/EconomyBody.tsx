@@ -48,6 +48,8 @@ import "./sharedMap.css";
 
 const CityMap = lazy(() => import("../../ui-kit/CityMap").then(({ CityMap }) => ({ default: CityMap })));
 
+const planGroups = ["all", "production", "civic"] as const;
+type PlanGroup = (typeof planGroups)[number];
 const trained = actor.progression.isComplete;
 const { state, production } = district;
 const { resources } = actor.inventory;
@@ -515,6 +517,18 @@ export function EconomyBody(props: { initial: number | null; openSkill: (node: N
     const borough = selected() === null ? area() : boroughOf(selected()!);
     return district.cost(kind, borough);
   };
+  const [group, setGroup] = createSignal<PlanGroup>("all");
+  const unlocked = createMemo(() =>
+    buildings.filter((kind) => trained(buildingSkills[kind]) && plans[kind].unlock <= district.permits()),
+  );
+  const grouped = () => unlocked().length + Number(trained(N.Roads)) > 6;
+  const visiblePlans = createMemo(() => {
+    if (!grouped() || group() === "all") return unlocked();
+    return unlocked().filter((kind) => {
+      const production = !!plans[kind].output || kind === "turbine" || kind === "substation";
+      return production === (group() === "production");
+    });
+  });
   const next = createMemo(
     () =>
       buildings
@@ -594,6 +608,25 @@ export function EconomyBody(props: { initial: number | null; openSkill: (node: N
                     <Show when={district.builder()}> · {t("city.freeCost")}</Show>
                     <Hint label={constructionLabel()}>{constructionHelp()}</Hint>
                   </strong>
+                  <Show when={grouped()}>
+                    <div class="plan-groups" role="group" aria-label={t("plan.title")}>
+                      <For each={planGroups}>
+                        {(value) => (
+                          <Button
+                            size="sm"
+                            active={group() === value}
+                            aria-pressed={group() === value}
+                            onClick={() => {
+                              setGroup(value);
+                              setPreview(null);
+                            }}
+                          >
+                            {t(`plan.group.${value}`)}
+                          </Button>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
                   <div class="layout-options">
                     <Show
                       when={
@@ -717,30 +750,28 @@ export function EconomyBody(props: { initial: number | null; openSkill: (node: N
                   </div>
                 </div>
                 <div class="blueprints">
-                  <For each={buildings}>
+                  <For each={visiblePlans()}>
                     {(kind) => (
-                      <Show when={trained(buildingSkills[kind]) && plans[kind].unlock <= district.permits()}>
-                        <Button
-                          class="plan"
-                          title={t(`plan.${kind}`)}
-                          disabled={!editing() && resources().Money < planPrice(kind)}
-                          active={preview() === kind}
-                          onClick={() => choose(kind)}
-                        >
-                          <svg viewBox="-88 -116 176 164" aria-hidden="true">
-                            <Workshop level={1} kind={kind} active={false} />
-                          </svg>
-                          <span>
-                            {t(`building.${kind}`)}
-                            <Show when={!district.builder()}>
-                              <b>{priceLabel(kind)}</b>
-                            </Show>
-                          </span>
-                        </Button>
-                      </Show>
+                      <Button
+                        class="plan"
+                        title={t(`plan.${kind}`)}
+                        disabled={!editing() && resources().Money < planPrice(kind)}
+                        active={preview() === kind}
+                        onClick={() => choose(kind)}
+                      >
+                        <svg viewBox="-88 -116 176 164" aria-hidden="true">
+                          <Workshop level={1} kind={kind} active={false} />
+                        </svg>
+                        <span>
+                          {t(`building.${kind}`)}
+                          <Show when={!district.builder()}>
+                            <b>{priceLabel(kind)}</b>
+                          </Show>
+                        </span>
+                      </Button>
                     )}
                   </For>
-                  <Show when={trained(N.Roads)}>
+                  <Show when={trained(N.Roads) && (!grouped() || group() !== "production")}>
                     <Button
                       class="plan plan-road"
                       title={t("plan.road")}

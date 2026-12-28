@@ -33,13 +33,19 @@ import { formatMoney, formatPriceChange } from "./format";
 import "./operations.css";
 
 const trained = actor.progression.isComplete;
-const { resources } = actor.inventory;
+const { resources, circulation } = actor.inventory;
 const routeSize = () => district.depots() * district.exportRate();
 function Route(props: { good: Good }) {
   const g = props.good;
   const rule = () => district.state().routes[g];
-  const [reserve, setReserve] = createSignal(rule()?.reserve ?? 12);
-  const [floor, setFloor] = createSignal(rule()?.floor ?? 0);
+  const [editing, setEditing] = createSignal(false);
+  const [reserve, setReserve] = createSignal(12);
+  const [floor, setFloor] = createSignal(0);
+  const edit = () => {
+    setReserve(rule()?.reserve ?? 12);
+    setFloor(rule()?.floor ?? 0);
+    setEditing(true);
+  };
   const projection = createMemo(() => {
     const current = rule();
     if (!current) return "";
@@ -51,45 +57,64 @@ function Route(props: { good: Good }) {
       : t("ops.priceLow");
   });
   const valid = () => Number.isInteger(reserve()) && reserve() >= 0 && floor() >= 0;
-  const changed = () => rule() && (rule()!.floor !== floor() || rule()!.reserve !== reserve());
-  const apply = () => district.setRoute(g, { reserve: reserve(), floor: floor() });
+  const apply = () => {
+    district.setRoute(g, { reserve: reserve(), floor: floor() });
+    setEditing(false);
+  };
   return (
     <div class="freight-rule" classList={{ shipping: !!rule() }}>
       <Truck size={18} aria-hidden="true" />
-      <Field label={t("city.reserve")}>
-        <TextInput
-          type="number"
-          min={0}
-          step={1}
-          value={reserve()}
-          onInput={(e) => setReserve(e.currentTarget.valueAsNumber)}
-        />
-      </Field>
-      <Field label={t("city.floor")}>
-        <TextInput
-          type="number"
-          min={0}
-          step={0.01}
-          value={floor()}
-          onInput={(e) => setFloor(e.currentTarget.valueAsNumber)}
-        />
-      </Field>
-      <div class="freight-direct">
-        <Show when={changed()}>
+      <Show
+        when={editing()}
+        fallback={
+          <>
+            <Show when={rule()}>
+              {(current) => (
+                <small>
+                  {t("city.reserve")} {current().reserve} · {t("city.floor")} {formatMoney(current().floor)}
+                  <span>{projection()}</span>
+                </small>
+              )}
+            </Show>
+            <div class="freight-direct">
+              <Button size="sm" variant="ghost" onClick={edit}>
+                {t(rule() ? "city.edit" : "city.auto")}
+              </Button>
+              <Show when={rule()}>
+                <Button size="sm" onClick={() => district.setRoute(g, null)}>
+                  {t("city.stop")}
+                </Button>
+              </Show>
+            </div>
+          </>
+        }
+      >
+        <Field label={t("city.reserve")}>
+          <TextInput
+            type="number"
+            min={0}
+            step={1}
+            value={reserve()}
+            onInput={(e) => setReserve(e.currentTarget.valueAsNumber)}
+          />
+        </Field>
+        <Field label={t("city.floor")}>
+          <TextInput
+            type="number"
+            min={0}
+            step={0.01}
+            value={floor()}
+            onInput={(e) => setFloor(e.currentTarget.valueAsNumber)}
+          />
+        </Field>
+        <div class="freight-direct">
           <Button size="sm" variant="primary" disabled={!valid()} onClick={apply}>
             {t("ops.apply")}
           </Button>
-        </Show>
-        <Button
-          size="sm"
-          disabled={!rule() && !valid()}
-          onClick={() => (rule() ? district.setRoute(g, null) : apply())}
-        >
-          {t(rule() ? "city.stop" : "city.auto")}
-        </Button>
-      </div>
-      <Show when={rule()}>
-        <small>{projection()}</small>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+            {t("city.cancel")}
+          </Button>
+        </div>
       </Show>
     </div>
   );
@@ -127,7 +152,11 @@ function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) =>
       0,
     );
   });
-  const blocked = () => Math.max(0, inbound() - Math.floor(district.capacity() - resources()[g]));
+  const sellCount = () => (stock() > 0 ? Math.min(props.lot, stock()) : props.lot);
+  const buySpace = () => Math.floor(district.capacity() - resources()[g]);
+  const maxBuy = () => Math.min(circulation.available(g), buySpace());
+  const buyCount = () => (maxBuy() > 0 ? Math.min(props.lot, maxBuy()) : props.lot);
+  const blocked = () => Math.max(0, inbound() - buySpace());
   const loss = createMemo(() => district.spoilage(g));
   const { receipt, announce } = createReceipt();
   const sellOrBuy = (kind: "sale" | "purchase", count: number) => {
@@ -155,7 +184,7 @@ function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) =>
             <strong classList={{ "commodity-full": stock() >= district.capacity() }}>
               {stock()} / {district.capacity()}
             </strong>
-            <small class="yard-depth">{t("people.source", { count: actor.inventory.circulation.available(g) })}</small>
+            <small class="yard-depth">{t("people.source", { count: circulation.available(g) })}</small>
           </div>
           <Show when={bid()}>
             {(quote) => (
@@ -176,27 +205,30 @@ function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) =>
         </div>
         <div class="commodity-quotes">
           <For each={["sale", "purchase"] as const}>
-            {(kind) => (
-              <For each={[1, props.lot]}>
-                {(count) => {
-                  const selling = kind === "sale";
-                  const Direction = selling ? ArrowUpRight : ArrowDownLeft;
-                  const price = () => district.quoteTrade(g, count, kind).price;
-                  const blocked = () =>
-                    selling
-                      ? resources()[g] < count || actor.inventory.circulation.balance("wholesale") < price()
-                      : actor.inventory.circulation.available(g) < count ||
-                        resources().Money < price() ||
-                        resources()[g] + count > district.capacity();
-                  return (
-                    <Button class={kind} size="sm" disabled={blocked()} onClick={() => sellOrBuy(kind, count)}>
-                      <Direction size={15} aria-hidden="true" />
-                      {t(selling ? "city.sell" : "city.buy", { count, price: formatMoney(price()) })}
-                    </Button>
-                  );
-                }}
-              </For>
-            )}
+            {(kind) => {
+              const selling = kind === "sale";
+              const Direction = selling ? ArrowUpRight : ArrowDownLeft;
+              const count = selling ? sellCount : buyCount;
+              const price = createMemo(() => district.quoteTrade(g, count(), kind).price);
+              const disabled = () =>
+                selling
+                  ? !stock() || circulation.balance("wholesale") < price()
+                  : maxBuy() <= 0 || resources().Money < price();
+              const featured = () => selling && hot() && !disabled();
+              return (
+                <Button
+                  class={kind}
+                  size="sm"
+                  variant={featured() ? "primary" : "secondary"}
+                  attention={featured() ? "ready" : undefined}
+                  disabled={disabled()}
+                  onClick={() => sellOrBuy(kind, count())}
+                >
+                  <Direction size={15} aria-hidden="true" />
+                  {t(selling ? "city.sell" : "city.buy", { count: count(), price: formatMoney(price()) })}
+                </Button>
+              );
+            }}
           </For>
         </div>
       </div>
@@ -246,7 +278,7 @@ function WorkshopMarket(props: { lot: number }) {
                 const lot = () => f.lot(item);
                 const quantities = () => {
                   const count = lot().units;
-                  return count === 1 ? [1] : props.lot < count ? [1, props.lot, count] : [1, count];
+                  return count === 1 ? [1] : props.lot > 1 && props.lot < count ? [1, props.lot, count] : [1, count];
                 };
                 const hot = () => f.demand() === item;
                 return (
@@ -332,22 +364,36 @@ function Wholesale(props: { inspectBid: (good: Good) => void }) {
             </Show>
           </Hint>
         </b>
-        <Field label={t("ops.lot")} class="wholesale-lot">
-          <TextInput
-            ref={lot}
-            type="number"
-            min={2}
-            max={district.capacity()}
-            step={1}
-            value={batch()}
-            aria-keyshortcuts="L"
-            onInput={(e) => {
-              const amount = e.currentTarget.valueAsNumber;
-              if (Number.isInteger(amount) && amount >= 2 && amount <= district.capacity()) setBatch(amount);
-            }}
-            onBlur={(e) => (e.currentTarget.value = String(batch()))}
-          />
-        </Field>
+        <div class="lot-controls">
+          <Field label={t("ops.lot")} class="wholesale-lot">
+            <TextInput
+              ref={lot}
+              type="number"
+              min={1}
+              max={district.capacity()}
+              step={1}
+              value={batch()}
+              aria-keyshortcuts="L"
+              onInput={(e) => {
+                const amount = e.currentTarget.valueAsNumber;
+                if (Number.isInteger(amount) && amount >= 1 && amount <= district.capacity()) setBatch(amount);
+              }}
+              onBlur={(e) => (e.currentTarget.value = String(batch()))}
+            />
+          </Field>
+          <For each={[1, 5, 10]}>
+            {(amount) => (
+              <Button
+                size="sm"
+                active={batch() === amount}
+                aria-pressed={batch() === amount}
+                onClick={() => setBatch(amount)}
+              >
+                ×{amount}
+              </Button>
+            )}
+          </For>
+        </div>
       </div>
 
       <div class="price-board">
@@ -463,12 +509,13 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
             </Show>
             <Show when={hasHall() && !hall() && district.state().auction.live}>
               {(live) => (
-                <small class="reward">
+                <Button size="sm" variant="primary" onClick={() => open("hall")}>
+                  <Gavel size={15} aria-hidden="true" />
                   {t("hall.live", {
                     price: formatMoney(live().bids.at(-1)!.amount),
                     seconds: Math.max(0, Math.ceil((live().closes * cycleMs - time.time()) / 1000)),
                   })}
-                </small>
+                </Button>
               )}
             </Show>
           </div>

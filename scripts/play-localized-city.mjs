@@ -121,8 +121,29 @@ async function check(locale, scenario) {
     if (scenario === "builder") {
       const city = await strings("city");
       const workshop = await strings("fabrication");
+      const plans = page.locator(".blueprints .plan");
+      await plans.first().waitFor();
+      assert.equal(await plans.count(), 16);
+      await desk("blueprints", ".plan-groups");
+      for (const [group, count] of [
+        ["production", 7],
+        ["civic", 9],
+        ["all", 16],
+      ]) {
+        await page
+          .locator(".plan-groups")
+          .getByRole("button", { name: city["plan.group." + group] })
+          .tap();
+        assert.equal(await plans.count(), count);
+        assert.equal(await page.locator(".plan-road").count(), group === "production" ? 0 : 1);
+      }
       await tab(city["tabs.goods"]);
-      await page.locator(".commodity").first().locator("button.purchase").last().tap();
+      const rows = page.locator(".commodity");
+      await rows.first().waitFor();
+      assert.equal(await rows.locator(".commodity-quotes button").count(), 16);
+      assert.equal(await page.locator(".city-side-compact .work").count(), 1);
+      assert.equal(await page.locator(".desk-tools,.specialty,.manifest:not(.ready,.urgent)").count(), 0);
+      await rows.first().locator("button.purchase").tap();
       await tab(workshop["tabs.crafting"]);
       for (const mineral of ["Stone", "Iron", "Copper"]) {
         const row = page.locator(`[data-good="${mineral}"]`);

@@ -104,8 +104,9 @@ try {
   await plan("Freight depot");
   await click("Lot 252 · Vacant lot");
   await tab("Goods");
-  await button("Start exports").first().click();
-  await button("Stop exports").click();
+  await button("Auto-export").first().click();
+  await click("Apply");
+  await click("Stop");
   await tab("Exchange");
   await click("Deposit");
   await click("Resume");
@@ -131,7 +132,8 @@ try {
   await click("Keep playing");
   await page.getByText("World’s Fair · 1", { exact: true }).waitFor();
   await tab("Goods");
-  await button("Start exports").first().click();
+  await button("Auto-export").first().click();
+  await click("Apply");
   await tab("City");
   await click("Landmarks");
   await click("Open the fair · 24 cycles");

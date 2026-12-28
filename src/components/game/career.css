@@ -319,6 +319,32 @@
 .skill-catalogue {
   gap: 22px;
 }
+.ready-skills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #bc8d4780;
+  border-radius: 6px;
+  background: #392f2380;
+  color: #ffdc95;
+  font-size: 13px;
+}
+.ready-skills button {
+  max-width: 100%;
+  padding-inline: 10px;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 420px) {
+  .ready-skills strong {
+    width: 100%;
+  }
+  .ready-skills button {
+    flex-grow: 1;
+    min-height: 44px;
+  }
+}
 .catalogue-controls {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.7fr);
 }
@@ -583,16 +609,6 @@
 }
 .license-actions button {
   padding: 4px 12px;
-}
-.license-actions button:first-child:enabled:not([aria-pressed]) {
-  background: #594328;
-  border-color: #bc8d47;
-  color: #ffdc95;
-}
-.license-actions button:first-child:enabled:not([aria-pressed]):hover {
-  background: #71542d;
-  color: #fff1cf;
-  border-color: #f5c46e;
 }
 .career-license.earned .license-actions button:enabled {
   background: #193e3a;
