@@ -6,6 +6,8 @@ import { basePrice, type Charter, type Good } from "./district";
 import { boroughs, type Borough } from "./metropolis";
 
 const { Food, Commodities, Medicine, Tools, Engines } = Resource;
+export const partnerSides = ["buy", "sell"] as const;
+export type PartnerSide = (typeof partnerSides)[number];
 export const neighborsByBorough = {
   riverside: { request: Food, input: Food, output: Medicine, recipe: 2, yield: 1, crew: 11 },
   foundry: { request: Tools, input: Commodities, output: Tools, recipe: 2, yield: 1, crew: 16 },
@@ -85,6 +87,7 @@ export const tenderPool = ({ tender }: Neighbors, id: Borough) =>
   tender?.borough === id ? tender.reward + tender.bonus : 0;
 export const reservedCash = (state: Neighbors, id: Borough) =>
   tenderPool(state, id) + (state.offer?.borough === id ? state.offer.bid : 0);
+export const intakeRoom = ({ level, raw }: ReturnType<typeof firm>) => Math.max(0, level * 12 - raw);
 
 export function residents(state: Neighbors, borough: Borough) {
   const block = state.firms[borough];

@@ -20,6 +20,9 @@ const trained = progression.isComplete;
 const { state, crew } = district;
 const { office } = economy;
 
+export const localContact = () =>
+  trained(N.Neighbors) || district.builder() || district.permits() >= 3 || district.investor() || district.management();
+
 export function landmarkReady(area: Borough): boolean {
   if (area !== "riverside") return trained(N.CityPlanning) && Boolean(district.site(area)?.ready);
   const next = stages[state().stage];
@@ -118,8 +121,7 @@ function read(tab: Tab, journey: CareerJourney) {
     }
     case "neighbors": {
       const { offer, tender, invoice } = state().neighbors;
-      const localContact = district.permits() >= 3 || district.investor() || district.management();
-      if (localContact) {
+      if (localContact()) {
         if (offer) add("notice", t("neighbor.invite"));
         if (trained(N.Fairs) && tender && inventory.resources()[tender.good] >= 1) add("ready", t("neighbor.tender"));
         if (

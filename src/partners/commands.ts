@@ -21,6 +21,7 @@ import { branches, opportunities, techs, tracks } from "../economy/knowledge";
 import { wageBands } from "../economy/logistics";
 import { boroughs, ordinances, wonders } from "../economy/metropolis";
 import { Need } from "../economy/needs";
+import { partnerSides } from "../economy/neighbors";
 import { staples } from "../economy/residents";
 import { routines } from "../economy/routine";
 import { signals } from "../economy/tradeDesk";
@@ -290,6 +291,8 @@ function registry(game: Game) {
     "district",
     d,
     {
+      partnerTrade: [area, one(partnerSides), integer(1, 10)],
+      setPartnerOrder: [area, nullable(one(partnerSides))],
       respond: {
         checks: [contractKey, one(["supply", "give", "pass", "credit"])],
         encode: ([offer, answer]) => [offerId(offer as Offer), answer],

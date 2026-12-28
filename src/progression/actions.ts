@@ -173,6 +173,8 @@ export function gateActions({ actor, district: d, economy: e }: Game) {
       planResearch: N.ResearchPlan,
       tutor: N.Teaching,
       respond: N.Neighbors,
+      partnerTrade: N.Neighbors,
+      setPartnerOrder: N.Neighbors,
       resolveInvoice: N.Neighbors,
       answerEvent: N.Crisis,
     },

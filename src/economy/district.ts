@@ -45,7 +45,17 @@ import {
   type Perk,
   type Technology,
 } from "./knowledge";
-import { newNeighbors, stepNeighbors, neighborPrice, createResponse, tenderPool } from "./neighbors";
+import {
+  newNeighbors,
+  stepNeighbors,
+  neighborPrice,
+  createResponse,
+  tenderPool,
+  reservedCash,
+  neighborsByBorough,
+  intakeRoom,
+  type PartnerSide,
+} from "./neighbors";
 import { batch, createComputed, createMemo, createSignal } from "solid-js";
 import { createCrew, newCompany, wages, progressBid, type Role, type Project } from "./company";
 import { clamp } from "../utils";
@@ -210,6 +220,7 @@ const initial = () => ({
   plots: {} as Record<number, Facility>,
   contracts: [] as Contract[],
   routes: {} as Partial<Record<Good, Sale>>,
+  partnerOrders: {} as Partial<Record<Borough, PartnerSide>>,
   pressure: emptyGoods(),
   ledger: [] as Ledger[],
   trucks: { orchard: 0, quarry: 0, station: 0 },
@@ -724,6 +735,72 @@ export const createDistrict = (
         pressure: { ...s.pressure, [g]: pressure },
       }));
     });
+  const partnerQuote = (area: Borough, side: PartnerSide) => {
+    const { neighbors, metro } = state();
+    const firm = neighbors.firms[area];
+    const active = firm.active && metro.open.includes(area);
+    const plan = neighborsByBorough[area];
+    const good = side === "buy" ? plan.output : plan.input;
+    const sale = quoteTrade(good, 1, "sale").price;
+    const purchase = quoteTrade(good, 1, "purchase").price;
+    const spread = Math.max(0, purchase - sale);
+    // Keep whole-dollar quotes strictly beyond the opposite wholesale price, even when bonuses invert the spread.
+    if (side === "buy") {
+      const target = Math.ceil(purchase - spread * (0.25 + firm.trust * 0.12));
+      const unitPrice = Math.max(1, Math.floor(sale) + 1, Math.min(Math.ceil(purchase), target));
+      const space = Math.max(0, Math.floor(capacity() - resources()[good]));
+      const maxUnits = active ? Math.min(10, firm.stock, space, Math.floor(resources().Money / unitPrice)) : 0;
+      return { good, unitPrice, maxUnits, wholesale: purchase, active };
+    }
+    const target = Math.floor(sale + spread * (0.2 + firm.trust * 0.12));
+    const unitPrice = Math.max(1, Math.min(Math.ceil(purchase) - 1, Math.max(Math.floor(sale), target)));
+    const spendable = Math.max(0, firm.cash - reservedCash(neighbors, area));
+    const maxUnits = active
+      ? Math.min(10, intakeRoom(firm), Math.floor(resources()[good]), Math.floor(spendable / unitPrice))
+      : 0;
+    return { good, unitPrice, maxUnits, wholesale: sale, active };
+  };
+  const partnerTrade = (area: Borough, side: PartnerSide, units: number) => {
+    const { good, unitPrice, maxUnits } = partnerQuote(area, side);
+    if (!Number.isSafeInteger(units) || units < 1 || units > maxUnits) return;
+    const total = units * unitPrice;
+    batch(() => {
+      const buying = side === "buy";
+      if (!log("neighbor", buying ? -total : total)) return;
+      const { neighbors } = state();
+      const firm = { ...neighbors.firms[area] };
+      firm.deals++;
+      if (buying) {
+        addResource(good, units);
+        circulation.note("neighbors", "wallet", good, units);
+        firm.cash += total;
+        firm.stock -= units;
+        firm.sold += units;
+      } else {
+        removeResource(good, units);
+        circulation.note("wallet", "neighbors", good, units);
+        firm.cash -= total;
+        firm.raw += units;
+      }
+      set((s) => ({ ...s, neighbors: { ...neighbors, firms: { ...neighbors.firms, [area]: firm } } }));
+    });
+  };
+  const setPartnerOrder = (area: Borough, side: PartnerSide | null) => {
+    if ((state().partnerOrders[area] ?? null) === side || (side && !metro().open.includes(area))) return;
+    const partnerOrders = { ...state().partnerOrders };
+    if (side) partnerOrders[area] = side;
+    else delete partnerOrders[area];
+    set((s) => ({ ...s, partnerOrders }));
+  };
+  const fillPartnerOrders = () => {
+    if (!trained(ProgressionNode.Neighbors)) return;
+    for (const [area, side] of Object.entries(state().partnerOrders) as [Borough, PartnerSide][]) {
+      const { good, maxUnits } = partnerQuote(area, side);
+      const available = side === "sell" && good === Food ? Math.max(0, Math.floor(resources().Food) - 6) : maxUnits;
+      const units = Math.min(2, maxUnits, available);
+      if (units) partnerTrade(area, side, units);
+    }
+  };
   const exportRate = () =>
     (metro().wonders.transcontinental === 2 ? 2 : 1) *
     (4 +
@@ -1270,6 +1347,8 @@ export const createDistrict = (
           seed: seed(),
         }),
       }));
+    // Each founder trades against the shared firms, including on a private multiplayer shift.
+    fillPartnerOrders();
     study(count("college") * studyRate() + campusStudy() + (academy().tutorUntil >= cycle ? 3 : 0));
     if (cycle % 4 === 0) {
       if (training()) study(2);
@@ -1569,6 +1648,9 @@ export const createDistrict = (
     dispatch,
     quoteTrade,
     trade,
+    partnerQuote,
+    partnerTrade,
+    setPartnerOrder,
     unlocked,
     event,
     untilTide,

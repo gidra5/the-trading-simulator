@@ -255,6 +255,12 @@ button.neighbor-pass {
 .neighbor-picker .neighbor-trust svg {
   width: 12px;
 }
+.neighbor-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #81e7ba;
+}
 .neighbor-stats {
   font-size: 13px;
   gap: 8px 18px;
@@ -300,7 +306,51 @@ button.neighbor-pass {
 .neighbor-flow strong {
   font-size: 15px;
 }
+.neighbor-exchange {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.neighbor-exchange header {
+  grid-column: 1 / -1;
+  flex-wrap: nowrap;
+}
+.neighbor-exchange h4 {
+  margin: 0;
+  font-size: 16px;
+}
+.neighbor-exchange h5 {
+  margin: 0;
+  font-size: 15px;
+}
+.neighbor-exchange article {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: clamp(12px, 2cqi, 18px);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #193040;
+}
+.neighbor-exchange strong {
+  color: #81e7ba;
+  font-size: 18px;
+}
+.neighbor-exchange .neighbor-reply-row {
+  gap: 6px;
+}
+.neighbor-exchange button[aria-pressed] {
+  padding-inline: 8px;
+}
+.neighbor-exchange button[aria-pressed="true"] {
+  color: #81e7ba;
+  background: #16483f;
+  border-color: #63bd9a;
+}
 @container neighbors (max-width:610px) {
+  .neighbor-exchange {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .neighbor-options {
     grid-template-columns: 1fr;
     padding-block: 12px 8px;

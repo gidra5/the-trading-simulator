@@ -14,7 +14,7 @@ import { validCampaign } from "../../economy/campaign";
 import { validAuction } from "../../economy/auction";
 import { exchangeStock, orderCapacity, validRecurring, validBrokerage } from "../../economy/account";
 import { policies, validInvestment } from "../../economy/finance";
-import { validNeighbors } from "../../economy/neighbors";
+import { partnerSides, validNeighbors } from "../../economy/neighbors";
 import { opportunities, techs, tracks, program } from "../../economy/knowledge";
 import { boroughs, boroughOf, levelOf, ordinances, wonders } from "../../economy/metropolis";
 import { companyBenefits, profitShares, projects, roles, validCrew } from "../../economy/company";
@@ -222,6 +222,9 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
       rule.reserve >= 0 &&
       Number.isFinite(rule.floor) &&
       rule.floor >= 0,
+  ) &&
+  Object.entries(d.partnerOrders).every(
+    ([area, side]) => d.metro.open.some((b) => b === area) && partnerSides.includes(side),
   ) &&
   d.ledger.every((entry) => ledgerKinds.includes(entry?.kind) && count(entry.cycle) && Number.isFinite(entry.amount));
 

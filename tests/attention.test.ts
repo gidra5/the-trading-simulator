@@ -67,6 +67,17 @@ test("settling protects vitals until Calm falls below 70, then the worst need se
   expect(attention("life")).toMatchObject({ tone: "notice", count: 1, reason: "Food" });
 });
 
+test("training Neighbors surfaces the first letter before any deliveries and clears it on reply", () => {
+  const { attention } = session("neighbors");
+  train(N.Neighbors);
+  expect(attention("neighbors")).toBeNull();
+  district.advance(cycleMs);
+  expect(district.permits()).toBe(0);
+  expect(attention("neighbors")).toEqual({ tone: "notice", count: 1, reason: "Read the note" });
+  district.respond(district.state().neighbors.offer!, "pass");
+  expect(attention("neighbors")).toBeNull();
+});
+
 test("a neighbor's letter and a career invitation disappear after replies", () => {
   const { attention } = session("work", "neighbors");
   train(N.Neighbors);

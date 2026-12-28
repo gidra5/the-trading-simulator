@@ -11,6 +11,7 @@ import {
   MapPin,
   Sparkles,
   ReceiptText,
+  Repeat2,
   PackageCheck,
   Scale,
   Star,
@@ -18,7 +19,7 @@ import {
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import { cycleMs, type Good } from "../../economy/district";
 import { boroughs, type Borough } from "../../economy/metropolis";
-import { neighborPrice, neighborsByBorough, residents } from "../../economy/neighbors";
+import { intakeRoom, neighborPrice, neighborsByBorough, partnerSides, residents } from "../../economy/neighbors";
 import { ProgressionNode } from "../../progression/data";
 import { t } from "../../i18n/game";
 import { actor, district, time } from "../../routes/game/state";
@@ -28,9 +29,15 @@ import { Hint } from "../../ui-kit/Hint";
 import { formatAmount, formatMoney, signedPercent } from "./format";
 import { NeighborPortrait } from "./NeighborPortrait";
 import { BoardSeat } from "./BoardSeat";
+import { localContact } from "./attention";
 import "./neighbors.css";
 
 const neighborhood = () => district.state().neighbors;
+const activeInvoice = () => {
+  const bill = neighborhood().invoice;
+  return bill && bill.phase !== "closed" && bill;
+};
+const activeTender = () => actor.progression.isComplete(ProgressionNode.Fairs) && neighborhood().tender;
 const firm = (id: Borough) => neighborhood().firms[id];
 const name = (id: Borough) => t(`neighbor.${id}.name`);
 const rival = (id: Borough) => t(`neighbor.${id}.firm`);
@@ -74,10 +81,7 @@ export function NeighborNote(props: { onOpen: () => void }) {
     <Show
       when={attention()}
       fallback={
-        <Show
-          when={neighborhood().offer ?? (actor.progression.isComplete(ProgressionNode.Fairs) && neighborhood().tender)}
-          keyed
-        >
+        <Show when={neighborhood().offer ?? activeTender()} keyed>
           {(offer) => (
             <Button
               class="neighbor-note"
@@ -122,12 +126,8 @@ function Invoice() {
     const seat = online.creditor();
     return online.seat() && seat !== online.seat() ? seat : null;
   };
-  const active = () => {
-    const bill = neighborhood().invoice;
-    return bill && bill.phase !== "closed" && bill;
-  };
   return (
-    <Show when={active()}>
+    <Show when={activeInvoice()}>
       {(bill) => {
         const action = () => bill().phase === "default" || bill().phase === "hearing";
         return (
@@ -188,7 +188,7 @@ function Invoice() {
 
 function SupplyTender() {
   return (
-    <Show when={actor.progression.isComplete(ProgressionNode.Fairs) && neighborhood().tender}>
+    <Show when={activeTender()}>
       {(tender) => {
         const good = () => tender().good;
         const progress = () =>
@@ -363,6 +363,66 @@ function Letter() {
   );
 }
 
+function PartnerExchange(props: { borough: Borough }) {
+  const standing = () => district.state().partnerOrders[props.borough];
+  const quotes = createMemo(() => ({
+    buy: district.partnerQuote(props.borough, "buy"),
+    sell: district.partnerQuote(props.borough, "sell"),
+  }));
+  const primary = () => {
+    if (neighborhood().offer || activeInvoice() || activeTender()) return null;
+    return partnerSides.find((side) => quotes()[side].maxUnits > 0);
+  };
+  return (
+    <section class="neighbor-exchange">
+      <header>
+        <h4>{t("neighbor.exchange")}</h4>
+        <Hint label={t("neighbor.exchange")}>{t("neighbor.exchange.hint")}</Hint>
+      </header>
+      <For each={partnerSides}>
+        {(side) => {
+          const quote = () => quotes()[side];
+          const quantity = () => Math.min(5, quote().maxUnits) || 1;
+          const automatic = () => standing() === side;
+          const available = () => (side === "buy" ? firm(props.borough).stock : intakeRoom(firm(props.borough)));
+          return (
+            <article>
+              <h5>{t(`neighbor.exchange.title.${side}`, { item: item(quote().good), firm: rival(props.borough) })}</h5>
+              <p>
+                <strong>{formatMoney(quote().unitPrice)}</strong>{" "}
+                {t("neighbor.exchange.wholesale", { price: formatMoney(quote().wholesale) })}
+              </p>
+              <small>{t(`neighbor.exchange.available.${side}`, { count: available() })}</small>
+              <div class="neighbor-reply-row">
+                <Button
+                  size="sm"
+                  variant={primary() === side ? "primary" : "secondary"}
+                  disabled={!quote().maxUnits}
+                  onClick={() => district.partnerTrade(props.borough, side, quantity())}
+                >
+                  {t(`neighbor.exchange.trade.${side}`, {
+                    count: quantity(),
+                    price: formatMoney(quantity() * quote().unitPrice),
+                  })}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-pressed={automatic()}
+                  onClick={() => district.setPartnerOrder(props.borough, automatic() ? null : side)}
+                >
+                  <Repeat2 size={16} aria-hidden="true" />
+                  {t(`neighbor.exchange.auto.${side}`)}
+                </Button>
+              </div>
+            </article>
+          );
+        }}
+      </For>
+    </section>
+  );
+}
+
 type Visit = { inspect: (i: number) => void };
 function Directory(props: Visit) {
   const [picked, pick] = createSignal<Borough>("riverside");
@@ -407,7 +467,12 @@ function Directory(props: Visit) {
               <span>
                 <b>{name(id)}</b>
                 <small>{t(`borough.${id}`)}</small>
-                <Trust borough={id} />
+                <span class="neighbor-status">
+                  <Trust borough={id} />
+                  <Show when={district.state().partnerOrders[id]}>
+                    {(side) => <Repeat2 size={15} role="img" aria-label={t(`neighbor.exchange.auto.${side()}`)} />}
+                  </Show>
+                </span>
               </span>
             </Button>
           )}
@@ -491,6 +556,9 @@ function Directory(props: Visit) {
           </div>
         </div>
       </div>
+      <Show when={selected().active}>
+        <PartnerExchange borough={picked()} />
+      </Show>
       <Show
         when={
           actor.progression.isComplete(ProgressionNode.Patents) && selected().active && district.academy().books.length
@@ -527,7 +595,7 @@ export function Neighbors(props: Visit & { filter: ContractFilter | null; clear:
         <Contracts {...props} />
         <Gazette />
       </Show>
-      <Show when={district.permits() >= 3 || district.investor() || district.management()}>
+      <Show when={localContact()}>
         <Invoice />
         <SupplyTender />
         <Letter />

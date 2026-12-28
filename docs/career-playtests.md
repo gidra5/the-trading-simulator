@@ -1,5 +1,29 @@
 # Career playtests
 
+## 2026-12-28 · Milestone 34 · Complementary routes and solo bot collaboration in Neighbors
+
+I compared direct trade with Keel & Co. Remedies against wholesale on First Avenue, seed 17, at cycle 1 with zero deliveries. Only Riverside was open. The founder had Engineering to allow wholesale Medicine purchases. I gave the firm five Medicine and varied its trust from 0 to 4, with no festival, charter or Agent. The demand surge was for Timber. I restored the same inventory before each trade and measured the wallet change for all five units, including the price change after each wholesale unit.
+
+| Trust | Buy 5 Medicine directly | Wholesale cost |  Saved | Supply 5 Food directly | Wholesale proceeds | Extra earned |
+| ----: | ----------------------: | -------------: | -----: | ---------------------: | -----------------: | -----------: |
+|     0 |                     $85 |         $89.10 |  $4.10 |                    $15 |             $14.64 |        $0.36 |
+|     1 |                     $80 |         $89.10 |  $9.10 |                    $15 |             $15.08 |       −$0.08 |
+|     2 |                     $75 |         $89.10 | $14.10 |                    $15 |             $15.52 |       −$0.52 |
+|     3 |                     $75 |         $89.10 | $14.10 |                    $20 |             $15.95 |        $4.05 |
+|     4 |                     $70 |         $89.10 | $19.10 |                    $20 |             $16.40 |        $3.60 |
+
+At trust 4 the direct purchase saved 21.4% and the supply deal paid 22.0% more. Whole-dollar rounding can favor wholesale. At trust 2 the firm still paid $3 per Food while the first wholesale bid had risen to $3.18.
+
+### Verification
+
+- Across 1,600 quotes, every purchase cost more than the wholesale bid and every supply payment stayed below the wholesale ask. The checks combined four firms, both sides, five trust levels, five demand surges and all eight combinations of Merchant, Agent and the completed Central Reserve Vault.
+- Starting with 11 Food, auto-supply sent 2, 2, 1 and 0 over four cycles. In a two-founder room both founders supplied the same firm. Cancelling one agreement stopped only that founder’s shipments.
+- In Chromium I learned Neighbors before the first delivery. After one cycle the badge and letter appeared together. Passing cleared the badge and highlighted Supply when the firm had no stock. With five Medicine on hand, the firm sold all five for $85. The next click supplied five Food for $15. Switching the automatic direction kept just one order per firm.
+- All 45 layout checks had 0 px horizontal overflow in English, Ukrainian and Russian. I checked the first letter, stocked firm and completed trades at 1,440 × 900, 390 × 844 and 320 × 568, plus the other three firms at both phone sizes. The two exchange cards sat side by side on desktop and stacked on phones.
+- All five Playwright suites passed sequentially against `dist/` — `hints`, `mobile`, `localized-city`, `journey` and `home-tenders`. The 108-second time skip outlasted the home-tenders suite’s 12 s timeout, so I raised it to 60 s and updated the navigation and wage checks. The founder sold the five extra Food earned by Habits directly to Riverside, delivered six of nine Food to the tender, then completed it for $43.70 after profit sharing.
+- Under Node 26.3.1, the typecheck, production build, partners build and all 19 room checks passed. All 40 targeted tests passed. The standard suite passed 726 of 728 on the first run with one Vitest worker and a 60 s default timeout. Order book reconstruction and People’s Charter exceeded their explicit 30 s limits under load. Both files passed unchanged on a separate single-worker run. The separate cancellation sampling report also passed.
+- I added an empty `partnerOrders` object to the local Riverside example save. The save validator requires that field and rejects unknown boroughs and trade directions.
+
 ## 2026-12-28 · Milestone 33 · One next move and its payoff
 
 I compared production builds of `6ebf766` and Milestone 33 in Chromium at 1,440 × 900 and 390 × 844. I started each task from a paused save with the same qualifications, supplies and offers in each build. Counts include tab changes and action buttons. They exclude loading the save, scrolling and checking the result.

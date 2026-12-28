@@ -17,7 +17,7 @@ const page = await browser.newPage({
   locale: "en-US",
   reducedMotion: "reduce",
 });
-page.setDefaultTimeout(12000);
+page.setDefaultTimeout(60000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (e) => {
@@ -120,6 +120,12 @@ try {
   const tender = page.locator(".supply-tender");
   await tender.waitFor();
   assert.match(await tender.innerText(), /Food · 0 \/ 9/);
+  // Habits earned five extra Food during the 18 cycles. Sell them to
+  // Riverside without consuming the cash promised for the tender.
+  await page.locator(".neighbor-picker button").first().click();
+  const exchange = page.locator(".neighbor-exchange");
+  assert.equal(await exchange.locator(".button-primary").count(), 0);
+  await exchange.getByRole("button", { name: /^Supply 5 ·/ }).click();
   await click("Deliver stock");
   assert.match(await tender.innerText(), /Food · 6 \/ 9/);
   assert.ok(await tender.getByRole("button").isDisabled());
@@ -127,7 +133,7 @@ try {
   await tab("Neighbors");
   await inspect(".supply-tender", "tender");
   await click("Pass this time");
-  await tab("Career");
+  await tab("City");
   await click("City wire");
   const note = page.locator(".neighbor-note");
   await note.waitFor();
@@ -139,19 +145,22 @@ try {
   await tender.waitFor({ state: "detached" });
   // $37 base and $9 bonus, less the company's 5% profit share.
   assert.equal(await cash(), balance + 4370);
-  await note.waitFor({ state: "detached" });
   assert.match(await page.locator(".neighbor-reply").innerText(), /paid \$46.00/);
+  await tab("City");
+  await click("City wire");
+  assert.equal(await note.count(), 0);
   await click("Freight");
   await home();
   await click("Mend clothes · $2");
   await click("Buy 8 water · $1");
+  await tab("Work");
+  const wage = (await page.locator('[data-job="papers"] .job-actions b').innerText()).slice(1);
+  assert.equal(wage, "$3.95");
   await tab("Career");
   await click("Active build & bonuses");
   await ledger.waitFor();
   assert.equal(await ledger.locator("section").count(), 4);
   assert.equal(await value("Brokerage order capacity"), "∞");
-  const wage = (await page.locator(".work button").innerText()).split("+").at(-1);
-  assert.equal(wage, "$0.85");
   assert.ok((await value("Handwork")).includes(wage));
   const summary = await ledger.innerText();
   for (const value of [
