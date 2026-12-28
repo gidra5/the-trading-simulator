@@ -60,6 +60,7 @@ function DirectLobby(props: { active: boolean }) {
   const [guest, change] = createSignal(actor.meta.name());
   const [invite, write] = createSignal("");
   const busy = () => online.busy() || gameSaves.busy();
+  const canHost = () => !busy() && !!host().trim();
   onCleanup(() => {
     if (!online.room() && online.starting()) online.cancelJoin();
   });
@@ -80,8 +81,8 @@ function DirectLobby(props: { active: boolean }) {
                 />
               </Field>
               <Button
-                variant="primary"
-                disabled={busy() || !host().trim()}
+                variant={canHost() ? "primary" : "secondary"}
+                disabled={!canHost()}
                 onClick={async () => {
                   if (!online.p2p().saved || (await confirmAction(t("partners.replace"), true)))
                     void online.openP2p(host().trim(), props.active);
@@ -155,7 +156,7 @@ function Invite() {
       <div class="flex flex-wrap gap-2">
         <Show when={!room().locked && !online.p2p().offer && (space() || room().members.some((m) => !m.online))}>
           <Button
-            variant="primary"
+            variant={!online.busy() ? "primary" : "secondary"}
             disabled={online.busy()}
             onClick={() => {
               write("");
@@ -272,7 +273,7 @@ export function WorldSettings() {
                       />
                     </Field>
                     <Button
-                      variant="primary"
+                      variant={!disabled() ? "primary" : "secondary"}
                       disabled={disabled()}
                       onClick={() => online.open(name().trim(), active())}
                     >

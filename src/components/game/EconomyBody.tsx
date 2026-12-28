@@ -369,6 +369,7 @@ export function EconomyBody(props: { initial: number | null; openSkill: (node: N
   });
   const [planning, setPlanning] = createSignal(false);
   const draft = () => (trained(N.Blueprints) ? district.draft() : []);
+  const canCommit = () => resources().Money >= district.pricePlan();
   const editing = () => trained(N.Blueprints) && (planning() || draft().length > 0);
   const conflict = createMemo(() => draft().find(({ i }) => view().owners.has(i)));
   const blueprint = createMemo(
@@ -731,9 +732,10 @@ export function EconomyBody(props: { initial: number | null; openSkill: (node: N
                           fallback={
                             <Show when={draft().every(({ kind }) => trained(buildingSkills[kind]))}>
                               <Button
-                                variant="primary"
+                                variant={canCommit() ? "primary" : "secondary"}
+                                attention={canCommit() ? "ready" : undefined}
                                 size="sm"
-                                disabled={resources().Money < district.pricePlan()}
+                                disabled={!canCommit()}
                                 onClick={() => finish(true)}
                               >
                                 {t("plan.commit", { count: draft().length, price: formatMoney(district.pricePlan()) })}

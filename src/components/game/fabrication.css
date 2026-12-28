@@ -212,11 +212,10 @@
 }
 @container (max-width: 470px) {
   .edition-options [role="radiogroup"] {
-    display: grid;
     width: 100%;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .edition-options [role="radio"] {
+    flex: 1 0 auto;
     padding-inline: 5px;
   }
   .edition-metrics {

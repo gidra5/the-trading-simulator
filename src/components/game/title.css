@@ -74,7 +74,7 @@
   background: #1b3d51;
   border-color: #ffcd76;
 }
-.game-title .play-city {
+.game-title .play-city.button-primary {
   background: linear-gradient(#ffdd90, #ffba50);
   border-color: #ffdb8d;
   color: #122437;

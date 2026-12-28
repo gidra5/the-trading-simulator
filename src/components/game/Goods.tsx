@@ -109,7 +109,7 @@ function Route(props: { good: Good }) {
           />
         </Field>
         <div class="freight-direct">
-          <Button size="sm" variant="primary" disabled={!valid()} onClick={apply}>
+          <Button size="sm" variant={valid() ? "primary" : "secondary"} disabled={!valid()} onClick={apply}>
             {t("ops.apply")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
@@ -519,7 +519,12 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
             </Show>
             <Show when={hasHall() && !hall() && district.state().auction.live}>
               {(live) => (
-                <Button size="sm" variant="primary" onClick={() => open("hall")}>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  attention={district.auction.canClose() ? "ready" : undefined}
+                  onClick={() => open("hall")}
+                >
                   <Gavel size={15} aria-hidden="true" />
                   {t("hall.live", {
                     price: formatMoney(live().bids.at(-1)!.amount),

@@ -190,7 +190,7 @@ export function SkillRequirements(props: { node: N; agenda: boolean; inspect: Se
         <Button
           class="apprentice"
           size="sm"
-          variant="primary"
+          variant={economy.canApprentice() ? "primary" : "secondary"}
           disabled={!economy.canApprentice()}
           onClick={() => economy.apprentice()}
         >

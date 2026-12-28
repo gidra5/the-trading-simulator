@@ -37,6 +37,14 @@ const activeInvoice = () => {
   const bill = neighborhood().invoice;
   return bill && bill.phase !== "closed" && bill;
 };
+const actionableInvoice = () => {
+  const bill = activeInvoice();
+  return (
+    !!bill &&
+    (!online.seat() || online.creditor() === online.seat()) &&
+    (bill.phase === "default" || bill.phase === "cleared")
+  );
+};
 const activeTender = () => actor.progression.isComplete(ProgressionNode.Fairs) && neighborhood().tender;
 const firm = (id: Borough) => neighborhood().firms[id];
 const name = (id: Borough) => t(`neighbor.${id}.name`);
@@ -167,7 +175,12 @@ function Invoice() {
                   {t("neighbor.invoice.compromise", { amount: formatMoney(bill().held) })}
                 </Button>
                 <Show when={bill().phase === "default"}>
-                  <Button size="sm" variant="primary" onClick={() => district.resolveInvoice(bill(), "petition")}>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    attention="urgent"
+                    onClick={() => district.resolveInvoice(bill(), "petition")}
+                  >
                     <Scale size={16} />
                     {t("neighbor.invoice.hearingRequest")}
                   </Button>
@@ -175,7 +188,12 @@ function Invoice() {
               </div>
             </Show>
             <Show when={!otherCreditor() && bill().phase === "cleared"}>
-              <Button size="sm" variant="primary" onClick={() => district.resolveInvoice(bill(), "cash")}>
+              <Button
+                size="sm"
+                variant="primary"
+                attention="ready"
+                onClick={() => district.resolveInvoice(bill(), "cash")}
+              >
                 {t("neighbor.invoice.cash", { amount: formatMoney(bill().held) })}
               </Button>
             </Show>
@@ -191,6 +209,8 @@ function SupplyTender() {
     <Show when={activeTender()}>
       {(tender) => {
         const good = () => tender().good;
+        const canSend = () => stock(good()) >= 1;
+        const tenderPrimary = () => !actionableInvoice() && canSend();
         const progress = () =>
           t("neighbor.progress", {
             item: item(good()),
@@ -215,7 +235,13 @@ function SupplyTender() {
             <progress aria-label={progress()} value={tender().delivered} max={tender().target} />
             <p>{t("neighbor.prize", { reward: formatMoney(tender().reward), bonus: formatMoney(tender().bonus) })}</p>
             <div class="neighbor-reply-row">
-              <Button size="sm" variant="primary" disabled={!stock(good())} onClick={district.deliverTender}>
+              <Button
+                size="sm"
+                variant={tenderPrimary() ? "primary" : "secondary"}
+                attention={tenderPrimary() ? "ready" : undefined}
+                disabled={!canSend()}
+                onClick={district.deliverTender}
+              >
                 {t("neighbor.send")}
               </Button>
               <small>{t("neighbor.stock", { count: stock(good()) })}</small>
@@ -267,6 +293,14 @@ function Letter() {
       {(offer) => {
         const id = offer.borough;
         const { request, input } = neighborsByBorough[id];
+        const canGive = () => stock(request) >= offer.requested;
+        const canSupply = () => !!offer.bid && stock(input) >= offer.units;
+        const letterBusy = () => {
+          const tender = activeTender();
+          return actionableInvoice() || (!!tender && stock(tender.good) >= 1);
+        };
+        const givePrimary = () => !letterBusy() && canGive();
+        const supplyPrimary = () => !letterBusy() && !canGive() && canSupply();
         const support = () =>
           chapter(id) < 3
             ? t("neighbor.project", { item: item(request) })
@@ -305,8 +339,9 @@ function Letter() {
                 <div class="neighbor-reply-row">
                   <Button
                     size="sm"
-                    variant="primary"
-                    disabled={stock(request) < offer.requested}
+                    variant={givePrimary() ? "primary" : "secondary"}
+                    attention={givePrimary() ? "ready" : undefined}
+                    disabled={!canGive()}
                     onClick={() => district.respond(offer, "give")}
                   >
                     {t("neighbor.give", { amount: offer.requested, item: item(request) })}
@@ -323,7 +358,9 @@ function Letter() {
                 <div class="neighbor-reply-row">
                   <Button
                     size="sm"
-                    disabled={!offer.bid || stock(input) < offer.units}
+                    variant={supplyPrimary() ? "primary" : "secondary"}
+                    attention={supplyPrimary() ? "ready" : undefined}
+                    disabled={!canSupply()}
                     onClick={() => district.respond(offer, "supply")}
                   >
                     {t("neighbor.deliver", { amount: offer.units, item: item(input) })}

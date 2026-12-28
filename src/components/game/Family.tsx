@@ -62,7 +62,7 @@ export function Successor(props: { close: () => void; start: (handoff: () => voi
             />
           </Field>
         </Show>
-        <Button type="submit" variant="primary" disabled={!name().trim()}>
+        <Button type="submit" variant={name().trim() ? "primary" : "secondary"} disabled={!name().trim()}>
           {t("home.succeed")}
         </Button>
         <Button type="button" onClick={props.close}>

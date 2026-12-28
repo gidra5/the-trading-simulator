@@ -243,7 +243,11 @@ export function Feedback(props: { onOpenChange: ((open: boolean) => void) | null
                   <small>{length()}/2000</small>
                 </div>
                 <Show when={error()}>{(reason) => <small role="alert">{t(`feedback.error.${reason()}`)}</small>}</Show>
-                <Button type="submit" variant="primary" disabled={!valid() || sending()}>
+                <Button
+                  type="submit"
+                  variant={valid() && !sending() ? "primary" : "secondary"}
+                  disabled={!valid() || sending()}
+                >
                   <Send size={16} aria-hidden="true" />
                   {t(sending() ? "feedback.sending" : "feedback.send")}
                 </Button>

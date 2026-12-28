@@ -1,5 +1,36 @@
 # Career playtests
 
+## 2026-12-28 · Milestone 39 · Disabled buttons, Neighbors and multiplayer offers
+
+I compared production builds of `ae8d004` and Milestone 39 in Chromium. I used paused saves on seed 17 at cycle 8 and mocked the multiplayer and feedback responses locally. I checked 24 states at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian.
+
+| What I counted                                                                       | Before | After |
+| ------------------------------------------------------------------------------------ | -----: | ----: |
+| Buttons with a fixed primary variant and a disabled condition in `src/`              |     17 |     0 |
+| Disabled gold buttons across 14 cases per language and viewport                      |     14 |     0 |
+| Gold actions with an actionable invoice, stocked tender and letter                   |      3 |     1 |
+| Enabled gold actions with timber to sell but no tools to give or food for the tender |      0 |     1 |
+| Gold actions on the board with eight open offers                                     |      9 |     1 |
+| Gold actions on a board with two bids, two replies and Post an offer                 |      5 |     1 |
+| Maximum overflow of the English edition channel labels at 320 px                     |   7 px |  0 px |
+
+All 14 actions stayed disabled in each of the nine combinations. The gold styling disappeared in all 126 checks.
+
+- No food for the tender, no tools for the gift, no cash for a $36 blueprint or a $24 radio release, and a negative auto-export reserve.
+- Blank company and successor names, blank host names in both lobby modes, an empty feedback draft and a city seed of 4294967296.
+- Insufficient stock to post or fill an order and an empty Gazette note.
+
+### Verification
+
+- With four timber and no tools, Sell Timber × 2 was the only highlighted action. File a claim was urgent on default and Collect $18 was ready on clearance. Filing or collecting moved the highlight to Deliver stock. Sending the last four units of food moved it to Give Tools × 2. Partner Exchange stayed secondary.
+- When another player held the invoice, the tender kept its ready glow. The board skipped my offer without bids and highlighted only the first bid on my next offer. Opening a valid counteroffer promoted its submit button. Post an offer became primary in History and when my unanswered offer was the only one left.
+- The $204 bid on Wholesale showed ready attention with four cycles left and none with six. Both the blueprint and the radio release showed ready attention when funded.
+- All 216 layout checks measured 0 px of horizontal overflow in the revised build. The release channel buttons now wrap when their labels need more room.
+- At all three widths in English, a pending import made Save secondary. An apprentice with fewer than 30 units of food saw a disabled secondary delivery button. The seed limit check confirmed that 4294967295 was accepted and 4294967296 lost its gold gradient.
+- In a local direct lobby at 1,440 × 900, Invite guest was gold while available and lost the gradient as soon as the browser started preparing an invitation. Together with Save and the apprenticeship check, this covered all 17 buttons from the source audit.
+- All six Chromium suites passed sequentially against `dist/` — Hints, Mobile Navigation, Home Tenders, Localized City, Journey and Editions. Editions used a disposable Vite preview on port 4420.
+- Under Node 26.3.1, `pnpm check`, the production build, Prettier on the changed source files, `git diff --check` and all 41 targeted tests passed. Vitest used one worker. A multiline grep and a JSX audit found no remaining fixed primary buttons with a disabled prop.
+
 ## 2026-12-28 · Milestone 38 · City Works, City Hall, Market Hall, Exchange and Net Worth
 
 I compared production builds of `424e68c` and Milestone 38 in Chromium. I used the same paused saves on seed 17 at cycle 8. I checked the seven disabled actions at 1,440 × 900 and started each Account Profile route from Work.

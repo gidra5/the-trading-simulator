@@ -29,6 +29,7 @@ function ReleaseDesk(props: EditionProps) {
   const [channel, select] = createSignal<Channel>("window");
   const draft = () => editions.preview(item(), channel());
   const offer = () => editions.quote(draft());
+  const canLaunch = () => actor.inventory.resources().Money >= offer().cost;
   const stock = () => lot(item()).units;
   const launch = () => {
     editions.launch(item(), channel());
@@ -82,9 +83,10 @@ function ReleaseDesk(props: EditionProps) {
           >
             <Button
               size="sm"
-              variant="primary"
+              variant={canLaunch() ? "primary" : "secondary"}
+              attention={canLaunch() ? "ready" : undefined}
               onClick={launch}
-              disabled={actor.inventory.resources().Money < offer().cost}
+              disabled={!canLaunch()}
             >
               <Megaphone size={15} />
               {t("editions.launch", { count: offer().size, amount: formatMoney(offer().cost) })}

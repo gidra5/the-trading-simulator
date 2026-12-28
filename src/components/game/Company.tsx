@@ -174,7 +174,12 @@ function Registration() {
           <Shuffle size={17} aria-hidden="true" />
         </Button>
       </div>
-      <Button variant="primary" type="submit" disabled={!name().trim()} attention={name().trim() ? "ready" : undefined}>
+      <Button
+        variant={name().trim() ? "primary" : "secondary"}
+        type="submit"
+        disabled={!name().trim()}
+        attention={name().trim() ? "ready" : undefined}
+      >
         {t("firm.register")}
       </Button>
     </form>

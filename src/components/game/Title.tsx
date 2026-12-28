@@ -38,6 +38,7 @@ export function Title(props: {
   const [seed, setSeed] = createSignal(String(campaign().started ? createRngSeed() : settings.seed()));
   const dailySeed = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   const chosen = () => (mode() === "rush" ? dailySeed : seed());
+  const validSeed = () => Number(chosen()) <= 0xffffffff;
   const back = () => go("main");
   const begin = async () => {
     if (campaign().started && !(await confirmAction(t("home.replace"), true))) return;
@@ -183,7 +184,12 @@ export function Title(props: {
                   {(cycle) => t("home.best", { cycle: cycle() })}
                 </Show>
               </div>
-              <Button type="submit" class="play-city" variant="primary" disabled={Number(chosen()) > 0xffffffff}>
+              <Button
+                type="submit"
+                class="play-city"
+                variant={validSeed() ? "primary" : "secondary"}
+                disabled={!validSeed()}
+              >
                 {t("home.open")}
                 <ArrowRight size={17} />
               </Button>

@@ -39,6 +39,7 @@ const setEncoding = (encoding: StoreEncoding) => {
 };
 
 export const SettingsBody: Component<{ worlds: () => void }> = (props) => {
+  const canSave = () => !!gameSaves.checkpoint() && !gameSaves.busy();
   const lastSaved = () => {
     const date = settings.lastSaveAt();
     return date ? new Date(date).toLocaleString(locale()) : t("settings.saveLoad.neverSaved");
@@ -73,11 +74,11 @@ export const SettingsBody: Component<{ worlds: () => void }> = (props) => {
             actions={<Hint label={t("saves.checkpoint")}>{t("saves.checkpointHint")}</Hint>}
           >
             <div class="flex flex-wrap gap-2">
-              <Button variant="primary" onClick={gameSaves.save} disabled={!gameSaves.checkpoint() || gameSaves.busy()}>
+              <Button variant={canSave() ? "primary" : "secondary"} onClick={gameSaves.save} disabled={!canSave()}>
                 <Save aria-hidden="true" class="h-4 w-4" />
                 {t("settings.saveLoad.save")}
               </Button>
-              <Button onClick={gameSaves.load} disabled={!gameSaves.checkpoint() || gameSaves.busy()}>
+              <Button onClick={gameSaves.load} disabled={!canSave()}>
                 <FolderOpen aria-hidden="true" class="h-4 w-4" />
                 {t("settings.saveLoad.load")}
               </Button>

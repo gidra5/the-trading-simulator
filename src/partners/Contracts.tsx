@@ -201,7 +201,7 @@ function Posting(props: { finish: () => void }) {
         <small>{t("deals.noFactory")}</small>
       </Show>
       <div class="contract-row">
-        <Button type="submit" size="sm" variant="primary" disabled={!!gate()}>
+        <Button type="submit" size="sm" variant={!gate() ? "primary" : "secondary"} disabled={!!gate()}>
           {t(`deals.submit.${side()}`)}
         </Button>
         <small classList={{ "text-warning": !!gate() }}>{gate() || t("deals.expires")}</small>
@@ -210,7 +210,27 @@ function Posting(props: { finish: () => void }) {
   );
 }
 
-function Reply(props: { o: Contract }) {
+const canReply = (o: Contract) => o.side !== "hire" || trained(ProgressionNode.Handwork);
+const replyRail = (o: Contract, at: number | null) => {
+  const author = peer(o.author);
+  if (!author || o.side === "hire" || (at === null && o.at === null)) return null;
+  return connection(author.plots, o.at, district.state().plots, at, district.state().metro.wonders.transcontinental)
+    .rail;
+};
+const replyGate = (o: Contract, at: number | null, cents: number, rail = replyRail(o, at)) => {
+  const hire = o.side === "hire",
+    buying = o.side === "sale",
+    direct = !hire && at === null && o.at === null;
+  if (hire && isEmployed(book(), mine())) return t("deals.employed");
+  if (rail && !district.logistics.railway() && !peer(o.author)?.railway) return t("deals.railNeeded");
+  if (buying) {
+    if (stock().Money * 100 + 1e-7 < cents * (direct ? o.units : 1)) return t("deals.lowFunds");
+    if (direct && stock()[o.good] + o.units > district.capacity()) return t("deals.lowSpace");
+  } else if (direct && stock()[o.good] < o.units) return t("deals.lowStock");
+  return "";
+};
+
+function Reply(props: { o: Contract; featured: boolean }) {
   const o = () => props.o;
   const hire = () => o().side === "hire",
     buying = () => o().side === "sale";
@@ -221,27 +241,8 @@ function Reply(props: { o: Contract }) {
   const at = () => (hire() || !choices().some((p) => p.value === endpoint()) ? null : lot(endpoint()));
   const direct = () => !hire() && at() === null && o().at === null;
   const bid = () => o().bids.find((b) => b.seat === mine());
-  const rail = createMemo(() => {
-    const author = peer(o().author);
-    if (!author || hire() || direct()) return null;
-    return connection(
-      author.plots,
-      o().at,
-      district.state().plots,
-      at(),
-      district.state().metro.wonders.transcontinental,
-    ).rail;
-  });
-  const gate = () => {
-    if (hire() && isEmployed(book(), mine())) return t("deals.employed");
-    if (rail() && !district.logistics.railway() && !peer(o().author)?.railway) return t("deals.railNeeded");
-    if (buying()) {
-      const unitPrice = counter() ? price(value()) : o().cents;
-      if (stock().Money * 100 + 1e-7 < unitPrice * (direct() ? o().units : 1)) return t("deals.lowFunds");
-      if (direct() && stock()[o().good] + o().units > district.capacity()) return t("deals.lowSpace");
-    } else if (direct() && stock()[o().good] < o().units) return t("deals.lowStock");
-    return "";
-  };
+  const rail = createMemo(() => replyRail(o(), at()));
+  const gate = () => replyGate(o(), at(), counter() ? price(value()) : o().cents, rail());
   return (
     <form
       class="contract-reply"
@@ -273,7 +274,12 @@ function Reply(props: { o: Contract }) {
             />
           </Field>
         </Show>
-        <Button type="submit" variant="primary" size="sm" disabled={!!gate()}>
+        <Button
+          type="submit"
+          variant={!gate() && (props.featured || counter()) ? "primary" : "secondary"}
+          size="sm"
+          disabled={!!gate()}
+        >
           {t(counter() ? "deals.sendBid" : hire() || direct() ? `deals.accept.${o().side}` : "deals.connect")}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => toggle(!counter())}>
@@ -300,7 +306,7 @@ function Reply(props: { o: Contract }) {
   );
 }
 
-function Notice(props: Inspect & { offer: Contract }) {
+function Notice(props: Inspect & { offer: Contract; featured: boolean }) {
   const o = () => props.offer,
     own = () => o().author === mine(),
     involved = () => own() || o().other === mine();
@@ -378,7 +384,7 @@ function Notice(props: Inspect & { offer: Contract }) {
       </Show>
       <Show when={own()}>
         <For each={o().bids}>
-          {(bid) => (
+          {(bid, index) => (
             <div class="contract-row">
               <strong>{t("deals.bid", { name: name(bid.seat), amount: cost(bid.cents) })}</strong>
               <Show when={o().side !== "hire"}>
@@ -386,7 +392,8 @@ function Notice(props: Inspect & { offer: Contract }) {
               </Show>
               <Button
                 size="sm"
-                variant="primary"
+                variant={props.featured && index() === 0 ? "primary" : "secondary"}
+                attention={props.featured && index() === 0 ? "ready" : undefined}
                 onClick={() => online.deal({ kind: "award", id: o().id, bid: bid.id })}
               >
                 {t("deals.award")}
@@ -398,8 +405,8 @@ function Notice(props: Inspect & { offer: Contract }) {
       <Show
         when={involved()}
         fallback={
-          <Show when={!o().other && (o().side !== "hire" || trained(ProgressionNode.Handwork))}>
-            <Reply o={o()} />
+          <Show when={!o().other && canReply(o())}>
+            <Reply o={o()} featured={props.featured} />
           </Show>
         }
       >
@@ -669,7 +676,13 @@ export function Gazette() {
               placeholder={t("gazette.placeholder")}
               onInput={(e) => write(e.currentTarget.value)}
             />
-            <Button type="submit" class="shrink-0" variant="primary" size="sm" disabled={!note().trim()}>
+            <Button
+              type="submit"
+              class="shrink-0"
+              variant={note().trim() ? "primary" : "secondary"}
+              size="sm"
+              disabled={!note().trim()}
+            >
               {t("gazette.send")}
             </Button>
           </form>
@@ -712,11 +725,9 @@ export function Contracts(props: Inspect & { filter: ContractFilter | null; clea
   let board!: HTMLElement;
   const [view, setView] = createSignal<(typeof views)[number]>("open");
   const [editing, edit] = createSignal(false);
-  const ids = (open: boolean) =>
-    book()
-      .offers.filter((o) => matches(o) && (open ? !o.other : !!o.other))
-      .map((o) => o.id);
-  const counts = createMemo(() => ({ open: ids(true).length, live: ids(false).length, history: history().length }));
+  const open = createMemo(() => book().offers.filter((o) => !o.other && matches(o)));
+  const live = createMemo(() => book().offers.filter((o) => o.other && matches(o)));
+  const counts = createMemo(() => ({ open: open().length, live: live().length, history: history().length }));
   const panes = createMemo(
     () =>
       views.map((value) => ({
@@ -726,7 +737,11 @@ export function Contracts(props: Inspect & { filter: ContractFilter | null; clea
     [],
     { equals: sameOptions },
   );
-  const rows = createMemo(() => ids(view() === "open"));
+  const rows = createMemo(() => (view() === "open" ? open() : live()).map((o) => o.id));
+  const featuredId = createMemo(
+    () =>
+      open().find((o) => (o.author === mine() ? o.bids.length > 0 : canReply(o) && !replyGate(o, null, o.cents)))?.id,
+  );
   createEffect(
     on(
       () => props.filter,
@@ -751,7 +766,11 @@ export function Contracts(props: Inspect & { filter: ContractFilter | null; clea
             <Hint label={t("deals.title")}>{t("deals.subtitle")}</Hint>
           </h2>
         </div>
-        <Button size="sm" variant={editing() ? "ghost" : "primary"} onClick={() => edit(!editing())}>
+        <Button
+          size="sm"
+          variant={editing() ? "ghost" : view() === "open" && featuredId() ? "secondary" : "primary"}
+          onClick={() => edit(!editing())}
+        >
           <Show when={editing()} fallback={<Plus size={16} />}>
             <X size={16} />
           </Show>
@@ -804,7 +823,7 @@ export function Contracts(props: Inspect & { filter: ContractFilter | null; clea
             <For each={rows()}>
               {(id) => (
                 <Show when={book().offers.find((o) => o.id === id)}>
-                  {(o) => <Notice offer={o()} inspect={props.inspect} />}
+                  {(o) => <Notice offer={o()} featured={!editing() && id === featuredId()} inspect={props.inspect} />}
                 </Show>
               )}
             </For>

@@ -165,7 +165,9 @@ export const Header: Component<HeaderProps> = (props) => {
                           active={settings.simulationSpeed() === speed}
                           disabled={props.isTimeSkipRunning}
                           size="sm"
-                          variant={settings.simulationSpeed() === speed ? "primary" : "ghost"}
+                          variant={
+                            !props.isTimeSkipRunning && settings.simulationSpeed() === speed ? "primary" : "ghost"
+                          }
                           onClick={() => {
                             settings.setSimulationSpeed(speed);
                             setIsSpeedOpen(false);
