@@ -352,7 +352,7 @@ export function EconomySidebar(props: {
                 <Button
                   size="sm"
                   disabled={!canDispatch(c)}
-                  variant={canDispatch(c) ? "primary" : "secondary"}
+                  variant={props.focus.journey.active() !== "invest" && canDispatch(c) ? "primary" : "secondary"}
                   onClick={() => district.dispatch(c)}
                 >
                   {until(state().trucks[c.town])
@@ -525,7 +525,7 @@ export function EconomySidebar(props: {
             <section class="met">
               {t("civic.until", {
                 title: t(`civic.${effect().kind}.${effect().choice}`),
-                cycles: effect().until - state().cycle,
+                cycles: Math.max(0, effect().until - state().cycle),
               })}
             </section>
           )}

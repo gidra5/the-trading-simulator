@@ -4,6 +4,7 @@ import { t } from "../../i18n/game";
 import { lunchOrderSize, ProgressionNode as N, seedKitPrice } from "../../progression/data";
 import { actor, economy } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
+import { subviewAttention } from "./attention";
 import { skillTabs, type CareerJourney } from "./careerJourney";
 import { milestones, nextMilestone } from "./skillMilestones";
 import "./skill-requirements.css";
@@ -68,6 +69,7 @@ export function SkillLinks(props: { nodes: N[]; kind: "require" | "opens"; inspe
 export function LearningProgress(props: {
   journey: CareerJourney;
   branch: N.Handwork | N.Crafting | N.Engineering;
+  quiet: boolean;
   onLearn: SelectSkill;
 }) {
   const planned = () => scheduler.nodes()[0];
@@ -90,6 +92,7 @@ export function LearningProgress(props: {
     const node = next();
     return node && progression.getStatus(node) === "available" ? node : null;
   });
+  const primary = () => !props.quiet;
   const open = () => {
     const node = next();
     if (node) props.journey.openSkill(node);
@@ -127,9 +130,9 @@ export function LearningProgress(props: {
         <Show when={ready()}>
           {(node) => (
             <Button
-              variant="primary"
+              variant={primary() ? "primary" : "secondary"}
               size="sm"
-              attention="ready"
+              attention={primary() ? "ready" : undefined}
               aria-label={t("ops.enroll", { title: title(node()) })}
               onClick={() => props.onLearn(node())}
             >
@@ -147,6 +150,8 @@ export function SkillRequirements(props: { node: N; agenda: boolean; inspect: Se
   const goals = milestones(node);
   const prior = graph[node].requirements;
   const apprenticeship = () => progression.origin() && goals.some((goal) => goal.payment && !goal.met());
+  const paymentPrimary = () =>
+    economy.canApprentice() && (agenda || (!subviewAttention.licenses() && scheduler.nodes()[0] !== node));
   const path = createMemo(() => scheduler.path(node));
   const next = createMemo(() => {
     const first = path()[0];
@@ -190,7 +195,8 @@ export function SkillRequirements(props: { node: N; agenda: boolean; inspect: Se
         <Button
           class="apprentice"
           size="sm"
-          variant={economy.canApprentice() ? "primary" : "secondary"}
+          variant={paymentPrimary() ? "primary" : "secondary"}
+          attention={paymentPrimary() ? "ready" : undefined}
           disabled={!economy.canApprentice()}
           onClick={() => economy.apprentice()}
         >

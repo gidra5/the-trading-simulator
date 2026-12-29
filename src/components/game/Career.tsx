@@ -117,9 +117,13 @@ function Queue(props: { inspect: Learn; visit: Learn }) {
   );
 }
 
+const queuedApprentice = () =>
+  economy.canApprentice() && (scheduler.nodes()[0] === Handwork || scheduler.nodes()[0] === Craft);
+
 function Purchase(props: { node: ProgressionNode; learn: Learn; details: boolean }) {
   const node = props.node;
   const available = () => progression.getStatus(node) === "available";
+  const primary = () => available() && !queuedApprentice();
   const queued = () => scheduler.getNodeOrder(node);
   const count = createMemo(() => scheduler.additions(node));
   return (
@@ -127,8 +131,8 @@ function Purchase(props: { node: ProgressionNode; learn: Learn; details: boolean
       <Show when={props.details || available()}>
         <Button
           size="sm"
-          variant={available() ? "primary" : "secondary"}
-          attention={available() ? "ready" : undefined}
+          variant={primary() ? "primary" : "secondary"}
+          attention={primary() ? "ready" : undefined}
           disabled={!available()}
           aria-label={t("ops.enroll", { title: title(node) })}
           onClick={() => props.learn(node)}
@@ -493,7 +497,12 @@ function Catalogue(
           <strong>{t("nav.skillsReady", { count: ready().length })}</strong>
           <For each={ready()}>
             {(node) => (
-              <Button size="sm" variant="primary" data-ready-skill={node} onClick={() => props.learn(node)}>
+              <Button
+                size="sm"
+                variant={queuedApprentice() ? "secondary" : "primary"}
+                data-ready-skill={node}
+                onClick={() => props.learn(node)}
+              >
                 {t("ops.enroll", { title: title(node) })}
               </Button>
             )}
@@ -589,9 +598,10 @@ export function Career(props: { onLearn: Learn; visit: Learn; journey: CareerJou
   const hasSchool = () => progression.isComplete(ProgressionNode.Science);
   const school = () => hasSchool() && view() === "school";
   const scholarshipPrimary = () =>
-    view() === "skills" ||
-    (view() === "licenses" && !subviewAttention.licenses()) ||
-    (view() === "careerGraph" && progression.getStatus(selected()) !== "available");
+    !economy.canApprentice() &&
+    (view() === "skills" ||
+      (view() === "licenses" && !subviewAttention.licenses()) ||
+      (view() === "careerGraph" && progression.getStatus(selected()) !== "available"));
   const choices = createMemo(() =>
     (["licenses", "careerGraph", "skills", "school"] as const)
       .filter((key) => (key === "school" ? hasSchool() : key !== "skills" || hasMentoring()))

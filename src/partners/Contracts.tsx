@@ -651,7 +651,9 @@ export function Gazette() {
               }
             >
               {(until) => (
-                <strong class="text-success">{t("venture.active", { cycles: until() - book().cycle })}</strong>
+                <strong class="text-success">
+                  {t("venture.active", { cycles: Math.max(0, until() - book().cycle) })}
+                </strong>
               )}
             </Show>
           </section>

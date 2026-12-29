@@ -241,7 +241,7 @@ function Union(props: { inspect: (i: number) => void }) {
             <Button size="sm" disabled={street.negotiated() || c.state().influence < 4} onClick={street.bargain}>
               <Handshake size={16} />
               {street.negotiated()
-                ? t("people.dealActive", { cycles: c.state().bargaining - cycle() })
+                ? t("people.dealActive", { cycles: Math.max(0, c.state().bargaining - cycle()) })
                 : t("people.deal")}
             </Button>
           </div>

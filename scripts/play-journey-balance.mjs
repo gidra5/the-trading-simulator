@@ -184,6 +184,46 @@ try {
   assert.equal(await focus.locator("button").count(), 0);
   await click("Settings");
 
+  // A letter, two honors and a specialty are ready on the same paused save.
+  const late = structuredClone(specialty);
+  trainSeat(late, "Honors", "Mentoring", "Listing");
+  const { work, finance, academy, company } = late.district;
+  Object.assign(late.district, { stage: 3, earned: 400, charter: "maker", contracts: [] });
+  work.shifts.papers = late.actor.progression.metrics.Handwork = 500;
+  work.honors = ["Handwork"];
+  work.deals = { Handwork: "partner", Investment: "cash" };
+  academy.points = 60;
+  finance.income = 100;
+  company.name = "Union Works";
+  const { balances } = late.actor.inventory.circulation;
+  balances.industry += balances.bank - 99.5;
+  balances.bank = 99.5;
+  await load(late);
+  await tab("Work");
+  const primary = page.locator(".workspace .button-primary:visible");
+  assert.equal(await primary.innerText(), "Become a partner");
+  await primary.click();
+  for (const id of ["Entrepreneur", "Investment"]) {
+    assert.equal(await primary.getAttribute("data-attention"), "ready");
+    assert.equal(await primary.evaluate((button) => button.closest("[data-honor]").dataset.honor), id);
+    await primary.click();
+  }
+  assert.match(await primary.innerText(), /Choose a specialty/);
+
+  // A deposit supplies the last fifty cents of the bank's $100 offering.
+  await tab("Invest");
+  const listing = page.getByRole("button", { name: /Go public/ });
+  assert.ok(await listing.isDisabled());
+  assert.equal(await primary.innerText(), "Deposit $0.50");
+  await primary.click();
+  assert.ok(await listing.isEnabled());
+  assert.match(await primary.innerText(), /Go public/);
+  await primary.click();
+  assert.equal(await primary.innerText(), "Confirm public offering");
+  await primary.click();
+  await page.getByText(/Public company ·/).waitFor();
+  await click("Settings");
+
   // A single delivery can unlock several trained plans, even when dispatched outside City.
   const freight = structuredClone(save);
   trainSeat(freight, "Warehousing");

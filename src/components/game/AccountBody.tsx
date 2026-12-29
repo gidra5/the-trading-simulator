@@ -241,7 +241,7 @@ export const AccountBody = (props: { onOpen: (tab: Tab) => void }) => {
                 <span>
                   {t("exchange.future", {
                     amount: formatMoney(district.bank.futureValue(position).payout),
-                    cycles: position.due - city().cycle,
+                    cycles: Math.max(0, position.due - city().cycle),
                   })}
                 </span>
               </div>

@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { chromium } from "playwright";
+import { preview } from "vite";
 import { controls } from "./career-controls.mjs";
 
+const target = process.argv[2] ?? "http://127.0.0.1:4182/game";
+const server =
+  target === "dist"
+    ? await preview({
+        configFile: false,
+        build: { outDir: target },
+        preview: { host: "127.0.0.1", port: 4369, strictPort: true },
+      })
+    : null;
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
 const { button, click, tab, meter, cash, milestone, repeat, shifts, skip } = controls(page);
@@ -13,7 +23,7 @@ const photo = (name) => page.screenshot({ path: output + "/" + name + ".png" });
 page.setDefaultTimeout(90000);
 await mkdir(output, { recursive: true });
 try {
-  await page.goto(process.argv[2] ?? "http://127.0.0.1:4182/game");
+  await page.goto(server ? "http://127.0.0.1:4369/game" : target);
   await click("Start working");
   const tabs = page.locator("nav").getByRole("radio");
   assert.deepEqual(await tabs.allTextContents(), []);
@@ -82,6 +92,9 @@ try {
   await page.locator(".practice-strip").click();
   const lunch = page.locator(".agenda-next .apprentice");
   assert.ok(await lunch.isEnabled());
+  assert.equal(await lunch.getAttribute("data-attention"), "ready");
+  assert.equal(await page.locator(".apprentice.button-primary").count(), 1);
+  assert.ok(await wage.locator(".license-actions button").first().isDisabled());
   await lunch.click();
   await tab("Crafting");
   assert.equal(Math.round((harvest - (await food())) * 100), 3000);
@@ -137,4 +150,5 @@ try {
   throw error;
 } finally {
   await browser.close();
+  await server?.close();
 }

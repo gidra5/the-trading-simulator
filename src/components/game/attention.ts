@@ -3,7 +3,8 @@ import { roles } from "../../economy/company";
 import { stages } from "../../economy/district";
 import type { Item } from "../../economy/fabrication";
 import { projectGoal } from "../../economy/household";
-import { masteryCost } from "../../economy/knowledge";
+import { pledges } from "../../economy/council";
+import { masteryCost, research, techs } from "../../economy/knowledge";
 import { boroughs, type Borough } from "../../economy/metropolis";
 import { Need } from "../../economy/needs";
 import { t } from "../../i18n/game";
@@ -35,6 +36,28 @@ export const honorReady = (path: CareerPath) =>
   !state().work.honors.includes(path) && office.earned[path]() >= office.targets[path];
 
 export const observingCouncil = () => !!online.chair() && online.seat() !== online.chair();
+
+export function councilPrimary() {
+  const office = state().council;
+  if (!office.ticket) return trained(N.Treasury) && district.council.canRestructure();
+  if (observingCouncil() || district.council.working()) return false;
+  if (office.hearing === 3) return true;
+  const issue = pledges[office.ticket];
+  return (
+    district.council.choices().some((law) => law === issue) &&
+    office.code[issue] !== office.promised &&
+    district.council.preview(issue, office.promised).price <= office.favor
+  );
+}
+
+export function featuredResearch() {
+  const school = district.academy();
+  if (school.plan.length || scholarshipOffered() || readySeminars()) return;
+  return techs.find((id) => {
+    const { prior, points } = research[id];
+    return !district.learned(id) && (!prior || district.learned(prior)) && school.points >= points;
+  });
+}
 
 export function improvementReady() {
   const home = office.household.read();

@@ -1,5 +1,39 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 42 · Work and Invest priorities, honors and countdowns
+
+I compared production builds of `8ae2b0a` and Milestone 42 in Chromium on local Vite ports 4442 and 4443. I used the same paused saves on seed 17 at cycle 8 and counted visible gold action buttons across the main view and sidebar.
+
+| What I counted                                                          | Before | After |
+| ----------------------------------------------------------------------- | -----: | ----: |
+| Work with one honor collected, two ready, a letter and 60 study points  |      3 |     1 |
+| Work with one honor collected, one ready and no letter                  |      2 |     1 |
+| Work with an available lesson, a letter and two honors ready            |      5 |     1 |
+| Work with Night Line relief and a check both available                  |      4 |     1 |
+| Invest with a funded listing and an empty savings account               |      2 |     1 |
+| Invest with the bank $0.50 short, a deposit available and a sales note  |      3 |     1 |
+| Negative cycle counts across 11 overdue cases                           |      8 |     0 |
+| Overdue option and savings progress values above their maximum          |      2 |     0 |
+| Maximum horizontal overflow across 36 layouts                           |   1 px |  0 px |
+
+On Work, Become a partner stayed gold while an Enterprise letter waited. Switching to Paid work replaced the letter shortcut with a specialty offer. Each selection used to show three gold actions. Answering the letter now highlights Collect honor for Enterprise, then Savings, then the specialty after both claims. With study points below the cost, the last claim returns the highlight to the best shift. Retirement stayed secondary throughout.
+
+On Invest, the bank held $99.50 against a $100 offering. The listing stayed disabled until the $0.50 deposit reached the bank. I confirmed the offering and the sales note became primary. With a sealed disclosure and no savings, the highlight moved from reporting to the board to the public offering, then to the deposit.
+
+I set due dates three cycles in the past. Six Invest labels, the Account futures position and a stale City wire policy each went from −3 to 0. I injected the stale policy after loading because save validation rejects expired effects. The ballot lock, next Night Line edition and bargaining countdown already disappeared when expired. All three still showed positive time when active. The option and savings progress attributes went from 5/2 and 15/12 to 2/2 and 12/12. Both started at zero when I extended the due dates beyond their normal terms.
+
+### Verification
+
+- Work, Invest, Account and Career measured 0 px of overflow at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian. Long balance labels now wrap in the space available on Invest.
+- Selecting a second pending letter on Career highlighted Read and reply and opened the right invitation on Work. Count the votes stayed primary during a City Hall election. With a shipment ready, Work highlighted Deliver and Invest highlighted the funded listing.
+- The apprenticeship payment gained a ready glow. The queued payment stayed primary when the same course was open, and Learn stayed disabled until payment.
+- I also checked the remaining countdown expressions in the UI and clamped the multiplayer venture timer. Relief, academy sessions, workshop shifts and freight arrivals already guard their displayed counts.
+- First Shift, Journey, Hints, Mobile Navigation, Home Tenders and Localized City passed sequentially against `dist/`. The opening wage job kept one gold shift button and no time card, honor or career focus panels before the first shift.
+- The 15 targeted Vitest files covered 207 tests with one worker. One option settlement case exceeded five seconds. All ten tests in that file passed on an unchanged rerun.
+- The full single-worker run passed 766 of 768 tests with a 60-second default timeout. People's Charter and order book reconstruction exceeded their own 30-second limits. All six tests in those two files passed unchanged on retry, with the two cases taking 16.8 and 13.8 seconds.
+- Node 26.3.1 passed `pnpm check`, both production builds, Prettier on the changed source and test files and `git diff --check`.
+- After independent review, fixed all five remaining primary-button edge cases (`LearningProgress` quiet prop on `Crafting` + `.practice-row` button selector, `TimeCard` scoped to `work`/`skills`/`government`, shared `featuredResearch()` and `councilPrimary()` helpers in `attention.ts` for `Academy`/`Career`/`City Hall`/`FocusCard`, `.apprentice` vs `.ready-skills` and `New scholarship` priority, and `NightLine` auto-expanding with a ready badge when relief aid is available), clamped `untilTide()` in `EconomyBody`, and re-verified `pnpm check`, targeted Vitest suites, `pnpm build`, and sequential Playwright suites.
+
 ## 2026-12-29 · Milestone 41 · Cash settlement and multiplayer command replays
 
 I compared `85bb84d` with Milestone 41. The seven cash cases covered the Night Line check and relief grant, taxes and shareholder payments, a workshop sale, a commission, a paid release and building salvage. I counted each case once, even when a failed transfer affected both stock and the ledger.

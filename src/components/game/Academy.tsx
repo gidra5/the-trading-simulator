@@ -47,7 +47,7 @@ import { t } from "../../i18n/game";
 import { ProgressionGraph, type GraphNode } from "../../ui-kit/ProgressionGraph";
 import { Radio } from "../../ui-kit/Radio";
 import { Button } from "../../ui-kit/Button";
-import { readySeminars, scholarshipOffered } from "./attention";
+import { featuredResearch, readySeminars, scholarshipOffered } from "./attention";
 import { formatMoney } from "./format";
 import { knownProduct } from "./workshop";
 import "./academy.css";
@@ -265,13 +265,7 @@ function ResearchTree() {
   const [selection, select] = createSignal<Technology | null>(null);
   const future = createMemo(() => techs.filter((k) => !ready(k) && !academy().plan.includes(k)).length);
   const [view, setView] = createSignal<"list" | "graph">("list");
-  const featured = createMemo(
-    () =>
-      !planned().length &&
-      !scholarshipOffered() &&
-      !readySeminars() &&
-      techs.find((id) => ready(id) && !learned(id) && academy().points >= research[id].points),
-  );
+  const featured = createMemo(featuredResearch);
   const inspected = () => selection() ?? planned()[0] ?? branches[0];
   return (
     <>

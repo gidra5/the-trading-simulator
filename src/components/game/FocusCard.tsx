@@ -5,11 +5,12 @@ import { ProgressionNode as N } from "../../progression/data";
 import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Panel } from "../../ui-kit/Panel";
+import { councilPrimary } from "./attention";
 import type { CareerJourney } from "./careerJourney";
 import type { CompanyDesk } from "./Company";
 import type { GoodsView } from "./Goods";
 import type { Tab } from "./Header";
-import type { CityDesk, GoalAction, nextGoal } from "./nextGoal";
+import { nextGoal, type CityDesk, type GoalAction } from "./nextGoal";
 import "./focus-card.css";
 
 const economyTabs: readonly Tab[] = ["economy", "goods", "crafting", "life", "company", "neighbors", "invest"];
@@ -18,9 +19,19 @@ const craftView = (node: N) =>
     ? "bench"
     : "hand";
 
-export type Focus = {
+export function createFocus({
+  journey,
+  desk,
+  goodsView,
+  companyView,
+  selectedSite,
+  workshopView,
+  onInspect,
+  onLearn,
+  onRest,
+  onCraft,
+}: {
   journey: CareerJourney;
-  goal: Accessor<ReturnType<typeof nextGoal>>;
   desk: Signal<CityDesk>;
   goodsView: Signal<GoodsView>;
   companyView: Signal<CompanyDesk>;
@@ -30,22 +41,8 @@ export type Focus = {
   onLearn: (node: N) => void;
   onRest: () => void;
   onCraft: (node?: N) => void;
-};
-
-export function FocusCard(props: { focus: Focus }) {
-  const {
-    journey,
-    goal,
-    desk,
-    goodsView,
-    companyView,
-    selectedSite,
-    workshopView,
-    onInspect,
-    onLearn,
-    onRest,
-    onCraft,
-  } = props.focus;
+}) {
+  const goal = createMemo(() => nextGoal(journey));
   const action = createMemo(() => {
     const next = goal()?.action;
     if (!next) return;
@@ -86,6 +83,10 @@ export function FocusCard(props: { focus: Focus }) {
       return;
     return next;
   });
+  const direct = () => {
+    const step = action();
+    return !!step && ["break", "skill", "dispatch", "settleStrike"].includes(step.kind);
+  };
 
   function run(next: GoalAction) {
     switch (next.kind) {
@@ -121,6 +122,15 @@ export function FocusCard(props: { focus: Focus }) {
     }
   }
 
+  return { journey, goal, desk, action, direct, run };
+}
+
+export type Focus = ReturnType<typeof createFocus>;
+
+export function FocusCard(props: { focus: Focus }) {
+  const { goal, action, direct, run, journey } = props.focus;
+  const primary = () =>
+    direct() && journey.active() !== "invest" && !(journey.active() === "government" && councilPrimary());
   return (
     <Show when={goal()}>
       {(current) => (
@@ -132,22 +142,19 @@ export function FocusCard(props: { focus: Focus }) {
           <strong>{current().title}</strong>
           <small>{current().motivation}</small>
           <Show when={action()}>
-            {(step) => {
-              const direct = () => ["break", "skill", "dispatch", "settleStrike"].includes(step().kind);
-              return (
-                <Button
-                  size="sm"
-                  variant={direct() ? "primary" : "secondary"}
-                  attention={direct() ? (current().tone === "urgent" ? "urgent" : "ready") : undefined}
-                  onClick={() => run(step())}
-                >
-                  {step().label}
-                  <Show when={!direct()}>
-                    <ArrowRight size={15} aria-hidden="true" />
-                  </Show>
-                </Button>
-              );
-            }}
+            {(step) => (
+              <Button
+                size="sm"
+                variant={primary() ? "primary" : "secondary"}
+                attention={primary() ? (current().tone === "urgent" ? "urgent" : "ready") : undefined}
+                onClick={() => run(step())}
+              >
+                {step().label}
+                <Show when={!direct()}>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </Show>
+              </Button>
+            )}
           </Show>
         </Panel>
       )}

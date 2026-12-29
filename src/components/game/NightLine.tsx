@@ -108,7 +108,9 @@ export function NightLine(props: StoryProps & { quiet: boolean }) {
   return (
     <Collapse
       class="night-line"
-      open={!!data().active}
+      open={!!data().active || g.canAid()}
+      badge={g.canSignOff() || g.canAid() ? { tone: "ready" } : null}
+      description={g.canSignOff() ? t("night.secured") : g.canAid() ? t("night.relief") : undefined}
       title={
         <span class="night-heading">
           <TrainFront size={18} />
@@ -131,7 +133,7 @@ export function NightLine(props: StoryProps & { quiet: boolean }) {
           fallback={
             <Show
               when={g.available()}
-              fallback={<p class="night-deck">{t("night.next", { cycles: data().next - cycle() })}</p>}
+              fallback={<p class="night-deck">{t("night.next", { cycles: Math.max(0, data().next - cycle()) })}</p>}
             >
               <div class="line flex-wrap">
                 <h3>{t(`night.entry.${g.chapter()}`)}</h3>
@@ -140,7 +142,7 @@ export function NightLine(props: StoryProps & { quiet: boolean }) {
               <p class="night-deck">{plot()}</p>
               <Show when={g.canAid()}>
                 <div class="line flex-wrap">
-                  <Button size="sm" variant={props.quiet ? "secondary" : "primary"} onClick={g.aid}>
+                  <Button size="sm" variant={props.quiet || g.canSignOff() ? "secondary" : "primary"} onClick={g.aid}>
                     {t("night.relief")}
                   </Button>
                   <small>{t("night.assist")}</small>

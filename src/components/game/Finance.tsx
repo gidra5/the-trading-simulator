@@ -20,7 +20,7 @@ import { ProgressionNode } from "../../progression/data";
 import { Button } from "../../ui-kit/Button";
 import { Checkbox } from "../../ui-kit/Checkbox";
 import { Collapse } from "../../ui-kit/Collapse";
-import { formatNumber } from "../../utils";
+import { clamp, formatNumber } from "../../utils";
 import { digits, formatMoney } from "./format";
 import { BoardSeat } from "./BoardSeat";
 import "./finance.css";
@@ -31,12 +31,20 @@ const money = () => actor.inventory.resources().Money;
 const listed = () => state().metro.open.filter((b) => state().neighbors.firms[b].active);
 
 const trained = actor.progression.isComplete;
+const left = (cycle: number) => Math.max(0, cycle - state().cycle);
 const disclosureActive = () =>
   trained(ProgressionNode.Directors) &&
   (finance().bulletin?.phase === "hearing" || finance().bulletin?.phase === "sealed");
+const canList = () =>
+  trained(ProgressionNode.Listing) &&
+  !!district.company().name &&
+  !finance().listed &&
+  !finance().debt &&
+  state().stage >= 3 &&
+  actor.inventory.circulation.balance("bank") >= bank.offering();
+
 function DisclosureDesk() {
   const office = bank.disclosures;
-  const left = (cycle: number) => Math.max(0, cycle - state().cycle);
   return (
     <Show when={office.enabled() && (finance().bulletin || listed().length)}>
       <section class="bank-ticket disclosure-desk">
@@ -162,7 +170,7 @@ function OptionDesk() {
                   </strong>
                   <b>
                     {active()
-                      ? t("bank.expiry", { left: option.due - state().cycle, due: option.due })
+                      ? t("bank.expiry", { left: left(option.due), due: option.due })
                       : t("bank.settled", { amount: formatMoney(value().payout), due: option.due })}
                   </b>
                 </div>
@@ -188,7 +196,7 @@ function OptionDesk() {
                   <progress
                     aria-label={t("bank.options")}
                     max={optionCycles}
-                    value={optionCycles + state().cycle - option.due}
+                    value={clamp(optionCycles - left(option.due), 0, optionCycles)}
                   />
                 </Show>
               </section>
@@ -261,7 +269,7 @@ function FuturesDesk() {
                   </strong>
                   <b>
                     {active()
-                      ? t("bank.expiry", { left: future.due - state().cycle, due: future.due })
+                      ? t("bank.expiry", { left: left(future.due), due: future.due })
                       : t("bank.settled", { amount: formatMoney(value().payout), due: future.due })}
                   </b>
                 </div>
@@ -335,8 +343,9 @@ function InvestmentDesk() {
   const [stake, choose] = createSignal<(typeof principals)[number]>(principals[0]);
   const active = () => finance().venture?.sold === null;
   const canDeposit = () => money() >= stake() && finance().savings + stake() <= 50;
+  const depositPrimary = () => !disclosureActive() && !canList() && !finance().savings && canDeposit();
   const preferredFirm = createMemo(() => {
-    if (disclosureActive() || active() || money() < stake()) return;
+    if (disclosureActive() || canList() || depositPrimary() || active() || money() < stake()) return;
     const { firms } = state().neighbors;
     return listed()
       .filter((b) => firms[b].stock > 0 && !bank.disclosures.blocked(b))
@@ -429,10 +438,14 @@ function InvestmentDesk() {
                   amount: formatMoney(
                     bank.redemption(finance().savings) - (finance().renewSavings ? finance().savings : 0),
                   ),
-                  left: finance().savingsDue - state().cycle,
+                  left: left(finance().savingsDue),
                 })}
               </b>
-              <progress aria-label={t("bank.passbook")} max="12" value={12 + state().cycle - finance().savingsDue} />
+              <progress
+                aria-label={t("bank.passbook")}
+                max="12"
+                value={clamp(12 - left(finance().savingsDue), 0, 12)}
+              />
               <Show when={trained(ProgressionNode.Credit)}>
                 <label class="bank-renew">
                   <Checkbox checked={finance().renewSavings} onChange={(e) => bank.renew(e.currentTarget.checked)} />
@@ -453,7 +466,7 @@ function InvestmentDesk() {
           </Show>
           <Button
             size="sm"
-            variant={!disclosureActive() && !finance().savings && canDeposit() ? "primary" : "secondary"}
+            variant={depositPrimary() ? "primary" : "secondary"}
             disabled={!canDeposit()}
             onClick={() => bank.save(stake())}
           >
@@ -502,9 +515,7 @@ function InvestmentDesk() {
                   >
                     <div class="bank-running">
                       <strong>{issuer()}</strong>
-                      <span>
-                        {t("bank.booked", { amount: formatMoney(note().stake), cycles: note().due - state().cycle })}
-                      </span>
+                      <span>{t("bank.booked", { amount: formatMoney(note().stake), cycles: left(note().due) })}</span>
                       <progress
                         aria-label={t("bank.note")}
                         value={Math.min(units(), note().target)}
@@ -624,7 +635,7 @@ function PredictionDesk() {
                 </span>
                 <b>
                   {p.outcome === null
-                    ? t("bank.expiry", { due: p.due, left: p.due - state().cycle })
+                    ? t("bank.expiry", { due: p.due, left: left(p.due) })
                     : t("bank.settled", {
                         due: p.due,
                         amount: formatMoney(p.outcome === (p.side === "yes") ? bank.predictionPayout(p) : 0),
@@ -703,7 +714,7 @@ function Markets() {
             {finance().bondDue
               ? t("bank.maturity", {
                   amount: formatMoney(finance().bondPayout),
-                  cycles: finance().bondDue - state().cycle,
+                  cycles: left(finance().bondDue),
                 })
               : t("bank.buyBond")}
           </Button>
@@ -803,8 +814,8 @@ function Markets() {
           <div class="actions">
             <Button
               size="sm"
-              variant={!disclosureActive() && !finance().debt && state().stage >= 3 ? "primary" : "secondary"}
-              disabled={!!finance().debt || state().stage < 3}
+              variant={!disclosureActive() && canList() ? "primary" : "secondary"}
+              disabled={!canList()}
               onClick={() => (confirm() ? bank.list() : setConfirm(true))}
             >
               {confirm() ? t("bank.confirm") : t("bank.list", { amount: formatMoney(bank.offering()) })}
@@ -840,7 +851,7 @@ function Markets() {
         <div class="line">
           <small>{t("bank.tax", { rate: Math.round(bank.rate() * 100), amount: formatMoney(finance().taxes) })}</small>
           <Show when={state().cycle < finance().nextBallot}>
-            <small>{t("bank.lock", { count: finance().nextBallot - state().cycle })}</small>
+            <small>{t("bank.lock", { count: left(finance().nextBallot) })}</small>
           </Show>
         </div>
       </Show>

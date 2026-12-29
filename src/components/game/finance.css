@@ -8,13 +8,13 @@
   padding-inline: 5%;
   display: grid;
   gap: 3px;
+  overflow-wrap: anywhere;
 }
 .bank-balances div + div {
   border-left: 1px solid #46616f;
 }
 .bank-balances b {
   font-size: clamp(17px, 2.1cqw, 22px);
-  overflow-wrap: anywhere;
   line-height: 1.2;
 }
 .bank-stake,

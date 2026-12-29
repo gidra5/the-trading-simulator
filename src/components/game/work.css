@@ -237,6 +237,9 @@
   align-items: center;
   gap: 7px;
 }
+.career-focus select {
+  padding-inline: 8px 26px;
+}
 .career-focus button {
   white-space: normal;
   padding-inline: 8px;
@@ -601,7 +604,7 @@
   align-items: stretch;
   gap: 8px;
 }
-.practice-row > .button-primary {
+.practice-row > button:not(.practice-strip) {
   padding-inline: 10px;
 }
 .practice-strip {
@@ -652,7 +655,7 @@
 .workspace > main > .practice-row {
   background: #193444;
 }
-.workspace > main > .practice-row > .button-primary {
+.workspace > main > .practice-row > button:not(.practice-strip) {
   align-self: center;
   margin-right: 8px;
 }
@@ -718,9 +721,14 @@
   }
 }
 @media (max-width: 390px) {
+  .work-record .career-focus {
+    padding-inline: clamp(6px, 50vw - 154px, 14px);
+  }
   .work-invite select,
   .career-focus select {
     font-size: 13px;
+  }
+  .work-invite select {
     padding-inline: 8px 26px;
   }
 }

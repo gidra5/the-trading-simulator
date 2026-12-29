@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { ChevronDown } from "lucide-solid";
-import { createSignal, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, on, Show, type JSX } from "solid-js";
 import { AttentionPip, type AttentionTone } from "./AttentionPip";
 
 type CollapseProps = {
@@ -14,6 +14,15 @@ type CollapseProps = {
 
 export function Collapse(props: CollapseProps) {
   const [open, setOpen] = createSignal(props.open ?? false);
+  createEffect(
+    on(
+      () => props.open,
+      (value, prev) => {
+        if (value && !prev) setOpen(true);
+      },
+      { defer: true },
+    ),
+  );
 
   return (
     <section class={clsx("overflow-hidden rounded", props.class)}>

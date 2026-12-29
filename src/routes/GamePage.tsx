@@ -6,10 +6,10 @@ import { FindActions } from "../components/game/FindActions";
 import { ActionReceipt } from "../components/game/ActionReceipt";
 import { createAttention } from "../components/game/attention";
 import { createCareerJourney, skillTabs } from "../components/game/careerJourney";
-import { FocusCard } from "../components/game/FocusCard";
-import { nextGoal, type CityDesk } from "../components/game/nextGoal";
+import { createFocus, FocusCard } from "../components/game/FocusCard";
+import type { CityDesk } from "../components/game/nextGoal";
 import { LearningProgress } from "../components/game/SkillRequirements";
-import { FirstTrade, Work, TimeCard } from "../components/game/Work";
+import { createWorkRecord, FirstTrade, Work, TimeCard } from "../components/game/Work";
 import { Title } from "../components/game/Title";
 import { FamilyAlbum, Postcard, Successor } from "../components/game/Family";
 import { ChallengeProgress } from "../components/game/ChallengeProgress";
@@ -426,9 +426,8 @@ export default function GamePage() {
     if (timber) actor.inventory.removeResource(Resource.Commodities, 1);
     timeSkip(economy.breakMs, timber ? "comfort" : "break");
   };
-  const focus = {
+  const focus = createFocus({
     journey,
-    goal: createMemo(() => nextGoal(journey)),
     desk,
     goodsView,
     companyView,
@@ -438,7 +437,8 @@ export default function GamePage() {
     onLearn,
     onRest: () => rest(false),
     onCraft: (target?: ProgressionNode) => visit(target ?? ProgressionNode.Crafting),
-  };
+  });
+  const record = createWorkRecord(focus);
   const sleep = (durationMs: number): void => {
     if (online.seat()) return online.personal("sleep");
     actor.sleep.start(durationMs);
@@ -588,7 +588,7 @@ export default function GamePage() {
                 <AccountBody onOpen={navigate} />
               </Match>
               <Match when={activeTab() === "work"}>
-                <Work journey={journey} office={office} bestJob={bestJob()} onLearn={onLearn} />
+                <Work record={record} bestJob={bestJob()} onLearn={onLearn} />
               </Match>
               <Match when={activeTab() === "government"}>
                 <Suspense>
@@ -630,6 +630,7 @@ export default function GamePage() {
               <Match when={activeTab() === "crafting"}>
                 <LearningProgress
                   journey={journey}
+                  quiet={(gates.city() || record.started()) && focus.direct()}
                   onLearn={onLearn}
                   branch={
                     workshop.view[0]() === "bench" && district.engineer() && workshop.station[0]() !== "materials"
@@ -695,7 +696,7 @@ export default function GamePage() {
                       <ChallengeProgress />
                     </div>
                   </Show>
-                  <TimeCard focus={focus} office={economy.office} succeed={legacy} />
+                  <TimeCard record={record} succeed={legacy} />
                 </Match>
                 <Match
                   when={["economy", "goods", "crafting", "life", "company", "neighbors", "invest"].includes(

@@ -112,7 +112,7 @@ export function StockBar(props: { mobile: boolean }) {
     }),
   );
   const market = () => state().contracts.length || district.engineer() || district.management();
-  const remaining = createMemo(() => Math.ceil((district.untilTide() * cycleMs - time.time()) / 1000));
+  const remaining = createMemo(() => Math.max(0, Math.ceil((district.untilTide() * cycleMs - time.time()) / 1000)));
   const [open, setOpen] = createSignal(false);
   // A partner can deliver goods before the founder can trade them locally.
   const items = createMemo(() => goods.filter((g) => resources()[g] > 0 || (market() && district.unlocked(g))));

@@ -116,6 +116,8 @@ async function interactions() {
   assert.equal(await page.locator(".first-offer").count(), 2);
   await click("Work for wages");
   assert.equal(await page.locator(".time-card,.career-goal,.career-focus").count(), 0);
+  assert.equal(await page.locator(".workspace .button-primary").count(), 1);
+  assert.ok(await page.locator("[data-job=papers] .job-actions button.button-primary").isEnabled());
   await check("[data-job=papers]", /fourth shift/, "outside");
   const time = await clock.innerText();
   await page.waitForFunction(
