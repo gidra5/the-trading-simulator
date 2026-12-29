@@ -627,12 +627,12 @@ export default function GamePage() {
               </Match>
               <Match when={activeTab() === "company"}>
                 <Suspense>
-                  <Company view={companyView} />
+                  <Company view={companyView} quiet={focus.direct()} />
                 </Suspense>
               </Match>
               <Match when={activeTab() === "goods"}>
                 <Suspense>
-                  <Goods view={goodsView} inspect={inspectSite} />
+                  <Goods view={goodsView} inspect={inspectSite} quiet={focus.direct()} />
                 </Suspense>
               </Match>
               <Match when={activeTab() === "skills"}>

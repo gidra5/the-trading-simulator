@@ -202,16 +202,14 @@ function Schedule(props: { depositFirst: boolean }) {
           value={side()}
           options={orderSideValues.map((value) => ({ value, label: t(`exchange.auto.side.${value}`) }))}
           onChange={(value) => {
+            if (value === side()) return;
             setSide(value);
             useQuote();
-            setLot(
-              String(
-                value === "buy"
-                  ? buySizes(account.withdrawable()).starter
-                  : shareSizes(account.portfolio().Stock).starter,
-              ),
-            );
-            setBudget(String(value === "buy" ? suggestedCash(account.withdrawable()) : account.portfolio().Stock));
+            const buying = value === "buy";
+            const available = buying ? account.withdrawable() : account.portfolio().Stock;
+            const starter = (buying ? buySizes(available) : shareSizes(available)).starter;
+            setLot(String(starter));
+            setBudget(String(buying ? suggestedCash(available) : available > 0 ? available : starter));
           }}
         />
         <div class="flex items-end gap-2">
@@ -267,6 +265,11 @@ export const MarketSidebar: Component = () => {
   const [borrow, setBorrow] = createSignal(false);
   const [receipt, setReceipt] = createSignal("");
   const [amount, setAmount] = createSignal(String(suggestedCash(cash() || account.withdrawable())));
+  let edited = false;
+  const useAmount = (value: number) => {
+    edited = false;
+    setAmount(String(value));
+  };
   const sideTabs = createMemo(() => orderSideValues.map((value) => ({ value, label: t(`order.side.${value}`) })));
   const kindTabs = createMemo(() =>
     ([...orderKindValues, "ladder", "recurring"] as const)
@@ -310,9 +313,13 @@ export const MarketSidebar: Component = () => {
     return validBrokerQuantity(value) && value <= available;
   };
   createEffect(
-    on(depositFirst, (first) => {
-      if (first && !canTransfer(cash())) setAmount(String(suggestedCash(cash())));
-    }),
+    on(
+      [depositFirst, cash],
+      ([first, available]) => {
+        if (first && !edited && !canTransfer(available)) useAmount(suggestedCash(available));
+      },
+      { defer: true },
+    ),
   );
   const depositPrimary = () => depositFirst() && canTransfer(cash());
   const transfer = (action: "deposit" | "withdraw") =>
@@ -321,6 +328,7 @@ export const MarketSidebar: Component = () => {
       if (!canTransfer(deposit ? cash() : account.withdrawable())) return;
       const value = parseDecimal(amount()) * (deposit ? 1 : -1);
       if (!account.addMoney(value)) return;
+      edited = false;
       setReceipt(t(`exchange.receipt.${action}`, { amount: exchangeMoney(Math.abs(value)) }));
     });
   const closePosition = () => {
@@ -388,12 +396,7 @@ export const MarketSidebar: Component = () => {
       >
         <div class="grid gap-2">
           <div class="grid grid-cols-2 gap-2">
-            <Button
-              class="flex-col gap-0! px-1!"
-              size="sm"
-              disabled={cash() <= 0}
-              onClick={() => setAmount(String(cash()))}
-            >
+            <Button class="flex-col gap-0! px-1!" size="sm" disabled={cash() <= 0} onClick={() => useAmount(cash())}>
               <span class="text-text-secondary">
                 {t("exchange.cash")} · {t("exchange.max")}
               </span>
@@ -403,7 +406,7 @@ export const MarketSidebar: Component = () => {
               class="flex-col gap-0! px-1!"
               size="sm"
               disabled={account.withdrawable() <= 0}
-              onClick={() => setAmount(String(account.withdrawable()))}
+              onClick={() => useAmount(account.withdrawable())}
             >
               <span class="text-text-secondary">
                 {t("exchange.power")} · {t("exchange.max")}
@@ -417,7 +420,10 @@ export const MarketSidebar: Component = () => {
               aria-label={t("market.transfer.amount")}
               inputMode="decimal"
               value={amount()}
-              onInput={(e) => setAmount(e.currentTarget.value)}
+              onInput={(e) => {
+                edited = true;
+                setAmount(e.currentTarget.value);
+              }}
             />
             <Button
               size="sm"

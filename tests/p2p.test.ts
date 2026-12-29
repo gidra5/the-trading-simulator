@@ -203,23 +203,80 @@ function setup() {
   return tokens;
 }
 
-test("a missing receipt releases the guest action after ten seconds and preserves the reconnect token", async () => {
+async function connectedPair() {
   const tokens = setup();
-  const a = await player(),
-    b = await player();
-  a.engine.open("Arden", null);
-  await connect(a, b, "Morgan");
-  Peer.lastGuest.onmessage = undefined;
-  const pending = b.act({ kind: "break" });
+  const host = await player(),
+    guest = await player();
+  host.engine.open("Arden", null);
+  await connect(host, guest, "Morgan");
+  return { host, guest, wire: Peer.lastGuest, tokens };
+}
+
+test("overlapping guest actions settle by receipt and ignore unrelated snapshots while waiting", async () => {
+  const { host, guest, wire } = await connectedPair();
+  const timers = vi.getTimerCount();
+  const receive = wire.onmessage!;
+  const held: { data: string }[] = [];
+  wire.onmessage = (frame) => held.push(frame);
+  const done = vi.fn();
+  guest.act({ kind: "interrupt" })!.then(() => done(1));
+  const first = held.splice(0);
+  guest.engine.action({ kind: "interrupt" }, host.state.room!.rev)!.then(() => done(2));
+  wire.onmessage = receive;
+  expect(vi.getTimerCount()).toBe(timers + 2);
+
+  first.forEach(receive);
+  await Promise.resolve();
+  expect(done.mock.calls).toEqual([[1]]);
+  expect(vi.getTimerCount()).toBe(timers + 1);
+  const room = guest.state.room;
+  vi.advanceTimersByTime(1000);
+  expect(guest.state.room).toBe(room);
+  held.forEach(receive);
+  await Promise.resolve();
+  expect(done.mock.calls).toEqual([[1], [2]]);
+  expect(vi.getTimerCount()).toBe(timers);
+  vi.advanceTimersByTime(10000);
+  expect(wire.readyState).toBe("open");
+  expect(guest.state.error).toBeNull();
+  expect(guest.state.city!.player.time.time).toBe(11000);
+  host.engine.disconnect(true);
+});
+
+test.each(["disconnect", "channel close", "send failure"])(
+  "%s releases all pending guest actions and timers",
+  async (reason) => {
+    const { host, guest, wire } = await connectedPair();
+    const timers = vi.getTimerCount();
+    wire.onmessage = undefined;
+    const first = guest.act({ kind: "break" });
+    if (reason === "send failure")
+      wire.send = () => {
+        throw new DOMException("Send buffer full", "OperationError");
+      };
+    const pending = Promise.all([first, guest.act({ kind: "break" })]);
+    if (reason === "disconnect") guest.engine.disconnect(false);
+    if (reason === "channel close") wire.close();
+    await Promise.resolve();
+    expect(vi.getTimerCount()).toBe(timers);
+    await pending;
+    host.engine.disconnect(true);
+  },
+);
+
+test("a missing receipt releases the guest action after ten seconds and preserves the reconnect token", async () => {
+  const { host, guest, wire, tokens } = await connectedPair();
+  wire.onmessage = undefined;
+  const pending = guest.act({ kind: "break" });
   vi.advanceTimersByTime(9999);
-  expect(b.state.error).toBeNull();
-  expect(Peer.lastGuest.readyState).toBe("open");
+  expect(guest.state.error).toBeNull();
+  expect(wire.readyState).toBe("open");
   vi.advanceTimersByTime(1);
   await pending;
-  expect(b.state.error).toBe("offline");
-  expect(Peer.lastGuest.readyState).toBe("closed");
+  expect(guest.state.error).toBe("offline");
+  expect(wire.readyState).toBe("closed");
   expect(tokens.size).toBe(1);
-  a.engine.disconnect(true);
+  host.engine.disconnect(true);
 });
 
 test("backgrounding saves the latest host tick before the periodic save", async () => {

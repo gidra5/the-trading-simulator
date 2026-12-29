@@ -141,8 +141,10 @@ function Blueprint(props: { project: Project }) {
 }
 
 const suggestions = ["junction", "pioneer", "orchard", "crown", "liberty", "union"] as const;
-function Registration() {
+type DeskProps = { quiet: boolean };
+function Registration(props: DeskProps) {
   const [name, setName] = createSignal("");
+  const primary = () => !props.quiet && !!name().trim();
   let option = 0;
   const suggest = () => setName(t(`ops.name.${suggestions[option++ % suggestions.length]}`));
   return (
@@ -175,10 +177,10 @@ function Registration() {
         </Button>
       </div>
       <Button
-        variant={name().trim() ? "primary" : "secondary"}
+        variant={primary() ? "primary" : "secondary"}
         type="submit"
         disabled={!name().trim()}
-        attention={name().trim() ? "ready" : undefined}
+        attention={primary() ? "ready" : undefined}
       >
         {t("firm.register")}
       </Button>
@@ -288,7 +290,7 @@ function Staff() {
   );
 }
 
-function ContractCrew() {
+function ContractCrew(props: DeskProps) {
   const { crew } = district;
   const contracts = ["dispatcher", "agent", "engineer"] as const;
   const best = createMemo(
@@ -320,6 +322,7 @@ function ContractCrew() {
         <For each={contracts}>
           {(role) => {
             const current = () => company().crew.bookings[role];
+            const primary = () => !props.quiet && role === best();
             const offer = () => current() ?? crew.quote(role);
             const seconds = createMemo(() => Math.max(0, Math.ceil((offer().due * cycleMs - time.time()) / 1000)));
             const duration = () => ((offer().due - offer().start) * cycleMs) / 1000;
@@ -349,8 +352,8 @@ function ContractCrew() {
                     fallback={
                       <Button
                         size="sm"
-                        variant={role === best() ? "primary" : "secondary"}
-                        attention={role === best() ? "ready" : undefined}
+                        variant={primary() ? "primary" : "secondary"}
+                        attention={primary() ? "ready" : undefined}
                         disabled={!crew.canAssign(role)}
                         onClick={() => crew.assign(role)}
                       >
@@ -389,12 +392,13 @@ function ContractCrew() {
   );
 }
 
-function WorkSite(props: { project: Project }) {
+function WorkSite(props: DeskProps & { project: Project }) {
   const count = (cargo: Cargo) => goods.reduce((sum, g) => sum + (cargo[g] ?? 0), 0);
   const total = () => count(progressBid(props.project, company().wins[props.project]).cargo);
   const supplied = () => total() - count(company().remaining);
   const delivery = createMemo(district.projectDelivery);
   const canSend = () => delivery().load > 0 && !delivery().awaitingFreight;
+  const primary = () => !props.quiet && canSend();
   const seconds = createMemo(() => Math.max(0, Math.ceil((company().deadline * cycleMs - time.time()) / 1000)));
   return (
     <div class="active-contract">
@@ -417,8 +421,8 @@ function WorkSite(props: { project: Project }) {
         <small>{t("ops.shipments", { supplied: supplied(), total: total(), load: delivery().load })}</small>
         <Stock cargo={company().remaining} />
         <Button
-          variant={canSend() ? "primary" : "secondary"}
-          attention={canSend() ? (seconds() <= 18 ? "urgent" : "ready") : undefined}
+          variant={primary() ? "primary" : "secondary"}
+          attention={primary() ? (seconds() <= 18 ? "urgent" : "ready") : undefined}
           disabled={!canSend()}
           onClick={district.supply}
         >
@@ -432,7 +436,7 @@ function WorkSite(props: { project: Project }) {
   );
 }
 
-function Projects() {
+function Projects(props: DeskProps) {
   return (
     <div class="city-works">
       <div class="article-title">
@@ -484,7 +488,7 @@ function Projects() {
           </div>
         }
       >
-        {(id) => <WorkSite project={id()} />}
+        {(id) => <WorkSite project={id()} quiet={props.quiet} />}
       </Show>
     </div>
   );
@@ -492,7 +496,7 @@ function Projects() {
 
 export type CompanyDesk = "office" | "crew";
 
-export function Company(props: { view: Signal<CompanyDesk> }) {
+export function Company(props: DeskProps & { view: Signal<CompanyDesk> }) {
   const [view, setView] = props.view;
   const trained = actor.progression.isComplete;
   const choices = createMemo(() =>
@@ -509,20 +513,20 @@ export function Company(props: { view: Signal<CompanyDesk> }) {
   );
   return (
     <div class="city-page operations company-page">
-      <Show when={company().name} fallback={<Registration />}>
+      <Show when={company().name} fallback={<Registration quiet={props.quiet} />}>
         <div class="course-picker">
           <h2 class="min-w-0 break-words">{company().name}</h2>
           <Show when={trained(N.Hiring)}>
             <Radio options={choices()} value={view()} onChange={setView} />
           </Show>
         </div>
-        <Show when={trained(N.Hiring) && view() === "office"} fallback={<ContractCrew />}>
+        <Show when={trained(N.Hiring) && view() === "office"} fallback={<ContractCrew quiet={props.quiet} />}>
           <Staff />
           <Show when={trained(N.Benefits)}>
             <Benefits />
           </Show>
           <Show when={trained(N.Projects)}>
-            <Projects />
+            <Projects quiet={props.quiet} />
           </Show>
         </Show>
       </Show>

@@ -126,7 +126,8 @@ function LotPoster(props: { product: Product }) {
   );
 }
 
-function Catalog() {
+type HallProps = { quiet: boolean };
+function Catalog(props: HallProps) {
   const [promoted, advertise] = createSignal(false);
   const [reserve, setReserve] = createSignal(false);
   const adCost = () => formatMoney(auction.paperRate());
@@ -190,7 +191,7 @@ function Catalog() {
                   </div>
                   <Button
                     size="sm"
-                    variant={featured() && canList() ? "primary" : "secondary"}
+                    variant={featured() && canList() && !props.quiet ? "primary" : "secondary"}
                     disabled={!canList()}
                     aria-label={
                       limited && !left()
@@ -212,7 +213,7 @@ function Catalog() {
   );
 }
 
-function Bidding() {
+function Bidding(props: HallProps) {
   const live = () => record().live!;
   const leader = () => live().bids.at(-1)!;
   return (
@@ -263,7 +264,12 @@ function Bidding() {
             </small>
           }
         >
-          <Button size="sm" variant="primary" attention="ready" onClick={auction.close}>
+          <Button
+            size="sm"
+            variant={props.quiet ? "secondary" : "primary"}
+            attention={props.quiet ? undefined : "ready"}
+            onClick={auction.close}
+          >
             <Gavel size={17} aria-hidden="true" />
             {t("hall.accept", { price: formatMoney(leader().amount) })}
           </Button>
@@ -273,7 +279,7 @@ function Bidding() {
   );
 }
 
-function Barter() {
+function Barter(props: HallProps) {
   const [give, setGive] = createSignal<Good>(Resource.Food);
   const [take, setTake] = createSignal<Good>(Resource.Tools);
   const [units, setUnits] = createSignal(1);
@@ -281,7 +287,7 @@ function Barter() {
   const names = createMemo(() => goods.map((value) => ({ value, label: t(`resource.${value}`) })));
   const terms = createMemo(() => auction.quote(give(), take(), units()));
   const barterPrimary = () =>
-    !record().live && terms().status === "ready" && !auction.canList(auction.featured(), false);
+    !props.quiet && !record().live && terms().status === "ready" && !auction.canList(auction.featured(), false);
   const summary = () =>
     t("hall.swapSummary", {
       count: terms().cost,
@@ -359,7 +365,7 @@ function Barter() {
   );
 }
 
-export function MarketHall() {
+export function MarketHall(props: HallProps) {
   return (
     <div class="market-hall">
       <Show when={state().charter}>{(charter) => <small class="met">{t(`hall.${charter()}`)}</small>}</Show>
@@ -374,8 +380,8 @@ export function MarketHall() {
           <small class="met">{t("hall.bonus")}</small>
         </Show>
       </div>
-      <Show when={record().live} fallback={<Catalog />}>
-        <Bidding />
+      <Show when={record().live} fallback={<Catalog {...props} />}>
+        <Bidding {...props} />
       </Show>
       <Show when={record().recent.length}>
         <div class="recent-sales">
@@ -393,7 +399,7 @@ export function MarketHall() {
         </div>
       </Show>
       <Show when={actor.progression.isComplete(ProgressionNode.Barter)}>
-        <Barter />
+        <Barter {...props} />
       </Show>
     </div>
   );

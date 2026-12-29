@@ -42,7 +42,7 @@ export async function decodeSignal(code: string, type: Signal): Promise<RTCSessi
         if (part.done) break;
         raw += part.value;
         if (raw.length > 64_000) {
-          void reader.cancel();
+          await reader.cancel();
           throw Error();
         }
       }
@@ -80,7 +80,12 @@ export function frames<T>(channel: RTCDataChannel, limit: number, receive: (mess
   let closing = false;
   function drain() {
     if (channel.readyState !== "open") return;
-    while (queue.length && channel.bufferedAmount <= highWater) channel.send(queue.shift()!);
+    try {
+      while (queue.length && channel.bufferedAmount <= highWater) channel.send(queue.shift()!);
+    } catch {
+      // A failed send breaks the ordered stream. Closing releases any waiting actions.
+      return channel.close();
+    }
     if (closing && !queue.length) channel.close();
   }
   channel.bufferedAmountLowThreshold = highWater / 2;
@@ -163,7 +168,7 @@ export async function createP2p(events: Events) {
   let pending: RTCPeerConnection | null = null;
   let guest: Pipe | null = null;
   let guestId = "";
-  let ack: { token: string; done: () => void } | null = null;
+  const pendingAcks = new Map<string, { timeout: number; done: () => void }>();
   const peers = new Map<Seat, Pipe>();
   const receipts = new Map<Seat, Map<string, Failure | null>>();
   const connected = (): Seat[] => ["red", ...peers.keys()];
@@ -352,6 +357,17 @@ export async function createP2p(events: Events) {
     await pc.setRemoteDescription(await decodeSignal(code, "answer"));
     if (pending === pc) update({ waiting: true });
   }
+  function finishAck(token: string) {
+    const ack = pendingAcks.get(token);
+    if (!ack) return false;
+    pendingAcks.delete(token);
+    window.clearTimeout(ack.timeout);
+    ack.done();
+    return true;
+  }
+  function clearAcks() {
+    for (const token of pendingAcks.keys()) finishAck(token);
+  }
   function attach(pc: RTCPeerConnection, channel: RTCDataChannel, name: string) {
     const peer = frames<ResponseMessage>(channel, 2500000, (msg) => {
       if (pending !== pc && guest !== peer) return;
@@ -378,9 +394,8 @@ export async function createP2p(events: Events) {
           update({ reply: "", waiting: false });
           sessionStorage.setItem(guestId, msg.token);
         }
-        if (ack) {
-          if (msg.receipt !== ack.token) return;
-          ack.done();
+        if (pendingAcks.size) {
+          if (!msg.receipt || !finishAck(msg.receipt)) return;
           warn(msg.error ?? null);
         }
         events.state(msg.room, msg.city);
@@ -390,7 +405,7 @@ export async function createP2p(events: Events) {
       pc.close();
       if (guest === peer || pending === pc) {
         guest = null;
-        ack?.done();
+        clearAcks();
         cancel();
         warn("offline");
       }
@@ -426,14 +441,7 @@ export async function createP2p(events: Events) {
           disconnect(false);
           warn("offline");
         }, 10000);
-        ack = {
-          token,
-          done() {
-            window.clearTimeout(timeout);
-            ack = null;
-            resolve();
-          },
-        };
+        pendingAcks.set(token, { timeout, done: resolve });
         guest!.send({ op: "act", rev, action, token });
       });
     } else warn("offline");
@@ -463,7 +471,7 @@ export async function createP2p(events: Events) {
       }
       peer.close();
     }
-    ack?.done();
+    clearAcks();
   }
   return {
     open,

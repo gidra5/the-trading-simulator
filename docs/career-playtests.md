@@ -1,5 +1,53 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 49 · Goods, Company and guest actions
+
+I compared production builds of `65ef326` and Milestone 49 in headless Chromium on local Vite preview ports 4549 and 4550. Both builds received the same two-founder room on seed 17. I counted visible gold buttons across the entire workspace, including the focus card, and checked which button stayed enabled.
+
+| Competing actions                                        | Before | After | Gold action after  |
+| -------------------------------------------------------- | -----: | ----: | ------------------ |
+| Wholesale surge sale and low Calm                        |      2 |     1 | Take a break       |
+| Route editor and low Calm                                |      2 |     1 | Take a break       |
+| Wholesale surge sale and a bid ready to accept           |      2 |     1 | Open the auction   |
+| Wholesale surge sale while bidding must continue         |      2 |     1 | Sell               |
+| Unaffordable strike settlement and a bid ready to accept |      2 |     1 | Find striking crew |
+| Affordable strike settlement and a bid ready to accept   |      2 |     1 | Settle strike      |
+| Unaffordable strike settlement and low Calm              |      2 |     1 | Take a break       |
+| Featured consignment and low Calm                        |      2 |     1 | Take a break       |
+| Accept bid and low Calm                                  |      2 |     1 | Take a break       |
+| Barter and low Calm                                      |      2 |     1 | Take a break       |
+| Trade desk spot order and low Calm                       |      2 |     1 | Take a break       |
+| Company registration and low Calm                        |      2 |     1 | Take a break       |
+| Contract crew and low Calm                               |      2 |     1 | Take a break       |
+| Project supply and low Calm                              |      2 |     1 | Take a break       |
+
+All 14 cases left one enabled gold button and no glowing secondary buttons. I checked Goods with a surge and a live auction, Contract crew and the active metro project in English, Ukrainian and Russian at 1440 × 900, 390 × 844 and 320 × 568. Maximum horizontal overflow was 0 px across all 27 layouts in each build.
+
+### Exchange
+
+| Measurement                                                | Before | After |
+| ---------------------------------------------------------- | -----: | ----: |
+| Untouched deposit after city cash fell from $15 to $5      |    $10 |    $5 |
+| Enabled gold Deposit buttons marked ready after that drop  |      0 |     1 |
+| Manually entered $11 after cash fell to $4                 |    $11 |   $11 |
+| Amount after choosing Cash · Max at $15 and dropping to $3 |    $15 |    $3 |
+| Suggested deposit when cash rose from $0 to $5             |     $5 |    $5 |
+| Schedule sell target with no shares                        |      0 |  0.01 |
+
+The same input stayed mounted during the cash drop. Switching Schedule from buy to sell with no shares now says “Reduce the target or free up shares.” The old zero target triggered the generic warning about invalid quantities.
+
+### Direct multiplayer
+
+I held two guest receipts and delivered them separately. The first receipt previously resolved zero actions. It now resolves one and leaves one timer pending. An unrelated host tick leaves the guest snapshot unchanged until the second receipt arrives. After both receipts, no action timers remain and the guest is still connected at 11 seconds.
+
+Disconnecting or closing the channel previously released one of two waiting actions. Both paths now release both actions and clear both timers. I also simulated a full WebRTC send buffer. The channel closed, both promises resolved and neither timer remained.
+
+### Verification
+
+With Node 26.3.1, `pnpm check`, `pnpm build`, Prettier on the changed code, `git diff --check` and all 34 targeted tests passed. Hints, First Shift, Home Tenders, Journey Balance, Localized City, Editions and City Focus passed sequentially. Localized City exceeded its 10-second page-load limit on the first run and passed on retry with the same limit.
+
+The full single-worker Vitest run passed 785 of 793 tests. Eight tests timed out across learning pace, scenario journeys, market calibration, People’s Charter and order-book reconstruction. All 31 tests in those five files passed on a separate run with the same time limits.
+
 ## 2026-12-29 · Milestone 48 · City navigation and action priority
 
 I compared production builds of `09ba86f` and Milestone 48 in headless Chromium using Vite preview on local ports. Both runs used Open City on seed 17 with the clock paused. I counted visible gold buttons across the entire City workspace and checked that the remaining button was enabled.

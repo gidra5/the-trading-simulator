@@ -36,7 +36,7 @@ import "./operations.css";
 const trained = actor.progression.isComplete;
 const { resources, circulation } = actor.inventory;
 const routeSize = () => district.depots() * district.exportRate();
-type RouteProps = { good: Good; editingRoute: Signal<Good | null> };
+type RouteProps = { good: Good; editingRoute: Signal<Good | null>; quiet: boolean };
 function Route(props: RouteProps) {
   const g = props.good;
   const rule = () => district.state().routes[g];
@@ -113,7 +113,12 @@ function Route(props: RouteProps) {
           />
         </Field>
         <div class="freight-direct">
-          <Button size="sm" variant={valid() ? "primary" : "secondary"} disabled={!valid()} onClick={apply}>
+          <Button
+            size="sm"
+            variant={valid() && !props.quiet ? "primary" : "secondary"}
+            disabled={!valid()}
+            onClick={apply}
+          >
             {t("ops.apply")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setEditingRoute(null)}>
@@ -221,7 +226,7 @@ function Commodity(props: RouteProps & { lot: number; inspectBid: (good: Good) =
                 selling
                   ? !stock() || circulation.balance("wholesale") < price()
                   : maxBuy() <= 0 || resources().Money < price();
-              const featured = () => selling && hot() && !disabled() && editingRoute() === null;
+              const featured = () => selling && hot() && !disabled() && editingRoute() === null && !props.quiet;
               return (
                 <Button
                   class={kind}
@@ -256,7 +261,7 @@ function Commodity(props: RouteProps & { lot: number; inspectBid: (good: Good) =
         </small>
       </Show>
       <Show when={trained(N.Exports) && district.depots()}>
-        <Route good={g} editingRoute={props.editingRoute} />
+        <Route good={g} editingRoute={props.editingRoute} quiet={props.quiet} />
       </Show>
     </Panel>
   );
@@ -334,7 +339,7 @@ function WorkshopMarket(props: { lot: number }) {
   );
 }
 
-function Wholesale(props: { inspectBid: (good: Good) => void }) {
+function Wholesale(props: { inspectBid: (good: Good) => void; quiet: boolean }) {
   const [batch, setBatch] = createSignal(5);
   const [expanded, setExpanded] = createSignal(false);
   const editingRoute = createSignal<Good | null>(null);
@@ -409,7 +414,13 @@ function Wholesale(props: { inspectBid: (good: Good) => void }) {
         <For each={goods}>
           {(g) => (
             <Show when={district.unlocked(g)}>
-              <Commodity good={g} lot={batch()} inspectBid={props.inspectBid} editingRoute={editingRoute} />
+              <Commodity
+                good={g}
+                lot={batch()}
+                inspectBid={props.inspectBid}
+                editingRoute={editingRoute}
+                quiet={props.quiet}
+              />
             </Show>
           )}
         </For>
@@ -443,7 +454,7 @@ function Wholesale(props: { inspectBid: (good: Good) => void }) {
 }
 const viewIcons = { wholesale: Store, people: UsersRound, desk: ChartLine, network: Truck, hall: Gavel };
 export type GoodsView = keyof typeof viewIcons;
-export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsView> }) {
+export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsView>; quiet: boolean }) {
   const dispatch = () => trained(N.Entrepreneur) && Object.keys(district.state().network.shops).length >= 2;
   const hasHall = () => trained(N.Auctions);
   const hasDesk = () => trained(N.Barter);
@@ -500,7 +511,11 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
         ([i, s]) => s.shift === "vacant" && !s.partner?.hire && !district.state().plots[+i]?.paused,
       ).length,
   );
+  const [strikeOnPeople, setStrikeOnPeople] = createSignal(false);
   const hall = () => hasHall() && view() === "hall";
+  const liveAuction = () => hasHall() && !hall() && district.state().auction.live;
+  const liveAuctionPrimary = () => !!liveAuction() && district.auction.canClose() && !props.quiet && !strikeOnPeople();
+  const childQuiet = () => props.quiet || liveAuctionPrimary();
   const desk = () => hasDesk() && view() === "desk";
   const outstanding = () => district.state().auction.book.orders.length;
   return (
@@ -525,12 +540,12 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
                 {t("desk.summary", { count: outstanding() })}
               </Button>
             </Show>
-            <Show when={hasHall() && !hall() && district.state().auction.live}>
+            <Show when={liveAuction()}>
               {(live) => (
                 <Button
                   size="sm"
-                  variant="primary"
-                  attention={district.auction.canClose() ? "ready" : undefined}
+                  variant={liveAuctionPrimary() ? "primary" : "secondary"}
+                  attention={liveAuctionPrimary() ? "ready" : undefined}
                   onClick={() => open("hall")}
                 >
                   <Gavel size={15} aria-hidden="true" />
@@ -553,12 +568,12 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
               <Show
                 when={desk()}
                 fallback={
-                  <Show when={people()} fallback={<Wholesale inspectBid={inspectBid} />}>
-                    <Residents inspect={props.inspect} />
+                  <Show when={people()} fallback={<Wholesale inspectBid={inspectBid} quiet={childQuiet()} />}>
+                    <Residents inspect={props.inspect} quiet={props.quiet} onPrimary={setStrikeOnPeople} />
                   </Show>
                 }
               >
-                <TradeDesk sell={selected()} />
+                <TradeDesk sell={selected()} quiet={childQuiet()} />
               </Show>
             }
           >
@@ -566,7 +581,7 @@ export function Goods(props: { inspect: (i: number) => void; view: Signal<GoodsV
           </Show>
         }
       >
-        <MarketHall />
+        <MarketHall quiet={childQuiet()} />
       </Show>
     </div>
   );

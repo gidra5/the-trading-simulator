@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { ArrowRight, Store, Handshake, Wheat, GraduationCap } from "lucide-solid";
 import { blocs } from "../../economy/council";
 import { Checkbox } from "../../ui-kit/Checkbox";
@@ -178,9 +178,11 @@ function Households(props: { trace: (id: string) => void }) {
     </>
   );
 }
-function Union(props: { inspect: (i: number) => void }) {
+type UnionProps = { inspect: (i: number) => void; quiet: boolean };
+function Union(props: UnionProps) {
   const remaining = () => c.state().relief - cycle();
   const canSettle = () => trained(N.Labor) && resources().Money >= street.settlement();
+  const settlePrimary = () => canSettle() && !props.quiet;
   return (
     <Panel
       class="labor-office"
@@ -211,15 +213,18 @@ function Union(props: { inspect: (i: number) => void }) {
         <div class="line flex-wrap">
           <Show when={trained(N.Labor)}>
             <Button
-              variant={canSettle() ? "primary" : "secondary"}
-              attention={canSettle() ? "urgent" : undefined}
+              variant={settlePrimary() ? "primary" : "secondary"}
+              attention={settlePrimary() ? "urgent" : undefined}
               disabled={!canSettle()}
               onClick={street.settleStrike}
             >
               {t("people.settle", { cost: street.settlement() })}
             </Button>
           </Show>
-          <Button variant={canSettle() ? "secondary" : "primary"} onClick={() => props.inspect(c.strike()!)}>
+          <Button
+            variant={!canSettle() && !props.quiet ? "primary" : "secondary"}
+            onClick={() => props.inspect(c.strike()!)}
+          >
             {t("people.inspect")}
           </Button>
         </div>
@@ -349,8 +354,10 @@ function Holdings() {
     </>
   );
 }
-export function Residents(props: { inspect: (i: number) => void }) {
+export function Residents(props: UnionProps & { onPrimary: (active: boolean) => void }) {
   const [view, pick] = createSignal<(typeof pages)[number]>("market");
+  createEffect(() => props.onPrimary(view() === "market" && !!subviewAttention.households()));
+  onCleanup(() => props.onPrimary(false));
   const options = createMemo(() =>
     pages.map((value) => ({
       value,
@@ -381,7 +388,7 @@ export function Residents(props: { inspect: (i: number) => void }) {
         <Storefront />
         <Households trace={trace} />
         <Show when={trained(N.Outreach) || trained(N.Labor)}>
-          <Union inspect={props.inspect} />
+          <Union inspect={props.inspect} quiet={props.quiet} />
         </Show>
       </Show>
       <Show when={view() === "ledger"}>

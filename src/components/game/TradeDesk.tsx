@@ -224,7 +224,7 @@ function TradeHistory() {
   );
 }
 
-export function TradeDesk(props: { sell: Good | null }) {
+export function TradeDesk(props: { sell: Good | null; quiet: boolean }) {
   const [mode, setMode] = createSignal<"spot" | "rule">("spot");
   const [rule, setRule] = createSignal(initial(props.sell));
   const [editing, setEditing] = createSignal<number | null>(null);
@@ -600,7 +600,7 @@ export function TradeDesk(props: { sell: Good | null }) {
                   : status(rule(), shown())}
             </span>
           </Show>
-          <Button variant={canSubmit() ? "primary" : "secondary"} type="submit" disabled={!canSubmit()}>
+          <Button variant={canSubmit() && !props.quiet ? "primary" : "secondary"} type="submit" disabled={!canSubmit()}>
             {t(!standing() ? "desk.manual" : editing() === null ? "desk.place" : "desk.replace")}
           </Button>
         </div>
