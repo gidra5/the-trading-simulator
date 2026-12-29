@@ -14,7 +14,7 @@ import {
   UsersRound,
   X,
 } from "lucide-solid";
-import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { formatMoney } from "../components/game/format";
 import { lotNumber } from "../components/game/location";
 import { basePrice, goods, plans, type Good } from "../economy/district";
@@ -35,10 +35,12 @@ import {
   ventureKinds,
   type VentureKind,
   arrival,
+  centsOK,
   connection,
   eligibleEndpoint,
   isEmployed,
   sides,
+  unitsOK,
   type ContractsState,
 } from "./contracts";
 import { online } from "./online";
@@ -85,7 +87,17 @@ const total = (o: Pick<Contract, "side" | "units" | "good" | "cents">) =>
     : t("deals.orderTotal", { quantity: o.units, amount: cost(o.cents), item: product(o.good) });
 const status = (o: Pick<Contract, "sent" | "paid">, units: number) =>
   t("deals.progress", { done: o.sent, total: units, amount: cost(o.paid) });
-const price = (s: string) => Math.round(Number(s) * 100);
+const price = (s: string) => {
+  const dollars = Number(s);
+  const cents = Math.round(dollars * 100);
+  return cents / 100 === dollars ? cents : 0;
+};
+const minimum = () => t("deals.minimum", { amount: formatMoney(district.council.wageFactor()) });
+const priceError = (cents: number, hire: boolean) => {
+  if (!centsOK(cents)) return t("deals.badPrice");
+  if (hire && cents < Math.round(district.council.wageFactor() * 100)) return minimum();
+  return "";
+};
 const options = (view: (typeof views)[number]) => t(`deals.${view}`);
 
 function Posting(props: { finish: () => void }) {
@@ -98,11 +110,12 @@ function Posting(props: { finish: () => void }) {
   const locations = createMemo(() => points(side(), good()), [], { equals: sameOptions });
   const chosen = () => locations().find((l) => l.value === source())?.value ?? locations()[0]?.value ?? "";
   const at = () => lot(chosen());
-  const terms = () => {
+  const terms = createMemo(() => {
     const cell = at();
     const item = hire() && cell !== null ? plans[district.state().plots[cell].kind].output! : good();
     return { side: side(), at: cell, good: item, units: Number(amount()), cents: price(value()) };
-  };
+  });
+  const invalid = createMemo(() => (unitsOK(terms().units) ? priceError(terms().cents, hire()) : t("deals.badUnits")));
   const reset = (s: Side, item: Good) => {
     change(s);
     choose(item);
@@ -115,6 +128,7 @@ function Posting(props: { finish: () => void }) {
       mineOffers = book().offers.filter((a) => a.author === mine() || a.other === mine());
     if (mineOffers.length >= 8) return t("deals.limit");
     if (hire() && o.at === null) return t("deals.jobHelp");
+    if (invalid()) return invalid();
     if (
       mineOffers.some((a) => a.author === mine() && !a.other && a.side === o.side && a.at === o.at && a.good === o.good)
     )
@@ -183,7 +197,7 @@ function Posting(props: { finish: () => void }) {
         </Field>
       </div>
       <div class="contract-meta">
-        <b>{t("deals.quote", { amount: cost(terms().cents * terms().units) })}</b>
+        <b>{t("deals.quote", { amount: cost(invalid() ? 0 : terms().cents * terms().units) })}</b>
         <small>
           {side() === "sale"
             ? t("deals.onHand", {
@@ -192,11 +206,9 @@ function Posting(props: { finish: () => void }) {
             : t("deals.balance", { amount: formatMoney(stock().Money) })}
         </small>
       </div>
-      <small>
-        {hire()
-          ? t("deals.minimum", { amount: formatMoney(district.council.wageFactor()) })
-          : t(at() === null ? "deals.direct" : "deals.transport")}
-      </small>
+      <Show when={!hire() || !invalid()}>
+        <small>{hire() ? minimum() : t(at() === null ? "deals.direct" : "deals.transport")}</small>
+      </Show>
       <Show when={!hire() && locations().length === 1}>
         <small>{t("deals.noFactory")}</small>
       </Show>
@@ -221,6 +233,8 @@ const replyGate = (o: Contract, at: number | null, cents: number, rail = replyRa
   const hire = o.side === "hire",
     buying = o.side === "sale",
     direct = !hire && at === null && o.at === null;
+  const error = priceError(cents, hire);
+  if (error) return error;
   if (hire && isEmployed(book(), mine())) return t("deals.employed");
   if (rail && !district.logistics.railway() && !peer(o.author)?.railway) return t("deals.railNeeded");
   if (buying) {
@@ -230,28 +244,36 @@ const replyGate = (o: Contract, at: number | null, cents: number, rail = replyRa
   return "";
 };
 
-function Reply(props: { o: Contract; featured: boolean }) {
-  const o = () => props.o;
+type NoticeProps = { offer: Contract; featured: boolean; counter: boolean; setCounter: (open: boolean) => void };
+function Reply(props: NoticeProps) {
+  const o = () => props.offer;
   const hire = () => o().side === "hire",
     buying = () => o().side === "sale";
   const [endpoint, pick] = createSignal("");
-  const [counter, toggle] = createSignal(false);
+  onCleanup(() => {
+    if (props.counter) props.setCounter(false);
+  });
   const [value, ask] = createSignal((o().cents / 100).toFixed(2));
   const choices = createMemo(() => points(buying() ? "buy" : "sale", o().good), [], { equals: sameOptions });
   const at = () => (hire() || !choices().some((p) => p.value === endpoint()) ? null : lot(endpoint()));
   const direct = () => !hire() && at() === null && o().at === null;
   const bid = () => o().bids.find((b) => b.seat === mine());
   const rail = createMemo(() => replyRail(o(), at()));
-  const gate = () => replyGate(o(), at(), counter() ? price(value()) : o().cents, rail());
+  const gate = () => {
+    const cents = props.counter ? price(value()) : o().cents;
+    const current = bid();
+    if (props.counter && current?.at === at() && current.cents === cents) return t("deals.sameBid");
+    return replyGate(o(), at(), cents, rail());
+  };
   return (
     <form
       class="contract-reply"
       onSubmit={(e) => {
         e.preventDefault();
         if (gate()) return;
-        if (counter()) online.deal({ kind: "bid", id: o().id, at: at(), cents: price(value()) });
+        if (props.counter) online.deal({ kind: "bid", id: o().id, at: at(), cents: price(value()) });
         else online.deal({ kind: "accept", id: o().id, at: at() });
-        toggle(false);
+        if (props.counter) props.setCounter(false);
       }}
     >
       <div class="contract-row">
@@ -260,7 +282,7 @@ function Reply(props: { o: Contract; featured: boolean }) {
             <Select value={String(at() ?? "")} options={choices()} onChange={(e) => pick(e.currentTarget.value)} />
           </Field>
         </Show>
-        <Show when={counter()}>
+        <Show when={props.counter}>
           <Field label={t(hire() ? "deals.perBatch" : "deals.perUnit")}>
             <TextInput
               type="number"
@@ -276,14 +298,14 @@ function Reply(props: { o: Contract; featured: boolean }) {
         </Show>
         <Button
           type="submit"
-          variant={!gate() && (props.featured || counter()) ? "primary" : "secondary"}
+          variant={!gate() && (props.featured || props.counter) ? "primary" : "secondary"}
           size="sm"
           disabled={!!gate()}
         >
-          {t(counter() ? "deals.sendBid" : hire() || direct() ? `deals.accept.${o().side}` : "deals.connect")}
+          {t(props.counter ? "deals.sendBid" : hire() || direct() ? `deals.accept.${o().side}` : "deals.connect")}
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => toggle(!counter())}>
-          {t(counter() ? "city.cancel" : "deals.counter")}
+        <Button type="button" size="sm" variant="ghost" onClick={() => props.setCounter(!props.counter)}>
+          {t(props.counter ? "city.cancel" : "deals.counter")}
         </Button>
       </div>
       <small classList={{ "text-warning": !!gate() }}>
@@ -306,7 +328,7 @@ function Reply(props: { o: Contract; featured: boolean }) {
   );
 }
 
-function Notice(props: Inspect & { offer: Contract; featured: boolean }) {
+function Notice(props: Inspect & NoticeProps) {
   const o = () => props.offer,
     own = () => o().author === mine(),
     involved = () => own() || o().other === mine();
@@ -406,7 +428,7 @@ function Notice(props: Inspect & { offer: Contract; featured: boolean }) {
         when={involved()}
         fallback={
           <Show when={!o().other && canReply(o())}>
-            <Reply o={o()} featured={props.featured} />
+            <Reply {...props} />
           </Show>
         }
       >
@@ -513,6 +535,7 @@ export function Gazette() {
   const venture = () => book().venture;
   const kind = () => venture()?.project ?? project();
   const remaining = () => targets[kind()] - (venture()?.funded ?? 0);
+  const charge = (amount: number) => Math.min(amount, remaining());
   const founders = createMemo(() =>
     [
       ...online.peers(),
@@ -527,6 +550,7 @@ export function Gazette() {
       (a, b) => b.earned - a.earned || b.deliveries - a.deliveries || seats.indexOf(a.seat) - seats.indexOf(b.seat),
     ),
   );
+  const owed = () => founders().reduce((sum, f) => sum + (venture()?.pledges[f.seat] ?? 0), 0);
   const submit = () => {
     if (!note().trim()) return;
     online.deal({ kind: "note", text: note() });
@@ -624,11 +648,11 @@ export function Gazette() {
               fallback={
                 <Show when={trained(ProgressionNode.Venture)}>
                   <div class="contract-row">
-                    <For each={pledges.filter((amount) => amount <= remaining())}>
+                    <For each={pledges.filter((amount, i) => amount <= remaining() || (i === 0 && remaining() > 0))}>
                       {(amount) => (
                         <Button
                           size="sm"
-                          disabled={stock().Money < amount}
+                          disabled={stock().Money < charge(amount)}
                           onClick={() =>
                             online.deal(
                               venture()
@@ -637,12 +661,17 @@ export function Gazette() {
                             )
                           }
                         >
-                          {t(venture() ? "venture.add" : "venture.open", { amount: "$" + amount })}
+                          {t(venture() ? "venture.add" : "venture.open", { amount: "$" + charge(amount) })}
                         </Button>
                       )}
                     </For>
                     <Show when={venture()?.author === mine()}>
-                      <Button size="sm" variant="ghost" onClick={() => online.deal({ kind: "cancelVenture" })}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={actor.inventory.circulation.balance("industry") < owed()}
+                        onClick={() => online.deal({ kind: "cancelVenture" })}
+                      >
                         {t("venture.cancel")}
                       </Button>
                     </Show>
@@ -678,13 +707,7 @@ export function Gazette() {
               placeholder={t("gazette.placeholder")}
               onInput={(e) => write(e.currentTarget.value)}
             />
-            <Button
-              type="submit"
-              class="shrink-0"
-              variant={note().trim() ? "primary" : "secondary"}
-              size="sm"
-              disabled={!note().trim()}
-            >
+            <Button type="submit" class="shrink-0" size="sm" disabled={!note().trim()}>
               {t("gazette.send")}
             </Button>
           </form>
@@ -710,7 +733,14 @@ export function Gazette() {
 }
 
 export type ContractFilter = { seat: Seat; at: number };
-export function Contracts(props: Inspect & { filter: ContractFilter | null; clear: () => void }) {
+export function Contracts(
+  props: Inspect & {
+    filter: ContractFilter | null;
+    clear: () => void;
+    quiet: boolean;
+    onComposing: (active: boolean) => void;
+  },
+) {
   const matches = (o: Contract | ContractsState["history"][number]) => {
     const f = props.filter;
     return !f || ("at" in o && ((o.author === f.seat && o.at === f.at) || (o.other === f.seat && o.there === f.at)));
@@ -726,7 +756,11 @@ export function Contracts(props: Inspect & { filter: ContractFilter | null; clea
   );
   let board!: HTMLElement;
   const [view, setView] = createSignal<(typeof views)[number]>("open");
-  const [editing, edit] = createSignal(false);
+  const [form, setForm] = createSignal<"post" | number | null>(null);
+  const editing = () => form() === "post";
+  const idle = () => form() === null && !props.quiet;
+  createEffect(() => props.onComposing(form() !== null));
+  onCleanup(() => props.onComposing(false));
   const open = createMemo(() => book().offers.filter((o) => !o.other && matches(o)));
   const live = createMemo(() => book().offers.filter((o) => o.other && matches(o)));
   const counts = createMemo(() => ({ open: open().length, live: live().length, history: history().length }));
@@ -740,10 +774,11 @@ export function Contracts(props: Inspect & { filter: ContractFilter | null; clea
     { equals: sameOptions },
   );
   const rows = createMemo(() => (view() === "open" ? open() : live()).map((o) => o.id));
-  const featuredId = createMemo(
-    () =>
-      open().find((o) => (o.author === mine() ? o.bids.length > 0 : canReply(o) && !replyGate(o, null, o.cents)))?.id,
-  );
+  const featuredId = createMemo(() => {
+    if (!idle() || view() !== "open") return;
+    return open().find((o) => (o.author === mine() ? o.bids.length > 0 : canReply(o) && !replyGate(o, null, o.cents)))
+      ?.id;
+  });
   createEffect(
     on(
       () => props.filter,
@@ -770,8 +805,8 @@ export function Contracts(props: Inspect & { filter: ContractFilter | null; clea
         </div>
         <Button
           size="sm"
-          variant={editing() ? "ghost" : view() === "open" && featuredId() ? "secondary" : "primary"}
-          onClick={() => edit(!editing())}
+          variant={editing() ? "ghost" : idle() && !featuredId() ? "primary" : "secondary"}
+          onClick={() => setForm(editing() ? null : "post")}
         >
           <Show when={editing()} fallback={<Plus size={16} />}>
             <X size={16} />
@@ -794,7 +829,7 @@ export function Contracts(props: Inspect & { filter: ContractFilter | null; clea
       <Show when={editing()}>
         <Posting
           finish={() => {
-            edit(false);
+            setForm(null);
             props.clear();
             setView("open");
           }}
@@ -825,7 +860,15 @@ export function Contracts(props: Inspect & { filter: ContractFilter | null; clea
             <For each={rows()}>
               {(id) => (
                 <Show when={book().offers.find((o) => o.id === id)}>
-                  {(o) => <Notice offer={o()} featured={!editing() && id === featuredId()} inspect={props.inspect} />}
+                  {(o) => (
+                    <Notice
+                      offer={o()}
+                      featured={id === featuredId()}
+                      counter={form() === id}
+                      setCounter={(open) => setForm(open ? id : null)}
+                      inspect={props.inspect}
+                    />
+                  )}
                 </Show>
               )}
             </For>

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { roomPath, trainRoom } from "./fixtures.mjs";
+import { joinWorld, openWorld, removeFounder, simulateWorld } from "../../.partners-build/engine.mjs";
+import { roomPath, trainRoom, trainSeat } from "./fixtures.mjs";
 import { openRooms } from "./rooms.mjs";
 
 test("two independent founders staff a vacancy, counterbid, ship factory inputs and dismiss the worker", (t) => {
@@ -40,6 +41,8 @@ test("two independent founders staff a vacancy, counterbid, ship factory inputs 
   const offer = deal("a", { kind: "post", side: "hire", at: 275, units: 12, good: "Commodities", cents: 170 });
   assert.equal(offer.error, null);
   assert.equal(deal("b", { kind: "bid", id: 1, cents: 185, at: null }).error, null);
+  assert.equal(deal("b", { kind: "bid", id: 1, cents: 185, at: null }).error, "refused");
+  assert.equal(sync("a").city.contracts.next, 3);
   assert.equal(deal("b", { kind: "award", id: 1, bid: 2 }).error, "refused");
   assert.equal(deal("a", { kind: "award", id: 1, bid: 2 }).error, null);
   assert.equal(work("b", shift).error, "refused");
@@ -66,4 +69,87 @@ test("two independent founders staff a vacancy, counterbid, ship factory inputs 
   const settled = advance().city;
   assert.equal(settled.contracts.loads.length, 0);
   assert.equal(settled.contracts.history.filter((e) => e.outcome === "canceled").length, 2);
+});
+
+function setIndustry(w, amount) {
+  const pool = w.players.red.actor.inventory.circulation.balances;
+  pool.bank += pool.industry - amount;
+  pool.industry = amount;
+}
+
+function depart(author, stake, industry) {
+  const w = openWorld(null, "Nora", 17);
+  assert.ok(joinWorld(w, "blue", "Cam"));
+  for (const player of Object.values(w.players)) {
+    trainSeat(player, "Venture");
+    player.actor.inventory.resources.Money = 200;
+    w.players.red.actor.inventory.circulation.balances.bank -= 200;
+  }
+  const deal = (seat, action) => simulateWorld(w, 0, seat, { kind: "deal", action }, w.connected);
+  assert.ok(deal(author, { kind: "venture", project: "canal", pledge: 60 }));
+  if (stake) assert.ok(deal(author === "red" ? "blue" : "red", { kind: "pledge", amount: stake }));
+  setIndustry(w, industry);
+  const bank = w.players.red.actor.inventory.circulation.balances.bank;
+  // As in a persisted room, each snapshot starts with its own copy of the treasury.
+  w.players = JSON.parse(JSON.stringify(w.players));
+  removeFounder(w, "blue");
+  const { balances } = w.players.red.actor.inventory.circulation;
+  const returned = balances.bank - bank;
+  // A clock advance reconciles the entire world even when no venture remains.
+  simulateWorld(w, 1, "red", null, ["red"]);
+  return {
+    w,
+    returned,
+    cash: () => w.players.red.actor.inventory.resources.Money,
+    deal: (action) => deal("red", action),
+  };
+}
+
+test("a departing author refunds everyone when industry covers the venture", () => {
+  const { w, returned, cash } = depart("blue", 40, 100);
+  assert.equal(w.contracts.venture, null);
+  assert.equal(cash(), 200);
+  assert.equal(returned, 200);
+});
+
+test("a short author refund preserves the other founder's stake and allows a clamped final pledge", () => {
+  const { w, returned, cash, deal } = depart("blue", 40, 7.75);
+  assert.equal(returned, 147);
+  assert.equal(cash(), 160);
+  assert.equal(w.players.red.actor.inventory.circulation.balances.industry, 0.75);
+  const v = w.contracts.venture;
+  assert.equal(v.author, "red");
+  assert.equal(v.funded, 93);
+  assert.deepEqual(v.pledges, { red: 40 });
+  assert.equal(deal({ kind: "cancelVenture" }), false);
+  assert.ok(deal({ kind: "pledge", amount: 20 }));
+  assert.ok(deal({ kind: "pledge", amount: 20 }));
+  assert.equal(cash(), 133);
+  assert.equal(w.contracts.venture.funded, 120);
+  assert.equal(w.contracts.venture.until, 24);
+  assert.equal(w.contracts.history[0].author, "red");
+});
+
+test("the successor and the original author can cancel once industry covers only the live stake", () => {
+  for (const [author, stake, returned] of [
+    ["blue", 40, 147],
+    ["red", 60, 167],
+  ]) {
+    const { w, returned: refund, cash, deal } = depart(author, 40, 7.75);
+    assert.equal(refund, returned);
+    assert.equal(w.contracts.venture.funded, 93);
+    assert.deepEqual(w.contracts.venture.pledges, { red: stake });
+    setIndustry(w, stake);
+    assert.ok(deal({ kind: "cancelVenture" }));
+    assert.equal(w.contracts.venture, null);
+    assert.equal(cash(), 200);
+    assert.equal(w.players.red.actor.inventory.circulation.balances.industry, 0);
+  }
+});
+
+test("a sole departing author recovers available whole dollars without leaving a venture", () => {
+  const { w, returned } = depart("blue", 0, 7.75);
+  assert.equal(returned, 147);
+  assert.equal(w.contracts.venture, null);
+  assert.equal(w.players.red.actor.inventory.circulation.balances.industry, 0.75);
 });

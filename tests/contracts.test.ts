@@ -219,6 +219,23 @@ test("factory contracts ship the real output buffer against buyer cash and occup
   expect(book.history[0]).toMatchObject({ outcome: "canceled", sent: 6, paid: 1500 });
 });
 
+test("repeating a counterbid preserves its ID and position, but changing the endpoint or price replaces it", () => {
+  const { red, blue, act, book } = room();
+  const bid = { kind: "bid", id: 1, at: null, cents: 180 } as const;
+  expect(red(sale)).toBe(true);
+  expect(blue(bid)).toBe(true);
+  expect(act("gold", bid)).toBe(true);
+  const before = structuredClone(book);
+  expect(blue(bid)).toBe(false);
+  expect(book).toEqual(before);
+  expect(blue({ ...bid, at: 276 })).toBe(true);
+  expect(blue({ ...bid, at: 276, cents: 190 })).toBe(true);
+  expect(book.offers[0].bids).toEqual([
+    { seat: "gold", id: 3, at: null, cents: 180 },
+    { seat: "blue", id: 5, at: 276, cents: 190 },
+  ]);
+});
+
 test("public procurement honors only the selected live bid and settles stocked goods once", () => {
   const { red, blue, book, act, players, wallet } = room();
   wallet(players.blue).Food = 7;
@@ -320,6 +337,42 @@ test("malformed messages, unowned cells, stale offers and arbitrary goods cannot
   expect(book.history[0].outcome).toBe("expired");
   expect(blue({ kind: "accept", id: 1, at: 276 })).toBe(false);
   expect(players).toEqual(before);
+});
+
+test("a departing author can be repaid in full while the next live founder keeps the venture", () => {
+  const { red, blue, act, players, book, wallet } = room();
+  expect(red({ kind: "venture", project: "canal", pledge: 40 })).toBe(true);
+  expect(act("gold", { kind: "pledge", amount: 20 })).toBe(true);
+  expect(blue({ kind: "pledge", amount: 40 })).toBe(true);
+  players.red.actor.inventory.circulation.balances.industry = 45;
+  releaseDeals(book, players, "red");
+  expect(wallet(players.red).Money).toBe(100000);
+  expect(book.venture).toMatchObject({ author: "blue", funded: 60 });
+  expect(book.venture!.pledges).toEqual({ blue: 40, gold: 20 });
+  expect(blue({ kind: "cancelVenture" })).toBe(false);
+  expect(wallet(players.blue).Money).toBe(99960);
+  expect(wallet(players.gold).Money).toBe(99980);
+});
+
+test("a stale pledge neither blocks cancellation nor earns Exchange Hall study for a missing seat", () => {
+  const { red, players, book, wallet } = room();
+  const start = () => {
+    expect(red({ kind: "venture", project: "exchangeHall", pledge: 60 })).toBe(true);
+    book.venture!.pledges.green = 80;
+    book.venture!.funded += 80;
+  };
+  start();
+  players.red.actor.inventory.circulation.balances.industry = 60;
+  expect(red({ kind: "cancelVenture" })).toBe(true);
+  expect(wallet(players.red).Money).toBe(100000);
+  start();
+  expect(red({ kind: "pledge", amount: 60 })).toBe(true);
+  expect(players.red.district.academy.points).toBe(15);
+  expect(players.blue.district.academy.points).toBe(0);
+  releaseDeals(book, players, "red");
+  expect(book.venture!.pledges.red).toBeUndefined();
+  expect(book.venture).toMatchObject({ until: 24, funded: 200 });
+  expect(wallet(players.red).Money).toBe(99880);
 });
 
 test("the Exchange Hall awards study to contributors and counts only research actually completed", () => {

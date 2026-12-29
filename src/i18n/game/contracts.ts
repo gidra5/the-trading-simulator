@@ -30,6 +30,8 @@ export const contracts = {
   "deals.units": "Units",
   "deals.perUnit": "Price per unit ($)",
   "deals.perBatch": "Pay per batch ($)",
+  "deals.badUnits": "Enter a whole number from 1 to 240.",
+  "deals.badPrice": "Enter $0.01 to $10,000 in whole cents.",
   "deals.minimum": "Legal minimum {{ amount }} per batch. Only completed batches pay.",
   "deals.jobHelp":
     "List an open shift to let another founder run it. Stop automatic hiring and free a staffed workshop to make a vacancy.",
@@ -74,6 +76,7 @@ export const contracts = {
   "deals.connect": "Connect workshops",
   "deals.counter": "Counteroffer",
   "deals.sendBid": "Send bid",
+  "deals.sameBid": "You’ve already placed this bid.",
   "deals.award": "Accept bid",
   "deals.withdraw": "Withdraw bid",
   "deals.bid": "{{ name }} offered {{ amount }} each",

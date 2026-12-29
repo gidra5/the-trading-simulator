@@ -44,6 +44,18 @@ const rival = (id: Borough) => t(`neighbor.${id}.firm`);
 const chapter = (id: Borough) => ([0, 1, 2, 3, 4] as const)[firm(id).trust];
 const item = (g: Good) => t(`resource.${g}`);
 const stock = (g: Good) => Math.floor(actor.inventory.resources()[g]);
+const canSend = () => {
+  const tender = activeTender();
+  return !!tender && stock(tender.good) >= 1;
+};
+const canGive = () => {
+  const offer = neighborhood().offer;
+  return !!offer && stock(neighborsByBorough[offer.borough].request) >= offer.requested;
+};
+const canSupply = () => {
+  const offer = neighborhood().offer;
+  return !!offer?.bid && stock(neighborsByBorough[offer.borough].input) >= offer.units;
+};
 const deadline = (cycle: number) =>
   t("city.time", { seconds: Math.max(0, Math.ceil((cycle * cycleMs - time.time()) / 1000)) });
 
@@ -121,7 +133,7 @@ export function NeighborNote(props: { onOpen: () => void }) {
   );
 }
 
-function Invoice() {
+function Invoice(props: { primary: boolean }) {
   const otherCreditor = () => {
     const seat = online.creditor();
     return online.seat() && seat !== online.seat() ? seat : null;
@@ -169,8 +181,8 @@ function Invoice() {
                 <Show when={bill().phase === "default"}>
                   <Button
                     size="sm"
-                    variant="primary"
-                    attention="urgent"
+                    variant={props.primary ? "primary" : "secondary"}
+                    attention={props.primary ? "urgent" : undefined}
                     onClick={() => district.resolveInvoice(bill(), "petition")}
                   >
                     <Scale size={16} />
@@ -182,8 +194,8 @@ function Invoice() {
             <Show when={!otherCreditor() && bill().phase === "cleared"}>
               <Button
                 size="sm"
-                variant="primary"
-                attention="ready"
+                variant={props.primary ? "primary" : "secondary"}
+                attention={props.primary ? "ready" : undefined}
                 onClick={() => district.resolveInvoice(bill(), "cash")}
               >
                 {t("neighbor.invoice.cash", { amount: formatMoney(bill().held) })}
@@ -196,13 +208,11 @@ function Invoice() {
   );
 }
 
-function SupplyTender() {
+function SupplyTender(props: { primary: boolean }) {
   return (
     <Show when={activeTender()}>
       {(tender) => {
         const good = () => tender().good;
-        const canSend = () => stock(good()) >= 1;
-        const tenderPrimary = () => !actionableInvoice() && canSend();
         const progress = () =>
           t("neighbor.progress", {
             item: item(good()),
@@ -229,8 +239,8 @@ function SupplyTender() {
             <div class="neighbor-reply-row">
               <Button
                 size="sm"
-                variant={tenderPrimary() ? "primary" : "secondary"}
-                attention={tenderPrimary() ? "ready" : undefined}
+                variant={props.primary ? "primary" : "secondary"}
+                attention={props.primary ? "ready" : undefined}
                 disabled={!canSend()}
                 onClick={district.deliverTender}
               >
@@ -245,7 +255,7 @@ function SupplyTender() {
   );
 }
 
-function Letter() {
+function Letter(props: { primary: boolean }) {
   const wait = () => neighborhood().cooldown;
   return (
     <Show
@@ -285,14 +295,8 @@ function Letter() {
       {(offer) => {
         const id = offer.borough;
         const { request, input } = neighborsByBorough[id];
-        const canGive = () => stock(request) >= offer.requested;
-        const canSupply = () => !!offer.bid && stock(input) >= offer.units;
-        const letterBusy = () => {
-          const tender = activeTender();
-          return !!actionableInvoice() || (!!tender && stock(tender.good) >= 1);
-        };
-        const givePrimary = () => !letterBusy() && canGive();
-        const supplyPrimary = () => !letterBusy() && !canGive() && canSupply();
+        const givePrimary = () => props.primary && canGive();
+        const supplyPrimary = () => props.primary && !canGive();
         const support = () =>
           chapter(id) < 3
             ? t("neighbor.project", { item: item(request) })
@@ -399,7 +403,7 @@ function PartnerExchange(props: { borough: Borough }) {
     sell: district.partnerQuote(props.borough, "sell"),
   }));
   const primary = () => {
-    if (neighborhood().offer || activeInvoice() || activeTender()) return null;
+    if (online.seat() || neighborhood().offer || activeInvoice() || activeTender()) return null;
     return partnerSides.find((side) => quotes()[side].maxUnits > 0);
   };
   return (
@@ -618,16 +622,23 @@ function Directory(props: Visit) {
 }
 
 export function Neighbors(props: Visit & { filter: ContractFilter | null; clear: () => void }) {
+  const [composing, setComposing] = createSignal(false);
+  const localPrimary = createMemo(() => {
+    if (composing() || !localContact()) return;
+    if (actionableInvoice()) return "invoice";
+    if (canSend()) return "tender";
+    if (canGive() || canSupply()) return "letter";
+  });
   return (
     <div class="neighbors-page">
       <Show when={online.seat()}>
-        <Contracts {...props} />
+        <Contracts {...props} quiet={!!localPrimary()} onComposing={setComposing} />
         <Gazette />
       </Show>
       <Show when={localContact()}>
-        <Invoice />
-        <SupplyTender />
-        <Letter />
+        <Invoice primary={localPrimary() === "invoice"} />
+        <SupplyTender primary={localPrimary() === "tender"} />
+        <Letter primary={localPrimary() === "letter"} />
       </Show>
       <Directory inspect={props.inspect} />
     </div>

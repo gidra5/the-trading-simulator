@@ -387,7 +387,7 @@ test("a proposer refunds every contributor, including repeat pledges, before sea
   expect(world.contracts.venture).toBeNull();
   expect(wallet("red")).toBe(before[0]);
 });
-test("a departing proposer closes an open venture even when industry cannot refund it", () => {
+test("an empty industry account transfers the venture without giving a replacement founder a stake", () => {
   const { world, act, view } = room();
   expect(act("blue", { kind: "venture", project: "canal", pledge: 40 })).toBe(true);
   expect(act("red", { kind: "pledge", amount: 20 })).toBe(true);
@@ -396,9 +396,14 @@ test("a departing proposer closes an open venture even when industry cannot refu
   balances.industry = 0;
   expect(act("blue", { kind: "cancelVenture" })).toBe(false);
   removeFounder(world, "blue");
-  expect(world.contracts.venture).toBeNull();
+  expect(world.contracts.venture).toMatchObject({ author: "red", funded: 60, until: null });
+  expect(world.contracts.venture!.pledges).toEqual({ red: 20 });
   expect(joinWorld(world, "blue", "Kai")).toBe(true);
-  expect(act("red", { kind: "venture", project: "powerLine", pledge: 20 })).toBe(true);
+  expect(act("red", { kind: "cancelVenture" })).toBe(false);
+  expect(act("red", { kind: "pledge", amount: 60 })).toBe(true);
+  const { player, peers, contracts } = view("blue");
+  expect(neighborhood("blue", peers, player, contracts).ventureBuff).toBeNull();
+  expect(contracts.history[0]).toMatchObject({ author: "red", project: "canal", paid: 12000 });
 });
 test("dispatches reject controls, trim text and retain the twelve newest notes", () => {
   const { world, act } = room();

@@ -90,7 +90,8 @@ const shopAt = (p: GameSnapshot, at: number | null) => (at === null ? null : p.d
 const reserve = (s: Shop) => (s.partner ??= { hire: 0, cents: 0, earned: 0, outbound: 0, imports: {} });
 const cash = (p: GameSnapshot) => Math.floor(p.actor.inventory.resources.Money * 100 + 1e-7);
 const stock = (p: GameSnapshot) => p.actor.inventory.resources;
-const centsOK = (cents: number) => Number.isSafeInteger(cents) && cents >= 1 && cents <= 1_000_000;
+export const centsOK = (cents: number) => Number.isSafeInteger(cents) && cents >= 1 && cents <= 1_000_000;
+export const unitsOK = (units: number) => Number.isSafeInteger(units) && units >= 1 && units <= 240;
 const opposite = (side: Side) => (side === "sale" ? "buy" : "sale");
 const withinLimit = (book: ContractsState, seat: Seat) =>
   book.offers.filter((o) => o.author === seat || o.other === seat).length < 8;
@@ -340,8 +341,11 @@ function venturePayment(players: Players, seat: Seat, amount: number) {
   return true;
 }
 function refund(players: Players, v: JointVenture) {
-  if (Object.values(players)[0]!.actor.inventory.circulation.balances.industry < v.funded) return false;
-  for (const s of seats) if (v.pledges[s]) venturePayment(players, s, -v.pledges[s]!);
+  const founders = seats.filter((s) => players[s] && v.pledges[s]);
+  const owed = founders.reduce((sum, s) => sum + v.pledges[s]!, 0);
+  const industry = players[founders[0]]?.actor.inventory.circulation.balances.industry ?? 0;
+  if (industry < owed) return false;
+  for (const s of founders) venturePayment(players, s, -v.pledges[s]!);
   return true;
 }
 function contribute(
@@ -360,7 +364,7 @@ function contribute(
   v.funded += amount;
   if (v.funded === targets[v.project]) {
     v.until = cycle + 24;
-    if (v.project === "exchangeHall") for (const s of seats) if (v.pledges[s]) study(players[s]!, 15);
+    if (v.project === "exchangeHall") for (const s of seats) if (v.pledges[s] && players[s]) study(players[s], 15);
     record(book, {
       id: book.next++,
       side: "venture",
@@ -451,9 +455,7 @@ export function deal(book: ContractsState, players: Players, seat: Seat, action:
     if (
       !sides.includes(side) ||
       !goods.includes(good) ||
-      !Number.isSafeInteger(units) ||
-      units < 1 ||
-      units > 240 ||
+      !unitsOK(units) ||
       !centsOK(cents) ||
       !withinLimit(book, seat)
     )
@@ -515,6 +517,7 @@ export function deal(book: ContractsState, players: Players, seat: Seat, action:
   if (action.kind === "accept") return sign(book, players, o, { seat, at: action.at, cents: o.cents }, cycle, true);
   if (action.kind !== "bid") return false;
   const bid = { seat, at: action.at, cents: action.cents };
+  if (o.bids.some((b) => b.seat === seat && b.at === bid.at && b.cents === bid.cents)) return false;
   if (!sign(book, players, o, bid, cycle, false)) return false;
   o.bids = o.bids.filter((b) => b.seat !== seat);
   o.bids.push({ ...bid, id: book.next++ });
@@ -646,13 +649,21 @@ export function tickDeals(book: ContractsState, players: Players, cycle: number)
 }
 export function releaseDeals(book: ContractsState, players: Players, seat: Seat) {
   const v = book.venture;
-  if (v?.pledges[seat]) {
-    if (!v.until && v.author === seat) {
-      refund(players, v);
+  if (v && (v.pledges[seat] || v.author === seat)) {
+    if (!v.until && v.author === seat && refund(players, v)) {
       book.venture = null;
     } else {
-      const amount = v.pledges[seat];
-      if (!v.until && venturePayment(players, seat, -amount)) v.funded -= amount;
+      if (!v.until) {
+        // Money already spent by industry still counts toward the target.
+        const industry = players[seat]?.actor.inventory.circulation.balances.industry ?? 0;
+        const paid = Math.min(v.pledges[seat] ?? 0, Math.floor(industry));
+        if (paid > 0 && venturePayment(players, seat, -paid)) v.funded -= paid;
+        if (v.author === seat) {
+          const next = seats.find((s) => s !== seat && players[s] && v.pledges[s]);
+          if (next) v.author = next;
+          else book.venture = null;
+        }
+      }
       delete v.pledges[seat];
     }
   }

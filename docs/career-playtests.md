@@ -1,5 +1,49 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 46 · Joint venture refunds and the Contracts board
+
+I compared production builds of `c1a774d` and Milestone 46 on seed 17. I replayed departures in the bundled room engine. For the board checks, I served identical two-founder snapshots from a local test fixture to Chromium on local Vite ports 4482 and 4483. I counted visible gold buttons on the Neighbors page.
+
+| What I counted                                                                                    |   Before |   After |
+| ------------------------------------------------------------------------------------------------- | -------: | ------: |
+| Remaining founder’s pledge lost when the author left with $7.75 in industry                       |      $40 |      $0 |
+| Whole dollars refunded on departure from that pool                                                |       $0 |      $7 |
+| Successful cancellations after industry recovered to the live stake, across both departure orders |   0 of 2 |  2 of 2 |
+| Identical counterbids accepted on retry                                                           |        1 |       0 |
+| IDs consumed by that retry                                                                        |        1 |       0 |
+| Invalid postings with a gold submit button                                                        | 10 of 11 | 0 of 11 |
+| Invalid counteroffers with a gold submit button                                                   |   6 of 6 |  0 of 6 |
+| Gold Send bid buttons for an unchanged bid                                                        |        1 |       0 |
+| Quotes showing `$NaN` after injecting a nonnumeric price                                          |        1 |       0 |
+| Gold actions while countering the second offer with no local action ready                         |        2 |       1 |
+| Gold actions with a defaulted or cleared invoice, stocked tender or affordable letter, per case   |        2 |       1 |
+| Gold actions with a defaulted invoice and the post form open                                      |        2 |       1 |
+| Gold actions with a defaulted invoice while switching between two counteroffers                   |        4 |       1 |
+| Pledge buttons with $7 left to fund                                                               |        0 |       1 |
+| Enabled cancellation buttons with $60 in industry and $80 owed                                    |        1 |       0 |
+| Maximum horizontal overflow across 27 layouts                                                     |     0 px |    0 px |
+
+The author pledged $60 and the other founder pledged $40 toward a $120 canal. With $7.75 left in industry, either departure returned $7 and left $93 funded. When the author left, the remaining founder kept the $40 pledge and took over. Two more pledges charged $20 and $7. In separate runs I restored industry to just the outstanding $40 or $60 and canceled. The remaining founder recovered the entire stake in each run.
+
+I tried empty, zero, fractional and excessive quantities, plus empty, zero, negative, excessive and sub-cent prices and a wage below the legal minimum. I also injected text into the price field. Clearing a number field already showed $0.00 in the baseline. All eleven invalid postings now show $0.00 and disable submission. An unchanged bid stays open for editing.
+
+### Verification
+
+| Check                | Result                                                                                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Room engine          | All 23 checks passed, including settlement after departure, seat removal, completion and cancellation.                                                                                      |
+| Chromium layouts     | Offers, posting and counterbidding fit at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian. The Gazette, invoice, tender and letter stayed mounted in all 27 layouts. |
+| Targeted Vitest      | All 52 tests passed across Contracts, language parity, attention and economy integrity.                                                                                                     |
+| Validation layouts   | All 15 additional layouts with a duplicate bid or a localized price warning also measured 0 px of overflow.                                                                                 |
+| Gameplay             | Hints, First Shift, Home Tenders, Journey Balance, Localized City and Editions passed sequentially. Hints and Localized City passed on retry after timeouts.                                |
+| Two-player trade     | Partners rejected a fractional quantity, an empty bid and a repeated bid in the browser. The buyer then accepted the original $0.25 price.                                                  |
+| Build and formatting | Node 26.3.1 passed `pnpm check`, both builds, Prettier on the changed code and `git diff --check`.                                                                                          |
+| Full Vitest run      | 776 of 784 tests passed on the first run. All 55 tests in the six affected files passed on a separate single-worker run.                                                                    |
+
+The full run caught two currency-symbol mismatches and a test that still expected a departing author to erase the venture. I corrected the translations and updated that test to check that a replacement player gets no bonus. Four simulations exceeded their 30-second limits and market calibration measured 5.78 ms per tick against a 5 ms limit. The retry passed with those limits intact. Both runs used a 60-second default timeout. Two additional tests in the venture file exceeded the five-second default during a separate targeted run.
+
+Switching tabs or removing the offer closed the counteroffer. The invoice or the next eligible offer regained the highlight. At $6 cash, the board allowed a request for 240 units at $6 each and blocked it at $6.01. The $7 pledge required exactly $7 in cash. Cancellation became available at $80 in industry, covering the two current founders even with a stale $33 pledge on file.
+
 ## 2026-12-29 · Milestone 45 · Crafting priorities, accurate receipts and freight deadlines
 
 I compared production builds of `0bad3df` and Milestone 45 in Chromium on local Vite ports 4472 and 4473. I used paused saves on seed 17 at cycle 8. I counted visible gold buttons across the workspace, including the sidebar.
