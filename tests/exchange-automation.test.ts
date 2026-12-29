@@ -230,6 +230,19 @@ test("an exact budget leaves no dust on the book or in the player's shares", () 
   expect(account.recurring()?.status).toBe("complete");
 });
 
+test("an exact final debit cannot round the saved recurring spend above its budget", () => {
+  const { account, market, tick } = setup();
+  account.startRecurring({ ...rule, budget: 2.6866 });
+  // With the 1% fee, adding the two debits would round up to 2.6866000000000003.
+  for (const size of [0.67, 1.99]) {
+    market.makeOrder("sell", { price: 1, size });
+    tick();
+  }
+  const { recurring } = account.snapshot();
+  expect(recurring).toMatchObject({ status: "complete", checks: 2, spent: 2.6866 });
+  expect(validRecurring(recurring)).toBe(true);
+});
+
 test("profitable positions count full exits after both fees, through partial sales and reload", () => {
   const { account, market } = setup();
   market.makeOrder("sell", { price: 1, size: 2 });

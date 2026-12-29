@@ -14,7 +14,9 @@ import { Notice } from "../../ui-kit/Notice";
 import { formatNumber } from "../../utils";
 import { digits, formatMoney } from "./format";
 
-export function CityNews(props: { pay: number; office: ReturnType<typeof createJobs> }) {
+type NewsProps = { pay: number; office: ReturnType<typeof createJobs> };
+
+export function createCityNews(props: NewsProps) {
   const trained = actor.progression.isComplete;
   const [message, setMessage] = createSignal("");
   let timeout: number;
@@ -167,8 +169,10 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
         return announce(
           t("firm.built", { name: t(`firm.job.${prev.company.project}`), amount: formatMoney(s.company.payment) }),
         );
-      if (s.metro.open.length > prev.metro.open.length)
-        return announce(t("borough.welcome", { name: t(`borough.${s.metro.current}`) }));
+      if (s.metro.open.length > prev.metro.open.length) {
+        const opened = s.metro.open.find((b) => !prev.metro.open.includes(b)) ?? s.metro.current;
+        return announce(t("borough.welcome", { name: t(`borough.${opened}`) }));
+      }
       const advanced = boroughs.find((b) => b !== "riverside" && levelOf(s, b) > levelOf(prev, b));
       if (advanced)
         return announce(t("borough.project", { name: t(`borough.landmark.${advanced}`), stage: levelOf(s, advanced) }));
@@ -196,7 +200,7 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
     on(
       [market.midPrice, settings.priceAlerts],
       ([mid]) => {
-        if (gameSaves.busy()) return;
+        if (gameSaves.busy() || !trained(ProgressionNode.PriceAlerts)) return;
         const crossed = settings.checkPriceAlerts(mid);
         if (crossed.length)
           announce(
@@ -210,6 +214,11 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
       { defer: true },
     ),
   );
+  return message;
+}
+
+export function CityNews(props: NewsProps) {
+  const message = createCityNews(props);
   return (
     <div class="city-news">
       <Notice message={message()} />

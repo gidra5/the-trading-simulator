@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { createRng, createRngSeed } from "../src/rng";
+import { createRng, createRngSeed, validRngSeed } from "../src/rng";
+
+test("city seeds must be unsigned decimal integers in the uint32 range", () => {
+  for (const seed of ["", "   ", "-5", "1.5", "abc", "4294967296"]) expect(validRngSeed(seed)).toBe(false);
+  for (const seed of ["0", "42", "4294967295"]) expect(validRngSeed(seed)).toBe(true);
+});
 
 const sampleSequence = (seed: number): number[] => {
   const rng = createRng(seed);

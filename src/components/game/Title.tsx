@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Dices, Map, Play, UsersRound } from "l
 import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { challenges, modes, type Mode } from "../../economy/campaign";
 import { t } from "../../i18n/game";
-import { createRngSeed } from "../../rng";
+import { createRngSeed, validRngSeed } from "../../rng";
 import { district, settings } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { confirmAction } from "../../ui-kit/confirmAction";
@@ -38,7 +38,7 @@ export function Title(props: {
   const [seed, setSeed] = createSignal(String(campaign().started ? createRngSeed() : settings.seed()));
   const dailySeed = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   const chosen = () => (mode() === "rush" ? dailySeed : seed());
-  const validSeed = () => Number(chosen()) <= 0xffffffff;
+  const validSeed = () => validRngSeed(chosen());
   const back = () => go("main");
   const begin = async () => {
     if (campaign().started && !(await confirmAction(t("home.replace"), true))) return;
@@ -104,7 +104,7 @@ export function Title(props: {
               class="city-program"
               onSubmit={(e) => {
                 e.preventDefault();
-                void begin();
+                if (validSeed()) void begin();
               }}
             >
               <Button type="button" variant="ghost" size="sm" onClick={back}>

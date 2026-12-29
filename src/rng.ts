@@ -1,3 +1,5 @@
+export const validRngSeed = (value: string) => /^[0-9]+$/.test(value) && Number(value) <= 0xffffffff;
+
 export const createRngSeed = (): number => {
   const seed = new Uint32Array(1);
   globalThis.crypto?.getRandomValues(seed);

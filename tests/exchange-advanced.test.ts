@@ -27,6 +27,7 @@ test("post-only rejects touches and IOC sweeps only qualifying depth with no fre
   account.placeLimitOrder("buy", 1, 1, "postOnly");
   account.placeLimitOrder("buy", 1.5, 1, "gtc");
   expect(account.quote("sell", 1, 1.5, "postOnly").issue).toBe("cross");
+  expect(account.quote("buy", 10, 1.9, "ioc")).toMatchObject({ size: 0, issue: null });
   expect(account.quote("buy", 10, 2, "ioc")).toMatchObject({ size: 3, issue: null });
   const result = account.placeLimitOrder("buy", 2, 10, "ioc")!;
   expect(result).toMatchObject({ fulfilled: 3, cost: 6, order: { size: 0 } });

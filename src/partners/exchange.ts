@@ -191,7 +191,7 @@ export const brokerMethods = [
   "cancelRecurring",
 ] as const satisfies readonly (keyof Account)[];
 
-const quantity = (n: unknown): n is number => typeof n === "number" && n >= 1e-8 && n <= 1e9;
+export const quantity = (n: unknown): n is number => typeof n === "number" && n >= 1e-8 && n <= 1e9;
 
 // Never apply a quoted price, a cash delta from a fill, or a portfolio from
 // the wire. The local matcher and account perform all checks and settlement.

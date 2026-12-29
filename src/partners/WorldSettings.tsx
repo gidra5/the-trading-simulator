@@ -212,6 +212,7 @@ export function WorldSettings() {
   const [name, rename] = createSignal(actor.meta.name());
   const [code, write] = createSignal("");
   const normalized = () => code().toUpperCase().replace(/[-\s]/g, "");
+  const validCode = () => /^[A-F0-9]{16}$/.test(normalized());
   const active = () => district.state().campaign.started && district.state().campaign.mode === "classic";
   const disabled = () => online.busy() || gameSaves.busy() || !name().trim();
   const available = location.protocol !== "file:";
@@ -285,7 +286,7 @@ export function WorldSettings() {
                     class="grid content-start gap-2"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (!disabled() && normalized().length === 16) online.join(name().trim(), normalized());
+                      if (!disabled() && validCode()) online.join(name().trim(), normalized());
                     }}
                   >
                     <Field label={t("partners.code")}>
@@ -298,7 +299,7 @@ export function WorldSettings() {
                         onInput={(e) => write(e.currentTarget.value)}
                       />
                     </Field>
-                    <Button type="submit" disabled={disabled() || !/^[A-F0-9]{16}$/.test(normalized())}>
+                    <Button type="submit" disabled={disabled() || !validCode()}>
                       <KeyRound size={16} />
                       {t("partners.join")}
                     </Button>

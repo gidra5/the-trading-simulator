@@ -1,4 +1,4 @@
-import { batch, createEffect, createMemo, createSignal, For, Show, type Component } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, For, on, Show, type Component } from "solid-js";
 import { ArrowUp, Bell, CalendarClock, Landmark, Ticket, Wallet, X } from "lucide-solid";
 import { Hint } from "../../ui-kit/Hint";
 import { t } from "../../i18n/game";
@@ -15,7 +15,7 @@ import { formatNumber, parseDecimal } from "../../utils";
 import { digits, formatAmount, formatMoney, exchangeMoney } from "./format";
 import { quotedPrice, revealExchange } from "./exchange";
 import { orderKindValues, orderSideValues, type OrderKind } from "./types";
-import { openOffers } from "../../partners/exchange";
+import { openOffers, quantity as validBrokerQuantity } from "../../partners/exchange";
 import { online } from "../../partners/online";
 import { alertDirections, maxPriceAlerts, validAlertPrice, type AlertDirection } from "../../settings/settings";
 import { actor, market, settings, simulation, time } from "../../routes/game/state";
@@ -167,7 +167,7 @@ function Schedule(props: { depositFirst: boolean }) {
             </p>
             <progress
               aria-label={t(`exchange.auto.budget.${plan().side}`)}
-              value={plan().side === "buy" ? plan().spent : plan().shares}
+              value={Math.min(plan().budget, plan().side === "buy" ? plan().spent : plan().shares)}
               max={plan().budget}
             />
             <div class="line flex-wrap">
@@ -204,6 +204,13 @@ function Schedule(props: { depositFirst: boolean }) {
           onChange={(value) => {
             setSide(value);
             useQuote();
+            setLot(
+              String(
+                value === "buy"
+                  ? buySizes(account.withdrawable()).starter
+                  : shareSizes(account.portfolio().Stock).starter,
+              ),
+            );
             setBudget(String(value === "buy" ? suggestedCash(account.withdrawable()) : account.portfolio().Stock));
           }}
         />
@@ -248,7 +255,9 @@ export const MarketSidebar: Component = () => {
   const [mode, setMode] = createSignal<(typeof limitModes)[number]>("gtc");
   const [exitMode, setExitMode] = createSignal<"fixed" | "trailing">("fixed");
   const cash = () => inventory.resources().Money;
-  const depositFirst = () => cash() > 0 && account.portfolio().Money === 0 && account.portfolio().Stock === 0;
+  const depositFirst = createMemo(
+    () => cash() > 0 && account.portfolio().Money === 0 && account.portfolio().Stock === 0,
+  );
   const funds = () => account.withdrawable() || cash();
   const [size, setSize] = createSignal(String(buySizes(funds()).starter));
   const presets = () =>
@@ -296,7 +305,15 @@ export const MarketSidebar: Component = () => {
           kind() === "limit" ? mode() : "gtc",
         ),
   );
-  const canTransfer = (available: number) => parseDecimal(amount()) > 0 && parseDecimal(amount()) <= available;
+  const canTransfer = (available: number) => {
+    const value = parseDecimal(amount());
+    return validBrokerQuantity(value) && value <= available;
+  };
+  createEffect(
+    on(depositFirst, (first) => {
+      if (first && !canTransfer(cash())) setAmount(String(suggestedCash(cash())));
+    }),
+  );
   const depositPrimary = () => depositFirst() && canTransfer(cash());
   const transfer = (action: "deposit" | "withdraw") =>
     batch(() => {
@@ -311,7 +328,7 @@ export const MarketSidebar: Component = () => {
     changeSide(account.portfolio().Stock > 0 ? "sell" : "buy");
     setSize(String(Math.abs(account.portfolio().Stock)));
   };
-  const canPlace = () => !order().issue && (!order().borrowing || borrow());
+  const canPlace = () => !order().issue && order().size > 0 && (!order().borrowing || borrow());
   const submit = () => {
     if (!canPlace()) return;
     if (kind() === "ladder") {

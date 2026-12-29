@@ -636,7 +636,7 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
     fill("buy", result.id, result.fulfilled, result.cost, "filled");
     setRecurring({
       ...next,
-      spent: plan.spent + debit,
+      spent: Math.min(plan.budget, plan.spent + debit),
       shares: plan.shares + result.fulfilled,
       status: last ? "complete" : "scheduled",
     });

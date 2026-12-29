@@ -1,5 +1,46 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 47 · Exchange tickets, recurring budgets and city announcements
+
+I compared production builds of `700fbb3` and Milestone 47 in headless Chromium on local Vite ports 4492 and 4493. Both builds received the same two-founder room on seed 17. I counted enabled gold buttons, requests to the local room fixture and visible trade journal entries.
+
+| What I counted                                                        | Before |  After |
+| --------------------------------------------------------------------- | -----: | -----: |
+| Gold Place Order buttons for an immediate-or-cancel buy with no match |      1 |      0 |
+| Orders sent for that ticket                                           |      1 |      0 |
+| Journal entries added by that ticket                                  |      2 |      0 |
+| Gold Place Order buttons when 4.6878 of 10 shares could fill          |      1 |      1 |
+| Ready gold Deposit buttons after cash rose from $0 to $5              |      0 |      1 |
+| Out-of-range transfers enabled with enough cash                       | 2 of 2 | 0 of 2 |
+| Invalid seeds with a gold start button                                | 4 of 6 | 0 of 6 |
+| Join requests for a non-hex code after pressing Enter                 |      0 |      0 |
+| Join requests for the same code after calling `form.requestSubmit()`  |      1 |      0 |
+| Incorrect welcome messages when the other founder annexed Ironworks   |      1 |      0 |
+| Maximum horizontal overflow across 54 layouts                         |   0 px |   0 px |
+
+At a $0.001 limit, the warning stayed visible and Place Order became a disabled secondary button. Even re-enabling it in the browser sent no order. The journal previously recorded both submission and cancellation. Raising the limit to $1.01 allowed a partial fill.
+
+The first $5 payment changed the suggested deposit from $10 to $5. I then typed $11 and raised cash to $6. The ticket kept my edit. With enough cash, the ticket accepted both transfer limits (`1e-8` and `1e9`) and rejected `1e-9` and `1000000001`. Switching Schedule from buy to sell with no shares changed the lot from 1 to 0.01. After I typed 17, switching back to buy restored 1.
+
+With a 1% fee, two buys of 0.67 and 1.99 shares at $1 exhausted a $2.6866 budget. The old snapshot recorded `2.6866000000000003`, one floating-point step over budget. The completed plan now saves `2.6866` and passes `validRecurring`. I also injected the larger value into buy and sell progress bars. Both rendered a value equal to their maximum.
+
+Chromium blocked native Enter on the disabled Join button in both builds. Direct form submission exposed the old length-only check. Both builds normalized a valid lowercase code with spaces and a hyphen and sent one join request. During annexation, the local founder stayed in Riverside. The toast changed from “Welcome to Riverside” to “Welcome to Ironworks”.
+
+### Verification
+
+| Check                | Result                                                                                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Setup                | Empty input, spaces, `-5`, `1.5`, `abc` and `4294967296` disabled the start button. The button stayed gold for `0`, `42`, `4294967295` and daily Rail Rush.                              |
+| Price Alerts         | CityNews skipped the price check and left the saved alert armed before training. The next qualifying quote after training triggered it. Settings already enforced the skill requirement. |
+| Chromium layouts     | Title setup and the Market, Limit, IOC, Ladder and Schedule tickets fit at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian.                                       |
+| Targeted Vitest      | All 64 tests passed across seven files with one worker.                                                                                                                                  |
+| Partners             | The partners build and all 23 room checks passed.                                                                                                                                        |
+| Build and formatting | Node 26.3.1 passed `pnpm check`, the web build, Prettier on the changed code and `git diff --check`.                                                                                     |
+| Gameplay             | Hints, First Shift, Home Tenders, Journey Balance, Localized City and Editions passed sequentially. Localized City passed on retry after the first page load exceeded 10 seconds.        |
+| Full Vitest run      | 779 of 788 tests passed on the first run. All 31 tests in the five affected files passed on retry with the same limits.                                                                  |
+
+Eight tests exceeded their time limits and market calibration took 5.18 ms per tick against a 5 ms limit. Both runs used one worker and a 60-second default timeout. I ran the five files again after the browser checks finished.
+
 ## 2026-12-29 · Milestone 46 · Joint venture refunds and the Contracts board
 
 I compared production builds of `c1a774d` and Milestone 46 on seed 17. I replayed departures in the bundled room engine. For the board checks, I served identical two-founder snapshots from a local test fixture to Chromium on local Vite ports 4482 and 4483. I counted visible gold buttons on the Neighbors page.
