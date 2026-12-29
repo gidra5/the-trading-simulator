@@ -426,6 +426,8 @@ export default function GamePage() {
     if (timber) actor.inventory.removeResource(Resource.Commodities, 1);
     timeSkip(economy.breakMs, timber ? "comfort" : "break");
   };
+  const engineeringBench = () =>
+    workshop.view[0]() === "bench" && district.engineer() && workshop.station[0]() !== "materials";
   const focus = createFocus({
     journey,
     desk,
@@ -434,11 +436,13 @@ export default function GamePage() {
     selectedSite: selectedSite[0],
     onInspect: inspectSite,
     workshopView: workshop.view[0],
+    engineeringBench,
     onLearn,
     onRest: () => rest(false),
     onCraft: (target?: ProgressionNode) => visit(target ?? ProgressionNode.Crafting),
   });
   const record = createWorkRecord(focus);
+  const quietCrafting = () => (gates.city() || record.started()) && focus.direct();
   const sleep = (durationMs: number): void => {
     if (online.seat()) return online.personal("sleep");
     actor.sleep.start(durationMs);
@@ -630,16 +634,13 @@ export default function GamePage() {
               <Match when={activeTab() === "crafting"}>
                 <LearningProgress
                   journey={journey}
-                  quiet={(gates.city() || record.started()) && focus.direct()}
+                  quiet={gates.city() || record.started() || actor.needs.needs().Stress < 35}
                   onLearn={onLearn}
-                  branch={
-                    workshop.view[0]() === "bench" && district.engineer() && workshop.station[0]() !== "materials"
-                      ? ProgressionNode.Engineering
-                      : ProgressionNode.Crafting
-                  }
+                  branch={engineeringBench() ? ProgressionNode.Engineering : ProgressionNode.Crafting}
                 />
                 <Crafting
                   workshop={workshop}
+                  quiet={quietCrafting()}
                   make={economy.makeResource}
                   afterHours={() => setActiveTab("life")}
                   rest={() => rest(false)}

@@ -275,7 +275,7 @@ export function Directory(props: { jump: (i: number) => void; founders: MapFound
   );
 }
 
-export function LocalWorks(props: { area: Expansion; output: number | undefined }) {
+export function LocalWorks(props: { area: Expansion; output: number | undefined; primary: boolean }) {
   const site = () => district.site(props.area);
   return (
     <section class="local-works">
@@ -317,8 +317,8 @@ export function LocalWorks(props: { area: Expansion; output: number | undefined 
             <Button
               size="sm"
               disabled={!project().ready}
-              variant={project().ready ? "primary" : "secondary"}
-              attention={project().ready ? "ready" : undefined}
+              variant={props.primary ? "primary" : "secondary"}
+              attention={props.primary ? "ready" : undefined}
               onClick={() => district.fund(props.area)}
             >
               {project().remaining

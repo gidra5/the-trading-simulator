@@ -393,6 +393,20 @@ test("the City prioritizes crisis, permanent specialty, freight and then a funde
   });
 });
 
+test("freight picks the earliest ready deadline before untimed orders without rearranging the manifest", () => {
+  const { goal } = session(N.Entrepreneur);
+  const later = { ...order, town: "quarry" as const, due: 8 };
+  const first = { ...order, town: "station" as const, due: 2 };
+  update({ contracts: [order, later, first] });
+  addResource(Resource.Food, 3);
+  expect(goal()?.action).toMatchObject({ kind: "dispatch", contract: first });
+  expect(state().contracts).toEqual([order, later, first]);
+  update({ trucks: { ...state().trucks, station: 1 } });
+  expect(goal()?.action).toMatchObject({ kind: "dispatch", contract: later });
+  update({ trucks: { ...state().trucks, quarry: 1 } });
+  expect(goal()?.action).toMatchObject({ kind: "dispatch", contract: order });
+});
+
 test("freight previews match the amount paid, including the streak cap, expiry and citywide rate", () => {
   const { goal } = session(N.Entrepreneur);
   const { metro } = state();

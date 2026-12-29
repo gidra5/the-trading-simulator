@@ -226,7 +226,7 @@ try {
 
   // A single delivery can unlock several trained plans, even when dispatched outside City.
   const freight = structuredClone(save);
-  trainSeat(freight, "Warehousing");
+  trainSeat(freight, "Warehousing", "Engineering");
   freight.actor.inventory.resources.Food = 3;
   freight.district.trucks.orchard = 0;
   freight.district.contracts = [
@@ -235,15 +235,67 @@ try {
     { town: "station", cargo: { Tools: 8 }, reward: 66, due: freight.district.cycle + 10 },
   ];
   await load(freight);
+  assert.equal(await primary.innerText(), "Learn");
+  await tab("Crafting");
+  assert.equal(await primary.innerText(), "Learn");
+  await tab("Workshop");
+  assert.equal(await primary.innerText(), "Learn");
   await tab("Goods");
   assert.equal(await page.locator(".city-side-compact .manifest").count(), 2);
   assert.equal(await page.locator(".manifest.urgent button:disabled").count(), 1);
+  assert.equal(await page.locator(".manifest .button-primary").count(), 0);
   await page.locator(".manifest.ready button").click();
   await page
     .locator(".city-news")
     .getByText(/Freight depot · Cold Vault unlocked/)
     .waitFor();
   await click("Settings");
+
+  // Keep the untimed order first in the list while the closest deadline gets the highlight.
+  const stocked = structuredClone(freight);
+  trainSeat(stocked, "Reading");
+  const { circulation, resources } = stocked.actor.inventory;
+  resources.Tools = 8;
+  stocked.district.trucks = { orchard: 0, quarry: 0, station: 0 };
+  stocked.actor.needs.needs.Stress = 7;
+  circulation.plots.Food = 0;
+  circulation.balances.bank += circulation.balances.wholesale;
+  circulation.balances.wholesale = 0;
+  await load(stocked);
+  assert.equal(await page.locator(".manifest.ready button:enabled").count(), 3);
+  assert.equal(await page.locator(".manifest .button-primary").count(), 0);
+  assert.equal(await primary.innerText(), "Take a break");
+  await tab("Crafting");
+  assert.equal(await primary.innerText(), "Take a break");
+  assert.equal(await primary.getAttribute("data-attention"), "urgent");
+
+  // Simulate stale clicks after the allotment, buyer or reader runs out.
+  const staleClick = async (control) => {
+    assert.ok(await control.isDisabled());
+    await control.evaluate((button) => {
+      button.disabled = false;
+      button.click();
+    });
+  };
+  const food = page.locator('.hand-item[data-good="Food"]');
+  await staleClick(food.locator(".make-batch button").first());
+  await staleClick(food.locator(".cash-sale"));
+  assert.equal(await page.locator(".hand-workshop output").count(), 0);
+  await tab("After hours");
+  await staleClick(page.locator(".routine-options button").last());
+  assert.equal(await page.locator(".daily-routine output").count(), 0);
+  await click("Settings");
+
+  stocked.actor.needs.needs.Stress = 90;
+  trainSeat(stocked, "Freight", "Duty", "Blueprints", "Renovations", "Neighbors", "Trading", "Investment");
+  await load(stocked);
+  assert.equal(await primary.innerText(), "Deliver");
+  assert.equal(await primary.getAttribute("data-attention"), "urgent");
+  assert.equal(await page.locator(".manifest.urgent .button-primary").count(), 1);
+  await primary.click();
+  assert.equal(await primary.getAttribute("data-attention"), "ready");
+  await click("Settings");
+
   trainSeat(save, "Power", "Clinics");
   const { inventory } = save.actor;
   inventory.circulation.balances.bank -= 1200 - inventory.resources.Money;

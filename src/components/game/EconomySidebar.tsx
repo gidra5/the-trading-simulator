@@ -37,10 +37,10 @@ import { HousingStatus, Stock } from "./EconomyBody";
 import { formatMoney, signedPercent } from "./format";
 import { landmarkReady, otherReadyLandmark } from "./attention";
 import { FocusCard, type Focus } from "./FocusCard";
-import { cityMilestone, freightBonus, freightReward, type CityDesk } from "./nextGoal";
+import { cityMilestone, freightBonus, freightReward, readyFreight, type CityDesk } from "./nextGoal";
 
 const NeighborNote = lazy(() => import("./Neighbors").then(({ NeighborNote }) => ({ default: NeighborNote })));
-const { state, has, canDispatch } = district;
+const { state, has } = district;
 const { resources } = actor.inventory;
 const trained = actor.progression.isComplete;
 
@@ -181,6 +181,12 @@ export function EconomySidebar(props: {
   const landmarkBusy = () => canBuild() || !!other();
   const project = createSignal<Wonder>(wonders[0]);
   const wonderReady = () => trained(N.Wonders) && canFundWonder(project[0]());
+  const worksPrimary = createMemo(() => {
+    if (props.focus.direct()) return;
+    if (canBuild()) return "landmark";
+    if (other()) return "jump";
+    return wonderReady() ? "wonder" : "ordinance";
+  });
   const fairs = () => trained(N.Fairs) && state().stage === stages.length;
   const works = () => landmark() || !!other() || trained(N.Ordinances) || trained(N.Wonders) || fairs();
   const [selected, select] = props.focus.desk;
@@ -221,14 +227,15 @@ export function EconomySidebar(props: {
     if (Object.keys(network.shops).length > 1) return trained(N.Rail) && trained(N.Clinics) ? "route" : undefined;
     return "choice";
   });
-  const shipments = createMemo(() => state().contracts.filter(canDispatch).length);
+  const shipments = createMemo(readyFreight);
+  const featuredManifest = createMemo(() => props.full && !props.focus.direct() && shipments()[0]);
   const letters = () => trained(N.Neighbors) && !!state().neighbors.offer;
   const ready = () => district.depots() > 0 && Object.keys(state().routes).length > 0;
   const seconds = createMemo(() => Math.floor(time.time() / 1000));
   const until = (cycle: number) => Math.max(0, (cycle * cycleMs) / 1000 - seconds());
   const urgent = (due: number) => !!due && until(due) < 18;
   const manifests = createMemo(() =>
-    props.full ? state().contracts : state().contracts.filter((c) => canDispatch(c) || urgent(c.due)),
+    props.full ? state().contracts : state().contracts.filter((c) => shipments().includes(c) || urgent(c.due)),
   );
   const freight = () => props.full && (!desksUnlocked() || desk() === "freight");
   return (
@@ -253,8 +260,8 @@ export function EconomySidebar(props: {
                 >
                   <Dynamic component={deskIcons[id]} size={17} aria-hidden="true" />
                   {t(`desk.${id}`)}
-                  <Show when={id === "freight" && shipments()}>
-                    <b title={t("desk.ready", { count: shipments() })}>{shipments()}</b>
+                  <Show when={id === "freight" && shipments().length}>
+                    <b title={t("desk.ready", { count: shipments().length })}>{shipments().length}</b>
                   </Show>
                   <Show when={id === "works" && landmarkBusy()}>
                     <b title={t("desk.build")}>
@@ -322,7 +329,11 @@ export function EconomySidebar(props: {
                   <Show when={!state().contracts.length}>
                     <p>{t("city.first")}</p>
                   </Show>
-                  <p>{t(shipments() ? "city.firstReady" : state().contracts.length ? "city.wait" : "city.welcome")}</p>
+                  <p>
+                    {t(
+                      shipments().length ? "city.firstReady" : state().contracts.length ? "city.wait" : "city.welcome",
+                    )}
+                  </p>
                 </Show>
                 <Show when={state().campaign.mode === "classic" && state().deliveries === 1 && firstStaff()}>
                   {(tip) => <p>{t(`city.mentor.${tip()}`)}</p>}
@@ -339,7 +350,7 @@ export function EconomySidebar(props: {
           </Show>
           <For each={manifests()}>
             {(c) => (
-              <div class="manifest" classList={{ ready: canDispatch(c), urgent: urgent(c.due) }}>
+              <div class="manifest" classList={{ ready: shipments().includes(c), urgent: urgent(c.due) }}>
                 <strong title={t("city.reputation", { count: state().relationships[c.town] })}>
                   {t(`city.town.${c.town}`)}
                   <Show when={state().relationships[c.town]}>
@@ -351,8 +362,9 @@ export function EconomySidebar(props: {
                 <small>{c.due ? t("city.time", { seconds: until(c.due) }) : t("city.untimed")}</small>
                 <Button
                   size="sm"
-                  disabled={!canDispatch(c)}
-                  variant={props.focus.journey.active() !== "invest" && canDispatch(c) ? "primary" : "secondary"}
+                  disabled={!shipments().includes(c)}
+                  variant={c === featuredManifest() ? "primary" : "secondary"}
+                  attention={c === featuredManifest() ? (urgent(c.due) ? "urgent" : "ready") : undefined}
                   onClick={() => district.dispatch(c)}
                 >
                   {until(state().trucks[c.town])
@@ -370,8 +382,8 @@ export function EconomySidebar(props: {
             <Button
               class="landmark-jump"
               size="sm"
-              variant={canBuild() ? "secondary" : "primary"}
-              attention={canBuild() ? undefined : "ready"}
+              variant={worksPrimary() === "jump" ? "primary" : "secondary"}
+              attention={worksPrimary() === "jump" ? "ready" : undefined}
               aria-description={t("desk.build")}
               onClick={() => district.visit(borough)}
             >
@@ -395,7 +407,7 @@ export function EconomySidebar(props: {
             </div>
           </header>
           <Show when={expansion()} keyed>
-            {(b) => <LocalWorks area={b} output={output()} />}
+            {(b) => <LocalWorks area={b} output={output()} primary={worksPrimary() === "landmark"} />}
           </Show>
           <Show when={!expansion()}>
             <section>
@@ -439,8 +451,8 @@ export function EconomySidebar(props: {
                     <Stock cargo={s().cargo} />
                     <Button
                       disabled={!canBuild()}
-                      variant={canBuild() ? "primary" : "secondary"}
-                      attention={canBuild() ? "ready" : undefined}
+                      variant={worksPrimary() === "landmark" ? "primary" : "secondary"}
+                      attention={worksPrimary() === "landmark" ? "ready" : undefined}
                       onClick={district.invest}
                     >
                       {t("city.invest", { price: formatMoney(s().cash) })}
@@ -452,10 +464,10 @@ export function EconomySidebar(props: {
           </Show>
         </Show>
         <Show when={trained(N.Ordinances) && area()} keyed>
-          {(borough) => <Ordinances area={borough} quiet={landmarkBusy() || wonderReady()} />}
+          {(borough) => <Ordinances area={borough} quiet={worksPrimary() !== "ordinance"} />}
         </Show>
         <Show when={trained(N.Wonders)}>
-          <Megaprojects project={project} quiet={landmarkBusy()} />
+          <Megaprojects project={project} quiet={worksPrimary() !== "wonder"} />
         </Show>
         <Show when={fairs()}>
           <section>

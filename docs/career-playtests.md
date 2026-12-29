@@ -1,5 +1,43 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 45 · Crafting priorities, accurate receipts and freight deadlines
+
+I compared production builds of `0bad3df` and Milestone 45 in Chromium on local Vite ports 4472 and 4473. I used paused saves on seed 17 at cycle 8. I counted visible gold buttons across the workspace, including the sidebar.
+
+| What I counted                                                        | Before | After |
+| --------------------------------------------------------------------- | -----: | ----: |
+| Gold actions in Gathering at 25% Calm                                 |      2 |     1 |
+| Gold actions with Learn ready in Gathering or Workshop, per view      |      2 |     1 |
+| Gold actions with Learn and a release, batch plan or guild order      |      2 |     1 |
+| Gold actions in each crafting view with a strike and three orders     |      5 |     1 |
+| Gold Deliver buttons on Freight with three stocked orders             |      3 |     1 |
+| Gold actions on Freight with those orders and Learn ready             |      4 |     1 |
+| Gold actions on Freight with three stocked orders and a strike        |      4 |     1 |
+| Gold actions on Works with a funded tower and Deliver or Learn        |      2 |     1 |
+| Gold actions on Works during a strike, per available project          |      2 |     1 |
+| Gold actions on Goods during a surge with two compact orders          |      3 |     1 |
+| Gold actions on Crafting, Company and Neighbors, each with two orders |      3 |     1 |
+| Enabled compact Deliver buttons per view                              |      2 |     2 |
+| False inline receipts from three blocked actions                      |      3 |     0 |
+| Maximum horizontal overflow across 27 layouts                         |   0 px |  0 px |
+
+At 25% Calm, Take a break gained urgent styling and Grow food stayed available. With a lesson ready, Learn took priority over gathering, making flour, launching or archiving a release, making the next batch and delivering a guild order.
+
+Freight listed an untimed order first, then orders due in 12 and 36 seconds. Next move and the gold Deliver button now agree on West Side Yards, the 12-second order. Its glow was urgent. After dispatch, Pier 19 gained a ready glow. The list stayed in town order. I sent both remaining loads from Neighbors with one click each. Works and Wire hid the manifests and offered Deliver through Next move.
+
+During a strike, the $8 settlement was the only gold action in Gathering, Workshop, Freight and Works. On Works, the tower, the shortcut to Ironworks, Send materials, megaproject funding and Enact all yielded to the settlement. Once I paid, the highlight moved to Deliver, Send materials, Fund stage 1 or Enact, depending on the save.
+
+I re-enabled disabled buttons in Chromium to simulate stale clicks. An empty allotment, a $0 wholesale balance and 1% Calm previously produced a zero-unit harvest, a $3 sale and eight study points in the inline messages. All three stayed silent after the change. The successful controls still reported 1.47 Food gathered, $3 for one Food sold, eight study points for reading and gains of 10 Health and 15 Calm from a walk.
+
+### Verification
+
+- Crafting, City → Freight and After hours each fit at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian. The document, workspace, main panel and sidebar all measured 0 px of horizontal overflow.
+- First Shift, Hints, Mobile Navigation, Home Tenders, Localized City, Journey and Editions passed sequentially against `dist/`. Editions used port 4475. First Shift now checks the opening Grow food button. Journey covers a ready lesson on both crafting views, tired recovery, all three blocked actions, compact delivery and the switch from urgent to ready freight.
+- All 91 targeted tests passed across six files with one Vitest worker. The new freight test checks that unavailable trucks are skipped, untimed orders come last and the displayed order stays unchanged.
+- The full single-worker run passed 780 of 781 tests with a 60-second default timeout. Order book reconstruction took 44.7 seconds and exceeded its own 30-second limit. All three tests in that file passed when run alone with the original limit. Reconstruction took 20.2 seconds on retry.
+- Node 26.3.1 passed `pnpm check`, both production builds, Prettier on the changed source and test files and `git diff --check`.
+- After independent review, hoisted `engineeringBench` in `GamePage.tsx` and narrowed `FocusCard`'s `break` suppression to `!engineeringBench()` so tired players on Engineering trade stations still get an urgent `Take a break` CTA while `Fabrication`/`Editions`/`ProjectPlan` yield, matched `LearningProgress`'s `quiet` guard on `Crafting` to `gates.city() || record.started() || Stress < 35` to prevent dual primaries during urgent non-Calm needs or challenges, replaced `Infinity - Infinity` with `Number.MAX_SAFE_INTEGER` in `readyFreight`, and re-verified `pnpm check`, Vitest, `pnpm build`, and sequential Playwright suites.
+
 ## 2026-12-29 · Milestone 44 · Stalled apprentices, craft and trade receipts, and empty kitchens
 
 I compared production builds of `5046d14` and Milestone 44 in Chromium on local Vite ports 4462 and 4463. I used paused saves on seed 17 at cycle 8. I counted visible gold action buttons across the workspace, including the sidebar. No freight contracts were ready in these saves. A separate baseline check with cargo ready also showed a gold Deliver button for each shipment. I measured the stalled line as soon as I opened Workshop, before scrolling.

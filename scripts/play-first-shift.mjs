@@ -40,6 +40,7 @@ try {
   assert.equal(await page.getByRole("radio", { name: "Workshop" }).count(), 0);
   assert.equal(await page.locator(".hand-item").count(), 1);
   assert.equal(await page.locator(".make-batch button").count(), 1);
+  assert.equal(await page.locator(".workspace .button-primary:visible").innerText(), "Grow food");
   for (let n = 0; n < 6; n++) await click("Grow food");
   assert.equal(await meter("Calm"), 82);
   await photo("crafting");

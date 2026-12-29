@@ -708,7 +708,9 @@ function Routines() {
   const icons = { walk: Footprints, read: BookOpen };
   const run = (id: (typeof routines)[number]) => {
     const before = needs.needs();
+    const points = district.academy().points;
     economy.routines.run(id);
+    if (needs.needs() === before && district.academy().points === points) return;
     if (id === "read") announce(t("ops.after.read"));
     else
       announce(
@@ -778,7 +780,7 @@ function Routines() {
   );
 }
 
-type CraftingProps = { make: (g: Good) => void; afterHours: () => void; rest: () => void };
+type CraftingProps = { make: (g: Good) => void; afterHours: () => void; rest: () => void; quiet: boolean };
 export function Crafting(props: CraftingProps & { workshop: ReturnType<typeof createWorkshop> }) {
   const [view, pick] = props.workshop.view;
   const hasBench = () => goods.some((g) => !isRawGood(g) && progression.isComplete(handSkills[g]));
@@ -820,7 +822,7 @@ export function Crafting(props: CraftingProps & { workshop: ReturnType<typeof cr
       </Show>
       <Show when={workshop()} fallback={<ResourceCraft {...props} gathering={true} />}>
         <Show when={district.engineer()} fallback={<ResourceCraft {...props} gathering={false} />}>
-          <Fabrication workshop={props.workshop}>
+          <Fabrication workshop={props.workshop} quiet={props.quiet}>
             <ResourceCraft {...props} gathering={false} />
           </Fabrication>
         </Show>
@@ -834,24 +836,25 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
   const stock = inventory.resources;
   const cost = economy.craftCost;
   const calm = () => Math.floor(needs.needs().Stress);
+  const tired = () => needs.needs().Stress < 35;
   const canCraft = (g: Good) =>
     (!isRawGood(g) || inventory.circulation.state().plots[g] > 0) &&
     stock()[g] < district.capacity() &&
     needs.needs().Stress >= cost() &&
     district.has(recipes[g]);
   const products = goods.filter((g) => isRawGood(g) === props.gathering);
-  const primary = createMemo(() => products.find((g) => progression.isComplete(handSkills[g]) && canCraft(g)));
+  const primary = createMemo(() => {
+    if (props.quiet || tired()) return;
+    return products.find((g) => progression.isComplete(handSkills[g]) && canCraft(g));
+  });
   const make = (g: Good, quantity: number) => {
     const start = stock()[g];
     batch(() => {
       for (let i = 0; i < quantity && canCraft(g); i++) props.make(g);
     });
-    setCrafted(
-      t(props.gathering ? "ops.gathered" : "ops.made", {
-        amount: (stock()[g] - start).toFixed(2),
-        item: t(`resource.${g}`),
-      }),
-    );
+    const amount = (stock()[g] - start).toFixed(2);
+    if (Number(amount) > 0)
+      setCrafted(t(props.gathering ? "ops.gathered" : "ops.made", { amount, item: t(`resource.${g}`) }));
   };
   const batchCraft = () => progression.isComplete(ProgressionNode.BatchCraft);
   const wholesale = () => progression.isComplete(ProgressionNode.Wholesale);
@@ -885,10 +888,15 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
           {t("needs.need.Stress")} {calm()}%
         </strong>
       </div>
-      <Show when={needs.needs().Stress < 35}>
+      <Show when={tired()}>
         <div class="bench-break">
           <small>{t("ops.tired")}</small>
-          <Button size="sm" variant="primary" attention="ready" onClick={props.rest}>
+          <Button
+            size="sm"
+            variant={props.quiet ? "secondary" : "primary"}
+            attention={props.quiet ? undefined : "urgent"}
+            onClick={props.rest}
+          >
             <Coffee size={16} aria-hidden="true" />
             {t("ops.action.Stress")}
           </Button>
@@ -905,9 +913,10 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
             const quote = () => district.quoteTrade(g, 1, "sale").price;
             const price = () => formatMoney(quote());
             const sell = () => {
+              const before = stock()[g];
               const receipt = t("ops.soldDirect", { item: label(), price: price() });
               district.trade(g, 1, "sale");
-              setCrafted(receipt);
+              if (stock()[g] < before) setCrafted(receipt);
             };
             return (
               <Show when={progression.isComplete(handSkills[g])}>

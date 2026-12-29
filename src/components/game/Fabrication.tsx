@@ -90,6 +90,7 @@ function GoodsCost(props: { cargo: Cargo }) {
 
 function ProjectPlan(props: {
   project: Project;
+  primary: boolean;
   choose: (project: Project | null) => void;
   make: (i: Item) => void;
   announce: (message: string) => void;
@@ -200,7 +201,7 @@ function ProjectPlan(props: {
             <Button
               size="sm"
               variant={
-                !editionReady() && actor.inventory.circulation.balance("wholesale") >= f.commission().pay
+                props.primary && actor.inventory.circulation.balance("wholesale") >= f.commission().pay
                   ? "primary"
                   : "secondary"
               }
@@ -222,7 +223,7 @@ function ProjectPlan(props: {
           <div class="bench-row">
             <Button
               size="sm"
-              variant={!editionReady() && f.possible(next()) ? "primary" : "secondary"}
+              variant={props.primary && f.possible(next()) ? "primary" : "secondary"}
               disabled={!f.possible(next())}
               onClick={() => props.make(next())}
             >
@@ -245,7 +246,11 @@ function ProjectPlan(props: {
   );
 }
 
-export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>; children: JSX.Element }) {
+export function Fabrication(props: {
+  workshop: ReturnType<typeof createWorkshop>;
+  quiet: boolean;
+  children: JSX.Element;
+}) {
   const [station, pick] = props.workshop.station;
   const trade = () => {
     const selected = station();
@@ -290,8 +295,14 @@ export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>
   const tools = () => 2 * (f.bench().tools + 1);
   const specialty = createMemo(() => items.filter((i) => recipes[i].trade === trade() && canProduce(i, trained)));
   const available = createMemo(() => specialty().filter(f.known));
+  const primary = createMemo(() => {
+    if (props.quiet) return;
+    if (editionReady()) return "edition";
+    if (project()) return "project";
+    return launchReady() ? "edition" : "recipe";
+  });
   const featured = createMemo(() => {
-    if (project() || editionReady() || launchReady()) return;
+    if (primary() !== "recipe") return;
     const demand = f.demand();
     return available().includes(demand) && f.possible(demand) ? demand : available().find(f.possible);
   });
@@ -375,7 +386,7 @@ export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>
         </Show>
         <Show when={trained(N.Editions) && f.editions.hasBrand()}>
           <Editions
-            quiet={!!project()}
+            quiet={primary() !== "edition"}
             onLaunchReady={setLaunchReady}
             prepare={(item, units) => choose({ item, units })}
             clearPlan={() => {
@@ -386,7 +397,15 @@ export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>
         </Show>
         <div ref={planSlot} class="bench-slot" tabIndex={-1}>
           <Show when={project()}>
-            {(target) => <ProjectPlan project={target()} choose={select} make={make} announce={announce} />}
+            {(target) => (
+              <ProjectPlan
+                project={target()}
+                primary={primary() === "project"}
+                choose={select}
+                make={make}
+                announce={announce}
+              />
+            )}
           </Show>
           <output class="met">{receipt()}</output>
         </div>

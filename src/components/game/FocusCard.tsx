@@ -26,6 +26,7 @@ export function createFocus({
   companyView,
   selectedSite,
   workshopView,
+  engineeringBench,
   onInspect,
   onLearn,
   onRest,
@@ -37,6 +38,7 @@ export function createFocus({
   companyView: Signal<CompanyDesk>;
   selectedSite: Accessor<number | null>;
   workshopView: Accessor<"hand" | "bench">;
+  engineeringBench: Accessor<boolean>;
   onInspect: (i: number) => void;
   onLearn: (node: N) => void;
   onRest: () => void;
@@ -54,7 +56,7 @@ export function createFocus({
       (active !== "economy" || desk[0]() === "freight" || district.permits() < 2)
     )
       return;
-    if (next.kind === "break" && (active === "life" || active === "crafting")) return;
+    if (next.kind === "break" && (active === "life" || (active === "crafting" && !engineeringBench()))) return;
     if (next.kind === "skill" && active === "skills") return;
     if (
       next.kind === "settleStrike" &&

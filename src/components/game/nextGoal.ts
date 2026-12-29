@@ -57,6 +57,11 @@ export function freightBonus() {
 export const freightReward = (contract: Contract) =>
   formatMoney(Math.round(contract.reward * (1 + freightBonus() / 100) * district.freightRate()));
 
+export const readyFreight = () =>
+  state()
+    .contracts.filter(district.canDispatch)
+    .sort((a, b) => (a.due || Number.MAX_SAFE_INTEGER) - (b.due || Number.MAX_SAFE_INTEGER));
+
 function cityStep() {
   const city = state();
   if (district.builder() || completedLandmarks(city) === boroughs.length) return;
@@ -114,7 +119,7 @@ function cityCrisis(): Goal | null {
 }
 
 function cityOpportunity(): Goal | null {
-  const { charter, contracts, metro } = state();
+  const { charter, metro } = state();
   if (trained(N.Charters) && district.permits() >= 2 && !charter)
     return {
       title: t("city.charter"),
@@ -122,7 +127,7 @@ function cityOpportunity(): Goal | null {
       tone: "ready",
       action: cityDesk("freight"),
     };
-  const contract = contracts.find(district.canDispatch);
+  const contract = readyFreight()[0];
   if (contract)
     return {
       title: t("focus.dispatch", { town: t(`city.town.${contract.town}`), amount: freightReward(contract) }),

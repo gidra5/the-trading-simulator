@@ -209,7 +209,12 @@ export function Editions(props: EditionProps) {
                 }
               >
                 <b>{t(`editions.outcome.${outcome()}`)}</b>
-                <Button size="sm" variant="primary" attention="ready" onClick={editions.archive}>
+                <Button
+                  size="sm"
+                  variant={props.quiet ? "secondary" : "primary"}
+                  attention={props.quiet ? undefined : "ready"}
+                  onClick={editions.archive}
+                >
                   {t("editions.archive")}
                 </Button>
               </Show>
