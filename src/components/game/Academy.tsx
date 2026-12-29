@@ -95,7 +95,7 @@ const total = (path: Technology[]) => path.reduce((n, k) => n + research[k].poin
 const libraryRate = () => studyGain(district.state(), shiftStudy("library", district));
 const shiftsNeeded = (price: number) => Math.ceil((price - academy().points) / libraryRate());
 
-function Seminars() {
+function Seminars(props: { quiet: boolean }) {
   const readyCount = createMemo(readySeminars);
   const firms = createMemo(() =>
     boroughs.filter((area) => {
@@ -103,7 +103,7 @@ function Seminars() {
       return seminar && learned(seminar.offer);
     }),
   );
-  const featuredSeminar = createMemo(() => firms().find((area) => district.seminar(area)?.ready));
+  const featuredSeminar = createMemo(() => !props.quiet && firms().find((area) => district.seminar(area)?.ready));
   return (
     <Show when={firms().length}>
       <Collapse
@@ -239,6 +239,7 @@ function SubjectDetails(props: { tech: Technology; expanded: boolean; featured: 
             <Button
               size="sm"
               variant={props.featured ? "primary" : "secondary"}
+              attention={props.featured ? "ready" : undefined}
               disabled={academy().points < points}
               onClick={() => district.learn(tech)}
             >
@@ -260,12 +261,12 @@ function SubjectDetails(props: { tech: Technology; expanded: boolean; featured: 
   );
 }
 
-function ResearchTree() {
+function ResearchTree(props: { quiet: boolean }) {
   const [showCatalog, setCatalog] = createSignal(false);
   const [selection, select] = createSignal<Technology | null>(null);
   const future = createMemo(() => techs.filter((k) => !ready(k) && !academy().plan.includes(k)).length);
   const [view, setView] = createSignal<"list" | "graph">("list");
-  const featured = createMemo(featuredResearch);
+  const featured = createMemo(() => !props.quiet && featuredResearch());
   const inspected = () => selection() ?? planned()[0] ?? branches[0];
   return (
     <>
@@ -376,7 +377,7 @@ function ResearchTree() {
   );
 }
 
-export function Academy() {
+export function Academy(props: { quiet: boolean }) {
   const availableTrials = createMemo(() =>
     skilled(ProgressionNode.Trials)
       ? branches.filter((branch) => trials[branch].kit.every(([item]) => knownProduct(item)))
@@ -495,9 +496,9 @@ export function Academy() {
           </div>
         </Show>
         <Show when={skilled(ProgressionNode.Teaching)}>
-          <Seminars />
+          <Seminars quiet={props.quiet || !!featuredResearch()} />
         </Show>
-        <ResearchTree />
+        <ResearchTree quiet={props.quiet} />
       </Show>
     </div>
   );

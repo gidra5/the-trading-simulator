@@ -145,13 +145,18 @@ export function LearningProgress(props: {
   );
 }
 
-export function SkillRequirements(props: { node: N; agenda: boolean; inspect: SelectSkill; visit: SelectSkill }) {
+export function SkillRequirements(props: {
+  node: N;
+  agenda: boolean;
+  quiet: boolean;
+  inspect: SelectSkill;
+  visit: SelectSkill;
+}) {
   const { node, agenda } = props;
   const goals = milestones(node);
   const prior = graph[node].requirements;
   const apprenticeship = () => progression.origin() && goals.some((goal) => goal.payment && !goal.met());
-  const paymentPrimary = () =>
-    economy.canApprentice() && (agenda || (!subviewAttention.licenses() && scheduler.nodes()[0] !== node));
+  const paymentPrimary = () => !props.quiet && economy.canApprentice() && (agenda || !subviewAttention.licenses());
   const path = createMemo(() => scheduler.path(node));
   const next = createMemo(() => {
     const first = path()[0];

@@ -43,7 +43,7 @@ const canList = () =>
   state().stage >= 3 &&
   actor.inventory.circulation.balance("bank") >= bank.offering();
 
-function DisclosureDesk() {
+function DisclosureDesk(props: { quiet: boolean }) {
   const office = bank.disclosures;
   return (
     <Show when={office.enabled() && (finance().bulletin || listed().length)}>
@@ -91,8 +91,8 @@ function DisclosureDesk() {
                 <Show when={file().phase === "sealed"}>
                   <div class="actions flex-wrap">
                     <Button
-                      variant="primary"
-                      attention="ready"
+                      variant={props.quiet ? "secondary" : "primary"}
+                      attention={props.quiet ? undefined : "ready"}
                       size="sm"
                       onClick={() => office.answer(file(), "publish")}
                     >
@@ -117,8 +117,8 @@ function DisclosureDesk() {
                 </Show>
                 <Show when={file().phase === "hearing"}>
                   <Button
-                    variant="primary"
-                    attention="urgent"
+                    variant={props.quiet ? "secondary" : "primary"}
+                    attention={props.quiet ? undefined : "urgent"}
                     size="sm"
                     onClick={() => office.answer(file(), "confess")}
                   >
@@ -339,13 +339,13 @@ function FuturesDesk() {
   );
 }
 
-function InvestmentDesk() {
+function InvestmentDesk(props: { quiet: boolean }) {
   const [stake, choose] = createSignal<(typeof principals)[number]>(principals[0]);
   const active = () => finance().venture?.sold === null;
   const canDeposit = () => money() >= stake() && finance().savings + stake() <= 50;
-  const depositPrimary = () => !disclosureActive() && !canList() && !finance().savings && canDeposit();
+  const depositPrimary = () => !props.quiet && !disclosureActive() && !canList() && !finance().savings && canDeposit();
   const preferredFirm = createMemo(() => {
-    if (disclosureActive() || canList() || depositPrimary() || active() || money() < stake()) return;
+    if (props.quiet || disclosureActive() || canList() || depositPrimary() || active() || money() < stake()) return;
     const { firms } = state().neighbors;
     return listed()
       .filter((b) => firms[b].stock > 0 && !bank.disclosures.blocked(b))
@@ -574,16 +574,16 @@ function InvestmentDesk() {
     </>
   );
 }
-export function Finance() {
+export function Finance(props: { quiet: boolean }) {
   return (
     <>
       <Show when={district.investor()}>
-        <InvestmentDesk />
+        <InvestmentDesk quiet={props.quiet} />
       </Show>
       <Show when={trained(ProgressionNode.Directors)}>
-        <DisclosureDesk />
+        <DisclosureDesk quiet={props.quiet} />
       </Show>
-      <Show when={district.investor() && !district.company().name} fallback={<Markets />}>
+      <Show when={district.investor() && !district.company().name} fallback={<Markets quiet={props.quiet} />}>
         <Collapse
           class="bank-statement"
           title={t("bank.more")}
@@ -599,7 +599,7 @@ export function Finance() {
             )
           }
         >
-          <Markets />
+          <Markets quiet={props.quiet} />
         </Collapse>
       </Show>
     </>
@@ -683,7 +683,7 @@ function PredictionDesk() {
   );
 }
 
-function Markets() {
+function Markets(props: { quiet: boolean }) {
   const [confirm, setConfirm] = createSignal(false);
   return (
     <div class="academy city-finance">
@@ -814,7 +814,7 @@ function Markets() {
           <div class="actions">
             <Button
               size="sm"
-              variant={!disclosureActive() && canList() ? "primary" : "secondary"}
+              variant={!props.quiet && !disclosureActive() && canList() ? "primary" : "secondary"}
               disabled={!canList()}
               onClick={() => (confirm() ? bank.list() : setConfirm(true))}
             >

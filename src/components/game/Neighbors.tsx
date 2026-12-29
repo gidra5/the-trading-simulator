@@ -396,14 +396,14 @@ function Letter(props: { primary: boolean }) {
   );
 }
 
-function PartnerExchange(props: { borough: Borough }) {
+function PartnerExchange(props: { borough: Borough; quiet: boolean }) {
   const standing = () => district.state().partnerOrders[props.borough];
   const quotes = createMemo(() => ({
     buy: district.partnerQuote(props.borough, "buy"),
     sell: district.partnerQuote(props.borough, "sell"),
   }));
   const primary = () => {
-    if (online.seat() || neighborhood().offer || activeInvoice() || activeTender()) return null;
+    if (props.quiet || online.seat() || neighborhood().offer || activeInvoice() || activeTender()) return null;
     return partnerSides.find((side) => quotes()[side].maxUnits > 0);
   };
   return (
@@ -456,7 +456,7 @@ function PartnerExchange(props: { borough: Borough }) {
   );
 }
 
-type Visit = { inspect: (i: number) => void };
+type Visit = { inspect: (i: number) => void; quiet: boolean };
 function Directory(props: Visit) {
   const [picked, pick] = createSignal<Borough>("riverside");
   const invitation = createMemo(() => neighborhood().offer?.borough);
@@ -590,7 +590,7 @@ function Directory(props: Visit) {
         </div>
       </div>
       <Show when={selected().active}>
-        <PartnerExchange borough={picked()} />
+        <PartnerExchange borough={picked()} quiet={props.quiet} />
       </Show>
       <Show
         when={
@@ -624,7 +624,7 @@ function Directory(props: Visit) {
 export function Neighbors(props: Visit & { filter: ContractFilter | null; clear: () => void }) {
   const [composing, setComposing] = createSignal(false);
   const localPrimary = createMemo(() => {
-    if (composing() || !localContact()) return;
+    if (props.quiet || composing() || !localContact()) return;
     if (actionableInvoice()) return "invoice";
     if (canSend()) return "tender";
     if (canGive() || canSupply()) return "letter";
@@ -632,7 +632,7 @@ export function Neighbors(props: Visit & { filter: ContractFilter | null; clear:
   return (
     <div class="neighbors-page">
       <Show when={online.seat()}>
-        <Contracts {...props} quiet={!!localPrimary()} onComposing={setComposing} />
+        <Contracts {...props} quiet={props.quiet || !!localPrimary()} onComposing={setComposing} />
         <Gazette />
       </Show>
       <Show when={localContact()}>
@@ -640,7 +640,7 @@ export function Neighbors(props: Visit & { filter: ContractFilter | null; clear:
         <SupplyTender primary={localPrimary() === "tender"} />
         <Letter primary={localPrimary() === "letter"} />
       </Show>
-      <Directory inspect={props.inspect} />
+      <Directory inspect={props.inspect} quiet={props.quiet} />
     </div>
   );
 }

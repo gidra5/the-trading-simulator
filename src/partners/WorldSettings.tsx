@@ -14,7 +14,7 @@ import { Textarea } from "../ui-kit/Textarea";
 import { TextInput } from "../ui-kit/TextInput";
 import { online } from "./online";
 
-function CopyButton(props: { value: string; select: () => void }) {
+function CopyButton(props: { quiet: boolean; value: string; select: () => void }) {
   const [copied, mark] = createSignal("");
   const copy = async () => {
     try {
@@ -25,7 +25,7 @@ function CopyButton(props: { value: string; select: () => void }) {
     }
   };
   return (
-    <Button size="sm" variant="primary" onClick={copy}>
+    <Button size="sm" variant={props.quiet ? "secondary" : "primary"} onClick={copy}>
       <Show when={copied() === props.value} fallback={<Copy size={15} />}>
         <Check size={15} />
       </Show>
@@ -34,7 +34,7 @@ function CopyButton(props: { value: string; select: () => void }) {
   );
 }
 
-function Code(props: { label: string; value: string }) {
+function Code(props: { quiet: boolean; label: string; value: string }) {
   let field!: HTMLTextAreaElement;
   return (
     <div class="grid min-w-0 content-start gap-2">
@@ -49,13 +49,13 @@ function Code(props: { label: string; value: string }) {
         />
       </Field>
       <div>
-        <CopyButton value={props.value} select={() => field.select()} />
+        <CopyButton quiet={props.quiet} value={props.value} select={() => field.select()} />
       </div>
     </div>
   );
 }
 
-function DirectLobby(props: { active: boolean }) {
+function DirectLobby(props: { active: boolean; quiet: boolean }) {
   const [host, rename] = createSignal(actor.meta.name());
   const [guest, change] = createSignal(actor.meta.name());
   const [invite, write] = createSignal("");
@@ -81,7 +81,7 @@ function DirectLobby(props: { active: boolean }) {
                 />
               </Field>
               <Button
-                variant={canHost() ? "primary" : "secondary"}
+                variant={canHost() && !props.quiet ? "primary" : "secondary"}
                 disabled={!canHost()}
                 onClick={async () => {
                   if (!online.p2p().saved || (await confirmAction(t("partners.replace"), true)))
@@ -139,7 +139,7 @@ function DirectLobby(props: { active: boolean }) {
       {(reply) => (
         <>
           <p role="status">{t("partners.waiting")}</p>
-          <Code label={t("partners.reply")} value={reply()} />
+          <Code quiet={props.quiet} label={t("partners.reply")} value={reply()} />
           <Button onClick={online.cancelJoin}>{t("partners.cancelJoin")}</Button>
         </>
       )}
@@ -147,7 +147,7 @@ function DirectLobby(props: { active: boolean }) {
   );
 }
 
-function Invite() {
+function Invite(props: { quiet: boolean }) {
   const [answer, write] = createSignal("");
   const room = () => online.room()!;
   const space = () => room().members.length < 4;
@@ -156,7 +156,7 @@ function Invite() {
       <div class="flex flex-wrap gap-2">
         <Show when={!room().locked && !online.p2p().offer && (space() || room().members.some((m) => !m.online))}>
           <Button
-            variant={!online.busy() ? "primary" : "secondary"}
+            variant={!online.busy() && !props.quiet ? "primary" : "secondary"}
             disabled={online.busy()}
             onClick={() => {
               write("");
@@ -176,7 +176,7 @@ function Invite() {
           <div class="grid gap-3 rounded bg-surface-secondary p-3">
             <p>{t("partners.sendCode")}</p>
             <div class="grid gap-3 md:grid-cols-2">
-              <Code label={t("partners.invite")} value={offer()} />
+              <Code quiet={props.quiet} label={t("partners.invite")} value={offer()} />
               <div class="grid min-w-0 content-start gap-2">
                 <Field label={t("partners.guestReply")}>
                   <Textarea
@@ -207,7 +207,7 @@ function Invite() {
   );
 }
 
-export function WorldSettings() {
+export function WorldSettings(props: { quiet: boolean }) {
   let serverCode!: HTMLInputElement;
   const [name, rename] = createSignal(actor.meta.name());
   const [code, write] = createSignal("");
@@ -251,7 +251,7 @@ export function WorldSettings() {
                 online.lobby(value);
               }}
             />
-            <Show when={!direct()} fallback={<DirectLobby active={active()} />}>
+            <Show when={!direct()} fallback={<DirectLobby active={active()} quiet={props.quiet} />}>
               <Show
                 when={available}
                 fallback={
@@ -274,7 +274,7 @@ export function WorldSettings() {
                       />
                     </Field>
                     <Button
-                      variant={!disabled() ? "primary" : "secondary"}
+                      variant={!disabled() && !props.quiet ? "primary" : "secondary"}
                       disabled={disabled()}
                       onClick={() => online.open(name().trim(), active())}
                     >
@@ -334,7 +334,7 @@ export function WorldSettings() {
               </Button>
             </div>
             <Show when={direct() && online.isHost()}>
-              <Invite />
+              <Invite quiet={props.quiet} />
             </Show>
             <Show when={r().code}>
               {(invite) => (
@@ -350,7 +350,7 @@ export function WorldSettings() {
                     />
                   </Field>
                   <div class="flex flex-wrap gap-2">
-                    <CopyButton value={invite()} select={() => serverCode.select()} />
+                    <CopyButton quiet={props.quiet} value={invite()} select={() => serverCode.select()} />
                     <Button size="sm" disabled={online.busy()} onClick={() => online.control("lock")}>
                       <Lock size={15} />
                       {t(r().locked ? "partners.unlock" : "partners.lock")}

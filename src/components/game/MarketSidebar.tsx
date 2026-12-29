@@ -122,7 +122,7 @@ function PriceAlerts() {
   );
 }
 
-function Schedule(props: { depositFirst: boolean }) {
+function Schedule(props: { depositFirst: boolean; quiet: boolean }) {
   const { account } = actor;
   const previous = account.recurring();
   const [side, setSide] = createSignal<OrderSide>(previous?.side ?? "buy");
@@ -230,7 +230,7 @@ function Schedule(props: { depositFirst: boolean }) {
         </div>
         <Show when={issue()}>{(reason) => <p class="text-warning">{t(`exchange.auto.issue.${reason()}`)}</p>}</Show>
         <Button
-          variant={!props.depositFirst && !issue() ? "primary" : "secondary"}
+          variant={!props.depositFirst && !props.quiet && !issue() ? "primary" : "secondary"}
           disabled={!!issue()}
           onClick={() => account.startRecurring(options())}
         >
@@ -241,7 +241,7 @@ function Schedule(props: { depositFirst: boolean }) {
   );
 }
 
-export const MarketSidebar: Component = () => {
+export const MarketSidebar: Component<{ quiet: boolean }> = (props) => {
   const { inventory, account, progression } = actor;
   const limits = () => progression.isComplete(ProgressionNode.LimitOrders);
   const advanced = () => progression.isComplete(ProgressionNode.TradingAdvanced);
@@ -321,7 +321,7 @@ export const MarketSidebar: Component = () => {
       { defer: true },
     ),
   );
-  const depositPrimary = () => depositFirst() && canTransfer(cash());
+  const depositPrimary = () => !props.quiet && depositFirst() && canTransfer(cash());
   const transfer = (action: "deposit" | "withdraw") =>
     batch(() => {
       const deposit = action === "deposit";
@@ -503,7 +503,7 @@ export const MarketSidebar: Component = () => {
               }}
             />
           </Show>
-          <Show when={kind() !== "recurring"} fallback={<Schedule depositFirst={depositFirst()} />}>
+          <Show when={kind() !== "recurring"} fallback={<Schedule depositFirst={depositFirst()} quiet={props.quiet} />}>
             <div class="flex items-center justify-between gap-1">
               <Radio class="broker-direction" options={sideTabs()} value={side()} onChange={changeSide} />
               <Show when={account.portfolio().Stock !== 0}>
@@ -609,7 +609,7 @@ export const MarketSidebar: Component = () => {
               )}
             </Show>
             <Button
-              variant={!depositFirst() && canPlace() ? "primary" : "secondary"}
+              variant={!depositFirst() && !props.quiet && canPlace() ? "primary" : "secondary"}
               disabled={!canPlace()}
               onClick={submit}
             >

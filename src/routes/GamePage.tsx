@@ -443,6 +443,7 @@ export default function GamePage() {
     onCraft: (target?: ProgressionNode) => visit(target ?? ProgressionNode.Crafting),
   });
   const record = createWorkRecord(focus);
+  const urgentFocus = () => focus.goal()?.tone === "urgent" && focus.direct();
   const quietCrafting = () => (gates.city() || record.started()) && focus.direct();
   const sleep = (durationMs: number): void => {
     if (online.seat()) return online.personal("sleep");
@@ -603,7 +604,7 @@ export default function GamePage() {
               <Match when={activeTab() === "invest"}>
                 <div class="city-page operations">
                   <Suspense>
-                    <Finance />
+                    <Finance quiet={focus.direct()} />
                   </Suspense>
                 </div>
               </Match>
@@ -622,7 +623,12 @@ export default function GamePage() {
               </Match>
               <Match when={activeTab() === "neighbors"}>
                 <Suspense>
-                  <Neighbors inspect={inspectSite} filter={contractFilter()} clear={() => filterContracts(null)} />
+                  <Neighbors
+                    quiet={focus.direct()}
+                    inspect={inspectSite}
+                    filter={contractFilter()}
+                    clear={() => filterContracts(null)}
+                  />
                 </Suspense>
               </Match>
               <Match when={activeTab() === "company"}>
@@ -636,7 +642,7 @@ export default function GamePage() {
                 </Suspense>
               </Match>
               <Match when={activeTab() === "skills"}>
-                <Career journey={journey} onLearn={onLearn} visit={visit} />
+                <Career quiet={record.started() && focus.direct()} journey={journey} onLearn={onLearn} visit={visit} />
               </Match>
               <Match when={activeTab() === "crafting"}>
                 <LearningProgress
@@ -655,6 +661,7 @@ export default function GamePage() {
               </Match>
               <Match when={activeTab() === "life"}>
                 <Life
+                  quiet={focus.direct()}
                   sleep={() => sleep(60_000)}
                   rest={rest}
                   pay={economy.pay()}
@@ -667,7 +674,7 @@ export default function GamePage() {
                 />
               </Match>
               <Match when={activeTab() === "settings"}>
-                <SettingsBody worlds={() => showWorlds(true)} />
+                <SettingsBody quiet={urgentFocus()} worlds={() => showWorlds(true)} />
               </Match>
             </Switch>
           </main>
@@ -683,7 +690,7 @@ export default function GamePage() {
               </Show>
               <Switch>
                 <Match when={activeTab() === "market"}>
-                  <MarketSidebar />
+                  <MarketSidebar quiet={urgentFocus()} />
                 </Match>
                 <Match when={activeTab() === "account"}>
                   <AccountSidebar
@@ -771,7 +778,7 @@ export default function GamePage() {
       <Show when={title()}>
         <Title resume={() => openMenu(false)} start={found} worlds={() => showWorlds(true)} />
         <Dialog open={gateway()} onOpenChange={showWorlds} class="world-sheet">
-          <WorldSettings />
+          <WorldSettings quiet={false} />
           <Button variant="ghost" onClick={() => showWorlds(false)}>
             {t("city.cancel")}
           </Button>

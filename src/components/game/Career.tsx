@@ -80,7 +80,7 @@ const members = (branch: Branch) => nodes.filter((node) => graph[node].branch ==
 
 type Learn = (node: ProgressionNode) => void;
 
-function Queue(props: { inspect: Learn; visit: Learn }) {
+function Queue(props: { quiet: boolean; inspect: Learn; visit: Learn }) {
   const [expanded, setExpanded] = createSignal(false);
   return (
     <Show when={scheduler.nodes()[0]}>
@@ -92,7 +92,15 @@ function Queue(props: { inspect: Learn; visit: Learn }) {
               {title(first())} <ArrowRight size={15} aria-hidden="true" />
             </Button>
             <Show keyed when={first()}>
-              {(id) => <SkillRequirements node={id} agenda={true} inspect={props.inspect} visit={props.visit} />}
+              {(id) => (
+                <SkillRequirements
+                  node={id}
+                  agenda={true}
+                  quiet={props.quiet}
+                  inspect={props.inspect}
+                  visit={props.visit}
+                />
+              )}
             </Show>
           </div>
           <Button size="sm" class="agenda-toggle" aria-expanded={expanded()} onClick={() => setExpanded(!expanded())}>
@@ -120,10 +128,10 @@ function Queue(props: { inspect: Learn; visit: Learn }) {
 const queuedApprentice = () =>
   economy.canApprentice() && (scheduler.nodes()[0] === Handwork || scheduler.nodes()[0] === Craft);
 
-function Purchase(props: { node: ProgressionNode; learn: Learn; details: boolean }) {
+function Purchase(props: { node: ProgressionNode; learn: Learn; details: boolean; quiet: boolean }) {
   const node = props.node;
   const available = () => progression.getStatus(node) === "available";
-  const primary = () => available() && !queuedApprentice();
+  const primary = () => available() && !props.quiet;
   const queued = () => scheduler.getNodeOrder(node);
   const count = createMemo(() => scheduler.additions(node));
   return (
@@ -263,7 +271,7 @@ function Specialties(props: { journey: CareerJourney }) {
   );
 }
 
-type CourseActions = { learn: Learn; visit: Learn; inspect: Learn };
+type CourseActions = { quiet: boolean; learn: Learn; visit: Learn; inspect: Learn };
 function Course(props: CourseActions & { node: ProgressionNode; mode: "tree" | "target" | "list" }) {
   const { node } = props;
   const { branch, requirements } = graph[node];
@@ -340,7 +348,13 @@ function Course(props: CourseActions & { node: ProgressionNode; mode: "tree" | "
       >
         <p>{description(node)}</p>
         <Show when={!complete()} fallback={<SkillLinks nodes={requirements} kind="require" inspect={props.inspect} />}>
-          <SkillRequirements node={node} agenda={false} inspect={props.inspect} visit={props.visit} />
+          <SkillRequirements
+            node={node}
+            agenda={false}
+            quiet={props.quiet}
+            inspect={props.inspect}
+            visit={props.visit}
+          />
         </Show>
       </Show>
       <Show when={!complete() || details()}>
@@ -371,7 +385,12 @@ function Course(props: CourseActions & { node: ProgressionNode; mode: "tree" | "
               </>
             }
           >
-            <Purchase node={node} learn={props.learn} details={details()} />
+            <Purchase
+              node={node}
+              quiet={props.quiet || props.mode !== "tree"}
+              learn={props.learn}
+              details={details()}
+            />
           </Show>
         </div>
       </Show>
@@ -433,7 +452,14 @@ function CareerGraph(props: CourseActions & { selected: ProgressionNode }) {
         <div class="career-inspector">
           <Show keyed when={props.selected}>
             {(node) => (
-              <Course node={node} learn={props.learn} visit={props.visit} inspect={props.inspect} mode="tree" />
+              <Course
+                node={node}
+                quiet={props.quiet || queuedApprentice()}
+                learn={props.learn}
+                visit={props.visit}
+                inspect={props.inspect}
+                mode="tree"
+              />
             )}
           </Show>
         </div>
@@ -496,16 +522,20 @@ function Catalogue(
         <div class="ready-skills">
           <strong>{t("nav.skillsReady", { count: ready().length })}</strong>
           <For each={ready()}>
-            {(node) => (
-              <Button
-                size="sm"
-                variant={queuedApprentice() ? "secondary" : "primary"}
-                data-ready-skill={node}
-                onClick={() => props.learn(node)}
-              >
-                {t("ops.enroll", { title: title(node) })}
-              </Button>
-            )}
+            {(node, index) => {
+              const primary = () => index() === 0 && !queuedApprentice() && !props.quiet;
+              return (
+                <Button
+                  size="sm"
+                  variant={primary() ? "primary" : "secondary"}
+                  attention={primary() ? "ready" : undefined}
+                  data-ready-skill={node}
+                  onClick={() => props.learn(node)}
+                >
+                  {t("ops.enroll", { title: title(node) })}
+                </Button>
+              );
+            }}
           </For>
         </div>
       </Show>
@@ -573,6 +603,7 @@ function Catalogue(
                   {(node) => (
                     <Course
                       node={node}
+                      quiet={props.quiet || queuedApprentice()}
                       learn={props.learn}
                       visit={props.visit}
                       inspect={props.inspect}
@@ -589,7 +620,7 @@ function Catalogue(
   );
 }
 
-export function Career(props: { onLearn: Learn; visit: Learn; journey: CareerJourney }) {
+export function Career(props: { quiet: boolean; onLearn: Learn; visit: Learn; journey: CareerJourney }) {
   const { view, setView, pick } = props.journey;
   const { onLearn: learn, visit } = props;
   const [selected, select] = createSignal<ProgressionNode>(
@@ -598,6 +629,7 @@ export function Career(props: { onLearn: Learn; visit: Learn; journey: CareerJou
   const hasSchool = () => progression.isComplete(ProgressionNode.Science);
   const school = () => hasSchool() && view() === "school";
   const scholarshipPrimary = () =>
+    !props.quiet &&
     !economy.canApprentice() &&
     (view() === "skills" ||
       (view() === "licenses" && !subviewAttention.licenses()) ||
@@ -628,7 +660,7 @@ export function Career(props: { onLearn: Learn; visit: Learn; journey: CareerJou
   };
   return (
     <div ref={page} class="city-page operations career">
-      <Queue inspect={inspect} visit={visit} />
+      <Queue quiet={props.quiet} inspect={inspect} visit={visit} />
       <div class="course-picker">
         <Radio options={choices()} value={view()} onChange={setView} />
         <small class="inline-flex items-center gap-1">
@@ -661,9 +693,10 @@ export function Career(props: { onLearn: Learn; visit: Learn; journey: CareerJou
           </Button>
         </Show>
       </div>
-      <Show when={!school()} fallback={<Academy />}>
+      <Show when={!school()} fallback={<Academy quiet={props.quiet || queuedApprentice()} />}>
         <Show when={view() === "licenses"}>
           <Catalogue
+            quiet={props.quiet}
             initial={selected()}
             select={select}
             target={props.journey.target()}
@@ -685,7 +718,7 @@ export function Career(props: { onLearn: Learn; visit: Learn; journey: CareerJou
           <Specialties journey={props.journey} />
         </Show>
         <Show when={view() === "careerGraph"}>
-          <CareerGraph learn={learn} visit={visit} inspect={inspect} selected={selected()} />
+          <CareerGraph quiet={props.quiet} learn={learn} visit={visit} inspect={inspect} selected={selected()} />
         </Show>
       </Show>
       <BuildLedger courses={members(Trading).filter((node) => node !== Trading)} />
@@ -1025,6 +1058,7 @@ function Supplies() {
 }
 
 export function Life(props: {
+  quiet: boolean;
   sleep: () => void;
   rest: (timber: boolean) => void;
   pay: number;
@@ -1050,12 +1084,13 @@ export function Life(props: {
     Sleep: () => false,
   };
   const recovery = createMemo(() => {
+    if (props.quiet) return;
     const scores = needs.needs();
     return Object.values(Need)
       .filter((n) => scores[n] < 70 && !disabled[n]())
       .sort((a, b) => scores[a] - scores[b])[0];
   });
-  const seekFood = () => !recovery() && needs.needs().Food < 70;
+  const seekFood = () => !props.quiet && !recovery() && needs.needs().Food < 70;
   const effects = (n: Need) => {
     if (personal() && (n === Need.Food || n === Need.Stress)) return t(n === Need.Food ? "ops.meal" : "ops.relax");
     return t(`ops.effect.${n}`);

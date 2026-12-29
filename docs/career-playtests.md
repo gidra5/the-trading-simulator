@@ -1,5 +1,31 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 50 · One primary action across all 13 tabs
+
+I compared production builds of `eb608c3` and Milestone 50 in headless Chromium on local Vite preview ports 46120 and 46121. I used the same solo saves and a simulated two-founder room on seed 17. I counted visible gold buttons across the entire workspace, including the sidebar. Each row gives the count per case. Low Calm means 20%.
+
+| Screen and competing actions                                                     | Cases | Before | After | Gold action after             |
+| -------------------------------------------------------------------------------- | ----: | -----: | ----: | ----------------------------- |
+| Career with two ready skills and both course cards visible                       |     1 |      4 |     1 | Learn Piece rates             |
+| Institute with an expanded seminar and 60 study points                           |     1 |      1 |     1 | Study Machining for 48 points |
+| Career with a ready skill, queued lunch order or expanded Institute and low Calm |     3 |      2 |     1 | Take a break                  |
+| After hours with Food and Calm at 50% and a ready skill                          |     1 |      2 |     1 | Learn                         |
+| After hours with low Calm                                                        |     1 |      1 |     1 | Take a break on the need row  |
+| Neighbors with a letter, tender or direct trade and low Calm                     |     3 |      2 |     1 | Take a break                  |
+| Multiplayer offer, counteroffer or new posting and low Calm                      |     3 |      2 |     1 | Take a break                  |
+| Same two forms after Calm returned to 90%                                        |     2 |      1 |     1 | Send bid or Offer supply      |
+| Invest with a deposit, sales note, listing, sealed file or hearing and low Calm  |     5 |      1 |     1 | Take a break                  |
+| Invest with $0 cash and low Calm                                                 |     1 |      0 |     1 | Take a break                  |
+| Exchange with a deposit, order or recurring buy and low Calm                     |     3 |      2 |     1 | Take a break                  |
+| Settings with Save or Copy code and low Calm                                     |     2 |      2 |     1 | Take a break                  |
+| Exchange and Settings with a ready skill and no urgent focus card                |     2 |      1 |     1 | Deposit or Save               |
+
+All 28 cases ended with one enabled gold button and no glowing secondary buttons. The baseline Institute already hid the research highlight when a seminar was ready. The gold action moved from Share Agronomy to Study, then returned to the seminar after spending the points. On Invest the urgent focus button was gold in 0 of 6 cases before and 6 of 6 after.
+
+Maximum horizontal overflow was 0 px in both builds across 54 layouts each. I checked the page, workspace, main panel, sidebar and focus card on Career, After hours, Neighbors, Invest, Exchange and Settings with low Calm in English, Ukrainian and Russian at 1440 × 900, 390 × 844 and 320 × 568.
+
+`node scripts/play-tab-focus.mjs dist` checks all 13 tabs, the second ready skill’s one-click action, the inspected skill, the research-to-seminar handoff and recovery with no cash.
+
 ## 2026-12-29 · Milestone 49 · Goods, Company and guest actions
 
 I compared production builds of `65ef326` and Milestone 49 in headless Chromium on local Vite preview ports 4549 and 4550. Both builds received the same two-founder room on seed 17. I counted visible gold buttons across the entire workspace, including the focus card, and checked which button stayed enabled.

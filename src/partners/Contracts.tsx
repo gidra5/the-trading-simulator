@@ -100,7 +100,7 @@ const priceError = (cents: number, hire: boolean) => {
 };
 const options = (view: (typeof views)[number]) => t(`deals.${view}`);
 
-function Posting(props: { finish: () => void }) {
+function Posting(props: { quiet: boolean; finish: () => void }) {
   const [side, change] = createSignal<Side>("sale");
   const [good, choose] = createSignal<Good>(goods[0]);
   const [source, pick] = createSignal("");
@@ -213,7 +213,7 @@ function Posting(props: { finish: () => void }) {
         <small>{t("deals.noFactory")}</small>
       </Show>
       <div class="contract-row">
-        <Button type="submit" size="sm" variant={!gate() ? "primary" : "secondary"} disabled={!!gate()}>
+        <Button type="submit" size="sm" variant={!props.quiet && !gate() ? "primary" : "secondary"} disabled={!!gate()}>
           {t(`deals.submit.${side()}`)}
         </Button>
         <small classList={{ "text-warning": !!gate() }}>{gate() || t("deals.expires")}</small>
@@ -298,7 +298,7 @@ function Reply(props: NoticeProps) {
         </Show>
         <Button
           type="submit"
-          variant={!gate() && (props.featured || props.counter) ? "primary" : "secondary"}
+          variant={!gate() && props.featured ? "primary" : "secondary"}
           size="sm"
           disabled={!!gate()}
         >
@@ -828,6 +828,7 @@ export function Contracts(
       </Show>
       <Show when={editing()}>
         <Posting
+          quiet={props.quiet}
           finish={() => {
             setForm(null);
             props.clear();
@@ -863,7 +864,7 @@ export function Contracts(
                   {(o) => (
                     <Notice
                       offer={o()}
-                      featured={id === featuredId()}
+                      featured={id === featuredId() || (!props.quiet && form() === id)}
                       counter={form() === id}
                       setCounter={(open) => setForm(open ? id : null)}
                       inspect={props.inspect}

@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import {
   combineAttention,
   createAttention,
+  featuredResearch,
   otherReadyLandmark,
   readySeminars,
   subviewAttention,
@@ -429,8 +430,10 @@ test("Career counts seminar exchanges only when the handbook is ready and clears
   district.publish("forestry");
   expect(attention("skills")).toEqual({ tone: "ready", count: 2, reason: "Exchange handbooks · 2" });
   expect(readySeminars()).toBe(2);
+  expect(featuredResearch()).toBe("machining");
   expect(subviewAttention.school()).toEqual(attention("skills"));
   district.restore({ ...district.state(), earned: 250 });
+  expect(featuredResearch()).toBeUndefined();
   expect(subviewAttention.school()).toEqual({
     tone: "ready",
     count: 3,

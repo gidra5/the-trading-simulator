@@ -52,7 +52,7 @@ export function councilPrimary() {
 
 export function featuredResearch() {
   const school = district.academy();
-  if (school.plan.length || scholarshipOffered() || readySeminars()) return;
+  if (school.plan.length || scholarshipOffered()) return;
   return techs.find((id) => {
     const { prior, points } = research[id];
     return !district.learned(id) && (!prior || district.learned(prior)) && school.points >= points;

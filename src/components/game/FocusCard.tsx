@@ -131,8 +131,7 @@ export type Focus = ReturnType<typeof createFocus>;
 
 export function FocusCard(props: { focus: Focus }) {
   const { goal, action, direct, run, journey } = props.focus;
-  const primary = () =>
-    direct() && journey.active() !== "invest" && !(journey.active() === "government" && councilPrimary());
+  const primary = () => direct() && !(journey.active() === "government" && councilPrimary());
   return (
     <Show when={goal()}>
       {(current) => (

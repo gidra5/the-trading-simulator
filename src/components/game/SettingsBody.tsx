@@ -38,7 +38,7 @@ const setEncoding = (encoding: StoreEncoding) => {
   settings.setAutosaveFileName((name) => name.replace(/\.(json|bin)$/, "") + "." + extensions[encoding]);
 };
 
-export const SettingsBody: Component<{ worlds: () => void }> = (props) => {
+export const SettingsBody: Component<{ worlds: () => void; quiet: boolean }> = (props) => {
   const canSave = () => !!gameSaves.checkpoint() && !gameSaves.busy();
   const lastSaved = () => {
     const date = settings.lastSaveAt();
@@ -65,7 +65,7 @@ export const SettingsBody: Component<{ worlds: () => void }> = (props) => {
           </Show>
         </div>
         <Show when={online.seat()}>
-          <WorldSettings />
+          <WorldSettings quiet={props.quiet} />
         </Show>
         <Show when={!online.seat()}>
           <Panel
@@ -74,7 +74,11 @@ export const SettingsBody: Component<{ worlds: () => void }> = (props) => {
             actions={<Hint label={t("saves.checkpoint")}>{t("saves.checkpointHint")}</Hint>}
           >
             <div class="flex flex-wrap gap-2">
-              <Button variant={canSave() ? "primary" : "secondary"} onClick={gameSaves.save} disabled={!canSave()}>
+              <Button
+                variant={canSave() && !props.quiet ? "primary" : "secondary"}
+                onClick={gameSaves.save}
+                disabled={!canSave()}
+              >
                 <Save aria-hidden="true" class="h-4 w-4" />
                 {t("settings.saveLoad.save")}
               </Button>
