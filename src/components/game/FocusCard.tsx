@@ -6,6 +6,7 @@ import { actor, district } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { Panel } from "../../ui-kit/Panel";
 import type { CareerJourney } from "./careerJourney";
+import type { CompanyDesk } from "./Company";
 import type { GoodsView } from "./Goods";
 import type { Tab } from "./Header";
 import type { CityDesk, GoalAction, nextGoal } from "./nextGoal";
@@ -22,14 +23,29 @@ export type Focus = {
   goal: Accessor<ReturnType<typeof nextGoal>>;
   desk: Signal<CityDesk>;
   goodsView: Signal<GoodsView>;
+  companyView: Signal<CompanyDesk>;
+  selectedSite: Accessor<number | null>;
   workshopView: Accessor<"hand" | "bench">;
+  onInspect: (i: number) => void;
   onLearn: (node: N) => void;
   onRest: () => void;
   onCraft: (node?: N) => void;
 };
 
 export function FocusCard(props: { focus: Focus }) {
-  const { journey, goal, desk, goodsView, workshopView, onLearn, onRest, onCraft } = props.focus;
+  const {
+    journey,
+    goal,
+    desk,
+    goodsView,
+    companyView,
+    selectedSite,
+    workshopView,
+    onInspect,
+    onLearn,
+    onRest,
+    onCraft,
+  } = props.focus;
   const action = createMemo(() => {
     const next = goal()?.action;
     if (!next) return;
@@ -44,8 +60,16 @@ export function FocusCard(props: { focus: Focus }) {
     if (next.kind === "break" && (active === "life" || active === "crafting")) return;
     if (next.kind === "skill" && active === "skills") return;
     if (
+      next.kind === "settleStrike" &&
+      ((active === "goods" && goodsView[0]() === "people") ||
+        (active === "economy" && selectedSite() === actor.inventory.circulation.strike()))
+    )
+      return;
+    if (
       next.kind === "tab" &&
       active === next.tab &&
+      (next.site === undefined || selectedSite() === next.site) &&
+      (!next.companyDesk || companyView[0]() === next.companyDesk) &&
       (!next.goodsView || goodsView[0]() === next.goodsView) &&
       (!next.desk || desk[0]() === next.desk) &&
       (!next.borough || district.state().metro.current === next.borough) &&
@@ -71,22 +95,28 @@ export function FocusCard(props: { focus: Focus }) {
         return onLearn(next.node);
       case "dispatch":
         return district.dispatch(next.contract);
+      case "settleStrike":
+        return district.residents.settleStrike();
       case "school":
         return journey.open("school");
       case "openSkill":
         return journey.openSkill(next.node);
       case "tab":
+        if (next.site !== undefined) return onInspect(next.site);
         if (next.tab === "crafting") return onCraft(next.craft);
         batch(() => {
+          if (next.companyDesk) companyView[1](next.companyDesk);
           if (next.goodsView) goodsView[1](next.goodsView);
           if (next.borough) district.visit(next.borough);
           if (next.desk) desk[1](next.desk);
           journey.open(next.tab);
         });
         // On phones the city desks follow the map in the same scroll container.
-        if (next.desk || next.goodsView)
+        if (next.desk || next.goodsView || next.companyDesk)
           queueMicrotask(() =>
-            document.querySelector(next.desk ? ".city-side" : ".wholesale")?.scrollIntoView({ block: "start" }),
+            document
+              .querySelector(next.desk ? ".city-side" : next.goodsView ? ".wholesale" : ".company-page")
+              ?.scrollIntoView({ block: "start" }),
           );
     }
   }
@@ -103,7 +133,7 @@ export function FocusCard(props: { focus: Focus }) {
           <small>{current().motivation}</small>
           <Show when={action()}>
             {(step) => {
-              const direct = () => ["break", "skill", "dispatch"].includes(step().kind);
+              const direct = () => ["break", "skill", "dispatch", "settleStrike"].includes(step().kind);
               return (
                 <Button
                   size="sm"

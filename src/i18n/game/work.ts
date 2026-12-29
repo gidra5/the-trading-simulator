@@ -116,7 +116,8 @@ export const work = {
   "work.next.close": "Your lot qualifies for an early sale. Check the current bid in Goods → Market Hall.",
   "work.next.auctionFunds":
     "You have the parts. Check Market Hall again when the auction house can fund an opening bid.",
-  "work.next.run": "Start the free courthouse mail run in the hiring hall. Completed bookings earn credit.",
+  "work.next.run":
+    "Book an available crew in the hiring hall. Every job counts, including the free courthouse mail run.",
   "work.next.bookings":
     "Bookings underway · {{ count }}. Check the hiring hall for return times and other available crews.",
   "work.next.mature": "Your savings mature in cycle {{ cycle }}. Review automatic renewal to keep earning interest.",
@@ -142,7 +143,7 @@ export const work = {
     "Earn $100 in net returns. Interest, dividends, settled notes, options, futures and share sales count.",
   "work.master": "Mastered",
   "work.collect": "Collect honor",
-  "work.won": "{{ title }} mastered. Collect your honor in Career.",
+  "work.won": "{{ title }} mastered. Collect your honor in Work.",
   "work.practice":
     "Collect honors here for practice. Open City keeps its free construction and family records separate from First Avenue.",
   "work.mission": "Each honor adds $50 to the family grant. Collect one to teach your trade to the next generation.",

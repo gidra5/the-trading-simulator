@@ -1,5 +1,32 @@
 # Career playtests
 
+## 2026-12-28 · Milestone 40 · Late-game Focus Compass and career guidance
+
+I compared production builds of `8fe8688` and Milestone 40 in Chromium on port 4421. I used the same paused saves on seed 17 at cycle 8 and counted clicks from Work at 1,440 × 900.
+
+| What I counted                                                        |   Before |    After |
+| --------------------------------------------------------------------- | -------: | -------: |
+| Settle an $8 workshop strike with Labor trained and enough cash       | 3 clicks |  1 click |
+| Reach Send available supplies with Company last open on Contract crew | 2 clicks |  1 click |
+| Late-game situations identified by the Next move card                 |  0 of 10 | 10 of 10 |
+
+The old strike route was Goods → Residents → Settle strike. Residents opens on Households. The new button settled the strike directly, deducted $8 and cleared the warning. Households kept a single urgent settlement button in the Union panel. With insufficient cash, Find striking crew selected the workshop from Work and again from within City.
+
+The project shortcut opened Company → Staff & projects with the delivery button enabled. Sending the cargo took one additional click in both builds. The shortcut also worked from Contract crew and disappeared on Staff & projects.
+
+The baseline showed the Exchange Tower guide in all ten situations. The revised card identified a strike, a defaulted invoice, available project cargo, regional relief, a completed Night Line assignment, an unclaimed honor, a stocked tender, a vote count, a closed edition and an available home improvement. I also checked a cleared invoice, a project with two cycles left and no supplies, and both strike actions.
+
+### Verification
+
+- All 126 card layout checks measured 0 px of horizontal overflow at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian. These included the long strike instructions, settlement and inspection buttons, and the Workshop trades honor.
+- The edition shortcut opened the Workshop with Archive release ready. Archiving the closed edition brought back the form for the next release.
+- Management found the remaining agent at two crew slots and the remaining engineer at three. A completed Exchange Tower returned no next floor even with the usual honor check bypassed.
+- All 64 targeted tests passed with one Vitest worker, including all 18 existing advisor cases. The new cases checked competing priorities, creditor and chair permissions, solo Night Line eligibility, project funding and the one-unit tender threshold.
+- The full single-worker run passed 751 of 754 tests. Exchange Tower production, edition sales and order book reconstruction timed out. All 21 tests in those three files passed unchanged on a separate single-worker run with a 60 s default timeout. Order book reconstruction kept its explicit 30 s limit.
+- All six Chromium suites passed sequentially against `dist/` — Hints, Mobile Navigation, Home Tenders, Localized City, Journey and Localized Career.
+- Node 26.3.1 passed `pnpm check`, the production build, Prettier on all changed source and test files, and `git diff --check`.
+- After independent review, lifted the selected City plot signal into `GamePage` so `FocusCard` suppresses duplicate `Settle strike` and already-selected `Find striking crew` actions while that striking workshop is open, gated neighbor advisor goals on `Neighbors` so `Fairs` never routes to a locked tab, and re-verified `pnpm check`, all 64 targeted Vitest tests, `pnpm build`, and Hints, Mobile Navigation, Home Tenders and Localized City suites.
+
 ## 2026-12-28 · Milestone 39 · Disabled buttons, Neighbors and multiplayer offers
 
 I compared production builds of `ae8d004` and Milestone 39 in Chromium. I used paused saves on seed 17 at cycle 8 and mocked the multiplayer and feedback responses locally. I checked 24 states at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian.

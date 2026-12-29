@@ -29,21 +29,13 @@ import { Hint } from "../../ui-kit/Hint";
 import { formatAmount, formatMoney, signedPercent } from "./format";
 import { NeighborPortrait } from "./NeighborPortrait";
 import { BoardSeat } from "./BoardSeat";
-import { localContact } from "./attention";
+import { actionableInvoice, localContact } from "./attention";
 import "./neighbors.css";
 
 const neighborhood = () => district.state().neighbors;
 const activeInvoice = () => {
   const bill = neighborhood().invoice;
   return bill && bill.phase !== "closed" && bill;
-};
-const actionableInvoice = () => {
-  const bill = activeInvoice();
-  return (
-    !!bill &&
-    (!online.seat() || online.creditor() === online.seat()) &&
-    (bill.phase === "default" || bill.phase === "cleared")
-  );
 };
 const activeTender = () => actor.progression.isComplete(ProgressionNode.Fairs) && neighborhood().tender;
 const firm = (id: Borough) => neighborhood().firms[id];
@@ -297,7 +289,7 @@ function Letter() {
         const canSupply = () => !!offer.bid && stock(input) >= offer.units;
         const letterBusy = () => {
           const tender = activeTender();
-          return actionableInvoice() || (!!tender && stock(tender.good) >= 1);
+          return !!actionableInvoice() || (!!tender && stock(tender.good) >= 1);
         };
         const givePrimary = () => !letterBusy() && canGive();
         const supplyPrimary = () => !letterBusy() && !canGive() && canSupply();

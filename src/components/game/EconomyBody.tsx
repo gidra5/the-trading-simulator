@@ -6,7 +6,18 @@ import { online } from "../../partners/online";
 import { boroughOf, type Borough } from "../../economy/metropolis";
 import { lotNumber } from "./location";
 import { residents } from "../../economy/neighbors";
-import { createEffect, createMemo, createSignal, For, lazy, on, Show, Suspense } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  lazy,
+  on,
+  onCleanup,
+  Show,
+  Suspense,
+  type Signal,
+} from "solid-js";
 import { resourceValues } from "../../economy/inventory";
 import {
   ChevronDown,
@@ -321,10 +332,14 @@ export function HousingStatus(props: { area: Borough }) {
   );
 }
 
-export function EconomyBody(props: { initial: number | null; openSkill: (node: N) => void }) {
+export function EconomyBody(props: {
+  inspection: Signal<number | null>;
+  selected: Signal<number | null>;
+  openSkill: (node: N) => void;
+}) {
   const area = () => state().metro.current;
   const [housingGoal] = milestones(N.Housebuilding);
-  const [focus, setFocus] = createSignal({ i: props.initial ?? state().metro.center });
+  const [focus, setFocus] = createSignal({ i: state().metro.center });
   let cameraCenter = focus().i;
   const onCenter = (i: number) => {
     cameraCenter = i;
@@ -335,7 +350,8 @@ export function EconomyBody(props: { initial: number | null; openSkill: (node: N
     setFocus({ i });
   };
 
-  const [selected, select] = createSignal<number | null>(props.initial);
+  const [selected, select] = props.selected;
+  onCleanup(() => select(null));
   const view = createMemo(() => sharedMapView(state(), online.peers(), online.contracts()));
   const owner = () => view().owners.get(selected()!);
   const isOpen = (i: number) => !view().owners.has(i) && district.isOpen(i);
@@ -396,6 +412,14 @@ export function EconomyBody(props: { initial: number | null; openSkill: (node: N
     jump(i);
     select(i);
   };
+  const [inspection, setInspection] = props.inspection;
+  createEffect(
+    on(inspection, (i) => {
+      if (i === null) return;
+      inspect(i);
+      setInspection(null);
+    }),
+  );
   const locate = (i: number) => {
     if (!moving() && !picking()) select(null);
     jump(i);

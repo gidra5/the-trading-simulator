@@ -141,7 +141,8 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
 };
 
 export default function GamePage() {
-  let selectedSite: number | null = null;
+  const inspection = createSignal<number | null>(null);
+  const selectedSite = createSignal<number | null>(null);
   const [activeTab, setActiveTab] = createSignal<Tab>("work");
   const phone = window.matchMedia(
     "(max-width: 800px), (pointer: coarse) and (max-width: 960px) and (max-height: 480px)",
@@ -156,10 +157,11 @@ export default function GamePage() {
   const desk = createSignal<CityDesk>("freight");
   const workshop = createWorkshop();
   const journey = createCareerJourney(activeTab, setActiveTab);
-  const inspectSite = (i: number) => {
-    selectedSite = i;
-    setActiveTab("economy");
-  };
+  const inspectSite = (i: number) =>
+    batch(() => {
+      inspection[1](i);
+      setActiveTab("economy");
+    });
   const [isTimeSkipRunning, setIsTimeSkipRunning] = createSignal(false);
   let resetNextAnimationFrameElapsed = false;
   let timeSkipRunId = 0;
@@ -429,6 +431,9 @@ export default function GamePage() {
     goal: createMemo(() => nextGoal(journey)),
     desk,
     goodsView,
+    companyView,
+    selectedSite: selectedSite[0],
+    onInspect: inspectSite,
     workshopView: workshop.view[0],
     onLearn,
     onRest: () => rest(false),
@@ -599,11 +604,9 @@ export default function GamePage() {
               </Match>
               <Match when={activeTab() === "economy" && gates.city()}>
                 <Show keyed when={`${settings.seed()}-${run()}`}>
-                  {(_legacy) => {
-                    const initial = selectedSite;
-                    selectedSite = null;
-                    return <EconomyBody initial={initial} openSkill={journey.openSkill} />;
-                  }}
+                  {(_legacy) => (
+                    <EconomyBody inspection={inspection} selected={selectedSite} openSkill={journey.openSkill} />
+                  )}
                 </Show>
               </Match>
               <Match when={activeTab() === "neighbors"}>

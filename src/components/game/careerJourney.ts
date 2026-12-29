@@ -1,5 +1,6 @@
 import { batch, createEffect, createMemo, createSignal, on, type Accessor } from "solid-js";
 import { catalog, products } from "../../economy/auction";
+import { roles } from "../../economy/company";
 import { stages } from "../../economy/district";
 import { principals } from "../../economy/finance";
 import { invitations } from "../../economy/jobs";
@@ -8,6 +9,7 @@ import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
 import { careerPaths, ProgressionNode, type CareerPath } from "../../progression/data";
 import { actor, district, economy } from "../../routes/game/state";
+import { observingCouncil } from "./attention";
 import type { Tab } from "./Header";
 import { formatMoney } from "./format";
 
@@ -56,6 +58,7 @@ function nextAction(path: CareerPath): { tab: Destination; hint: string } | null
   switch (path) {
     case ProgressionNode.Entrepreneur: {
       const floor = stages[stage];
+      if (!floor) return null;
       if (!Object.keys(plots).length && !deliveries) return { tab: "economy", hint: t("guide.Entrepreneur") };
       if (deliveries < floor.deliveries)
         return {
@@ -88,7 +91,7 @@ function nextAction(path: CareerPath): { tab: Destination; hint: string } | null
     }
     case ProgressionNode.Management:
       if (!company.name) return { tab: "company", hint: t("guide.Management") };
-      if (district.crew.canAssign("dispatcher")) return { tab: "company", hint: t("work.next.run") };
+      if (roles.some(district.crew.canAssign)) return { tab: "company", hint: t("work.next.run") };
       return { tab: "company", hint: t("work.next.bookings", { count: district.crew.active() }) };
     case ProgressionNode.Investment: {
       if (finance.savings) return { tab: "invest", hint: t("work.next.mature", { cycle: finance.savingsDue }) };
@@ -132,8 +135,7 @@ function nextAction(path: CareerPath): { tab: Destination; hint: string } | null
           : t("guide.PersonalDevelopment"),
       };
     case ProgressionNode.Government:
-      if (online.chair() && online.seat() !== online.chair())
-        return { tab: "government", hint: t("work.next.observe") };
+      if (observingCouncil()) return { tab: "government", hint: t("work.next.observe") };
       if (council.due) return { tab: "government", hint: t("council.guide.wait") };
       if (council.hearing === 3) return { tab: "government", hint: t("council.guide.vote") };
       return { tab: "government", hint: t(council.ticket ? "council.guide.hearing" : "guide.Government") };

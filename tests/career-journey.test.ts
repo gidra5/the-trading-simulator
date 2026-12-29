@@ -3,10 +3,12 @@ import { afterEach, expect, test, vi } from "vitest";
 import { createCareerJourney } from "../src/components/game/careerJourney";
 import type { Tab } from "../src/components/game/Header";
 import { challenges } from "../src/economy/campaign";
-import { cycleMs, goods } from "../src/economy/district";
+import { roles } from "../src/economy/company";
+import { cycleMs, goods, stages } from "../src/economy/district";
 import { Resource } from "../src/economy/inventory";
 import { invitations } from "../src/economy/jobs";
 import { masteryCost } from "../src/economy/knowledge";
+import { t } from "../src/i18n/game";
 import { neighborhood } from "../src/partners/common";
 import { newContracts } from "../src/partners/contracts";
 import { online, type Room } from "../src/partners/online";
@@ -153,6 +155,44 @@ test("the guide follows a live auction, crew dispatch and council hearing", () =
   district.advance(8 * cycleMs);
   expect(j.step(Management).progress).toBe(1);
   expect(j.step(Engineering).invited).toBe(true);
+  j.dispose();
+});
+
+test.each([
+  { capacity: 2, completed: 4, available: "agent", cash: 6 },
+  { capacity: 3, completed: 10, available: "engineer", cash: 26 },
+] as const)(
+  "Management finds the last available $available with $capacity crew slots",
+  ({ capacity, completed, available, cash }) => {
+    const j = setup();
+    train(Management);
+    district.register("City Works");
+    const { crew } = district.company();
+    district.restore({
+      ...district.state(),
+      company: { ...district.company(), crew: { ...crew, completed: { ...crew.completed, dispatcher: completed } } },
+    });
+    office.reply(Management, "partner");
+    actor.inventory.transferCash("bank", cash - actor.inventory.resources().Money);
+    expect(district.crew.capacity()).toBe(capacity);
+    district.crew.assign("dispatcher");
+    if (capacity === 3) district.crew.assign("agent");
+    expect(roles.filter(district.crew.canAssign)).toEqual([available]);
+    expect(j.step(Management).next).toEqual({ tab: "company", hint: t("work.next.run") });
+    district.crew.assign(available);
+    expect(j.step(Management).next?.hint).toBe(t("work.next.bookings", { count: capacity }));
+    j.dispose();
+  },
+);
+
+test("a completed Exchange Tower has no next floor even before the honor score catches up", () => {
+  const j = setup();
+  train(ProgressionNode.Charters);
+  district.restore({ ...district.state(), stage: stages.length, deliveries: 12 });
+  expect(j.step(ProgressionNode.Entrepreneur).next).toBeNull();
+  // Exercise the floor lookup independently of the usual honor shortcut.
+  vi.spyOn(office.earned, "Entrepreneur").mockReturnValue(0);
+  expect(j.step(ProgressionNode.Entrepreneur).next).toBeNull();
   j.dispose();
 });
 

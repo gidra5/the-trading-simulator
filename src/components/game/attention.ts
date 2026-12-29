@@ -8,7 +8,7 @@ import { boroughs, type Borough } from "../../economy/metropolis";
 import { Need } from "../../economy/needs";
 import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
-import { careerPaths, ProgressionNode as N } from "../../progression/data";
+import { careerPaths, type CareerPath, ProgressionNode as N } from "../../progression/data";
 import { actor, district, economy, settings } from "../../routes/game/state";
 import type { AttentionTone } from "../../ui-kit/AttentionPip";
 import type { CareerJourney } from "./careerJourney";
@@ -24,6 +24,17 @@ const { office } = economy;
 
 export const localContact = () =>
   trained(N.Neighbors) || district.builder() || district.permits() >= 3 || district.investor() || district.management();
+
+export function actionableInvoice() {
+  const phase = state().neighbors.invoice?.phase;
+  if ((phase === "default" || phase === "cleared") && (!online.seat() || online.creditor() === online.seat()))
+    return phase;
+}
+
+export const honorReady = (path: CareerPath) =>
+  !state().work.honors.includes(path) && office.earned[path]() >= office.targets[path];
+
+export const observingCouncil = () => !!online.chair() && online.seat() !== online.chair();
 
 export function improvementReady() {
   const home = office.household.read();
@@ -154,12 +165,7 @@ function read(tab: Tab, journey: CareerJourney) {
       return subviewAttention.hall();
     case "work": {
       add("ready", t("work.letters"), journey.pending().length);
-      if (trained(N.Honors)) {
-        const honors = journey
-          .licenses()
-          .filter((path) => !state().work.honors.includes(path) && office.earned[path]() >= office.targets[path]);
-        add("ready", t("work.collect"), honors.length);
-      }
+      if (trained(N.Honors)) add("ready", t("work.collect"), journey.licenses().filter(honorReady).length);
       const { story } = office;
       const task = story.story().active;
       if (!online.seat() && trained(N.Story) && story.available()) {
@@ -204,15 +210,12 @@ function read(tab: Tab, journey: CareerJourney) {
       break;
     }
     case "neighbors": {
-      const { offer, tender, invoice } = state().neighbors;
+      const { offer, tender } = state().neighbors;
       if (localContact()) {
         if (offer) add("notice", t("neighbor.invite"));
         if (trained(N.Fairs) && tender && inventory.resources()[tender.good] >= 1) add("ready", t("neighbor.tender"));
-        if (
-          (invoice?.phase === "cleared" || invoice?.phase === "default") &&
-          (!online.seat() || online.creditor() === online.seat())
-        )
-          add(invoice.phase === "default" ? "urgent" : "ready", t(`neighbor.invoice.${invoice.phase}`));
+        const phase = actionableInvoice();
+        if (phase) add(phase === "default" ? "urgent" : "ready", t(`neighbor.invoice.${phase}`));
       }
       const seat = online.seat();
       if (seat) {
@@ -231,7 +234,7 @@ function read(tab: Tab, journey: CareerJourney) {
       break;
     }
     case "government": {
-      if (online.chair() && online.seat() !== online.chair()) break;
+      if (observingCouncil()) break;
       const { due, ticket, hearing } = state().council;
       if (due) break;
       if (!ticket) add("ready", t("council.pick"));
