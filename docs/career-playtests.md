@@ -1,5 +1,48 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 48 · City navigation and action priority
+
+I compared production builds of `09ba86f` and Milestone 48 in headless Chromium using Vite preview on local ports. Both runs used Open City on seed 17 with the clock paused. I counted visible gold buttons across the entire City workspace and checked that the remaining button was enabled.
+
+| City state or action                                                       |          Before |         After |
+| -------------------------------------------------------------------------- | --------------: | ------------: |
+| Home in Foundry                                                            | Riverside · 276 | Foundry · 852 |
+| Return to the center in Foundry                                            | Riverside · 276 | Foundry · 852 |
+| Enter on the minimap in Foundry                                            | Riverside · 276 | Foundry · 852 |
+| Distinct vacancies reached in two clicks with a one-tile pan between them  |          1 of 2 |        2 of 2 |
+| Camera jumps after submitting X = 9999999 with browser validation bypassed |               1 |             0 |
+| Gold buttons with a selected strike and ready freight                      |               2 |             1 |
+| Gold buttons with 100% wear and ready freight                              |               2 |             1 |
+| Gold buttons with a vacant workshop and ready freight                      |               2 |             1 |
+| Gold buttons with Local hiring available in the workshop and focus card    |               2 |             1 |
+| Gold buttons with a ready blueprint and ready freight                      |               2 |             1 |
+| Gold buttons with 100% wear and a ready landmark                           |               2 |             1 |
+
+All three reset controls restored 1× zoom. Find a problem visited lot 275 twice before the fix. It now visits 275, advances to 277 after the pan to 276, then wraps to 275.
+
+Chromium's native range check blocked the invalid `requestSubmit()` in both builds. With `noValidate` set, the old camera jumped to (−25, −25) on out-of-range input and to (0, 11) on an empty coordinate. The updated Directory kept the view unchanged and stayed open for correction across out-of-range, fractional (`1.5`), and blank coordinates, then accepted a subsequent valid lookup. Multiplayer `PartnerSite` contract links also coordinate with `FocusCard` and `EconomySidebar` so City keeps at most one gold primary button.
+
+The focus card kept Learn while the workshop offered Local hiring. After I learned it, the card highlighted Settle strike until I selected the striking workshop. Settling the strike then highlighted Maintain. Clearing the draft restored Deliver, selecting empty land restored the landmark, and switching to Goods and back cleared the workshop selection.
+
+I also tested a city with no cash, tools or spare workers. Build, Settle strike, Maintain and Hire were disabled. Deliver remained the only gold button in each case.
+
+### Layout and verification
+
+I checked City with a workshop selected, the Workers layer open and the Directory displayed at 1440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian. The page, construction bar, Directory and sidebar had 0 px of horizontal overflow in both builds. Four of the nine Map layers panels scrolled horizontally before the fix. All nine now fit, including the legend and Find a problem button.
+
+| Horizontal overflow inside Map layers | Before | After |
+| ------------------------------------- | -----: | ----: |
+| Ukrainian at 1440 × 900               |  68 px |  0 px |
+| Ukrainian at 320 × 568                |  54 px |  0 px |
+| Russian at 1440 × 900                 |  64 px |  0 px |
+| Russian at 320 × 568                  |  50 px |  0 px |
+
+With Node 26.3.1, `pnpm check`, the production build, Prettier on the changed code, `git diff --check` and all 27 targeted Vitest tests passed. The new City gameplay check passed. Home also centered Uptown at 1428 and Heights at 2004. The UI kit map loaded and handled Home without console or page errors.
+
+Hints, First Shift, Home Tenders, Journey Balance, Localized City and Editions passed sequentially.
+
+The full single-worker Vitest run passed 785 of 789 tests. Market calibration, order-book reconstruction and two People’s Charter tests exceeded their time limits. All 17 tests in those three files passed on a separate run with the same limits.
+
 ## 2026-12-29 · Milestone 47 · Exchange tickets, recurring budgets and city announcements
 
 I compared production builds of `700fbb3` and Milestone 47 in headless Chromium on local Vite ports 4492 and 4493. Both builds received the same two-founder room on seed 17. I counted enabled gold buttons, requests to the local room fixture and visible trade journal entries.

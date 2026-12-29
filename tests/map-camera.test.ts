@@ -4,7 +4,7 @@ import { createMapCamera, homeCell } from "../src/ui-kit/mapCamera";
 import { worldId, worldMin, worldMax, worldPosition, validCell } from "../src/economy/world";
 import { drawSurvey } from "../src/ui-kit/CityLandscape";
 import { landAt } from "../src/economy/terrain";
-import { boroughs } from "../src/economy/metropolis";
+import { boroughs, offsetOf } from "../src/economy/metropolis";
 
 function withCamera(check: (camera: ReturnType<typeof createMapCamera>) => void) {
   return createRoot((dispose) => {
@@ -33,8 +33,18 @@ test("all four corners are reachable, while only a bounded window is drawn", () 
         expect(camera.visible().length).toBeLessThan(1100);
         expect(camera.inView().size).toBe(camera.visible().length);
       }
-    camera.reset();
+    camera.reset(homeCell);
     expect(camera.camera()).toEqual({ ...worldPosition(homeCell), zoom: 1 });
+  }));
+
+test("reset restores the zoom and centers on the current borough", () =>
+  withCamera((camera) => {
+    const foundry = offsetOf("foundry") + homeCell;
+    camera.focus(foundry + 1);
+    camera.zoomBy(2);
+    camera.reset(foundry);
+    expect(camera.center()).toBe(foundry);
+    expect(camera.camera()).toEqual({ ...worldPosition(foundry), zoom: 1 });
   }));
 
 test("the four founding blocks share an uninterrupted grid and stable projection after rebasing", () =>

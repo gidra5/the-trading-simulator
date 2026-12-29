@@ -115,7 +115,12 @@ export function Directory(props: { jump: (i: number) => void; founders: MapFound
           onSubmit={(event) => {
             event.preventDefault();
             const fields = new FormData(event.currentTarget);
-            locate(worldId(Number(fields.get("x")), Number(fields.get("y"))));
+            const coordinate = (axis: "x" | "y") => {
+              const raw = String(fields.get(axis) ?? "").trim();
+              return raw ? Number(raw) : NaN;
+            };
+            const cell = worldId(coordinate("x"), coordinate("y"));
+            if (cell !== -1) locate(cell);
           }}
         >
           <For each={["x", "y"] as const}>

@@ -564,7 +564,7 @@
   }
 }
 .city-view .map-key {
-  width: min(304px, calc(100cqw - 24px));
+  width: min(384px, calc(100cqw - 24px));
   border: 1px solid #ffe4a95c;
   box-shadow: 0 2px 6px #19303840;
   background: #10212ef7;
@@ -583,6 +583,9 @@
 }
 .map-camera > * {
   pointer-events: auto;
+}
+.map-key [role="radiogroup"] {
+  flex-wrap: wrap;
 }
 .map-key [role="radio"] {
   padding: 5px 8px;
@@ -633,17 +636,27 @@
     min-height: 32px;
   }
 }
+@container (max-width: 400px) {
+  .map-key [role="radio"] {
+    padding-inline: 1px;
+    font-size: 12px;
+  }
+}
 @media (max-width: 740px) {
   .map-frame:has(.map-key) {
+    --legend-space: 100px;
     min-height: 450px;
     background: #0f2231;
   }
+  .map-frame:has(.map-key > button) {
+    --legend-space: 124px;
+  }
   .map-frame .city-view:has(.map-key) {
-    height: calc(100% - 94px);
+    height: calc(100% - var(--legend-space));
     overflow: visible;
   }
   .map-frame:has(.map-key) > .hiring-hall {
-    bottom: 104px;
+    bottom: calc(var(--legend-space) + 10px);
   }
   .map-frame .map-camera:has(.map-key) {
     left: 7px;

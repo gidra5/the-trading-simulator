@@ -196,7 +196,13 @@ export function StockBar(props: { mobile: boolean }) {
   );
 }
 
-function PartnerSite(props: { i: number; owner: MapFounder; inspect: (i: number) => void; close: () => void }) {
+function PartnerSite(props: {
+  i: number;
+  owner: MapFounder;
+  primary: boolean;
+  inspect: (i: number) => void;
+  close: () => void;
+}) {
   const plot = () => props.owner.plots[props.i];
   const shop = () => props.owner.shops[props.i];
   const title = () =>
@@ -288,7 +294,7 @@ function PartnerSite(props: { i: number; owner: MapFounder; inspect: (i: number)
       </Show>
       <div class="workplace-meta">
         <Show when={trained(N.Neighbors) && plot()}>
-          <Button size="sm" variant="primary" onClick={deals}>
+          <Button size="sm" variant={props.primary ? "primary" : "secondary"} onClick={deals}>
             <Handshake size={15} />
             {t("sharedMap.deals")}
           </Button>
@@ -336,6 +342,8 @@ export function EconomyBody(props: {
   inspection: Signal<number | null>;
   selected: Signal<number | null>;
   openSkill: (node: N) => void;
+  quiet: boolean;
+  onPrimary: (active: boolean) => void;
 }) {
   const area = () => state().metro.current;
   const [housingGoal] = milestones(N.Housebuilding);
@@ -400,6 +408,21 @@ export function EconomyBody(props: {
   const [confirm, setConfirm] = createSignal(false);
   const plot = () => state().plots[selected()!];
   const run = () => production(selected()!);
+  const [staffPrimary, setStaffPrimary] = createSignal(false);
+  const planTrained = () => draft().every(({ kind }) => trained(buildingSkills[kind]));
+  const commitPrimary = () =>
+    !props.quiet &&
+    !owner() &&
+    !firm() &&
+    !plot() &&
+    editing() &&
+    draft().length > 0 &&
+    !conflict() &&
+    planTrained() &&
+    canCommit();
+  const partnerPrimary = () => !props.quiet && !!owner()?.plots[selected()!] && trained(N.Neighbors);
+  createEffect(() => props.onPrimary(commitPrimary() || staffPrimary() || partnerPrimary()));
+  onCleanup(() => props.onPrimary(false));
   const clear = () => {
     pick(false);
     select(null);
@@ -630,7 +653,15 @@ export function EconomyBody(props: {
           when={!owner() && !firm()}
           fallback={
             <Show when={owner()} fallback={<FirmSite i={selected()!} close={clear} />}>
-              {(peer) => <PartnerSite i={selected()!} owner={peer()} inspect={inspect} close={clear} />}
+              {(peer) => (
+                <PartnerSite
+                  i={selected()!}
+                  owner={peer()}
+                  primary={partnerPrimary()}
+                  inspect={inspect}
+                  close={clear}
+                />
+              )}
             </Show>
           }
         >
@@ -754,10 +785,10 @@ export function EconomyBody(props: {
                         <Show
                           when={conflict()}
                           fallback={
-                            <Show when={draft().every(({ kind }) => trained(buildingSkills[kind]))}>
+                            <Show when={planTrained()}>
                               <Button
-                                variant={canCommit() ? "primary" : "secondary"}
-                                attention={canCommit() ? "ready" : undefined}
+                                variant={commitPrimary() ? "primary" : "secondary"}
+                                attention={commitPrimary() ? "ready" : undefined}
                                 size="sm"
                                 disabled={!canCommit()}
                                 onClick={() => finish(true)}
@@ -906,7 +937,7 @@ export function EconomyBody(props: {
                   </small>
                 </div>
                 <Show when={run()}>
-                  <WorkshopStaff i={selected()!} />
+                  <WorkshopStaff i={selected()!} quiet={props.quiet} onPrimary={setStaffPrimary} />
                   <LandReserve i={selected()!} />
                 </Show>
                 <div class="actions">

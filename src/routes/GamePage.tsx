@@ -143,6 +143,7 @@ const createMarketGameState = (options: { market: MarketState; time: Accessor<nu
 export default function GamePage() {
   const inspection = createSignal<number | null>(null);
   const selectedSite = createSignal<number | null>(null);
+  const [cityBarPrimary, setCityBarPrimary] = createSignal(false);
   const [activeTab, setActiveTab] = createSignal<Tab>("work");
   const phone = window.matchMedia(
     "(max-width: 800px), (pointer: coarse) and (max-width: 960px) and (max-height: 480px)",
@@ -609,7 +610,13 @@ export default function GamePage() {
               <Match when={activeTab() === "economy" && gates.city()}>
                 <Show keyed when={`${settings.seed()}-${run()}`}>
                   {(_legacy) => (
-                    <EconomyBody inspection={inspection} selected={selectedSite} openSkill={journey.openSkill} />
+                    <EconomyBody
+                      inspection={inspection}
+                      selected={selectedSite}
+                      openSkill={journey.openSkill}
+                      quiet={focus.direct()}
+                      onPrimary={setCityBarPrimary}
+                    />
                   )}
                 </Show>
               </Match>
@@ -706,6 +713,7 @@ export default function GamePage() {
                 >
                   <EconomySidebar
                     full={activeTab() === "economy"}
+                    quiet={activeTab() === "economy" && cityBarPrimary()}
                     focus={focus}
                     onNeighbors={() => setActiveTab("neighbors")}
                     wage={office.pay(quickJob())}

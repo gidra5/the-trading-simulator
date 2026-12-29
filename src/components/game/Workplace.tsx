@@ -1,5 +1,5 @@
 import { ArrowRight, TrainFront, Truck, UsersRound, X } from "lucide-solid";
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { expressCost, wageBands } from "../../economy/logistics";
 import { goods, plans, shopGear, stockCaps } from "../../economy/district";
 import { lotNumber as lot } from "./location";
@@ -243,7 +243,7 @@ export function LandReserve(props: { i: number }) {
   );
 }
 
-export function WorkshopStaff(props: { i: number }) {
+export function WorkshopStaff(props: { i: number; quiet: boolean; onPrimary: (active: boolean) => void }) {
   const shop = () => ops.shop(props.i);
   const reason = () => district.production(props.i)!.reason;
   const plot = () => state().plots[props.i];
@@ -259,8 +259,15 @@ export function WorkshopStaff(props: { i: number }) {
   const canSettle = () => strike() && actor.inventory.resources().Money >= district.residents.settlement();
   const broken = () => plot().level > 1 && wear() >= 100;
   const canMaintain = () => broken() && (tool() || actor.inventory.resources().Money >= 8);
-  const maintenancePrimary = () => canMaintain() && !canSettle();
-  const hirePrimary = () => idle() && available() > 0 && !plot().paused && !canSettle() && !canMaintain();
+  const localCrew = () => !shop().partner?.hire && shop().shift !== "owner" && shop().shift !== "machine";
+  const learnHire = () => actor.progression.getStatus(N.LocalHiring) === "available";
+  const settlePrimary = () => !props.quiet && canSettle();
+  const maintenancePrimary = () => !props.quiet && !canSettle() && canMaintain();
+  const hiringPrimary = () => !props.quiet && !canSettle() && !canMaintain() && localCrew() && !plot().paused;
+  const learnHirePrimary = () => hiringPrimary() && learnHire();
+  const hirePrimary = () => hiringPrimary() && trained(N.LocalHiring) && idle() && available() > 0;
+  createEffect(() => props.onPrimary(settlePrimary() || maintenancePrimary() || learnHirePrimary() || hirePrimary()));
+  onCleanup(() => props.onPrimary(false));
   const floor = () => state().council.code.wages;
   const offers = createMemo(() =>
     wageBands
@@ -282,11 +289,11 @@ export function WorkshopStaff(props: { i: number }) {
       <strong>
         <UsersRound size={16} /> {t(`industry.${shop().shift}`)}
       </strong>
-      <Show when={!shop().partner?.hire && shop().shift !== "owner" && shop().shift !== "machine"}>
-        <Show when={actor.progression.getStatus(N.LocalHiring) === "available"}>
+      <Show when={localCrew()}>
+        <Show when={learnHire()}>
           <Button
             size="sm"
-            variant={!plot().paused && !canSettle() && !canMaintain() ? "primary" : "secondary"}
+            variant={learnHirePrimary() ? "primary" : "secondary"}
             onClick={() => actor.progression.advanceFrontier(N.LocalHiring)}
           >
             {t("ops.enroll", { title: t("progression.node.title.LocalHiring") })}
@@ -397,8 +404,8 @@ export function WorkshopStaff(props: { i: number }) {
       <Show when={strike()}>
         <Button
           size="sm"
-          variant={canSettle() ? "primary" : "secondary"}
-          attention={canSettle() ? "urgent" : undefined}
+          variant={settlePrimary() ? "primary" : "secondary"}
+          attention={settlePrimary() ? "urgent" : undefined}
           disabled={!canSettle()}
           onClick={district.residents.settleStrike}
         >

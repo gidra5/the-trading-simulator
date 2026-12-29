@@ -194,6 +194,16 @@ async function check(locale, scenario) {
         const box = await page.locator(selector).boundingBox();
         assert.ok(box.y + box.height <= notice.y || box.x >= notice.x + notice.width, lang + " " + selector);
       }
+      const layers = await strings("metropolis");
+      await click(layers["map.layers"]);
+      await tab(layers["map.layer.staff"]);
+      await page.locator(".map-key > button").waitFor();
+      const legend = page.locator(".map-key");
+      assert.equal(await legend.evaluate((el) => el.scrollWidth - el.clientWidth), 0);
+      const key = await legend.boundingBox();
+      const frame = await page.locator(".map-frame").boundingBox();
+      assert.ok(key.y + key.height <= frame.y + frame.height);
+      await click(layers["map.layers"]);
       await page.locator(".hiring-hall button").first().tap();
       await desk("hire", ".workplace-meta");
       await page.locator(".workplace-meta button").first().tap();

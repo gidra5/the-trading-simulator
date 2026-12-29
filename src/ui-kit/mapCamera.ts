@@ -69,7 +69,7 @@ export function createMapCamera(surface: () => SVGSVGElement) {
     const target = clamp(zoom * factor, minZoom(), 3.6);
     pan(u * width() * (1 - zoom / target), v * height() * (1 - zoom / target), target);
   }
-  const reset = () => setCamera(home);
+  const reset = (cell: number) => setCamera({ ...worldPosition(cell), zoom: 1 });
   function focus(i: number) {
     const { x, y } = worldPosition(i);
     move(x, y);

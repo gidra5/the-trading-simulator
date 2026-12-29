@@ -2,7 +2,7 @@ import { Crosshair, Layers, Minus, Plus, ScanSearch, X } from "lucide-solid";
 import { For, Show, createMemo, createSignal, createUniqueId, createEffect, on } from "solid-js";
 import { plans, type DistrictSnapshot, type Building, type Plan } from "../economy/district";
 import { lotNumber } from "../components/game/location";
-import { boroughOf, type Borough } from "../economy/metropolis";
+import { boroughOf, offsetOf, type Borough } from "../economy/metropolis";
 import { adjoining, developable, landAt, type Terrain } from "../economy/terrain";
 import { landStock } from "../economy/sources";
 import { validCell, worldId, worldPosition } from "../economy/world";
@@ -84,6 +84,7 @@ export function CityMap(props: CityMapProps) {
   const id = createUniqueId();
   let map!: SVGSVGElement;
   const camera = createMapCamera(() => map);
+  const boroughHome = () => offsetOf(props.borough) + homeCell;
   const seed = createMemo(() => props.seed);
   const selected = createMemo(() => props.selected);
   // Terrain is fixed for a seed. Keep enough samples for the overview and
@@ -207,8 +208,8 @@ export function CityMap(props: CityMapProps) {
         props.onSelect(i);
         break;
       case "Home":
-        camera.reset();
-        jumpTo(homeCell);
+        camera.reset(boroughHome());
+        jumpTo(boroughHome());
         break;
       case "+":
       case "=":
@@ -385,7 +386,8 @@ export function CityMap(props: CityMapProps) {
   });
   const locateProblem = () => {
     const choices = trouble();
-    const i = choices[(choices.indexOf(camera.center()) + 1) % choices.length];
+    const current = choices.includes(cursor()) ? cursor() : camera.center();
+    const i = choices[(choices.indexOf(current) + 1) % choices.length];
     camera.focus(i);
     jumpTo(i);
   };
@@ -812,7 +814,12 @@ export function CityMap(props: CityMapProps) {
           title={t("map.overview")}
           aria-label={t("map.overview")}
           onClick={(e) => {
-            if (e.detail === 0) return camera.reset();
+            if (e.detail === 0) {
+              const target = boroughHome();
+              camera.reset(target);
+              setCursor(target);
+              return;
+            }
             const svg = e.currentTarget.querySelector("svg")!;
             const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
             camera.navigate(x, y);
@@ -882,8 +889,8 @@ export function CityMap(props: CityMapProps) {
             aria-label={t("map.center")}
             title={t("map.center")}
             onClick={() => {
-              camera.reset();
-              setCursor(homeCell);
+              camera.reset(boroughHome());
+              setCursor(boroughHome());
             }}
           >
             <Crosshair size={17} />

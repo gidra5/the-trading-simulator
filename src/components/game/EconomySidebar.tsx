@@ -162,6 +162,7 @@ function Megaprojects(props: { project: Signal<Wonder>; quiet: boolean }) {
 
 export function EconomySidebar(props: {
   full: boolean;
+  quiet: boolean;
   focus: Focus;
   onNeighbors: () => void;
   onWork: (() => void) | undefined;
@@ -182,7 +183,7 @@ export function EconomySidebar(props: {
   const project = createSignal<Wonder>(wonders[0]);
   const wonderReady = () => trained(N.Wonders) && canFundWonder(project[0]());
   const worksPrimary = createMemo(() => {
-    if (props.focus.direct()) return;
+    if (props.focus.direct() || props.quiet) return;
     if (canBuild()) return "landmark";
     if (other()) return "jump";
     return wonderReady() ? "wonder" : "ordinance";
@@ -228,7 +229,7 @@ export function EconomySidebar(props: {
     return "choice";
   });
   const shipments = createMemo(readyFreight);
-  const featuredManifest = createMemo(() => props.full && !props.focus.direct() && shipments()[0]);
+  const featuredManifest = createMemo(() => props.full && !props.focus.direct() && !props.quiet && shipments()[0]);
   const letters = () => trained(N.Neighbors) && !!state().neighbors.offer;
   const ready = () => district.depots() > 0 && Object.keys(state().routes).length > 0;
   const seconds = createMemo(() => Math.floor(time.time() / 1000));
