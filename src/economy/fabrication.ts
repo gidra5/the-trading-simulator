@@ -344,7 +344,7 @@ export function createFabrication(
   read: () => DistrictSnapshot,
   write: (b: Fabrication) => void,
   inventory: InventoryState,
-  log: (kind: "sale" | "advert", amount: number) => void,
+  log: (kind: "sale" | "advert", amount: number) => boolean,
   unlocked: () => boolean,
   capacity: () => number,
   canAutomate: () => boolean,
@@ -463,8 +463,9 @@ export function createFabrication(
       return effects.map(({ need }) => ({ need, amount: Math.floor(person.needs()[need]) - Math.floor(before[need]) }));
     });
   const recordSale = (qty: number, amount: number) => {
+    if (!log("sale", amount)) return false;
     change({ sold: bench().sold + qty, revenue: bench().revenue + amount });
-    log("sale", amount);
+    return true;
   };
   const hasBrand = () => unlocked() && (bench().revenue >= 2000 || trades.some((t) => mastery(t) === "master"));
   const preview = (item: Signature, channel: Channel) =>
@@ -482,7 +483,7 @@ export function createFabrication(
         inventory.resources().Money < cost
       )
         return;
-      if (cost) log("advert", -cost);
+      if (cost && !log("advert", -cost)) return;
       take(item, size);
       change({ brand: { ...brand(), serial: brand().serial + 1, current } });
     });
@@ -506,8 +507,8 @@ export function createFabrication(
       if (!canSell(i, qty)) return;
       // Quote before removing the last unit. Empty lots use the prospective batch grade.
       const amount = qty * price(i);
+      if (!recordSale(qty, amount)) return;
       take(i, qty);
-      recordSale(qty, amount);
     });
   const commission = () => commissions[bench().missions.completed % commissions.length];
   const request = (): Ingredients => commission().asks;
@@ -516,14 +517,12 @@ export function createFabrication(
       if (commission().pay > inventory.circulation.balance("wholesale")) return;
       const quantities = request();
       if (!unlocked() || items.some((i) => lot(i).units < (quantities[i] ?? 0))) return;
-      let total = 0;
+      const total = Object.values(quantities).reduce((sum, units) => sum + units, 0);
+      if (!recordSale(total, commission().pay)) return;
       for (const i of items) {
         const amount = quantities[i];
-        if (!amount) continue;
-        take(i, amount);
-        total += amount;
+        if (amount) take(i, amount);
       }
-      recordSale(total, commission().pay);
       change({ missions: { completed: bench().missions.completed + 1 } });
     });
   // Reserve stock once across the whole order. Surplus from a batch can
@@ -568,10 +567,7 @@ export function createFabrication(
   const speed = () => 1 + Number(installed("dynamo")) + Number(installed("robot"));
   const tick = () => {
     const result = visit(brand(), read().cycle, brand().current?.item === demand());
-    if (result && result.amount <= inventory.circulation.balance("wholesale")) {
-      change({ brand: result.brand });
-      if (result.units) recordSale(result.units, result.amount);
-    }
+    if (result && (!result.units || recordSale(result.units, result.amount))) change({ brand: result.brand });
     const i = bench().line;
     if (!i || !canAutomate()) return;
     for (let n = 0; n < speed() && !full(i); n++) {

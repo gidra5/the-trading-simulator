@@ -83,6 +83,7 @@ export function createJobs(
     inventory.circulation.balance("employers") >= pay(job) &&
     (job !== "freight" || needs.needs().Stress >= 5);
   const clock = (job: Job | null) => {
+    if (work().duty === job) return;
     if (job && (!progression.isComplete(ProgressionNode.Duty) || !canWork(job))) return;
     district.setWork({ ...work(), duty: job });
   };

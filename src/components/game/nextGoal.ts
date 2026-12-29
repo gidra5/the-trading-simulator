@@ -166,8 +166,7 @@ function projectGoal(project: Project, tone: "urgent" | "ready"): Goal {
 
 function workOpportunity(journey: CareerJourney): Goal | null {
   const { story } = office;
-  const { active } = story.story();
-  if (!online.seat() && trained(N.Story) && story.available() && active && story.fulfilled(active))
+  if (!online.seat() && trained(N.Story) && story.available() && story.canSignOff())
     return {
       title: t("night.secured"),
       motivation: t("focus.why.story"),

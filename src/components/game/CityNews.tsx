@@ -153,7 +153,8 @@ export function CityNews(props: { pay: number; office: ReturnType<typeof createJ
         last = prev.work.story;
       if (story.briefing && !last.briefing && trained(ProgressionNode.Story)) return announce(t("night.arrival"));
       if (story.misses > last.misses) return announce(t("night.missed"));
-      if (story.active?.secured && !last.active?.secured) return announce(t("night.earned"));
+      if (story.active?.secured && !last.active?.secured && props.office.story.canSignOff())
+        return announce(t("night.earned"));
       if (story.finished.length > last.finished.length && message() === t("night.earned")) return announce("");
       const goal = prev.academy.plan.at(-1);
       if (goal && !s.academy.plan.length && s.academy.tech.includes(goal))

@@ -1,5 +1,36 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 41 · Cash settlement and multiplayer command replays
+
+I compared `85bb84d` with Milestone 41. The seven cash cases covered the Night Line check and relief grant, taxes and shareholder payments, a workshop sale, a commission, a paid release and building salvage. I counted each case once, even when a failed transfer affected both stock and the ledger.
+
+| What I counted                                                      | Before |  After |
+| ------------------------------------------------------------------- | -----: | -----: |
+| Cash cases with a lost payout, unpaid purchase or incorrect ledger  | 7 of 7 | 0 of 7 |
+| Edition clearances and freight dispatches completed without payment | 2 of 2 | 0 of 2 |
+| Duplicate commands accepted across the initial 12 actions           |     12 |      0 |
+| Additional no-op commands accepted in the registry audit            |      7 |      0 |
+| Chapters that could close for $0 when the bank was short            | 9 of 9 | 0 of 9 |
+| Disabled secondary Collect buttons with a localized wait note       | 0 of 9 | 9 of 9 |
+| Maximum horizontal overflow within The Night Line                   |   3 px |   0 px |
+
+The bank was a dollar short for each Night Line action in the simulation. Restoring that dollar paid the $6 prize or the $5 grant exactly once. With $17 in the wallet, an $18 charge used to record $6 in taxes and $12 in shareholder payments. Both totals now wait for collection. Removing a $32 farm with $7.75 left in industry paid $7 instead of $0 and left the remaining 75 cents in industry.
+
+The workshop already checked balances before a sale, commission or ad purchase. I also forced the transfer itself to fail after those checks. The old build recorded $36 for six loaves and $84 for the kitchen order without receiving the money. It also reserved six loaves for an unpaid ad. Each retry now settles once, with the original stock intact until payment. The same check protected the last edition visit and a $55 freight order.
+
+The host accepted the first change and declined the replay for savings renewal, household supplies, stand prices, craft retail, freight lines, order priority, removing and discarding plans, stock caps, export routes, bookmarks and research plans. The audit also caught an unchanged shift, an identical ticket edit, construction with an empty plan and four skill queue commands that left the order unchanged.
+
+### Verification
+
+- I used the same paused save at cycle 8 on seed 17 in Chromium on port 4431. With $5.50 in the bank, the baseline closed the chapter for $0 on all nine attempts. In the revised build, depositing $0.50 through Invest removed the wait note, lit up Collect and paid the full $6 in every run.
+- All 18 views before and after the deposit measured 0 px of overflow and zero disabled gold buttons at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian. The English heading now wraps at 320 px.
+- The simulation tests confirmed that the Work badge and Focus Compass wait for funding and that the council only counts collected taxes. I also rejected ten transfers for crew bookings, automation, tuition, deposits, construction and public works. All ten left state and stock intact and succeeded on retry.
+- All 19 multiplayer room tests passed. Four founders reconciled every cycle across 762 cycles on seed 17 and 783 cycles on seed 1729, completing all four landmarks and three fairs in both campaigns.
+- All 287 targeted tests passed across 26 files with one Vitest worker. The full single-worker run passed 765 of 767 tests. Market calibration and order book reconstruction timed out. All 14 tests in those two files passed on a separate run, with the two cases taking 32.6 s and 21.1 s under their original 90 s and 30 s limits.
+- Hints, Mobile Navigation, Home Tenders, Localized City and Journey passed sequentially against `dist/`.
+- Node 26.3.1 passed `pnpm check`, both production builds, Prettier on the changed source and test files, and `git diff --check`.
+- After independent review, kept selecting the current route target from reporting an invalid destination, capped the displayed salvage price to available industry cash, exited Trade Desk edit mode cleanly on untouched same-cycle edits, moved `night.bankWait` into the three `story.ts` translation dictionaries, aligned `signOff` with `canSignOff`, added next-cycle/paused `desk.place` regression tests, and re-verified `pnpm check`, targeted Vitest suites, `pnpm build:partners`, all 19 room tests, `pnpm build`, and Playwright checks.
+
 ## 2026-12-28 · Milestone 40 · Late-game Focus Compass and career guidance
 
 I compared production builds of `8fe8688` and Milestone 40 in Chromium on port 4421. I used the same paused saves on seed 17 at cycle 8 and counted clicks from Work at 1,440 × 900.

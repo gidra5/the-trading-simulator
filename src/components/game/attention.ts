@@ -170,7 +170,7 @@ function read(tab: Tab, journey: CareerJourney) {
       const task = story.story().active;
       if (!online.seat() && trained(N.Story) && story.available()) {
         if (!task) add("notice", t("night.title"));
-        else if (story.fulfilled(task)) add("ready", t("night.secured"));
+        else if (story.canSignOff()) add("ready", t("night.secured"));
       }
       break;
     }

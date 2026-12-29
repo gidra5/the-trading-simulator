@@ -180,15 +180,18 @@ export function NightLine(props: StoryProps & { quiet: boolean }) {
                       <div class="line flex-wrap">
                         <p>{t(`night.bonus.${g.chapter()}.${terms().route}`)}</p>
                         <Button
-                          variant={g.fulfilled(a()) && !props.quiet ? "primary" : "secondary"}
+                          variant={g.canSignOff() && !props.quiet ? "primary" : "secondary"}
                           size="sm"
-                          attention={g.fulfilled(a()) && !props.quiet ? "ready" : undefined}
-                          disabled={!g.fulfilled(a())}
+                          attention={g.canSignOff() && !props.quiet ? "ready" : undefined}
+                          disabled={!g.canSignOff()}
                           onClick={g.signOff}
                         >
                           {t("night.collect", { amount: formatMoney(terms().prize) })}
                         </Button>
                       </div>
+                      <Show when={g.fulfilled(a()) && !g.canSignOff()}>
+                        <small>{t("night.bankWait")}</small>
+                      </Show>
                     </div>
                   );
                 }}

@@ -327,7 +327,7 @@ export function createLogistics(o: Options) {
         inventory.resources().Money < 150
       )
         return;
-      post("build", -150);
+      if (!post("build", -150)) return;
       inventory.removeResource(Resource.Engines, 2);
       if (inventory.circulation.strike() === i) inventory.circulation.update({ strike: null });
       const machine = { ...s, shift: "machine" as const, until: 0 };
@@ -339,7 +339,7 @@ export function createLogistics(o: Options) {
       });
     });
   const connect = (from: number, to: number | null) => {
-    if (to !== null && !accepts(read(), from, to)) return false;
+    if ((line(from)?.to ?? null) === to || (to !== null && !accepts(read(), from, to))) return false;
     const rest = lines().filter((l) => l.from !== from);
     if (to !== null) rest.push({ from, to, good: product(read(), from)!, express: line(from)?.express ?? false });
     write({ ...network(), lines: rest });

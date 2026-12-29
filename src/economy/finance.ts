@@ -252,7 +252,7 @@ export function createFinance(
       apply("bond", -amount, { savingsDue: state().cycle + 12, savings: balance().savings + amount });
   };
   const renew = (enabled: boolean) => {
-    if (investor() && balance().savings) update({ renewSavings: enabled });
+    if (investor() && balance().savings && balance().renewSavings !== enabled) update({ renewSavings: enabled });
   };
   // A sales note pays out against real units sold by the selected rival.
   // Lock the target and starting count now, including across a firm's expansion.
@@ -465,8 +465,7 @@ export function createFinance(
   const settle = (revenue: number) => {
     const tax = Math.round(revenue * rate() * 100) / 100;
     const payout = balance().listed ? Math.round(revenue * 12) / 100 : 0;
-    if (tax + payout) {
-      log("tax", -tax - payout);
+    if (tax + payout && log("tax", -tax - payout)) {
       update({ taxes: balance().taxes + tax, shareholderPayments: balance().shareholderPayments + payout });
     }
   };

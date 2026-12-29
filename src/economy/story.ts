@@ -169,20 +169,25 @@ export function createStory(actor: ReturnType<typeof createActor>, district: Ret
       active: { task, mood: mood(), baseline: scores[task](), due: cycles ? read().cycle + cycles : 0, secured: false },
     });
   };
-  const canAid = () => available() && !story().aided && mood() === "relief";
+  const canAid = () =>
+    available() && !story().aided && mood() === "relief" && inventory.circulation.balance("bank") >= 5;
   const aid = () =>
     batch(() => {
-      if (!canAid()) return;
+      if (!canAid() || !inventory.addResource(Resource.Money, 5)) return;
       write({ aided: true });
-      inventory.addResource(Resource.Money, 5);
       needs.fulfillNeed(Need.Food, 25);
       needs.fulfillNeed(Need.Stress, 15);
     });
+  const canSignOff = () => {
+    const a = story().active;
+    return !!a && fulfilled(a) && inventory.circulation.balance("bank") >= terms(a.task).prize;
+  };
   const signOff = () =>
     batch(() => {
       const a = story().active;
-      if (!a || !fulfilled(a)) return;
+      if (!a || !canSignOff()) return;
       const { prize, route } = terms(a.task);
+      if (!inventory.addResource(Resource.Money, prize)) return;
       write({
         active: null,
         finished: [...story().finished, route],
@@ -190,7 +195,6 @@ export function createStory(actor: ReturnType<typeof createActor>, district: Ret
         aided: false,
         next: read().cycle + 6,
       });
-      inventory.addResource(Resource.Money, prize);
     });
   const tick = () => {
     if (!canOpen() || parts() === chapters.length) return;
@@ -219,6 +223,7 @@ export function createStory(actor: ReturnType<typeof createActor>, district: Ret
     canAid,
     aid,
     accept,
+    canSignOff,
     signOff,
     tick,
   };

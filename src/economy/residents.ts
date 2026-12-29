@@ -122,7 +122,7 @@ export function createResidents(
   const price = (g: Essential) => Math.ceil(basePrice[g] * c.factor(g) * (1 + read().pressure[g]) * 1.15);
   const post = (field: Essential | "reserve", value: number) => {
     const limit = field === "reserve" ? 100 : field === Food ? 20 : 50;
-    if (!Number.isInteger(value) || value < 0 || value > limit) return;
+    if (!Number.isInteger(value) || value < 0 || value > limit || c.state().stand[field] === value) return;
     c.update({ stand: { ...c.state().stand, [field]: value } });
   };
   const relief = () =>
@@ -190,7 +190,10 @@ export function createResidents(
     const [at] = pickets[(cycle / 12) % pickets.length];
     c.update({ strike: +at, walkouts: c.state().walkouts + 1, influence: Math.min(12, power + 1) });
   };
-  const craftRetail = (enabled: boolean) => c.update({ stand: { ...c.state().stand, craftRetail: enabled } });
+  const craftRetail = (enabled: boolean) => {
+    const { stand } = c.state();
+    if (stand.craftRetail !== enabled) c.update({ stand: { ...stand, craftRetail: enabled } });
+  };
   const fulfillSale: Sale = (item, amount, buyer) => {
     const stand = { ...c.state().stand };
     if (item === "clinic") stand.visits++;

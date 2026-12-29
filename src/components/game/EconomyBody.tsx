@@ -458,7 +458,7 @@ export function EconomyBody(props: {
       return;
     }
     if (picking()) {
-      if (district.logistics.connect(selected()!, i)) pick(false);
+      if (district.logistics.line(selected()!)?.to === i || district.logistics.connect(selected()!, i)) pick(false);
       else setInvalid(true);
       return;
     }
@@ -947,7 +947,14 @@ export function EconomyBody(props: {
                   >
                     {confirm()
                       ? t("city.confirm")
-                      : t("city.remove", { price: formatMoney(Math.floor(p().paid * 0.65)) })}
+                      : t("city.remove", {
+                          price: formatMoney(
+                            Math.min(
+                              Math.floor(p().paid * 0.65),
+                              Math.floor(actor.inventory.circulation.balance("industry")),
+                            ),
+                          ),
+                        })}
                   </Button>
                 </div>
                 <Show when={moving()}>

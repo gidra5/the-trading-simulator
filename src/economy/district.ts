@@ -58,7 +58,7 @@ import {
 } from "./neighbors";
 import { batch, createComputed, createMemo, createSignal } from "solid-js";
 import { createCrew, newCompany, wages, progressBid, type Role, type Project } from "./company";
-import { clamp } from "../utils";
+import { clamp, sameItems } from "../utils";
 import { createRng } from "../rng";
 import { Resource, type InventoryState } from "./inventory";
 
@@ -521,7 +521,8 @@ export const createDistrict = (
   };
   const planResearch = (goal: Technology | null) => {
     if (!science()) return;
-    updateSchool({ plan: goal ? program(goal, academy().tech) : [] });
+    const next = goal ? program(goal, academy().tech) : [];
+    if (!sameItems(next, academy().plan)) updateSchool({ plan: next });
     followPlan();
   };
   const bookCost = () => (academy().mastery.Science === "specialist" ? 20 : 40);
@@ -566,7 +567,7 @@ export const createDistrict = (
   const tutor = () =>
     batch(() => {
       if (academy().tutorUntil > state().cycle || !science() || resources().Money < 250) return;
-      log("tuition", -250);
+      if (!log("tuition", -250)) return;
       updateSchool({ tutorUntil: state().cycle + 20 });
     });
   const unlocked = (g: Good) =>
@@ -638,7 +639,7 @@ export const createDistrict = (
       const offer = progressBid(project, c.wins[project]);
       if (!c.name || c.project || resources().Money < offer.deposit || (project === "bridge" && !unlocked(Engines)))
         return;
-      log("bid", -offer.deposit);
+      if (!log("bid", -offer.deposit)) return;
       updateCompany({
         project,
         deadline: state().cycle + offer.cycles,
@@ -874,6 +875,9 @@ export const createDistrict = (
   const dispatch = (contract: Contract) =>
     batch(() => {
       if (!state().contracts.includes(contract) || !canDispatch(contract)) return;
+      const streak = nextStreak();
+      const prize = reward(contract, streak);
+      if (!log("order", prize)) return;
       consume(contract.cargo);
       const delivery = { ...circulation.state().delivery };
       for (const g of goods)
@@ -884,10 +888,8 @@ export const createDistrict = (
       circulation.update({ delivery });
       const { town } = contract;
       const s = state();
-      const streak = nextStreak();
-      log("order", reward(contract, streak));
       set({
-        ...state(),
+        ...s,
         deliveries: s.deliveries + 1,
         streak,
         lastDispatch: s.cycle,
@@ -981,7 +983,7 @@ export const createDistrict = (
         return;
       }
       if (!isOpen(i) || state().plots[i] || resources().Money < roadCost()) return;
-      log("street", -roadCost());
+      if (!log("street", -roadCost())) return;
       placeRoad(i);
     });
   const cost = (kind: Building, borough: Borough) => {
@@ -1004,7 +1006,7 @@ export const createDistrict = (
     batch(() => {
       const paid = cost(kind, boroughOf(i));
       if (!isOpen(i) || state().plots[i] || permits() < plans[kind].unlock || resources().Money < paid) return;
-      log("build", -paid);
+      if (!log("build", -paid)) return;
       changePlot(i, { kind, paid, level: 1, paused: false, wear: 0, gear: null, cap: null });
       const { output, units } = plans[kind];
       if (!output) return;
@@ -1022,7 +1024,9 @@ export const createDistrict = (
     for (const { kind, i } of draft()) cash += kind === "road" ? roadCost() : cost(kind, boroughOf(i));
     return cash;
   });
-  const unplan = (i: number) => set((s) => ({ ...s, blueprint: s.blueprint.filter((x) => x.i !== i) }));
+  const unplan = (i: number) => {
+    if (draft().some((x) => x.i === i)) set((s) => ({ ...s, blueprint: s.blueprint.filter((x) => x.i !== i) }));
+  };
   const sketch = (i: number, kind: Plan) => {
     if (!isOpen(i) || state().plots[i] || (kind !== "road" && permits() < plans[kind].unlock)) return;
     const existing = draft().find((x) => x.i === i);
@@ -1032,7 +1036,9 @@ export const createDistrict = (
       blueprint: existing ? s.blueprint.map((x) => (x.i === i ? { i, kind } : x)) : [...s.blueprint, { i, kind }],
     }));
   };
-  const discard = () => set((s) => ({ ...s, blueprint: [] }));
+  const discard = () => {
+    if (draft().length) set((s) => ({ ...s, blueprint: [] }));
+  };
   const construct = () =>
     batch(() => {
       const jobs = draft();
@@ -1051,7 +1057,7 @@ export const createDistrict = (
     });
   const setCap = (i: number, cap: StockCap | null) => {
     const plot = plots()[i];
-    if (plot && plans[plot.kind].output) changePlot(i, { ...plot, cap });
+    if (plot && plans[plot.kind].output && plot.cap !== cap) changePlot(i, { ...plot, cap });
   };
   const upgradeCost = (p: Facility, i: number) => cost(p.kind, boroughOf(i)) * p.level * 2;
   const equip = (i: number, item: ShopGear | null) =>
@@ -1068,8 +1074,9 @@ export const createDistrict = (
       const p = state().plots[i];
       if (!p) return;
       if (action === "remove") {
+        const salvage = Math.min(Math.floor(p.paid * 0.65), Math.floor(circulation.balance("industry")));
+        if (!log("salvage", salvage)) return;
         if (p.gear) fabrication.returnItem(p.gear, 1);
-        log("salvage", Math.floor(p.paid * 0.65));
         logistics.relocate(i, null);
         changePlot(i, null);
       } else if (action === "pause") {
@@ -1078,7 +1085,7 @@ export const createDistrict = (
       } else {
         const amount = upgradeCost(p, i);
         if (!plans[p.kind].output || p.level >= 3 || resources().Money < amount) return;
-        log("build", -amount);
+        if (!log("build", -amount)) return;
         changePlot(i, { ...p, level: p.level + 1, paid: p.paid + amount });
       }
     });
@@ -1219,6 +1226,8 @@ export const createDistrict = (
   };
   const setRoute = (g: Good, rule: Sale | null) => {
     if (!count("depot") || (rule && (rule.floor < 0 || rule.reserve < 0))) return;
+    const current = state().routes[g];
+    if (current?.reserve === rule?.reserve && current?.floor === rule?.floor) return;
     const routes = { ...state().routes };
     if (rule) routes[g] = rule;
     else delete routes[g];
@@ -1230,9 +1239,10 @@ export const createDistrict = (
     if (validCell(i) && metro().center !== i) updateMetro({ center: i, current: boroughOf(i) });
   };
   const bookmark = (i: number, label: string | null) => {
+    const name = label?.trim();
+    if (metro().bookmarks.find((b) => b.i === i)?.name === name) return;
     const bookmarks = metro().bookmarks.filter((b) => b.i !== i);
-    if (label !== null) {
-      const name = label.trim();
+    if (name !== undefined) {
       if (!validCell(i) || !name || name.length > 32 || bookmarks.length >= 16) return;
       bookmarks.push({ i, name });
     }
@@ -1245,7 +1255,7 @@ export const createDistrict = (
     batch(() => {
       const price = concessions[area].price;
       if (metro().open.includes(area) || !canAnnex(state(), area) || resources().Money < price) return;
-      log("annex", -price);
+      if (!log("annex", -price)) return;
       updateMetro({ current: area, center: offsetOf(area) + 276, open: [...metro().open, area] });
     });
   const ordinanceCost = () => (builder() ? 0 : 120);
@@ -1289,7 +1299,7 @@ export const createDistrict = (
     batch(() => {
       const project = site(area);
       if (!project?.ready) return;
-      if (!project.remaining) log("project", -project.plan.cash);
+      if (!project.remaining && !log("project", -project.plan.cash)) return;
       const cargo = { ...(project.remaining ?? project.plan.cargo) };
       for (const g of goods)
         if (cargo[g]) {
@@ -1487,8 +1497,8 @@ export const createDistrict = (
       const stage = stages[state().stage];
       if (!stage || state().deliveries < stage.deliveries || resources().Money < stage.cash || !has(stage.cargo))
         return;
+      if (!log("project", -stage.cash)) return;
       consume(stage.cargo);
-      log("project", -stage.cash);
       set((s) => ({ ...s, stage: s.stage + 1 }));
       milestone({ kind: "landmark", area: "riverside", stage: state().stage });
       checkChallenge();

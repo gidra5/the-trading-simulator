@@ -1,4 +1,5 @@
 import { batch, createEffect, createMemo, createSignal } from "solid-js";
+import { sameItems } from "../utils";
 import { ProgressionMetric as M, ProgressionNode as N, type ProgressionGraph, type ProgressionMetrics } from "./data";
 
 type Origin = N.Handwork | N.Crafting;
@@ -30,7 +31,7 @@ export function createProgression(graph: ProgressionGraph) {
   const [metrics, setMetrics] = createSignal(
     Object.fromEntries(Object.values(M).map((k) => [k, 0])) as ProgressionMetrics,
   );
-  const [nodes, setNodes] = createSignal<N[]>([]);
+  const [nodes, setNodes] = createSignal<N[]>([], { equals: sameItems });
 
   const addMetric = (metric: M, units: number) => {
     if (origin() && units > 0) setMetrics((current) => recordActivity(current, metric, units));

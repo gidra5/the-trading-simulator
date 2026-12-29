@@ -356,10 +356,39 @@ export function TradeDesk(props: { sell: Good | null }) {
       change({ limit: limit() });
       ticket.scrollIntoView({ block: "start" });
     });
+  const instructionKeys: readonly (keyof Instruction)[] = [
+    "give",
+    "take",
+    "units",
+    "limit",
+    "reserve",
+    "signal",
+    "watch",
+    "threshold",
+    "repeats",
+    "interval",
+    "lifetime",
+  ];
+  const sameEdit = () => {
+    const current = editing() !== null ? book().orders.find((o) => o.id === editing()) : null;
+    if (!current || !current.active) return false;
+    const r = rule();
+    const cycle = district.state().cycle;
+    return (
+      current.due === cycle + 1 &&
+      current.expires === cycle + r.lifetime &&
+      current.left === r.repeats &&
+      instructionKeys.every((key) => r[key] === current[key])
+    );
+  };
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     if (!canSubmit()) return;
     if (standing()) {
+      if (sameEdit()) {
+        setEditing(null);
+        return;
+      }
       const id = editing() ?? book().serial + 1;
       if (!desk.place(rule(), editing())) return;
       setEditing(null);

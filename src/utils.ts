@@ -62,6 +62,9 @@ export const halfLifeToDecay = (halfLifeSeconds: number): number => {
 
 export const inRange = (x: number, min: number, max: number) => x >= min && x < max;
 
+export const sameItems = <T>(a: readonly T[], b: readonly T[]) =>
+  a.length === b.length && a.every((item, i) => item === b[i]);
+
 export const interpolate = (ratio: number, lower: number, upper: number): number =>
   clamp((ratio - lower) / (upper - lower), 0, 1);
 

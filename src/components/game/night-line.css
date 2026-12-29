@@ -21,8 +21,7 @@
   font:
     600 13px/1.2 system-ui,
     sans-serif;
-  text-overflow: ellipsis;
-  overflow: hidden;
+  white-space: normal;
 }
 .night-edition {
   display: grid;

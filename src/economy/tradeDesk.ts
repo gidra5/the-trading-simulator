@@ -257,7 +257,8 @@ export function createTradeDesk(
   const place = (r: Instruction, replacing: number | null) => {
     const b = book();
     if (!enabled() || !validRule(r)) return false;
-    if (replacing === null ? b.orders.length >= orderLimit : !b.orders.some((o) => o.id === replacing)) return false;
+    const current = b.orders.find((o) => o.id === replacing);
+    if (replacing === null ? b.orders.length >= orderLimit : !current) return false;
     const id = replacing ?? b.serial + 1;
     const placed = {
       ...r,
@@ -267,8 +268,10 @@ export function createTradeDesk(
       active: true,
       left: r.repeats,
     };
-    if (replacing === null) write({ ...b, serial: id, orders: [...b.orders, placed] });
-    else change(b.orders.map((o) => (o.id === replacing ? placed : o)));
+    if (current) {
+      if ((Object.keys(placed) as (keyof Order)[]).every((key) => placed[key] === current[key])) return false;
+      change(b.orders.map((o) => (o === current ? placed : o)));
+    } else write({ ...b, serial: id, orders: [...b.orders, placed] });
     return true;
   };
   const cancel = (id: number) =>
@@ -280,7 +283,7 @@ export function createTradeDesk(
     });
   const first = (id: number) => {
     const selected = book().orders.find((o) => o.id === id);
-    if (selected) change([selected, ...book().orders.filter((o) => o.id !== id)]);
+    if (selected && book().orders[0] !== selected) change([selected, ...book().orders.filter((o) => o.id !== id)]);
   };
   // Ordered rules are a small declarative program. Settle at most one
   // instruction per cycle, so an input cannot cascade into an instant loop.

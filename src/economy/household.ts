@@ -80,7 +80,7 @@ export function createHousehold(actor: ReturnType<typeof createActor>, district:
       write({ house, water: tanks[house], wear: fullWear(), enabled: true });
     });
   const enable = (enabled: boolean) => {
-    if (read().house) write({ enabled });
+    if (read().house && read().enabled !== enabled) write({ enabled });
   };
   const delivery = () => (district.learned("sanitation") ? capacity() : 8);
   const refill = (fuel: boolean) =>

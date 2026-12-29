@@ -66,6 +66,7 @@ export const story = {
   "night.start": "Progress starts when you sign. Only the express has a deadline. Sleep and time skips count.",
   "night.secured": "Check ready",
   "night.collect": "Collect {{ amount }}",
+  "night.bankWait": "The bank is short on cash. You can collect your check later.",
   "night.ending.commons": "The people’s railway",
   "night.ending.market": "The midnight market",
   "night.ending.limited": "The Riverside Limited",

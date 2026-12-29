@@ -169,8 +169,7 @@ export function Work(props: WorkProps & { bestJob: Job | undefined; onLearn: (no
   const storyReady = () => {
     if (online.seat() || !trained(ProgressionNode.Story) || !office.story.visible() || !office.story.available())
       return false;
-    const active = office.story.story().active;
-    return office.story.canAid() || (!!active && office.story.fulfilled(active));
+    return office.story.canAid() || office.story.canSignOff();
   };
 
   return (

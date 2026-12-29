@@ -96,7 +96,7 @@ export function createCrew(
     batch(() => {
       if (!canAssign(role)) return;
       const booking = quote(role);
-      if (booking.cost) log("wages", -booking.cost);
+      if (booking.cost && !log("wages", -booking.cost)) return;
       update({ crew: { ...crew(), bookings: { ...crew().bookings, [role]: booking } } });
     });
   const tick = () => {
