@@ -1,5 +1,34 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 43 · Floating receipts for one-shot rewards and account changes
+
+I compared production builds of `e950cee` and Milestone 43 in Chromium on local Vite ports 4452 and 4453. I used the same paused save at cycle 24 on seed 17. I counted a receipt only if it was still visible two animation frames after the click. For the seven actions that spend one resource to gain another, I checked both sides of the exchange.
+
+| What I counted                                      |    Before |      After |
+| --------------------------------------------------- | --------: | ---------: |
+| One-shot actions showing a receipt per layout       |    0 of 8 |     8 of 8 |
+| Spending actions showing a gain and cost per layout |    0 of 7 |     7 of 7 |
+| Spending actions showing only the cost per layout   |    4 of 7 |     0 of 7 |
+| Spending actions with no receipt per layout         |    3 of 7 |     0 of 7 |
+| Visible receipts across all nine layouts            | 36 of 135 | 135 of 135 |
+| Maximum horizontal document overflow                |      0 px |       0 px |
+
+All eight buttons left the DOM during the click. I delivered freight, collected the Night Line check, took the cash invitation, collected a cleared invoice, finished a supply tender, accepted a live auction bid, answered a civic event and settled a strike from Next move. The tender receipt showed +$46.00, −4 Food and +1 Trust. The cash invitation still showed +$180.00 when the shorter Work panel moved its scroll position back to the top.
+
+A gift of two tools earned 1 trust. A $1 refill added 8 water. Invest showed $50 entering savings and 1 share acquired for $124. On the Exchange, a $10 deposit credited brokerage cash and a $0.01 debit bought 0.01 shares. Lobbying spent 2 influence and raised net support by 6 percentage points.
+
+### Verification
+
+- All 135 actions showed a receipt within the viewport at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian. Each layout covered all 15 actions. Receipts survived all 40 automatic scroll adjustments caused by the changing content.
+- Six rapid purchases and sales across two companies produced six separate receipts in each layout. None overlapped or extended past a viewport edge. Gains were mint green and costs were peach. Tab changes, scrolling 32 px and resizing left zero stale receipts.
+- On the 390 px Ukrainian screen, two receipts expired before the last frame sample. I replayed the burst and checked the animation at 0, 110, 440 and 1,240 ms in one browser task. All six fit at every sample. On that phone and the English desktop, an initially hidden control produced no receipt, while a control that collapsed during the click kept its receipt at the original position.
+- I also collected Night Line relief (+$5, +25% Food and +15% Calm), delivered freight from Next move, issued a $30 city bond and bought 0.001 shares for $0.001004 from brokerage cash.
+- First Shift, Hints, Mobile Navigation, Home Tenders, Localized City and Journey passed sequentially against `dist/`. Home Tenders now checks the $43.70 payout after profit sharing, the stock and trust changes, tab cleanup and the water refill.
+- All 88 targeted tests passed across six files with one Vitest worker. These included fractional Exchange fills down to 0.001 shares, sub-cent brokerage cash, treasury deposits and spending, zero-sum changes in support, and translation key parity.
+- The full single-worker run passed 776 of 778 tests. Market calibration exceeded its 90 s limit and order book reconstruction exceeded 30 s. All 11 calibration tests passed on retry, with the slow case taking 77.4 s. Reconstruction took 31.0 s on the first retry, then all three tests in that file passed alone with the same limits. The slow case took 26.6 s.
+- Node 26.3.1 passed `pnpm check`, both production builds, Prettier on the changed source and test files and `git diff --check`.
+- After independent review, ignored term-start `council.stand` baseline resets in `receiptChanges`, ordered rapid receipt stacking strictly upward above the anchor before spilling below, guarded empty clears/observer disconnects and tracked nested scroll ancestors in `ActionReceipt`, added regression tests for `council.stand`, margin debt and sub-cent fills, and re-verified `pnpm check`, Vitest, `pnpm build`, and sequential Playwright suites.
+
 ## 2026-12-29 · Milestone 42 · Work and Invest priorities, honors and countdowns
 
 I compared production builds of `8ae2b0a` and Milestone 42 in Chromium on local Vite ports 4442 and 4443. I used the same paused saves on seed 17 at cycle 8 and counted visible gold action buttons across the main view and sidebar.

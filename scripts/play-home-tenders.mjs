@@ -144,15 +144,19 @@ try {
   await click("Deliver stock");
   await tender.waitFor({ state: "detached" });
   // $37 base and $9 bonus, less the company's 5% profit share.
+  const receipts = page.locator(".action-receipt");
+  assert.deepEqual(await receipts.last().locator(".delta").allTextContents(), ["+$43.70", "−3 Food", "+1 Trust"]);
   assert.equal(await cash(), balance + 4370);
   assert.match(await page.locator(".neighbor-reply").innerText(), /paid \$46.00/);
   await tab("City");
+  assert.equal(await receipts.count(), 0);
   await click("City wire");
   assert.equal(await note.count(), 0);
   await click("Freight");
   await home();
   await click("Mend clothes · $2");
   await click("Buy 8 water · $1");
+  assert.deepEqual(await receipts.last().locator(".delta").allTextContents(), ["−$1.00", "+8 Water"]);
   await tab("Work");
   const wage = (await page.locator('[data-job="papers"] .job-actions b').innerText()).slice(1);
   assert.equal(wage, "$3.95");

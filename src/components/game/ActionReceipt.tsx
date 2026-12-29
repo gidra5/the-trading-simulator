@@ -1,106 +1,117 @@
 import { createEffect, createSignal, For, onCleanup, onMount } from "solid-js";
-import { items } from "../../economy/fabrication";
-import { goods } from "../../economy/district";
-import { Need } from "../../economy/needs";
-import { t } from "../../i18n/game";
-import { actor, district } from "../../routes/game/state";
 import { Changes } from "../../ui-kit/Changes";
 import { clamp } from "../../utils";
-import { formatMoney } from "./format";
+import { receiptChanges, receiptValues } from "./receipt";
 
-const values = () => ({
-  stock: actor.inventory.resources(),
-  points: district.academy().points,
-  lots: district.state().fabrication.lots,
-  needs: actor.needs.needs(),
-});
-type Entry = { label: string; positive: boolean };
-function changes(before: ReturnType<typeof values>) {
-  const after = values();
-  const entries: Entry[] = [];
-  function add(diff: number, label: string, percent = false) {
-    const delta = Math.round(diff * 100) / 100;
-    if (!delta) return;
-    const value = label ? Math.abs(delta) + (percent ? "% " : " ") + label : formatMoney(Math.abs(delta));
-    entries.push({ label: (delta > 0 ? "+" : "−") + value, positive: delta > 0 });
-  }
-  add(after.stock.Money - before.stock.Money, "");
-  if (before.lots !== after.lots)
-    for (const i of items) add((after.lots[i]?.units ?? 0) - (before.lots[i]?.units ?? 0), t(`bench.${i}`));
-  for (const g of goods) add(after.stock[g] - before.stock[g], t(`resource.${g}`));
-  add(after.points - before.points, t("work.studyBrief"));
-  for (const n of Object.values(Need)) add(after.needs[n] - before.needs[n], t(`needs.need.${n}`), true);
-  return entries;
+function capture(event: MouseEvent) {
+  if (!(event.target instanceof Element)) return;
+  const origin = event.target.closest(".workspace button,.workspace [data-cell]");
+  if (!origin || origin.closest("[inert], [data-view=settings]")) return;
+  const workspace = origin.closest(".workspace")!;
+  const { left, top, width, height, bottom } = origin.getBoundingClientRect();
+  const anchor = { left, top, width, height, bottom };
+  return { event, origin, anchor, workspace, view: workspace.getAttribute("data-view"), before: receiptValues() };
 }
+
+type Click = NonNullable<ReturnType<typeof capture>>;
+type Receipt = Pick<Click, "origin" | "anchor"> & { entries: ReturnType<typeof receiptChanges>; offset: number };
 
 // Bracket a single action. Passive income and simulation ticks must never
 // generate a stream of popups while the player is reading or watching.
 export function ActionReceipt() {
-  type Receipt = { entries: Entry[]; origin: Element; offset: number };
   const [receipts, set] = createSignal<Receipt[]>([]);
   let layer!: HTMLDivElement;
   let observer: MutationObserver | undefined;
   let sequence = 0;
   const offsets = [0, -14, 10, -7, 15, -10];
-  // Measure wrapped deltas before moving older bursts out of the way.
+
+  // Measure wrapped deltas first, then give the newest receipt its preferred spot.
   createEffect(() => {
     const active = receipts();
     if (!active.length) {
       observer?.disconnect();
       return;
     }
-    const stack = active.map(({ origin, offset }, i) => {
+    const stack = active.map(({ origin, anchor, offset }, i) => {
       const el = layer.children[i] as HTMLElement;
-      const box = origin.getBoundingClientRect();
-      const margin = el.offsetWidth / 2 + 10;
-      const x = clamp(box.left + box.width / 2 + offset, margin, innerWidth - margin);
-      return { el, box, x, height: el.offsetHeight };
+      const live = origin.isConnected ? origin.getBoundingClientRect() : anchor;
+      const box = live.width || live.height ? live : anchor;
+      const half = el.offsetWidth / 2;
+      const x = clamp(box.left + box.width / 2 + offset, half + 10, innerWidth - half - 10);
+      return { el, box, x, half, height: el.offsetHeight };
     });
-    let above = innerHeight;
-    let below = 0;
-    for (const { el, box, x, height } of stack.reverse()) {
-      const top = Math.min(above, box.top) - height - 4;
-      const y = top >= 24 ? top : Math.max(below, box.bottom) + 10;
-      if (top >= 24) above = y;
-      else below = y + height;
-      el.classList.toggle("below", top < 24);
+    const placed: { x: number; half: number; top: number; bottom: number }[] = [];
+    const gap = 22; // Room for the 18px rise and the next receipt's entrance.
+    for (const { el, box, x, half, height } of stack.reverse()) {
+      const nearby = placed.filter((r) => Math.abs(r.x - x) < half + r.half + 4);
+      const preferred = box.top - height - 4;
+      const below = clamp(box.bottom + 10, 24, innerHeight - height - 10);
+      const above = nearby
+        .map((r) => r.top - height - gap)
+        .filter((top) => top < preferred)
+        .sort((a, b) => b - a);
+      const under = nearby
+        .map((r) => r.bottom + gap)
+        .filter((top) => top > below)
+        .sort((a, b) => a - b);
+      const positions = [preferred, ...above, below, ...under];
+      const y = positions.find(
+        (top) =>
+          top >= 24 &&
+          top + height <= innerHeight - 10 &&
+          nearby.every((r) => top + height + gap <= r.top || top >= r.bottom + gap),
+      );
+      if (y === undefined) {
+        set((current) => current.slice(current.length - placed.length));
+        break;
+      }
       el.style.left = x + "px";
-      el.style.top = clamp(y, 24, innerHeight - height - 10) + "px";
+      el.style.top = y + "px";
+      placed.push({ x, half, top: y, bottom: y + height });
     }
   });
+
   onMount(() => {
-    const clear = () => set([]);
-    observer = new MutationObserver(() => {
-      if (receipts().some((r) => !r.origin.isConnected)) set((stack) => stack.filter((r) => r.origin.isConnected));
-    });
-    let pending: { event: MouseEvent; before: ReturnType<typeof values>; origin: Element } | null = null;
+    const clear = () => set((stack) => (stack.length ? [] : stack));
+    observer = new MutationObserver(clear);
+    let pending: Click | undefined;
+    let panes: { element: Element; top: number; left: number }[] = [];
+    const scroll = (event: Event) => {
+      if (!receipts().length) return;
+      // Removing a card can clamp the pane's scroll position during the click.
+      // Ignore that queued event, but clear on any subsequent movement.
+      const pane = panes.find((p) => p.element === event.target);
+      if (!pane || pane.element.scrollTop !== pane.top || pane.element.scrollLeft !== pane.left) clear();
+    };
     const start = (event: MouseEvent) => {
-      if (!(event.target instanceof Element)) return;
-      const button = event.target.closest(".workspace button,.workspace [data-cell]");
-      if (!button || button.closest("[inert], [data-view=settings]")) return;
-      pending = { event, before: values(), origin: button };
+      pending = capture(event);
     };
     const finish = (event: MouseEvent) => {
       if (event !== pending?.event) return;
-      const { before, origin } = pending;
-      pending = null;
-      if (!origin.isConnected) return;
-      const entries = changes(before);
+      const { before, origin, anchor, workspace, view } = pending;
+      pending = undefined;
+      if (workspace.getAttribute("data-view") !== view || (!anchor.width && !anchor.height)) return;
+      const entries = receiptChanges(before, receiptValues());
       if (!entries.length) return;
       const offset = offsets[sequence++ % offsets.length];
-      if (!receipts().length) observer!.observe(origin.closest(".workspace")!, { childList: true, subtree: true });
-      set((stack) =>
-        [...stack.filter((r) => r.origin.isConnected), { entries, origin, offset }].slice(-offsets.length),
-      );
+      observer!.observe(workspace, { attributes: true, attributeFilter: ["data-view"] });
+      const tracked = new Set<Element>([workspace, ...workspace.children]);
+      for (let node: Element | null = origin; node && node !== workspace; node = node.parentElement) tracked.add(node);
+      panes = [...tracked].map((element) => ({
+        element,
+        top: element.scrollTop,
+        left: element.scrollLeft,
+      }));
+      set((stack) => [...stack, { entries, origin, anchor, offset }].slice(-offsets.length));
     };
     window.addEventListener("resize", clear);
-    window.addEventListener("scroll", clear, true);
+    window.addEventListener("scroll", scroll, true);
     window.addEventListener("click", start, true);
     window.addEventListener("click", finish);
     onCleanup(() => {
       observer?.disconnect();
       window.removeEventListener("resize", clear);
-      window.removeEventListener("scroll", clear, true);
+      window.removeEventListener("scroll", scroll, true);
       window.removeEventListener("click", start, true);
       window.removeEventListener("click", finish);
     });
