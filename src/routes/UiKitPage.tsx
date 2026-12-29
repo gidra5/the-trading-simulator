@@ -1034,7 +1034,11 @@ export default function UiKitPage() {
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_22rem]">
           <Panel title="Controls">
             <div class="max-w-sm">
-              <Sparkline values={[12, 15, 14, 18, 24, 21, 28]} label="Weekly sales" color={themeColors.success} />
+              <Sparkline
+                values={[12000, 15000, 14000, 18000, 24000, 21000, 28000]}
+                label="Weekly sales"
+                color={themeColors.success}
+              />
             </div>
             <div class="grid gap-4">
               <Radio class="flex-wrap" options={kitTabs} value={activeTab()} onChange={setActiveTab} />
@@ -1154,17 +1158,22 @@ export default function UiKitPage() {
               </Field>
 
               <div class="grid grid-cols-2 gap-3">
-                <Field label="Language">
-                  <Select
-                    options={[
-                      { value: "en", label: "English" },
-                      { value: "uk", label: "Ukrainian" },
-                      { value: "de", label: "German" },
-                    ]}
-                    value={language()}
-                    onChange={(event) => setLanguage(event.currentTarget.value)}
-                  />
-                </Field>
+                <div class="grid gap-2">
+                  <Field label="Language">
+                    <Select
+                      options={[
+                        { value: "en", label: "English" },
+                        { value: "uk", label: "Ukrainian" },
+                        { value: "de", label: "German" },
+                      ]}
+                      value={language()}
+                      onChange={(event) => setLanguage(event.currentTarget.value)}
+                    />
+                  </Field>
+                  <Button size="sm" onClick={() => setLanguage("en")}>
+                    Reset language
+                  </Button>
+                </div>
                 <div class="grid gap-2">
                   <Field class="flex items-center justify-between gap-3" label="Heatmap">
                     <Checkbox

@@ -24,6 +24,7 @@ export const Range: Component<RangeProps> = (props) => {
       {...inputProps}
       class={clsx(
         "h-4 w-full cursor-grab appearance-none",
+        "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-primary",
         "[--range-thumb-opacity:1] hover:[--range-thumb-opacity:0.85]",
         "disabled:cursor-not-allowed disabled:opacity-60",
         local.class,

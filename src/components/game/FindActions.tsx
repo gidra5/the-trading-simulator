@@ -94,6 +94,9 @@ export function FindActions(props: {
         autofocus
         autocomplete="off"
         placeholder={t("find.prompt")}
+        role="combobox"
+        aria-expanded="true"
+        aria-autocomplete="list"
         aria-label={t("find.title")}
         aria-controls="find-results"
         aria-activedescendant={matches().length ? "find-row-" + active() : undefined}
@@ -104,13 +107,17 @@ export function FindActions(props: {
         }}
         onKeyDown={keys}
       />
-      <div ref={rows} id="find-results" class="find-results">
-        <For each={matches()} fallback={<p role="status">{t("find.empty")}</p>}>
+      <div ref={rows} id="find-results" class="find-results" role="listbox" aria-label={t("find.title")}>
+        <For each={matches()}>
           {(result, i) => (
             <Button
               id={"find-row-" + i()}
+              role="option"
+              aria-selected={i() === active()}
+              tabIndex={-1}
               variant="ghost"
-              classList={{ chosen: i() === active() }}
+              onMouseDown={(event) => event.preventDefault()}
+              onMouseMove={() => point(i())}
               onClick={() => choose(result)}
             >
               <span>{result.name}</span>
@@ -122,6 +129,9 @@ export function FindActions(props: {
           )}
         </For>
       </div>
+      <Show when={!matches().length}>
+        <p role="status">{t("find.empty")}</p>
+      </Show>
     </Dialog>
   );
 }

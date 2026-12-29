@@ -17,6 +17,7 @@ if (import.meta.env.DEV) {
 
 if (
   location.pathname === "/game" ||
+  location.pathname === "/ui-kit" ||
   location.pathname === "/partners" ||
   location.protocol === "file:" ||
   location.pathname === "/"

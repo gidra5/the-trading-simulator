@@ -1,4 +1,5 @@
 import { createMemo } from "solid-js";
+import { locale } from "../i18n/game";
 import { themeColors } from "./theme";
 
 export function Sparkline(props: { values: number[]; label: string; color: string }) {
@@ -15,7 +16,7 @@ export function Sparkline(props: { values: number[]; label: string; color: strin
     }));
     return { low, high, path: points.map((p) => p.x + "," + p.y).join(" "), last: points.at(-1)! };
   });
-  const bound = (n: number) => n.toLocaleString(undefined, { notation: "compact", maximumSignificantDigits: 5 });
+  const bound = (n: number) => n.toLocaleString(locale(), { notation: "compact", maximumSignificantDigits: 5 });
   return (
     <svg role="img" aria-label={props.label} viewBox="0 0 310 66" class="block w-full">
       <path d="M4 8H246 M4 33H246 M4 58H246" stroke={themeColors.border} stroke-dasharray="3 4" />

@@ -1,5 +1,20 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 52 · Controlled selects, keyboard focus and chart labels
+
+I compared production builds of `ffdc0e3` and Milestone 52 in Chromium 148 using Open City seed 17. I switched the game language inside an en-US browser and set one Chronicle revenue sample to 12,500 so both axis labels needed compact formatting.
+
+| Check                                                        | Before | After |
+| ------------------------------------------------------------ | -----: | ----: |
+| Exact select values after flip, preset, order edit and reset  |    4/4 |   4/4 |
+| Visible 2 px outlines after Tab on Checkbox and Range         |    0/2 |   2/2 |
+| Search combobox, listbox and selected option attributes       |    0/6 |   6/6 |
+| Ukrainian and Russian Chronicle axes matching game language   |    0/2 |   2/2 |
+
+The reported select mismatch did not reproduce. For the baseline reset I exposed the existing UI kit sample setter in the test browser. The new reset button and the patent selector both showed the expected values, including the empty choice when switching boroughs. Search kept one active option during hover and arrow navigation and cleared the reference for no matches.
+
+Each build had zero console or page errors and 0 px maximum horizontal overflow. I checked Trade Desk, Find an action, Settings with Chronicle and `/ui-kit` at 1440 × 900, 390 × 844 and 320 × 568 in en-US, uk-UA and ru-RU browser contexts (36 layouts). I repeated the 24 Ukrainian and Russian layouts in an en-US browser. The baseline kit stayed in English. The new kit loaded the saved game language.
+
 ## 2026-12-29 · Milestone 51 · Save integrity, rewind and recovery
 
 I compared `c4ff218` with Milestone 51 in single-worker Vitest and local Chromium production builds. I paused Open City on seed 17 and activated Riverside in the fixture because firms normally open on cycle one. Closing a future and publishing a sealed report in cycle zero now survive a reload together without a damage warning.

@@ -24,14 +24,25 @@ try {
   await page.goto(process.argv[2] ?? "http://127.0.0.1:5173/game");
   await click("Start working");
   if (!process.argv.includes("--import-only")) {
+    await click("Work for wages");
+    await click("Pause");
     await shifts("papers", 1);
     const receipt = page.locator(".action-receipt");
     const earned = await cash();
     assert.ok(earned > 0);
     assert.ok((await receipt.innerText()).includes("+$" + (earned / 100).toFixed(2)));
     await photo("shift");
+    // Unlock Crafting before looking for it in the action finder.
+    await shifts("papers", 179);
+    await tab("Career");
+    await page.locator(".catalogue-controls select").first().selectOption("Crafting");
+    const craft = page.locator('article[data-node="Crafting"]');
+    await craft.locator(".skill-details").click();
+    await craft.locator(".license-actions button").last().click();
+    await craft.locator(".apprentice").click();
+    const balance = await cash();
     await page.keyboard.press("/");
-    const input = page.getByRole("textbox", { name: "Find an action" });
+    const input = page.getByRole("combobox", { name: "Find an action" });
     await input.waitFor();
     assert.ok(await input.evaluate((el) => document.activeElement === el));
     assert.equal(await page.locator(".find-results").getByText("City", { exact: true }).count(), 0);
@@ -44,7 +55,7 @@ try {
     await input.press("Enter");
     await page.locator(".found-action").waitFor();
     assert.ok(await button("Grow food").evaluate((el) => document.activeElement === el));
-    assert.equal(await cash(), earned);
+    assert.equal(await cash(), balance);
     await page.keyboard.press("Enter");
     await receipt.getByText(/Food/).first().waitFor();
     await photo("crafted");

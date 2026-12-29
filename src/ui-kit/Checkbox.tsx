@@ -16,11 +16,12 @@ export const Checkbox: Component<CheckboxProps> = (props) => {
         local.class,
       )}
     >
-      <input {...inputProps} checked={local.checked} class="sr-only" disabled={local.disabled} type="checkbox" />
+      <input {...inputProps} checked={local.checked} class="peer sr-only" disabled={local.disabled} type="checkbox" />
       <span
         aria-hidden="true"
         class={clsx(
           "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-solid transition",
+          "peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-primary",
           local.checked &&
             "border-accent-primary bg-accent-primary text-surface-primary field-hover:opacity-85 group-hover:opacity-85",
           !local.checked &&

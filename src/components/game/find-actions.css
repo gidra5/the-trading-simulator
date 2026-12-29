@@ -51,12 +51,12 @@ dialog .find-actions {
   max-width: 37%;
   font-weight: 500;
 }
-.find-results button.chosen {
+.find-results button[aria-selected="true"] {
   background: #294657;
   color: var(--paper);
   border-color: #526f83;
 }
-.find-results button.chosen svg {
+.find-results button[aria-selected="true"] svg {
   color: var(--key);
 }
 .workspace button.found-action {
