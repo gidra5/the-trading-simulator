@@ -36,6 +36,7 @@ import { Need } from "../../economy/needs";
 import { Resource } from "../../economy/inventory";
 import { masteryCost, tracks as specialties } from "../../economy/knowledge";
 import { careerPaths, handSkills, ProgressionNode } from "../../progression/data";
+import { AttentionPip } from "../../ui-kit/AttentionPip";
 import { Button } from "../../ui-kit/Button";
 import { Hint } from "../../ui-kit/Hint";
 import { ProgressionGraph, type GraphNode } from "../../ui-kit/ProgressionGraph";
@@ -46,7 +47,7 @@ import { ProgressionScheduleQueue } from "../ProgressionScheduleQueue";
 import { milestones } from "./skillMilestones";
 import { RequirementSummary, SkillLinks, SkillRequirements } from "./SkillRequirements";
 import { Academy } from "./Academy";
-import { pendingMastery, scholarshipOffered, subviewAttention } from "./attention";
+import { readyMastery, readySkills, scholarshipOffered, subviewAttention } from "./attention";
 import { BuildLedger } from "./BuildLedger";
 import type { CareerJourney } from "./careerJourney";
 import { Household } from "./Household";
@@ -174,14 +175,14 @@ function Purchase(props: { node: ProgressionNode; learn: Learn; details: boolean
   );
 }
 
-const licenses = () => careerPaths.filter(progression.isComplete);
 const hasMentoring = () => progression.isComplete(ProgressionNode.Mentoring);
 
 function Specialties(props: { journey: CareerJourney }) {
-  const current = props.journey.focus;
+  const { focus, licenses, pick } = props.journey;
+  const ready = createMemo(readyMastery);
   const points = () => district.academy().points;
   return (
-    <Show keyed when={current()}>
+    <Show keyed when={focus()}>
       {(path) => {
         const chosen = () => district.academy().mastery[path];
         const unlocked = () => district.canMaster(path);
@@ -203,11 +204,19 @@ function Specialties(props: { journey: CareerJourney }) {
                   {(key) => {
                     const Badge = symbols[key];
                     return (
-                      <Button size="sm" aria-pressed={path === key} onClick={() => props.journey.pick(key)}>
+                      <Button
+                        size="sm"
+                        aria-pressed={path === key}
+                        aria-description={ready().includes(key) ? t("mastery.ready", { count: 1 }) : undefined}
+                        onClick={() => pick(key)}
+                      >
                         <Badge size={15} />
                         {title(key)}
                         <Show when={district.academy().mastery[key]}>
                           <Check size={15} />
+                        </Show>
+                        <Show when={ready().includes(key)}>
+                          <AttentionPip tone="ready" />
                         </Show>
                       </Button>
                     );
@@ -481,11 +490,7 @@ function Catalogue(
   const [branch, setBranch] = createSignal<Branch | "">(graph[props.initial].branch);
   const [filter, setFilter] = createSignal("");
   const [query, search] = createSignal("");
-  const ready = createMemo(() =>
-    query().trim() || filter()
-      ? []
-      : progression.frontier().filter((node) => progression.getStatus(node) === "available"),
-  );
+  const ready = createMemo(() => (query().trim() || filter() ? [] : readySkills()));
   const reset = () => {
     setBranch("");
     setFilter("");
@@ -621,19 +626,20 @@ function Catalogue(
 }
 
 export function Career(props: { quiet: boolean; onLearn: Learn; visit: Learn; journey: CareerJourney }) {
-  const { view, setView, pick } = props.journey;
+  const { view, setView } = props.journey;
   const { onLearn: learn, visit } = props;
   const [selected, select] = createSignal<ProgressionNode>(
     props.journey.target() ?? scheduler.nodes()[0] ?? progression.origin() ?? Handwork,
   );
   const hasSchool = () => progression.isComplete(ProgressionNode.Science);
   const school = () => hasSchool() && view() === "school";
-  const scholarshipPrimary = () =>
-    !props.quiet &&
-    !economy.canApprentice() &&
-    (view() === "skills" ||
-      (view() === "licenses" && !subviewAttention.licenses()) ||
-      (view() === "careerGraph" && progression.getStatus(selected()) !== "available"));
+  // Before the time card appears, keep Learn available outside the catalogue and inspector.
+  const localSkill = createMemo(() => {
+    if (props.quiet || view() === "licenses" || queuedApprentice()) return;
+    if (view() === "careerGraph" && progression.getStatus(selected()) === "available") return;
+    return readySkills()[0];
+  });
+  const scholarshipPrimary = () => !props.quiet && !economy.canApprentice() && !subviewAttention.licenses();
   const choices = createMemo(() =>
     (["licenses", "careerGraph", "skills", "school"] as const)
       .filter((key) => (key === "school" ? hasSchool() : key !== "skills" || hasMentoring()))
@@ -670,17 +676,26 @@ export function Career(props: { quiet: boolean; onLearn: Learn; visit: Learn; jo
             <p>{t("planner.hint")}</p>
           </Hint>
         </small>
-        <Show when={view() === "licenses" && pendingMastery().length}>
-          <Button
-            size="sm"
-            onClick={() => {
-              pick(pendingMastery()[0]);
-              setView("skills");
-            }}
-          >
-            <Award size={16} />
-            {t("mastery.ready", { count: pendingMastery().length })}
-          </Button>
+        <Show when={localSkill()}>
+          {(node) => (
+            <Button
+              size="sm"
+              variant="primary"
+              attention="ready"
+              data-ready-skill={node()}
+              onClick={() => learn(node())}
+            >
+              {t("ops.enroll", { title: title(node()) })}
+            </Button>
+          )}
+        </Show>
+        <Show when={view() === "licenses" && subviewAttention.skills()}>
+          {(mastery) => (
+            <Button size="sm" onClick={() => setView("skills")}>
+              <Award size={16} />
+              {mastery().reason}
+            </Button>
+          )}
         </Show>
         <Show when={scholarshipOffered() && !school()}>
           <Button
@@ -693,7 +708,7 @@ export function Career(props: { quiet: boolean; onLearn: Learn; visit: Learn; jo
           </Button>
         </Show>
       </div>
-      <Show when={!school()} fallback={<Academy quiet={props.quiet || queuedApprentice()} />}>
+      <Show when={!school()} fallback={<Academy quiet={props.quiet || queuedApprentice() || !!localSkill()} />}>
         <Show when={view() === "licenses"}>
           <Catalogue
             quiet={props.quiet}

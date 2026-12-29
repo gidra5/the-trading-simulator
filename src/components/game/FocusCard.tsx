@@ -57,7 +57,7 @@ export function createFocus({
     )
       return;
     if (next.kind === "break" && (active === "life" || (active === "crafting" && !engineeringBench()))) return;
-    if (next.kind === "skill" && active === "skills") return;
+    if (next.kind === "skill" && active === "skills" && journey.view() === "licenses") return;
     if (
       next.kind === "settleStrike" &&
       ((active === "goods" && goodsView[0]() === "people") ||

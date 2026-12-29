@@ -808,6 +808,7 @@ export const Chart: Component<ChartProps> = (props) => {
           <div
             class="h-full shrink-0 overflow-hidden transition-[width,opacity] duration-200 ease-out"
             aria-hidden={!isOrderBookHistogramOpen()}
+            inert={!isOrderBookHistogramOpen()}
             style={histogramPanelStyle()}
           >
             <OrderBookHistogram

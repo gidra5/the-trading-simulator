@@ -9,7 +9,11 @@ import {
   subviewAttention,
 } from "../src/components/game/attention";
 import { createCareerJourney } from "../src/components/game/careerJourney";
+import type { CompanyDesk } from "../src/components/game/Company";
+import { createFocus } from "../src/components/game/FocusCard";
+import type { GoodsView } from "../src/components/game/Goods";
 import type { Tab } from "../src/components/game/Header";
+import type { CityDesk } from "../src/components/game/nextGoal";
 import { cycleMs } from "../src/economy/district";
 import { opening } from "../src/economy/editions";
 import { projectGoal } from "../src/economy/household";
@@ -20,6 +24,8 @@ import { t } from "../src/i18n/game";
 import { online } from "../src/partners/online";
 import { ProgressionMetric as M, ProgressionNode as N } from "../src/progression/data";
 import { actor, district, economy, resetProgress, settings } from "../src/routes/game/state";
+
+vi.mock("lucide-solid", () => ({}));
 
 const { train, office } = economy;
 let dispose: () => void;
@@ -51,6 +57,37 @@ test("only unlocked tabs report ready skills and the count follows learning", ()
   expect(attention("skills")?.count).toBe(1);
   actor.progression.advanceFrontier(N.Duty);
   expect(attention("skills")).toBeNull();
+});
+
+test("only the Career catalogue takes Learn out of the focus card", () => {
+  district.found("classic", "Jan");
+  train(N.Mentoring);
+  actor.progression.addMetric(M.Handwork, 180);
+  const focus = createRoot((stop) => {
+    dispose = stop;
+    return createFocus({
+      journey: createCareerJourney(...createSignal<Tab>("skills")),
+      desk: createSignal<CityDesk>("freight"),
+      goodsView: createSignal<GoodsView>("wholesale"),
+      companyView: createSignal<CompanyDesk>("crew"),
+      selectedSite: () => null,
+      workshopView: () => "hand",
+      engineeringBench: () => false,
+      onInspect: vi.fn(),
+      onLearn: vi.fn(),
+      onRest: vi.fn(),
+      onCraft: vi.fn(),
+    });
+  });
+  expect(focus.goal()?.action).toMatchObject({ kind: "skill", node: N.Duty });
+  for (const view of ["school", "skills", "careerGraph"] as const) {
+    focus.journey.setView(view);
+    expect(focus.action()).toMatchObject({ kind: "skill", node: N.Duty });
+    expect(focus.direct()).toBe(true);
+  }
+  focus.journey.setView("licenses");
+  expect(focus.action()).toBeUndefined();
+  expect(focus.direct()).toBe(false);
 });
 
 test("freight only lights up with dispatchable cargo and clears on delivery", () => {

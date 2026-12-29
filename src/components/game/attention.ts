@@ -101,7 +101,10 @@ export function combineAttention(items: (Attention | null)[]): Attention | null 
   };
 }
 
-export const pendingMastery = () => (trained(N.Mentoring) ? careerPaths.filter(district.canMaster) : []);
+export const readySkills = () => progression.frontier().filter((node) => progression.getStatus(node) === "available");
+
+export const readyMastery = () =>
+  trained(N.Mentoring) && district.academy().points >= masteryCost ? careerPaths.filter(district.canMaster) : [];
 
 export function readySeminars() {
   if (!trained(N.Teaching)) return 0;
@@ -117,12 +120,11 @@ const ready = (reason: string, count: number): Attention | null => (count ? { to
 
 export const subviewAttention = {
   licenses() {
-    const count = progression.frontier().filter((node) => progression.getStatus(node) === "available").length;
+    const count = readySkills().length;
     return ready(t("nav.skillsReady", { count }), count);
   },
   skills() {
-    if (district.academy().points < masteryCost) return null;
-    const count = pendingMastery().length;
+    const count = readyMastery().length;
     return ready(t("mastery.ready", { count }), count);
   },
   school() {

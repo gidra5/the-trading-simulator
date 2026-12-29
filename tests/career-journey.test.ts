@@ -221,6 +221,34 @@ test("online snapshots preserve focus until a room or founder changes", () => {
   j.dispose();
 });
 
+test("Training switches from mastered or locked careers only on entry with enough points", () => {
+  const j = setup();
+  train(ProgressionNode.Mentoring);
+  train(Investment);
+  const work = district.state().work;
+  district.setWork({ ...work, deals: { Handwork: "partner", Science: "partner", Investment: "cash" } });
+  district.study(2 * masteryCost - 1);
+  district.specialize(Handwork, "mentor");
+  j.pick(Handwork);
+  j.open("training");
+  expect(j.focus()).toBe(Handwork);
+  district.study(1);
+  expect(j.focus()).toBe(Handwork);
+  j.open("work");
+  j.open("training");
+  expect(j.focus()).toBe(Investment);
+  j.pick(ProgressionNode.PersonalDevelopment);
+  expect(j.focus()).toBe(ProgressionNode.PersonalDevelopment);
+  j.setView("licenses");
+  j.setView("skills");
+  expect(j.focus()).toBe(Investment);
+  j.pick(Science);
+  j.open("school");
+  j.open("training");
+  expect(j.focus()).toBe(Science);
+  j.dispose();
+});
+
 test("opening training keeps its original path when another invitation arrives", () => {
   const j = setup();
   train(Handwork);

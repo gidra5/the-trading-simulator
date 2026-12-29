@@ -1,5 +1,26 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 54 · Home improvements, Career focus and histogram keyboard access
+
+I compared production builds of `14f43a2` and Milestone 54 in Chromium 148 using Open City seed 17. I followed Next move to a townhouse after 24 shifts. For Training I started on mastered Enterprise with Research eligible for specialization.
+
+| Check                                                            | Before | After |
+| ---------------------------------------------------------------- | -----: | ----: |
+| Improvement choices visible on arrival in After hours             |      0 |     5 |
+| Clicks to choose an improvement after arrival                     |      2 |     1 |
+| Specialization shortcuts at 59 / 60 points                        |  1 / 1 | 0 / 1 |
+| Clicks from Skills through Training to the ready career           |      2 |     1 |
+| Ready career pips at 59 / 60 points                               |  0 / 0 | 0 / 1 |
+| Clicks to learn from Institute, Training or the default Tree      |      2 |     1 |
+| Career layouts with exactly one enabled gold action               |  27/45 | 45/45 |
+| Same check with the work record forced off                        |    3/5 |   5/5 |
+| Collapsed histogram buttons accepting focus                       |    2/2 |   0/2 |
+| Open histogram buttons reachable by keyboard and clickable        |    2/2 |   2/2 |
+
+I checked Skills, Training, Institute and Tree with both a completed and a learnable skill selected in Tree. Neither build showed a disabled gold action or a glowing secondary. Unlocking Institute and Training already starts the work record, so I forced `started()` to return false in the test browser for five extra desktop checks. Shift+Tab now skips the collapsed histogram.
+
+Both builds had zero console or page errors and 0 px maximum horizontal overflow across 81 layouts per build. I checked Household, Training at both balances, Skills, both Tree selections, Institute and the closed and open histogram in en-US, uk-UA and ru-RU at 1440 × 900, 390 × 844 and 320 × 568. The ready pip was vertically centered in all nine layouts.
+
 ## 2026-12-29 · Milestone 53 · Institute and Workshop focus, Exchange forms and checkbox outlines
 
 I compared production builds of `7abcbce` and Milestone 53 in Chromium 148 using Open City seed 17. I opened Graph with Refrigeration learned and 36 points for Apprenticeships. In the Workshop I finished a flour batch, then planned preserves without timber.

@@ -51,8 +51,44 @@ async function tradeDesk() {
   assert.deepEqual(await values(), preset);
 }
 
-async function exchangeTickets() {
+async function histogramControls() {
   await tab("Exchange");
+  const show = button("Show order book histogram");
+  const hide = button("Hide order book histogram");
+  // The chart keeps the panel mounted after its first opening for the closing transition.
+  await show.click();
+  await hide.click();
+  const panel = page.locator('.exchange-floor div[aria-hidden]:has(button[aria-label^="Histogram mode"])');
+  const items = panel.locator("button");
+  assert.equal(await items.count(), 2);
+  assert.equal(await panel.getAttribute("aria-hidden"), "true");
+  assert.ok(await panel.evaluate((el) => el.inert));
+  for (const item of await items.all()) {
+    await item.focus();
+    assert.ok(!(await item.evaluate((el) => el === document.activeElement)));
+  }
+  await show.press("Shift+Tab");
+  assert.ok(!(await panel.evaluate((el) => el.contains(document.activeElement))));
+  await page.keyboard.press("Tab");
+  assert.ok(await show.evaluate((el) => el === document.activeElement));
+
+  await show.click();
+  assert.equal(await panel.getAttribute("aria-hidden"), "false");
+  assert.ok(!(await panel.evaluate((el) => el.inert)));
+  await hide.press("Shift+Tab");
+  assert.ok(await items.last().evaluate((el) => el === document.activeElement));
+  await page.keyboard.press("Shift+Tab");
+  for (const item of await items.all()) {
+    assert.ok(await item.evaluate((el) => el === document.activeElement));
+    const pressed = await item.getAttribute("aria-pressed");
+    await item.click();
+    assert.notEqual(await item.getAttribute("aria-pressed"), pressed);
+    await page.keyboard.press("Tab");
+  }
+  await hide.click();
+}
+
+async function exchangeTickets() {
   const desk = page.locator(".broker-desk");
   const field = (name) => page.getByLabel(name, { exact: true });
   const enter = async (label, value, action) => {
@@ -243,6 +279,7 @@ try {
   await click("Pause");
   await tradeDesk();
   await skip(24);
+  await histogramControls();
   await exchangeTickets();
   await findSettings();
   await patentsAndCharts();

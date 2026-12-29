@@ -168,6 +168,7 @@ export function Household() {
     <Show when={home.visible()}>
       <Collapse
         class="household"
+        open={improvementReady()}
         badge={improvementReady() ? { tone: "ready" } : null}
         description={improvementReady() ? t("house.pick") : undefined}
         title={

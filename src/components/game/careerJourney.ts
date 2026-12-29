@@ -9,7 +9,7 @@ import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
 import { careerPaths, ProgressionNode, type CareerPath } from "../../progression/data";
 import { actor, district, economy } from "../../routes/game/state";
-import { observingCouncil } from "./attention";
+import { observingCouncil, readyMastery } from "./attention";
 import type { Tab } from "./Header";
 import { formatMoney } from "./format";
 
@@ -151,7 +151,7 @@ export function createCareerJourney(active: Accessor<Tab>, go: (tab: Tab) => voi
       go("skills");
     });
   const [picked, pick] = createSignal<CareerPath>();
-  const [view, setView] = createSignal<View>("licenses");
+  const [view, show] = createSignal<View>("licenses");
   const licenses = createMemo(() => careerPaths.filter(actor.progression.isComplete));
   const tabPath = () => licenses().find((key) => key !== ProgressionNode.Engineering && skillTabs[key] === active());
   const pending = createMemo(() =>
@@ -189,6 +189,13 @@ export function createCareerJourney(active: Accessor<Tab>, go: (tab: Tab) => voi
     if (active() === "work" && pending().length) return pending()[0];
     return tabPath() ?? pending()[0] ?? licenses().find((key) => !state().work.honors.includes(key)) ?? licenses()[0];
   });
+  function setView(next: View) {
+    if (next === "skills" && view() !== next) {
+      const ready = readyMastery();
+      if (ready.length && !ready.includes(focus())) pick(ready[0]);
+    }
+    show(next);
+  }
   const open = (destination: Destination | "training") =>
     batch(() => {
       if (destination === "school" || destination === "training") {

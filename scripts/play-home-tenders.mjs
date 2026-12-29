@@ -103,7 +103,8 @@ try {
   const value = (label) => ledger.locator("dl > div").filter({ hasText: label }).locator("dd").innerText();
   assert.equal(await value("Home & gear"), "Townhouse · Work coat");
   await shifts("papers", 24);
-  await home();
+  await tab("After hours");
+  assert.equal(await page.locator(".household > button").getAttribute("aria-expanded"), "true");
   const projects = page.locator(".home-projects button");
   await projects.first().waitFor();
   assert.deepEqual(await projects.allTextContents(), [
