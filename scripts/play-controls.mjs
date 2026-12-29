@@ -22,7 +22,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (e) => {
   if (e.type() === "error") errors.push(e.text());
 });
-const { click, tab, skip } = controls(page);
+const { button, click, tab, skip } = controls(page);
 const select = (name) => page.getByRole("combobox", { name, exact: true });
 
 async function tradeDesk() {
@@ -49,6 +49,71 @@ async function tradeDesk() {
   await select("Watch").selectOption("Food");
   await click("Edit order");
   assert.deepEqual(await values(), preset);
+}
+
+async function exchangeTickets() {
+  await tab("Exchange");
+  const desk = page.locator(".broker-desk");
+  const field = (name) => page.getByLabel(name, { exact: true });
+  const enter = async (label, value, action) => {
+    const input = field(label);
+    const form = desk.locator("form").filter({ has: input });
+    assert.deepEqual(await form.locator("button:not([type=button])").allInnerTexts(), [action]);
+    await input.fill("0");
+    assert.ok(await button(action).isDisabled());
+    const before = await desk.innerText();
+    await input.press("Enter");
+    assert.equal(await desk.innerText(), before);
+    await input.fill(value);
+    assert.ok(await button(action).isEnabled());
+    await input.press("Enter");
+  };
+  await field("Amount").fill("10");
+  await click("Deposit");
+  const shareReceipt = page.locator(".action-receipt").filter({ hasText: /Shares/ });
+  await enter("Size", "0.05", "Place Order");
+  await desk.getByText(/^Bought /).waitFor();
+  await shareReceipt.waitFor();
+  await shareReceipt.waitFor({ state: "detached" });
+  await click("Place Order");
+  await shareReceipt.waitFor();
+  await tab("Limit");
+  await click("Use quote");
+  await enter("Limit price", "0.001", "Place Order");
+  const cancel = desk.locator(".broker-orders button");
+  await cancel.click();
+  await tab("Ladder");
+  await field("Low").fill("0.3");
+  await field("High").fill("0.6");
+  await field("Size").fill("2");
+  await enter("Steps", "2", "Place Order");
+  assert.equal(await cancel.count(), 2);
+  await cancel.first().click();
+  await cancel.click();
+  await tab("Schedule");
+  await click("Use quote");
+  await enter("Total budget", "1", "Start recurring buys");
+  await button("Stop schedule").waitFor();
+  await tab("Market");
+  await desk.locator(".broker-running").click();
+  await click("Stop schedule");
+  await desk.getByRole("button", { name: /^Price Alerts/ }).click();
+  await click("Quote");
+  await enter("Alert price", "3", "Add alert");
+  assert.equal(await field("Alert price").inputValue(), "");
+  await desk.getByRole("button", { name: /^Remove Above alert/ }).click();
+}
+
+async function optionRing(selector, color) {
+  const label = page.locator(selector).first();
+  const checkbox = label.getByRole("checkbox");
+  await checkbox.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  assert.ok(await checkbox.evaluate((el) => el.matches(":focus-visible")));
+  assert.equal(await label.evaluate((el) => getComputedStyle(el).outline), color + " solid 2px");
+  assert.equal(await checkbox.evaluate((el) => getComputedStyle(el.nextElementSibling).outlineStyle), "none");
+  await label.click();
+  assert.equal(await label.evaluate((el) => getComputedStyle(el).outlineStyle), "none");
 }
 
 async function findSettings() {
@@ -105,6 +170,7 @@ async function patentsAndCharts() {
     books: ["agronomy", "apprentices"],
   });
   save.district.chronicle.samples[0].revenue = 12500;
+  save.actor.inventory.resources.Food = 18;
   const chooser = page.waitForEvent("filechooser");
   await click("Import");
   await (
@@ -116,6 +182,16 @@ async function patentsAndCharts() {
   });
   await click("Confirm");
   await page.getByText("Save imported.").waitFor();
+  await tab("Invest");
+  await page.locator(".bank-certificate > button").click();
+  await optionRing(".bank-renew", "rgb(23, 69, 82)");
+  await tab("Goods");
+  await tab("Market Hall");
+  await optionRing(".listing-option", "rgb(255, 197, 93)");
+  const trade = await page.locator(".barter-result b").innerText();
+  await click("Trade goods");
+  assert.equal(await page.locator(".barter-result .met").innerText(), "Traded " + trade);
+  assert.ok(await button("Trade goods").isDisabled());
   await tab("Neighbors");
   const boroughs = page.locator(".neighbor-picker button");
   const patent = select("Patent license");
@@ -167,6 +243,7 @@ try {
   await click("Pause");
   await tradeDesk();
   await skip(24);
+  await exchangeTickets();
   await findSettings();
   await patentsAndCharts();
   await uiKit();

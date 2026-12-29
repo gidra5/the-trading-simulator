@@ -30,9 +30,12 @@
   cursor: pointer;
   font-size: 14px;
 }
-.listing-option:focus-within {
+.listing-option:has(:focus-visible) {
   outline: 2px solid #ffc55d;
   outline-offset: 2px;
+}
+.listing-option input[type="checkbox"]:focus-visible + span {
+  outline: none;
 }
 .listing-option.advertised {
   background: #3e3a2c;

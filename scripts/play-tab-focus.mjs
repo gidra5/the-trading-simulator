@@ -54,6 +54,7 @@ try {
   const download = page.waitForEvent("download");
   await click("Export");
   const save = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  const workshop = structuredClone(save);
   const { actor, district } = save;
   // Two ready courses in one branch, plus a handbook and enough points for machining.
   actor.progression.completed = actor.progression.completed.filter((id) => !["Hardworking", "Story"].includes(id));
@@ -87,6 +88,49 @@ try {
   await primary("[data-tech=machining] button[data-attention=ready]");
   await page.locator("[data-tech=machining] .course-price button").click();
   await primary(".study-path button[data-attention=ready]");
+
+  await click("Settings");
+  await load({ ...save, district: { ...district, earned: 250 } });
+  await tab("Career");
+  await tab("Institute");
+  await page.locator(".academy .opportunities").waitFor();
+  await page.locator(".study-path > button[aria-expanded=false]").click();
+  await page.locator(".study-path .line button:enabled").first().waitFor();
+  assert.equal(await page.locator(".academy .study-path .button-primary").count(), 0);
+
+  await click("Settings");
+  // Use the original city so a ready skill in the sidebar doesn't take priority over the bench.
+  Object.assign(workshop.district.academy, { tech: ["coldStorage"], points: 36 });
+  workshop.actor.inventory.resources.Food = 18;
+  await load(workshop);
+  await tab("Career");
+  await tab("Institute");
+  await tab("Graph");
+  await primary(".subject-inspector[data-tech=apprentices] button[data-attention=ready]");
+
+  await tab("Crafting");
+  await tab("Workshop");
+  const plan = (name) =>
+    page
+      .locator(".bench-card")
+      .filter({ hasText: name + " ·" })
+      .getByRole("button", { name: "Plan" })
+      .click();
+  await plan("Milled flour");
+  await primary(".bench-plan button");
+  await page.locator(".bench-plan .button-primary").click();
+  await page.getByText("Plan complete", { exact: true }).waitFor();
+  await primary(".bench-card button");
+  await click("Close plan");
+  // Flour is in stock, but preserves also require timber.
+  await plan("Fruit preserves");
+  assert.ok(
+    await page
+      .locator(".bench-plan")
+      .getByRole("button", { name: /^Make next/ })
+      .isDisabled(),
+  );
+  await primary(".bench-card button");
 
   await click("Settings");
   actor.needs.needs.Stress = 20;

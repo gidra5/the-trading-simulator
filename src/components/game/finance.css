@@ -232,9 +232,12 @@
   cursor: pointer;
   font-weight: 650;
 }
-.bank-renew:focus-within {
+.bank-renew:has(:focus-visible) {
   outline: 2px solid #174552;
   outline-offset: 3px;
+}
+.bank-renew input[type="checkbox"]:focus-visible + span {
+  outline: none;
 }
 .bank-notes .bank-running progress {
   accent-color: #88d5b5;

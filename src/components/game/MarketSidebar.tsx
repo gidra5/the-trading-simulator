@@ -41,6 +41,13 @@ function PriceAlerts() {
   const [direction, setDirection] = createSignal<AlertDirection>("above");
   const [price, setPrice] = createSignal("");
   const quote = () => setPrice(formatNumber(market.midPrice() * (direction() === "above" ? 1.02 : 0.98), digits));
+  const canAdd = () => settings.priceAlerts().length < maxPriceAlerts && validAlertPrice(parseDecimal(price()));
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (!canAdd()) return;
+    settings.addPriceAlert(direction(), parseDecimal(price()));
+    setPrice("");
+  };
   return (
     <Collapse
       class="broker-permit"
@@ -57,34 +64,28 @@ function PriceAlerts() {
       }
     >
       <div class="grid gap-2">
-        <Radio
-          class="broker-ticket"
-          value={direction()}
-          options={alertDirections.map((value) => ({ value, label: t(`exchange.alert.direction.${value}`) }))}
-          onChange={setDirection}
-        />
-        <div class="flex flex-wrap items-end gap-2">
-          <Field label={t("exchange.alert.price")} class="min-w-0 flex-1 basis-24">
-            <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
-          </Field>
-          <div class="flex items-center gap-1">
-            <Button size="sm" class="h-9" onClick={quote}>
-              {t("exchange.alert.quote")}
-            </Button>
-            <Hint label={t("exchange.alert.quote")}>{t(`exchange.alert.quoteHint.${direction()}`)}</Hint>
+        <form class="grid gap-2" onSubmit={submit}>
+          <Radio
+            class="broker-ticket"
+            value={direction()}
+            options={alertDirections.map((value) => ({ value, label: t(`exchange.alert.direction.${value}`) }))}
+            onChange={setDirection}
+          />
+          <div class="flex flex-wrap items-end gap-2">
+            <Field label={t("exchange.alert.price")} class="min-w-0 flex-1 basis-24">
+              <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
+            </Field>
+            <div class="flex items-center gap-1">
+              <Button type="button" size="sm" class="h-9" onClick={quote}>
+                {t("exchange.alert.quote")}
+              </Button>
+              <Hint label={t("exchange.alert.quote")}>{t(`exchange.alert.quoteHint.${direction()}`)}</Hint>
+            </div>
           </div>
-        </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={settings.priceAlerts().length >= maxPriceAlerts || !validAlertPrice(parseDecimal(price()))}
-          onClick={() => {
-            settings.addPriceAlert(direction(), parseDecimal(price()));
-            setPrice("");
-          }}
-        >
-          {t("exchange.alert.add")}
-        </Button>
+          <Button type="submit" size="sm" disabled={!canAdd()}>
+            {t("exchange.alert.add")}
+          </Button>
+        </form>
         <For each={settings.priceAlerts()}>
           {(alert) => {
             const name = () => t(`exchange.alert.direction.${alert.direction}`);
@@ -139,6 +140,10 @@ function Schedule(props: { depositFirst: boolean; quiet: boolean }) {
     lot: parseDecimal(lot()),
   });
   const issue = () => account.recurringIssue(options());
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (!issue()) account.startRecurring(options());
+  };
   const remaining = createMemo(() => Math.max(0, Math.ceil(((account.recurring()?.nextAt ?? 0) - time.time()) / 1000)));
   return (
     <div class="broker-auto">
@@ -197,45 +202,47 @@ function Schedule(props: { depositFirst: boolean; quiet: boolean }) {
           </Button>
         }
       >
-        <Radio
-          class="broker-ticket"
-          value={side()}
-          options={orderSideValues.map((value) => ({ value, label: t(`exchange.auto.side.${value}`) }))}
-          onChange={(value) => {
-            if (value === side()) return;
-            setSide(value);
-            useQuote();
-            const buying = value === "buy";
-            const available = buying ? account.withdrawable() : account.portfolio().Stock;
-            const starter = (buying ? buySizes(available) : shareSizes(available)).starter;
-            setLot(String(starter));
-            setBudget(String(buying ? suggestedCash(available) : available > 0 ? available : starter));
-          }}
-        />
-        <div class="flex items-end gap-2">
-          <Field label={t(`exchange.auto.limit.${side()}`)} class="min-w-0 flex-1">
-            <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
-          </Field>
-          <Button size="sm" class="h-9" onClick={useQuote}>
-            {t("exchange.atQuote")}
+        <form class="grid" onSubmit={submit}>
+          <Radio
+            class="broker-ticket"
+            value={side()}
+            options={orderSideValues.map((value) => ({ value, label: t(`exchange.auto.side.${value}`) }))}
+            onChange={(value) => {
+              if (value === side()) return;
+              setSide(value);
+              useQuote();
+              const buying = value === "buy";
+              const available = buying ? account.withdrawable() : account.portfolio().Stock;
+              const starter = (buying ? buySizes(available) : shareSizes(available)).starter;
+              setLot(String(starter));
+              setBudget(String(buying ? suggestedCash(available) : available > 0 ? available : starter));
+            }}
+          />
+          <div class="flex items-end gap-2">
+            <Field label={t(`exchange.auto.limit.${side()}`)} class="min-w-0 flex-1">
+              <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
+            </Field>
+            <Button type="button" size="sm" class="h-9" onClick={useQuote}>
+              {t("exchange.atQuote")}
+            </Button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <Field label={t("exchange.auto.lot")}>
+              <TextInput inputMode="decimal" value={lot()} onInput={(e) => setLot(e.currentTarget.value)} />
+            </Field>
+            <Field label={t(`exchange.auto.budget.${side()}`)}>
+              <TextInput inputMode="decimal" value={budget()} onInput={(e) => setBudget(e.currentTarget.value)} />
+            </Field>
+          </div>
+          <Show when={issue()}>{(reason) => <p class="text-warning">{t(`exchange.auto.issue.${reason()}`)}</p>}</Show>
+          <Button
+            type="submit"
+            variant={!props.depositFirst && !props.quiet && !issue() ? "primary" : "secondary"}
+            disabled={!!issue()}
+          >
+            {t(`exchange.auto.start.${side()}`)}
           </Button>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <Field label={t("exchange.auto.lot")}>
-            <TextInput inputMode="decimal" value={lot()} onInput={(e) => setLot(e.currentTarget.value)} />
-          </Field>
-          <Field label={t(`exchange.auto.budget.${side()}`)}>
-            <TextInput inputMode="decimal" value={budget()} onInput={(e) => setBudget(e.currentTarget.value)} />
-          </Field>
-        </div>
-        <Show when={issue()}>{(reason) => <p class="text-warning">{t(`exchange.auto.issue.${reason()}`)}</p>}</Show>
-        <Button
-          variant={!props.depositFirst && !props.quiet && !issue() ? "primary" : "secondary"}
-          disabled={!!issue()}
-          onClick={() => account.startRecurring(options())}
-        >
-          {t(`exchange.auto.start.${side()}`)}
-        </Button>
+        </form>
       </Show>
     </div>
   );
@@ -337,7 +344,8 @@ export const MarketSidebar: Component<{ quiet: boolean }> = (props) => {
     setSize(String(Math.abs(account.portfolio().Stock)));
   };
   const canPlace = () => !order().issue && order().size > 0 && (!order().borrowing || borrow());
-  const submit = () => {
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
     if (!canPlace()) return;
     if (kind() === "ladder") {
       const orders = account.placeLadderOrder(...ladder());
@@ -504,131 +512,134 @@ export const MarketSidebar: Component<{ quiet: boolean }> = (props) => {
             />
           </Show>
           <Show when={kind() !== "recurring"} fallback={<Schedule depositFirst={depositFirst()} quiet={props.quiet} />}>
-            <div class="flex items-center justify-between gap-1">
-              <Radio class="broker-direction" options={sideTabs()} value={side()} onChange={changeSide} />
-              <Show when={account.portfolio().Stock !== 0}>
-                <Button class="px-1!" size="sm" variant="ghost" onClick={closePosition}>
-                  {t("exchange.close")}
-                </Button>
+            <form class="grid gap-2" onSubmit={submit}>
+              <div class="flex items-center justify-between gap-1">
+                <Radio class="broker-direction" options={sideTabs()} value={side()} onChange={changeSide} />
+                <Show when={account.portfolio().Stock !== 0}>
+                  <Button type="button" class="px-1!" size="sm" variant="ghost" onClick={closePosition}>
+                    {t("exchange.close")}
+                  </Button>
+                </Show>
+              </div>
+              <Show when={kind() === "ladder"}>
+                <div class="flex items-end gap-1">
+                  <div class="grid grid-cols-3 gap-1 min-w-0 flex-1">
+                    <Field label={t("exchange.ladder.low")}>
+                      <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
+                    </Field>
+                    <Field label={t("exchange.ladder.high")}>
+                      <TextInput inputMode="decimal" value={high()} onInput={(e) => setHigh(e.currentTarget.value)} />
+                    </Field>
+                    <Field label={t("exchange.ladder.steps")}>
+                      <TextInput inputMode="numeric" value={steps()} onInput={(e) => setSteps(e.currentTarget.value)} />
+                    </Field>
+                  </div>
+                  <Hint label={t("exchange.ticket.ladder")}>{t("exchange.ladder.hint")}</Hint>
+                </div>
               </Show>
-            </div>
-            <Show when={kind() === "ladder"}>
-              <div class="flex items-end gap-1">
-                <div class="grid grid-cols-3 gap-1 min-w-0 flex-1">
-                  <Field label={t("exchange.ladder.low")}>
+              <Show when={kind() === "limit"}>
+                <Show when={advanced()}>
+                  <Radio
+                    class="broker-ticket"
+                    value={mode()}
+                    onChange={setMode}
+                    options={limitModes.map((value) => ({ value, label: t(`exchange.mode.${value}`) }))}
+                  />
+                </Show>
+                <div class="flex items-end gap-2">
+                  <Field class="min-w-0 flex-1" label={t("market.order.limitPrice")}>
                     <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
                   </Field>
-                  <Field label={t("exchange.ladder.high")}>
-                    <TextInput inputMode="decimal" value={high()} onInput={(e) => setHigh(e.currentTarget.value)} />
-                  </Field>
-                  <Field label={t("exchange.ladder.steps")}>
-                    <TextInput inputMode="numeric" value={steps()} onInput={(e) => setSteps(e.currentTarget.value)} />
-                  </Field>
+                  <Button type="button" class="h-9" size="sm" onClick={useQuote}>
+                    {t("exchange.atQuote")}
+                  </Button>
+                  <Hint label={t(`exchange.mode.${mode()}`)}>{t(`exchange.limit.${mode()}`)}</Hint>
                 </div>
-                <Hint label={t("exchange.ticket.ladder")}>{t("exchange.ladder.hint")}</Hint>
-              </div>
-            </Show>
-            <Show when={kind() === "limit"}>
-              <Show when={advanced()}>
-                <Radio
-                  class="broker-ticket"
-                  value={mode()}
-                  onChange={setMode}
-                  options={limitModes.map((value) => ({ value, label: t(`exchange.mode.${value}`) }))}
-                />
               </Show>
               <div class="flex items-end gap-2">
-                <Field class="min-w-0 flex-1" label={t("market.order.limitPrice")}>
-                  <TextInput inputMode="decimal" value={price()} onInput={(e) => setPrice(e.currentTarget.value)} />
+                <Field label={t("market.order.size")} class="min-w-0 flex-1">
+                  <TextInput inputMode="decimal" value={size()} onInput={(e) => setSize(e.currentTarget.value)} />
                 </Field>
-                <Button class="h-9" size="sm" onClick={useQuote}>
-                  {t("exchange.atQuote")}
-                </Button>
-                <Hint label={t(`exchange.mode.${mode()}`)}>{t(`exchange.limit.${mode()}`)}</Hint>
+                <For each={presets()}>
+                  {(value) => (
+                    <Button
+                      type="button"
+                      size="sm"
+                      class="px-2! h-9"
+                      active={parseDecimal(size()) === value}
+                      onClick={() => setSize(String(value))}
+                    >
+                      {formatAmount(value)}
+                    </Button>
+                  )}
+                </For>
               </div>
-            </Show>
-            <div class="flex items-end gap-2">
-              <Field label={t("market.order.size")} class="min-w-0 flex-1">
-                <TextInput inputMode="decimal" value={size()} onInput={(e) => setSize(e.currentTarget.value)} />
-              </Field>
-              <For each={presets()}>
-                {(value) => (
-                  <Button
-                    size="sm"
-                    class="px-2! h-9"
-                    active={parseDecimal(size()) === value}
-                    onClick={() => setSize(String(value))}
-                  >
-                    {formatAmount(value)}
-                  </Button>
-                )}
-              </For>
-            </div>
-            <Show when={kind() === "limit" && mode() === "ioc" && !order().issue && !order().size}>
-              <p class="font-body-primary-xs-rg text-warning">{t("exchange.iocEmpty")}</p>
-            </Show>
-            <Show when={order().size > 0}>
-              <div class="flex flex-wrap items-baseline justify-between gap-x-1 font-body-primary-sm-rg">
-                <span>{t(`exchange.total.${side()}`)}</span>
-                <span class="font-mono-primary-sm-rg">{exchangeMoney(order().total)}</span>
-                <span class="font-body-primary-xs-rg text-text-secondary">
-                  {t("exchange.fee", { fee: exchangeMoney(order().fee) })}
-                </span>
-              </div>
-              <Show when={order().size < parseDecimal(size())}>
-                <p class="font-body-primary-xs-rg text-warning">
-                  {t("exchange.partial", { amount: formatAmount(order().size) })}
-                </p>
+              <Show when={kind() === "limit" && mode() === "ioc" && !order().issue && !order().size}>
+                <p class="font-body-primary-xs-rg text-warning">{t("exchange.iocEmpty")}</p>
               </Show>
-            </Show>
-            <Show
-              when={order().issue}
-              fallback={
-                <Show when={order().borrowing}>
-                  <p class="font-body-primary-xs-rg text-warning">{t("exchange.risk")}</p>
-                  <label class="flex items-center gap-2 font-body-primary-sm-rg">
-                    <Checkbox checked={borrow()} onChange={(e) => setBorrow(e.currentTarget.checked)} />
-                    {t("exchange.borrow")}
-                  </label>
+              <Show when={order().size > 0}>
+                <div class="flex flex-wrap items-baseline justify-between gap-x-1 font-body-primary-sm-rg">
+                  <span>{t(`exchange.total.${side()}`)}</span>
+                  <span class="font-mono-primary-sm-rg">{exchangeMoney(order().total)}</span>
+                  <span class="font-body-primary-xs-rg text-text-secondary">
+                    {t("exchange.fee", { fee: exchangeMoney(order().fee) })}
+                  </span>
+                </div>
+                <Show when={order().size < parseDecimal(size())}>
+                  <p class="font-body-primary-xs-rg text-warning">
+                    {t("exchange.partial", { amount: formatAmount(order().size) })}
+                  </p>
                 </Show>
-              }
-            >
-              {(issue) => (
-                <p class="font-body-primary-xs-rg text-warning">
-                  {(issue() === "cash" || issue() === "margin") &&
-                  !account.portfolio().Money &&
-                  !account.portfolio().Stock &&
-                  cash() > 0
-                    ? t("exchange.depositFirst")
-                    : issue() === "shares" && !account.portfolio().Stock
-                      ? t("exchange.flat")
-                      : issue() === "capacity" && online.seat() && account.capacity() === openOffers
-                        ? t("exchange.shared.full")
-                        : t(`exchange.issue.${issue()}`)}
-                </p>
-              )}
-            </Show>
-            <Button
-              variant={!depositFirst() && !props.quiet && canPlace() ? "primary" : "secondary"}
-              disabled={!canPlace()}
-              onClick={submit}
-            >
-              {t("market.order.place")}
-            </Button>
-            <Show when={account.liquidationPrice() !== null}>
-              <p class="font-body-primary-xs-semi text-danger">
-                {t("exchange.liquidation", { price: formatNumber(account.liquidationPrice()!, digits) })}
-              </p>
-            </Show>
-            <Show when={account.recurringActive()}>
-              <Button class="broker-running" size="sm" onClick={() => changeKind("recurring")}>
-                <CalendarClock size={15} aria-hidden="true" />
-                {t(`exchange.auto.status.${account.recurring()!.status}`)}
-              </Button>
-              <Show when={side() === "sell"}>
-                <small class="text-warning">{t("exchange.auto.conflict")}</small>
               </Show>
-            </Show>
+              <Show
+                when={order().issue}
+                fallback={
+                  <Show when={order().borrowing}>
+                    <p class="font-body-primary-xs-rg text-warning">{t("exchange.risk")}</p>
+                    <label class="flex items-center gap-2 font-body-primary-sm-rg">
+                      <Checkbox checked={borrow()} onChange={(e) => setBorrow(e.currentTarget.checked)} />
+                      {t("exchange.borrow")}
+                    </label>
+                  </Show>
+                }
+              >
+                {(issue) => (
+                  <p class="font-body-primary-xs-rg text-warning">
+                    {(issue() === "cash" || issue() === "margin") &&
+                    !account.portfolio().Money &&
+                    !account.portfolio().Stock &&
+                    cash() > 0
+                      ? t("exchange.depositFirst")
+                      : issue() === "shares" && !account.portfolio().Stock
+                        ? t("exchange.flat")
+                        : issue() === "capacity" && online.seat() && account.capacity() === openOffers
+                          ? t("exchange.shared.full")
+                          : t(`exchange.issue.${issue()}`)}
+                  </p>
+                )}
+              </Show>
+              <Button
+                type="submit"
+                variant={!depositFirst() && !props.quiet && canPlace() ? "primary" : "secondary"}
+                disabled={!canPlace()}
+              >
+                {t("market.order.place")}
+              </Button>
+              <Show when={account.liquidationPrice() !== null}>
+                <p class="font-body-primary-xs-semi text-danger">
+                  {t("exchange.liquidation", { price: formatNumber(account.liquidationPrice()!, digits) })}
+                </p>
+              </Show>
+              <Show when={account.recurringActive()}>
+                <Button type="button" class="broker-running" size="sm" onClick={() => changeKind("recurring")}>
+                  <CalendarClock size={15} aria-hidden="true" />
+                  {t(`exchange.auto.status.${account.recurring()!.status}`)}
+                </Button>
+                <Show when={side() === "sell"}>
+                  <small class="text-warning">{t("exchange.auto.conflict")}</small>
+                </Show>
+              </Show>
+            </form>
           </Show>
           <p role="status" class="font-body-primary-xs-rg text-success">
             {receipt()}

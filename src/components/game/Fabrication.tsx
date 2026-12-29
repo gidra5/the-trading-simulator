@@ -200,11 +200,7 @@ function ProjectPlan(props: {
           >
             <Button
               size="sm"
-              variant={
-                props.primary && actor.inventory.circulation.balance("wholesale") >= f.commission().pay
-                  ? "primary"
-                  : "secondary"
-              }
+              variant={props.primary ? "primary" : "secondary"}
               disabled={actor.inventory.circulation.balance("wholesale") < f.commission().pay}
               onClick={deliver}
             >
@@ -223,7 +219,7 @@ function ProjectPlan(props: {
           <div class="bench-row">
             <Button
               size="sm"
-              variant={props.primary && f.possible(next()) ? "primary" : "secondary"}
+              variant={props.primary ? "primary" : "secondary"}
               disabled={!f.possible(next())}
               onClick={() => props.make(next())}
             >
@@ -295,10 +291,17 @@ export function Fabrication(props: {
   const tools = () => 2 * (f.bench().tools + 1);
   const specialty = createMemo(() => items.filter((i) => recipes[i].trade === trade() && canProduce(i, trained)));
   const available = createMemo(() => specialty().filter(f.known));
+  const projectActionable = () => {
+    const current = project();
+    if (!current) return false;
+    const next = f.plan(projectTargets(current)).steps[0];
+    if (next) return trained(N.RecipePlanning) && f.possible(next);
+    return current === "order" && actor.inventory.circulation.balance("wholesale") >= f.commission().pay;
+  };
   const primary = createMemo(() => {
     if (props.quiet) return;
     if (editionReady()) return "edition";
-    if (project()) return "project";
+    if (projectActionable()) return "project";
     return launchReady() ? "edition" : "recipe";
   });
   const featured = createMemo(() => {

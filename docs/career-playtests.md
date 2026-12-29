@@ -1,5 +1,24 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 53 · Institute and Workshop focus, Exchange forms and checkbox outlines
+
+I compared production builds of `7abcbce` and Milestone 53 in Chromium 148 using Open City seed 17. I opened Graph with Refrigeration learned and 36 points for Apprenticeships. In the Workshop I finished a flour batch, then planned preserves without timber.
+
+| Check                                                         | Before | After |
+| ------------------------------------------------------------- | -----: | ----: |
+| Gold seminar buttons while a scholarship waited                |      1 |     0 |
+| Extra clicks to reach affordable research in Graph             |      1 |     0 |
+| Enabled gold study buttons on opening Graph                    |      0 |     1 |
+| Gold recipes with a completed / blocked plan                   |  0 / 0 | 1 / 1 |
+| Enter submitted an order, a schedule and a price alert         |    0/3 |   3/3 |
+| Order types submitted by Enter (Market, Limit, Ladder)         |    0/3 |   3/3 |
+| Floating share receipts on Exchange submit (Enter and click)   |    1/2 |   2/2 |
+| Invalid entries submitted                                     |    0/5 |   0/5 |
+| Bank and Market Hall options with nested outlines after Tab    |    2/2 |   0/2 |
+| Options with a single 2 px outline after Tab                   |    0/2 |   2/2 |
+
+The barter receipt matched the original quote of 7 units of food for 1 unit of tools. Each build had zero console or page errors and 0 px maximum horizontal overflow across 99 layouts. I checked the Institute list and graph, both Workshop plans, all three order types, Schedule, Price Alerts, Invest and Market Hall in en-US, uk-UA and ru-RU at 1440 × 900, 390 × 844 and 320 × 568.
+
 ## 2026-12-29 · Milestone 52 · Controlled selects, keyboard focus and chart labels
 
 I compared production builds of `ffdc0e3` and Milestone 52 in Chromium 148 using Open City seed 17. I switched the game language inside an en-US browser and set one Chronicle revenue sample to 12,500 so both axis labels needed compact formatting.

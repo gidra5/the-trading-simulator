@@ -115,6 +115,7 @@ try {
     .getByRole("button", { name: /^Make next/ })
     .click();
   await release.getByRole("button", { name: /^Release 4/ }).waitFor();
+  assert.match(await primary.innerText(), /^Release 4/);
   await photo(release, "restock");
   assert.ok(await release.evaluate((el) => el.scrollWidth <= el.clientWidth));
   assert.deepEqual(errors, []);

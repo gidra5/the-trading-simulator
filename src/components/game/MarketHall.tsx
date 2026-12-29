@@ -303,8 +303,10 @@ function Barter(props: HallProps) {
     });
   const swap = () => {
     if (terms().status !== "ready") return;
-    setReceipt(t("hall.swapped", { trade: summary() }));
+    const before = record().swaps;
+    const trade = summary();
     auction.desk.spot({ give: give(), take: take(), units: units() });
+    if (record().swaps > before) setReceipt(t("hall.swapped", { trade }));
   };
   return (
     <div class="barter-counter">

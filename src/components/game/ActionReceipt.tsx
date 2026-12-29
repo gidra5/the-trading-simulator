@@ -3,9 +3,10 @@ import { Changes } from "../../ui-kit/Changes";
 import { clamp } from "../../utils";
 import { receiptChanges, receiptValues } from "./receipt";
 
-function capture(event: MouseEvent) {
-  if (!(event.target instanceof Element)) return;
-  const origin = event.target.closest(".workspace button,.workspace [data-cell]");
+function capture(event: MouseEvent | SubmitEvent) {
+  const target = event instanceof SubmitEvent ? (event.submitter ?? event.target) : event.target;
+  if (!(target instanceof Element)) return;
+  const origin = target.closest(".workspace button,.workspace [data-cell]");
   if (!origin || origin.closest("[inert], [data-view=settings]")) return;
   const workspace = origin.closest(".workspace")!;
   const { left, top, width, height, bottom } = origin.getBoundingClientRect();
@@ -13,8 +14,8 @@ function capture(event: MouseEvent) {
   return { event, origin, anchor, workspace, view: workspace.getAttribute("data-view"), before: receiptValues() };
 }
 
-type Click = NonNullable<ReturnType<typeof capture>>;
-type Receipt = Pick<Click, "origin" | "anchor"> & { entries: ReturnType<typeof receiptChanges>; offset: number };
+type Action = NonNullable<ReturnType<typeof capture>>;
+type Receipt = Pick<Action, "origin" | "anchor"> & { entries: ReturnType<typeof receiptChanges>; offset: number };
 
 // Bracket a single action. Passive income and simulation ticks must never
 // generate a stream of popups while the player is reading or watching.
@@ -74,7 +75,7 @@ export function ActionReceipt() {
   onMount(() => {
     const clear = () => set((stack) => (stack.length ? [] : stack));
     observer = new MutationObserver(clear);
-    let pending: Click | undefined;
+    let pending: Action | undefined;
     let panes: { element: Element; top: number; left: number }[] = [];
     const scroll = (event: Event) => {
       if (!receipts().length) return;
@@ -83,10 +84,10 @@ export function ActionReceipt() {
       const pane = panes.find((p) => p.element === event.target);
       if (!pane || pane.element.scrollTop !== pane.top || pane.element.scrollLeft !== pane.left) clear();
     };
-    const start = (event: MouseEvent) => {
+    const start = (event: MouseEvent | SubmitEvent) => {
       pending = capture(event);
     };
-    const finish = (event: MouseEvent) => {
+    const finish = (event: MouseEvent | SubmitEvent) => {
       if (event !== pending?.event) return;
       const { before, origin, anchor, workspace, view } = pending;
       pending = undefined;
@@ -108,12 +109,16 @@ export function ActionReceipt() {
     window.addEventListener("scroll", scroll, true);
     window.addEventListener("click", start, true);
     window.addEventListener("click", finish);
+    window.addEventListener("submit", start, true);
+    window.addEventListener("submit", finish);
     onCleanup(() => {
       observer?.disconnect();
       window.removeEventListener("resize", clear);
       window.removeEventListener("scroll", scroll, true);
       window.removeEventListener("click", start, true);
       window.removeEventListener("click", finish);
+      window.removeEventListener("submit", start, true);
+      window.removeEventListener("submit", finish);
     });
   });
   return (
