@@ -193,7 +193,9 @@ try {
   await price.fill("");
   assert.ok(await b.button("Send bid").isDisabled());
   await price.fill("0.20");
-  assert.deepEqual(await b.page.locator(".neighbors-page .button-primary").allInnerTexts(), ["Send bid"]);
+  // The guest's 180 shifts unlocked Freight. Learn keeps priority while the bid is editable.
+  assert.ok(await b.button("Send bid").isEnabled());
+  assert.deepEqual(await b.page.locator(".workspace .button-primary:visible").allInnerTexts(), ["Learn"]);
   await b.act(() => b.button("Send bid").click());
   await b.button("Withdraw bid").waitFor();
   await b.button("Counteroffer").click();
@@ -230,6 +232,16 @@ try {
   assert.equal(await money(a), before);
   await a.tab("City");
   await a.button("Lot 276 · Vacant lot").waitFor();
+  if (local) {
+    // The guest can receive the previous break deadline with a newer city clock.
+    await b.page.route("**/api/partners", async (route) => {
+      if (route.request().postDataJSON()?.op !== "sync") return route.fallback();
+      const reply = await (await route.fetch()).json();
+      if (reply.city) reply.city.breakUntil = reply.city.player.time.time - 1000;
+      await route.fulfill({ json: reply });
+    });
+    await b.page.getByText("The city keeps running. Back in 0s.").waitFor();
+  }
   await remove();
   id = null;
   assert.deepEqual(errors, []);

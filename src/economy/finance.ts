@@ -104,7 +104,7 @@ function validPositions<T extends { due: number }>(
   valid: (position: T) => boolean,
   settled: (position: T) => boolean,
 ) {
-  const check = (p: T) => !!p && count(p.due) && p.due > 0 && valid(p);
+  const check = (p: T) => !!p && count(p.due) && (settled(p) || p.due > 0) && valid(p);
   return (
     Array.isArray(active) &&
     active.length <= limit &&

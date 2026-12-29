@@ -18,7 +18,7 @@ const page = await browser.newPage({
 page.setDefaultTimeout(90000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
-const { click, tab } = controls(page);
+const { cash, click, tab } = controls(page);
 const workspace = page.locator(".workspace");
 
 async function primary(selector) {
@@ -121,6 +121,18 @@ try {
   await tab("Invest");
   await page.locator(".bank-ticket").first().waitFor();
   await primary(urgent);
+
+  await click("Settings");
+  actor.inventory.circulation.balances.bank -= 123.45;
+  actor.inventory.resources.Money = 123.45;
+  actor.needs.needs.Health = 0;
+  await load(save);
+  const recovery = page.getByRole("dialog", { name: "Your shift ended in the infirmary" });
+  await recovery.waitFor();
+  assert.equal(await recovery.locator("button.button-primary[data-attention=urgent]:enabled").count(), 1);
+  await recovery.getByRole("button").click();
+  await recovery.waitFor({ state: "hidden" });
+  assert.equal(await cash(), 11110);
   assert.deepEqual(errors, []);
   console.log("Single primary across 13 tabs, ready skills, research and seminar handoff passed.");
 } finally {

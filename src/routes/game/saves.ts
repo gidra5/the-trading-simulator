@@ -156,13 +156,15 @@ const manual = () => createManualStore<SaveFile, BlobPart>(fileOptions());
 
 const rewind = (frame: GameSnapshot) =>
   transfer(async () => {
-    const index = history().indexOf(frame);
-    if (index < 0 || !(await confirmAction(t("time.rewindConfirm")))) return "";
+    if (!history().includes(frame) || !(await confirmAction(t("time.rewindConfirm")))) return "";
     const current = settings.snapshot();
     batch(() => {
       restore({ ...frame, settings: { ...current, isSimulationPaused: true } });
-      actor.inventory.removeResource(Resource.Money, actor.inventory.resources().Money * 0.05);
-      setHistory((frames) => frames.slice(index + 1));
+      actor.inventory.removeResource(Resource.Money, Math.round(actor.inventory.resources().Money * 5) / 100);
+      setHistory((frames) => {
+        const at = frames.indexOf(frame);
+        return at >= 0 ? frames.slice(at + 1) : frames.filter((f) => f.time.time < frame.time.time);
+      });
     });
     await saveResume();
     return "time.rewound";

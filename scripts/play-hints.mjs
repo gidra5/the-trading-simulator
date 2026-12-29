@@ -161,6 +161,17 @@ async function interactions() {
   assert.equal((await milestone("Handwork")).value, 1, "fast-forward without work must not count as a shift");
   await page.goto(url.replace("/game", "/ui-kit"));
   await check("body", /Each skill tracks its own actions/, "keyboard");
+  const tools = page.getByRole("button", { name: "Market tools" });
+  await tools.click();
+  assert.equal(await tools.evaluate((button) => button.nextElementSibling.inert), false);
+  // Check in the same task as the click, before the closing transition finishes.
+  assert.ok(
+    await tools.evaluate((button) => {
+      button.click();
+      const region = button.nextElementSibling;
+      return region.inert && region.getAttribute("aria-hidden") === "true";
+    }),
+  );
   console.log("Explicit tap, keyboard, outside dismissal, nested modal, focus, reading pause and inline skills passed");
   await page.close();
 }

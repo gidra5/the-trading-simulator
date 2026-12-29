@@ -1,4 +1,4 @@
-import { saveFormat } from "../src/routes/game/saveFormat";
+import { saveFormat, validSave } from "../src/routes/game/saveFormat";
 import { trainSeat } from "./trainSeat";
 import { batch, createRoot } from "solid-js";
 import { afterEach, expect, test } from "vitest";
@@ -375,6 +375,38 @@ test("four full desks remain on one bounded book and only the driver advances pr
   const orders = room.flatMap((p) => p.actor.account.activeOrders.map((o) => o.id));
   expect(new Set(orders).size).toBe(288);
   for (const p of room) expect(p.market).toEqual(room[0].market);
+});
+
+test("opening and joining a world enforce the save format's 24-character founder limit", () => {
+  const shape = empty().snapshot();
+  const name = "A".repeat(24);
+  const world = openWorld(null, name, 17)!;
+  const snapshot = { ...viewWorld(world, "red").player, format: saveFormat };
+  expect(validSave(snapshot, shape)).toBe(true);
+  expect(openWorld(structuredClone(snapshot), name, 17)).not.toBeNull();
+  expect(openWorld(structuredClone(snapshot), name + "B", 17)).toBeNull();
+  expect(openWorld(null, name + "B", 17)).toBeNull();
+  expect(joinWorld(world, "blue", name + "B")).toBe(false);
+  expect(joinWorld(world, "blue", name)).toBe(true);
+  expect(validSave({ ...viewWorld(world, "blue").player, format: saveFormat }, shape)).toBe(true);
+});
+
+test("exhaustion recovery transfers the rounded fee to the shared bank", () => {
+  const game = empty();
+  game.district.found("classic", "May");
+  game.actor.inventory.addResource(Resource.Money, 123.45);
+  const bank = game.actor.inventory.circulation.balance("bank");
+  const world = openWorld({ ...game.snapshot(), format: saveFormat }, "May", 17)!;
+  expect(joinWorld(world, "blue", "Lee")).toBe(true);
+  viewWorld(world, "red").player.actor.needs.needs.Health = 0;
+  expect(simulateWorld(world, 0, "red", { kind: "recover" }, world.connected)).toBe(true);
+  const { player, otherMoney } = viewWorld(world, "red");
+  const { resources, circulation } = player.actor.inventory;
+  expect(player.actor.needs.needs.Health).toBe(100);
+  expect(resources.Money).toBe(111.1);
+  expect(circulation.balances.bank).toBeCloseTo(bank + 12.35, 8);
+  const { held, issued } = accounts(circulation, player.district, resources.Money + otherMoney, 0);
+  expect(held).toBeCloseTo(issued, 6);
 });
 
 test("two careers can earn shares, cross the room book, and leave without abandoning a live order", () => {

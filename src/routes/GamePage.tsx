@@ -538,14 +538,7 @@ export default function GamePage() {
     });
   });
 
-  const recover = () =>
-    online.seat()
-      ? online.personal("recover")
-      : batch(() => {
-          actor.sleep.interrupt();
-          actor.inventory.removeResource(Resource.Money, actor.inventory.resources().Money * 0.1);
-          actor.needs.restore({ needs: { Food: 90, Stress: 90, Sleep: 90, Health: 100 } });
-        });
+  const recover = () => (online.seat() ? online.personal("recover") : actor.recover());
   return (
     <Show when={saves.ready()} fallback={<div class="game-shell">{t("saves.opening")}</div>}>
       <div
@@ -827,7 +820,9 @@ export default function GamePage() {
       <Dialog open={actor.needs.dead()} onOpenChange={() => {}} class="w-96">
         <h2>{t("city.exhausted")}</h2>
         <p>{t("city.recovery")}</p>
-        <Button onClick={recover}>{t("city.recover")}</Button>
+        <Button variant="primary" attention="urgent" onClick={recover}>
+          {t("city.recover")}
+        </Button>
       </Dialog>
       <Dialog
         class="w-80"
@@ -848,7 +843,10 @@ export default function GamePage() {
               <span class="font-body-primary-xs-rg text-text-secondary">
                 {online.seat()
                   ? t("partners.timer", {
-                      count: Math.ceil((Math.max(online.breakUntil(), actor.sleep.wakeAt()) - time.time()) / 1000),
+                      count: Math.max(
+                        0,
+                        Math.ceil((Math.max(online.breakUntil(), actor.sleep.wakeAt()) - time.time()) / 1000),
+                      ),
                     })
                   : t(actor.sleep.sleeping() ? "economy.sleep.modal.description" : "timeSkip.modal.description")}
               </span>
@@ -865,7 +863,9 @@ export default function GamePage() {
         onOpenChange={online.disconnect}
       >
         <p>{t("partners.lost")}</p>
-        <Button onClick={online.disconnect}>{t("partners.solo")}</Button>
+        <Button variant="primary" onClick={online.disconnect}>
+          {t("partners.solo")}
+        </Button>
       </Dialog>
       <HintHost />
       <ConfirmHost />

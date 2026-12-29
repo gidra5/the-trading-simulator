@@ -1,5 +1,23 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 51 · Save integrity, rewind and recovery
+
+I compared `c4ff218` with Milestone 51 in single-worker Vitest and local Chromium production builds. I paused Open City on seed 17 and activated Riverside in the fixture because firms normally open on cycle one. Closing a future and publishing a sealed report in cycle zero now survive a reload together without a damage warning.
+
+| Check                                                            | Before    | After   |
+| ---------------------------------------------------------------- | --------: | ------: |
+| Cycle-zero saves accepted separately                              | 0/2       | 2/2     |
+| Invalid host snapshots accepted with a 25-character name          | 1         | 0       |
+| District snapshots replaced by toggling missing order 999         | 1         | 0       |
+| Future frames left after two / three arrivals during confirmation | 1 / 2     | 0 / 0   |
+| Cash after rewinding from $123.45                                 | $117.2775 | $117.28 |
+| Cash after recovery from $123.45 in solo and multiplayer          | $111.105  | $111.10 |
+| Recovery and disconnected guest dialogs with one enabled primary  | 0/2       | 2/2     |
+| Rest countdown one second past the deadline                       | −1 s      | 0 s     |
+| Inert Collapse region immediately after closing                   | 0/1       | 1/1     |
+
+Recovery showed the urgent gold button. A button inside the closing region accepted focus before and refused it after. Both builds had zero console or page errors and 0 px maximum horizontal overflow across 27 layouts each. I checked recovery, the away dialog and `/ui-kit` at 1440 × 900, 390 × 844 and 320 × 568 in en-US, uk-UA and ru-RU browser contexts. The kit uses English sample text in every locale.
+
 ## 2026-12-29 · Milestone 50 · One primary action across all 13 tabs
 
 I compared production builds of `eb608c3` and Milestone 50 in headless Chromium on local Vite preview ports 46120 and 46121. I used the same solo saves and a simulated two-founder room on seed 17. I counted visible gold buttons across the entire workspace, including the sidebar. Each row gives the count per case. Low Calm means 20%.

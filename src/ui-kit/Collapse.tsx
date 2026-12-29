@@ -54,6 +54,7 @@ export function Collapse(props: CollapseProps) {
 
       <div
         aria-hidden={!open()}
+        inert={!open()}
         class="grid overflow-hidden"
         role="region"
         style={{

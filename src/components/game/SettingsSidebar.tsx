@@ -31,14 +31,17 @@ export const SettingsSidebar: Component = () => (
           bodyClass="grid gap-3"
         >
           <For each={gameSaves.history()}>
-            {(frame) => (
-              <Button disabled={gameSaves.busy()} onClick={() => void gameSaves.rewind(frame)}>
-                {t("time.return", {
-                  cycle: frame.district.cycle,
-                  amount: formatMoney(frame.actor.inventory.resources.Money * 0.95),
-                })}
-              </Button>
-            )}
+            {(frame) => {
+              const cash = frame.actor.inventory.resources.Money;
+              return (
+                <Button disabled={gameSaves.busy()} onClick={() => void gameSaves.rewind(frame)}>
+                  {t("time.return", {
+                    cycle: frame.district.cycle,
+                    amount: formatMoney(cash - Math.round(cash * 5) / 100),
+                  })}
+                </Button>
+              );
+            }}
           </For>
         </Panel>
       </Show>

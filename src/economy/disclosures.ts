@@ -25,7 +25,7 @@ export function validBulletin(b: Bulletin | null) {
     b.phase === "banned";
   return (
     Number.isSafeInteger(b.release) &&
-    b.release > 0 &&
+    (b.phase === "disclosed" ? b.release >= 0 : b.release > 0) &&
     Number.isInteger(b.standing) &&
     Math.abs(b.standing) <= 2 &&
     (invested ? price(b.entry) : b.entry === 0) &&

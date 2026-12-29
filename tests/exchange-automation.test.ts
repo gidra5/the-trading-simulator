@@ -1,5 +1,5 @@
 import { createRoot } from "solid-js";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { createAccount, orderCapacity, validRecurring } from "../src/economy/account";
 import { createInventory, Resource } from "../src/economy/inventory";
 import { createMarketState } from "../src/market";
@@ -241,6 +241,29 @@ test("an exact final debit cannot round the saved recurring spend above its budg
   const { recurring } = account.snapshot();
   expect(recurring).toMatchObject({ status: "complete", checks: 2, spent: 2.6866 });
   expect(validRecurring(recurring)).toBe(true);
+});
+
+test("recurring sales count partial fills and stay within the fractional share budget", () => {
+  const { account, market, tick } = setup();
+  market.makeOrder("sell", { price: 1, size: 1 });
+  account.placeMarketOrder("buy", 1);
+  expect(account.startRecurring({ ...rule, side: "sell", lot: 0.2, budget: 0.3 })).toBe(true);
+  market.makeOrder("buy", { price: 2, size: 1 });
+  // Both an ordinary lot and a final lot that only partially fill must record actual proceeds and keep going.
+  const take = market.takeOrder;
+  const half = (side: "buy" | "sell", size: number, price?: number) => take(side, size / 2, price);
+  vi.spyOn(market, "takeOrder").mockImplementationOnce(half).mockImplementationOnce(half);
+  tick();
+  expect(account.recurring()).toMatchObject({ status: "scheduled", checks: 1, shares: 0.1 });
+  expect(account.recurring()?.spent).toBeCloseTo(0.198);
+  tick();
+  expect(account.recurring()).toMatchObject({ status: "scheduled", checks: 2, shares: 0.2 });
+  expect(account.recurring()?.spent).toBeCloseTo(0.396);
+  tick();
+  expect(account.recurring()).toMatchObject({ status: "complete", checks: 3, shares: 0.3 });
+  expect(account.recurring()?.spent).toBeCloseTo(0.594);
+  expect(validRecurring(account.snapshot().recurring)).toBe(true);
+  expect(account.portfolio().Stock).toBeCloseTo(0.7);
 });
 
 test("profitable positions count full exits after both fees, through partial sales and reload", () => {

@@ -4,13 +4,16 @@ import { createAttention } from "../src/components/game/attention";
 import { createCareerJourney } from "../src/components/game/careerJourney";
 import type { Tab } from "../src/components/game/Header";
 import { nextGoal } from "../src/components/game/nextGoal";
+import { accounts } from "../src/economy/circulation";
 import { opening } from "../src/economy/editions";
+import { validInvestment } from "../src/economy/finance";
 import { Resource } from "../src/economy/inventory";
 import { Need } from "../src/economy/needs";
 import type { Instruction } from "../src/economy/tradeDesk";
 import { t } from "../src/i18n/game";
 import { applyCommand, type Command } from "../src/partners/commands";
 import { ProgressionNode as N } from "../src/progression/data";
+import { saveFormat, validSave } from "../src/routes/game/saveFormat";
 import { actor, district, economy, game, resetProgress, settings } from "../src/routes/game/state";
 
 const { inventory, needs } = actor;
@@ -88,6 +91,32 @@ test("relief waits for the full $5 before granting a meal or using up the offer"
   expect(story.story().aided).toBe(true);
   expect(resources().Money).toBe(5);
   expect(needs.needs()).toMatchObject({ Food: 50, Stress: 65 });
+});
+
+test.each(["future", "disclosure"])("a settled Builder %s saves during cycle zero", (action) => {
+  const shape = game.snapshot();
+  settings.setSeed(17);
+  district.found("builder", "Cam");
+  // A fresh city normally gets its first listed firm on the next cycle.
+  const neighbors = structuredClone(state().neighbors);
+  neighbors.firms.riverside.active = true;
+  district.restore({ ...state(), neighbors });
+  if (action === "future") {
+    bank.openFuture("riverside", "long");
+    const [future] = state().finance.futures;
+    expect(validInvestment({ ...state().finance, futures: [{ ...future, due: 0 }] })).toBe(false);
+    bank.closeFuture(future.id);
+    expect(state().finance.lastFuture).toMatchObject({ id: future.id, due: 0 });
+  } else {
+    bank.disclosures.open();
+    const sealed = state().finance.bulletin!;
+    expect(validInvestment({ ...state().finance, bulletin: { ...sealed, release: 0 } })).toBe(false);
+    bank.disclosures.answer(sealed, "publish");
+    expect(state().finance.bulletin).toMatchObject({ phase: "disclosed", release: 0 });
+  }
+  const { issued, held } = accounts(circulation.state(), state(), resources().Money, 0);
+  expect(held).toBeCloseTo(issued, 6);
+  expect(validSave({ ...game.snapshot(), format: saveFormat }, shape)).toBe(true);
 });
 
 test("tax and shareholder totals only count money collected from the wallet", () => {
@@ -334,6 +363,14 @@ test("the host rejects a skill queue edit when prerequisites keep the same order
     const args = method === "move" ? [N.Entrepreneur, -1] : [1, 0];
     expect.soft(applyCommand(game, { group: "scheduler", method, args }), method).toBe(false);
   }
+});
+
+test("toggling a missing order leaves the district snapshot untouched", () => {
+  train(N.TradeDesk);
+  district.auction.desk.place(order, null);
+  const before = state();
+  district.auction.desk.toggle(999);
+  expect(state()).toBe(before);
 });
 
 test("desk.place still accepts next-cycle refreshes and paused-order resumes while rejecting untouched same-cycle edits", () => {

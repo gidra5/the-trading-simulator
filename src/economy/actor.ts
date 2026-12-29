@@ -6,7 +6,7 @@ import type { ProgressionGraph } from "../progression/data";
 import { createAccount, type AccountSnapshot } from "./account";
 import { createCrafting, type CraftingSnapshot } from "./crafting";
 import { createNeeds, type Needs, type NeedsSnapshot, type NeedThresholds } from "./needs";
-import { createInventory, type InventorySnapshot } from "./inventory";
+import { createInventory, Resource, type InventorySnapshot } from "./inventory";
 import { createSleep, type SleepSnapshot } from "./sleep";
 
 let nextActorId = 0;
@@ -62,6 +62,13 @@ export const createActor = (options: ActorOptions) => {
   const account = createAccount({ ...options, progression, inventory });
   const { sleep, recovery } = createSleep(options.time.time, options.sampleSleepDuration);
   const needs = createNeeds({ ...options.needs, dt: options.time.dt, recovery });
+  const recover = () =>
+    batch(() => {
+      if (!needs.dead()) return;
+      sleep.interrupt();
+      inventory.removeResource(Resource.Money, Math.round(inventory.resources().Money * 10) / 100);
+      needs.restore({ needs: { Food: 90, Stress: 90, Sleep: 90, Health: 100 } });
+    });
   const [name, setName] = createSignal(options.name);
   const meta: ActorMeta = { id, name, setName, birthDate: options.time.time() };
 
@@ -91,5 +98,5 @@ export const createActor = (options: ActorOptions) => {
     });
   };
 
-  return { progression, inventory, account, crafting, needs, meta, restore, sleep, snapshot };
+  return { progression, inventory, account, crafting, needs, meta, recover, restore, sleep, snapshot };
 };

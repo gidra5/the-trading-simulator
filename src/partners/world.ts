@@ -117,7 +117,7 @@ function save(game: Game) {
   return { ...game.snapshot(), ...compactExchange(game) };
 }
 const validName = (v: string) =>
-  typeof v === "string" && v.length <= 32 && !!v.trim() && !/[\u0000-\u001f\u007f]/.test(v);
+  typeof v === "string" && v.length <= 24 && !!v.trim() && !/[\u0000-\u001f\u007f]/.test(v);
 function fresh(game: Game, seed: number, name: string) {
   game.settings.setSeed(seed);
   game.district.found("classic", name);
@@ -317,9 +317,7 @@ function action(w: World, s: Seat, a: WorldAction) {
   return activate(w, s, false, null, (g) => {
     const { inventory, needs, sleep } = g.actor;
     if (a.kind === "recover" && needs.dead()) {
-      sleep.interrupt();
-      inventory.removeResource(Resource.Money, inventory.resources().Money * 0.1);
-      needs.restore({ needs: { Food: 90, Stress: 90, Sleep: 90, Health: 100 } });
+      g.actor.recover();
       delete w.breaks[s];
       return true;
     }

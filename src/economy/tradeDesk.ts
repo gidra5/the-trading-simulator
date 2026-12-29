@@ -327,6 +327,10 @@ export function createTradeDesk(
     cancel,
     first,
     spot: (t: Ticket) => batch(() => execute(t, 0)),
-    toggle: (id: number) => change(book().orders.map((r) => (r.id === id ? { ...r, active: !r.active } : r))),
+    toggle: (id: number) => {
+      const { orders } = book();
+      if (!orders.some((r) => r.id === id)) return;
+      change(orders.map((r) => (r.id === id ? { ...r, active: !r.active } : r)));
+    },
   };
 }

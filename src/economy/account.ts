@@ -609,11 +609,13 @@ export const createAccount = (options: AccountStateOptions, onMakerFill?: VoidFu
       if (sale.issue) return setRecurring({ ...next, status: sale.issue === "shares" ? "shares" : "empty" });
       const result = market.takeOrder("sell", lot, plan.limit);
       fill("sell", result.id, result.fulfilled, result.cost, "scheduled");
+      const proceeds = result.cost - result.cost * options.feeRate();
+      const complete = (lot === remaining && result.fulfilled === lot) || plan.shares + result.fulfilled >= plan.budget;
       return setRecurring({
         ...next,
-        spent: plan.spent + sale.total,
-        shares: lot === remaining ? plan.budget : plan.shares + lot,
-        status: lot === remaining ? "complete" : "scheduled",
+        spent: plan.spent + proceeds,
+        shares: complete ? plan.budget : plan.shares + result.fulfilled,
+        status: complete ? "complete" : "scheduled",
       });
     }
     const ask = market.orderBook().sell.at(-1);

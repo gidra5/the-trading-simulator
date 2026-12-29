@@ -1,7 +1,7 @@
 import { createRoot } from "solid-js";
 import { simulationTickTime } from "../src/simulation/types";
 import { existsSync, readFileSync } from "node:fs";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { gameSaves, useGameSaves } from "../src/routes/game/saves";
 import { actor, district, market, resetProgress, settings, simulation, time } from "../src/routes/game/state";
 import { Resource } from "../src/economy/inventory";
@@ -10,6 +10,7 @@ import { plans } from "../src/economy/district";
 import { ProgressionMetric, ProgressionNode } from "../src/progression/data";
 import { openBrowserSlots } from "../src/storage/browserSlots";
 import type { SaveFile } from "../src/routes/game/saveFormat";
+import { createConfirmHost } from "../src/ui-kit/confirmAction";
 
 vi.mock("../src/storage/browserSlots", () => ({ openBrowserSlots: vi.fn() }));
 
@@ -218,4 +219,31 @@ test("rewind charges the historical balance and cuts off the later timeline, kee
   expect(settings.isSimulationPaused()).toBe(true);
   await gameSaves.load();
   expect(gameSaves.history()).toHaveLength(0);
+});
+
+test.each([1, 2, 3])("rewind keeps only older frames after %i history updates during confirmation", async (count) => {
+  const saves = await startGame();
+  const confirm = createRoot((end) => {
+    onTestFinished(end);
+    return createConfirmHost();
+  });
+  buildStarter("farm");
+  saves.remember();
+  actor.inventory.addResource(Resource.Money, 123.45);
+  time.advance(1000);
+  saves.remember();
+  const [target, older] = gameSaves.history();
+  const pending = gameSaves.rewind(target);
+  expect(confirm.pending()).not.toBeNull();
+  for (let i = 0; i < count; i++) {
+    actor.inventory.addResource(Resource.Money, 10);
+    time.advance(1000);
+    saves.remember();
+  }
+  confirm.finish(true);
+  await pending;
+  expect(time.time()).toBe(target.time.time);
+  expect(gameSaves.history().map((frame) => frame.time.time)).toEqual(count === 1 ? [older.time.time] : []);
+  expect(actor.inventory.resources().Money).toBe(117.28);
+  expect(files.get("resume")!.actor.inventory.resources.Money).toBe(117.28);
 });

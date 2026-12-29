@@ -189,7 +189,10 @@ async function walkthrough(url, web) {
     await b.tab("City");
     await b.page.locator('[data-cell="275"][aria-label*="Sawmill"]').waitFor();
     await a.click("Return to solo");
-    await b.page.getByRole("dialog").getByRole("button", { name: "Return to solo" }).click();
+    const disconnected = b.page.getByRole("dialog").getByRole("button", { name: "Return to solo" });
+    await disconnected.waitFor();
+    assert.ok(await disconnected.evaluate((button) => button.matches(".button-primary:enabled")));
+    await disconnected.click();
     await b.button("Start working").waitFor();
     await a.page.reload();
     await a.lobby();

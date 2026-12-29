@@ -166,7 +166,7 @@ test.each(["long", "short"] as const)("a %s future settles once at the last mark
   expect(balance().income).toBe(result.net);
   expect(validInvestment(balance())).toBe(true);
   expect(validInvestment({ ...balance(), lastFuture: { ...balance().lastFuture!, entry: -1 } })).toBe(false);
-  expect(validInvestment({ ...balance(), lastFuture: { ...balance().lastFuture!, due: 0 } })).toBe(false);
+  expect(validInvestment({ ...balance(), lastFuture: { ...balance().lastFuture!, due: -1 } })).toBe(false);
   expect(validInvestment({ ...balance(), lastFuture: { ...balance().lastFuture!, close: 99999 } })).toBe(false);
   const loaded = setup(30, true);
   loaded.city.restore(saved);
