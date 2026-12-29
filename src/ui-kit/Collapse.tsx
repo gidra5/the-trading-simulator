@@ -10,15 +10,21 @@ type CollapseProps = {
   description?: string;
   title: JSX.Element;
   open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 export function Collapse(props: CollapseProps) {
   const [open, setOpen] = createSignal(props.open ?? false);
+  const changeOpen = (value: boolean) => {
+    if (open() === value) return;
+    setOpen(value);
+    props.onOpenChange?.(value);
+  };
   createEffect(
     on(
       () => props.open,
       (value, prev) => {
-        if (value && !prev) setOpen(true);
+        if (value && !prev) changeOpen(true);
       },
       { defer: true },
     ),
@@ -33,7 +39,7 @@ export function Collapse(props: CollapseProps) {
           "flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition hover:bg-black-high/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary",
         )}
         type="button"
-        onClick={() => setOpen((open) => !open)}
+        onClick={() => changeOpen(!open())}
       >
         <span class="font-title-primary-sm-rg text-text-primary min-w-0 truncate">{props.title}</span>
         <span class="shrink-0 inline-flex items-center gap-2">

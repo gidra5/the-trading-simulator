@@ -1,5 +1,41 @@
 # Career playtests
 
+## 2026-12-29 · Milestone 44 · Stalled apprentices, craft and trade receipts, and empty kitchens
+
+I compared production builds of `5046d14` and Milestone 44 in Chromium on local Vite ports 4462 and 4463. I used paused saves on seed 17 at cycle 8. I counted visible gold action buttons across the workspace, including the sidebar. No freight contracts were ready in these saves. A separate baseline check with cargo ready also showed a gold Deliver button for each shipment. I measured the stalled line as soon as I opened Workshop, before scrolling.
+
+| What I counted                                                 |   Before |  After |
+| -------------------------------------------------------------- | -------: | -----: |
+| English viewports showing the stalled line and Stop line       |   0 of 3 | 3 of 3 |
+| Banner top at 1,440 × 900                                      | 1,054 px | 361 px |
+| Banner top at 390 × 844                                        | 1,887 px | 167 px |
+| Banner top at 320 × 568                                        | 1,910 px | 154 px |
+| Gold actions with a launchable release expanded                |        2 |      1 |
+| Gold actions with that release and an open batch plan          |        2 |      1 |
+| Gold actions with a closed release and an open batch plan      |        1 |      1 |
+| Gold actions while editing an export route during a surge      |        2 |      1 |
+| Gold actions after opening a second route editor               |        3 |      1 |
+| Urgent gold actions at 25% Food with an empty kitchen          |        0 |      1 |
+| False sale receipts with a $0 wholesale balance                |   3 of 3 | 0 of 3 |
+| Maximum horizontal overflow across 27 layouts                  |     0 px |   0 px |
+
+At 320 × 568 in English, Stop line ended at 286 px and the footer began at 479 px. The stalled apprentice appeared above the station picker. On desktop the line appeared just before the recipes. I stopped the bread line from the banner.
+
+In the Workshop, Make stayed gold with the release desk collapsed. Opening it with six loaves highlighted Release for the four-loaf window offer and the six-loaf press offer. Choosing the eight-loaf radio offer returned the highlight to Make. With no money for the press offer, Make also stayed gold. Opening a batch plan highlighted Make next. Archive release already had priority over both a batch plan and a deliverable guild order in the baseline.
+
+In Wholesale, switching goods left one editor with two inputs. Apply and Cancel each returned the highlight to the surge sale. To simulate a click after funds ran out, I transferred the wholesale balance to the bank and re-enabled the disabled sale controls in Chromium. Selling timber or flour through Wholesale and selling flour directly from the Workshop used to report payment despite unchanged stock. All three now stay silent.
+
+In After hours I set the Food meter to 25% and the other vitals to 90%. The kitchen had no Food, bread or preserves. Eat stayed disabled. Open Crafting became the only urgent gold action. Its glow changed to ready at 35% and disappeared at 70%. With Sleep at 50%, Sleep took priority. With one Food in stock, Eat took priority.
+
+### Verification
+
+- Workshop, Wholesale and After hours each fit at 1,440 × 900, 390 × 844 and 320 × 568 in English, Ukrainian and Russian. The entire Stop line button was visible in all nine Workshop layouts with both scroll positions at zero.
+- A blocked batch and an unfunded guild delivery stopped producing receipts. A successful batch reported two units of flour at 92% quality. Selling five units paid $40. Fitting work overalls produced a receipt only when a pair was available.
+- First Shift, Hints, Mobile Navigation, Home Tenders, Localized City, Journey and Editions passed sequentially against `dist/`. Editions used port 4464 and now checks which action has priority before launch, while planning and after the release closes.
+- All 90 targeted Vitest tests passed across six files with one worker. The full single-worker run passed 777 of 780 tests. Three simulations timed out. People's Charter passed in 23.5 seconds on retry with its original 30-second limit. Exchange Tower and the ten-product Editions simulation exceeded five seconds twice. All 18 tests in those two files passed with a 30-second command-line timeout. The slow cases took 21.9 and 5.6 seconds.
+- Node 26.3.1 passed `pnpm check`, both production builds, Prettier on the changed source and test files and `git diff --check`.
+- After independent review, scoped `.kitchen-shortfall button:not(.button-primary)` in `career.css` so promoted After hours survival buttons keep dark text on gold contrast, added `onCleanup` to `Route` in `Goods.tsx` to clear `editingRoute` on unmount, separated `ready` from `primary` in `Editions.tsx`, guarded redundant `onOpenChange` calls in `Collapse.tsx`, and re-verified `pnpm check`, Vitest, `pnpm build`, and sequential Playwright suites (`editions`, `hints`, `mobile`, `home-tenders`, `localized-city`, `journey`).
+
 ## 2026-12-29 · Milestone 43 · Floating receipts for one-shot rewards and account changes
 
 I compared production builds of `e950cee` and Milestone 43 in Chromium on local Vite ports 4452 and 4453. I used the same paused save at cycle 24 on seed 17. I counted a receipt only if it was still visible two animation frames after the click. For the seven actions that spend one resource to gain another, I checked both sides of the exchange.

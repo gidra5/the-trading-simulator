@@ -126,6 +126,9 @@
   min-width: 36px;
 }
 @media (max-width: 800px) {
+  .fabrication > .bench-equipment:has(.text-warning) {
+    order: -1;
+  }
   .bench-target button,
   .bench-plan button,
   .bench-card button:not(.hint-trigger) {

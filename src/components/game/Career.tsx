@@ -1046,6 +1046,7 @@ export function Life(props: {
       .filter((n) => scores[n] < 70 && !disabled[n]())
       .sort((a, b) => scores[a] - scores[b])[0];
   });
+  const seekFood = () => !recovery() && needs.needs().Food < 70;
   const effects = (n: Need) => {
     if (personal() && (n === Need.Food || n === Need.Stress)) return t(n === Need.Food ? "ops.meal" : "ops.relax");
     return t(`ops.effect.${n}`);
@@ -1140,7 +1141,12 @@ export function Life(props: {
         <Show when={noMeal()}>
           <div class="kitchen-shortfall">
             <small>{t("ops.moreFood", { count: formatAmount(Math.ceil((1 - stock().Food) * 100) / 100) })}</small>
-            <Button size="sm" onClick={props.getFood}>
+            <Button
+              size="sm"
+              variant={seekFood() ? "primary" : "secondary"}
+              attention={seekFood() ? (needs.needs().Food < 35 ? "urgent" : "ready") : undefined}
+              onClick={props.getFood}
+            >
               <Sprout size={16} aria-hidden="true" />
               {t(growsFood() ? "craft.open" : "tabs.work")}
             </Button>

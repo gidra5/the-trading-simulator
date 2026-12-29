@@ -36,16 +36,20 @@ import "./operations.css";
 const trained = actor.progression.isComplete;
 const { resources, circulation } = actor.inventory;
 const routeSize = () => district.depots() * district.exportRate();
-function Route(props: { good: Good }) {
+type RouteProps = { good: Good; editingRoute: Signal<Good | null> };
+function Route(props: RouteProps) {
   const g = props.good;
   const rule = () => district.state().routes[g];
-  const [editing, setEditing] = createSignal(false);
+  const [editingRoute, setEditingRoute] = props.editingRoute;
+  onCleanup(() => {
+    if (editingRoute() === g) setEditingRoute(null);
+  });
   const [reserve, setReserve] = createSignal(12);
   const [floor, setFloor] = createSignal(0);
   const edit = () => {
     setReserve(rule()?.reserve ?? 12);
     setFloor(rule()?.floor ?? 0);
-    setEditing(true);
+    setEditingRoute(g);
   };
   const projection = createMemo(() => {
     const current = rule();
@@ -60,13 +64,13 @@ function Route(props: { good: Good }) {
   const valid = () => Number.isInteger(reserve()) && reserve() >= 0 && floor() >= 0;
   const apply = () => {
     district.setRoute(g, { reserve: reserve(), floor: floor() });
-    setEditing(false);
+    setEditingRoute(null);
   };
   return (
     <div class="freight-rule" classList={{ shipping: !!rule() }}>
       <Truck size={18} aria-hidden="true" />
       <Show
-        when={editing()}
+        when={editingRoute() === g}
         fallback={
           <>
             <Show when={rule()}>
@@ -112,7 +116,7 @@ function Route(props: { good: Good }) {
           <Button size="sm" variant={valid() ? "primary" : "secondary"} disabled={!valid()} onClick={apply}>
             {t("ops.apply")}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+          <Button size="sm" variant="ghost" onClick={() => setEditingRoute(null)}>
             {t("city.cancel")}
           </Button>
         </div>
@@ -133,8 +137,9 @@ function createReceipt() {
   return { receipt, announce };
 }
 
-function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) => void }) {
+function Commodity(props: RouteProps & { lot: number; inspectBid: (good: Good) => void }) {
   const g = props.good;
+  const [editingRoute] = props.editingRoute;
   const Icon = goodIcons[g];
   const stock = () => Math.floor(resources()[g]);
   const hot = () => district.event().good === g;
@@ -161,9 +166,10 @@ function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) =>
   const loss = createMemo(() => district.spoilage(g));
   const { receipt, announce } = createReceipt();
   const sellOrBuy = (kind: "sale" | "purchase", count: number) => {
+    const before = resources()[g];
     const price = district.quoteTrade(g, count, kind).price;
     district.trade(g, count, kind);
-    announce(t(`ops.traded.${kind}`, { count, price: formatMoney(price) }));
+    if (resources()[g] !== before) announce(t(`ops.traded.${kind}`, { count, price: formatMoney(price) }));
   };
   return (
     <Panel class="commodity price-row" bodyClass="commodity-body">
@@ -215,7 +221,7 @@ function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) =>
                 selling
                   ? !stock() || circulation.balance("wholesale") < price()
                   : maxBuy() <= 0 || resources().Money < price();
-              const featured = () => selling && hot() && !disabled();
+              const featured = () => selling && hot() && !disabled() && editingRoute() === null;
               return (
                 <Button
                   class={kind}
@@ -250,7 +256,7 @@ function Commodity(props: { good: Good; lot: number; inspectBid: (good: Good) =>
         </small>
       </Show>
       <Show when={trained(N.Exports) && district.depots()}>
-        <Route good={g} />
+        <Route good={g} editingRoute={props.editingRoute} />
       </Show>
     </Panel>
   );
@@ -261,9 +267,10 @@ function WorkshopMarket(props: { lot: number }) {
   const stock = createMemo(() => items.filter((i) => f.lot(i).units && knownProduct(i)));
   const { receipt, announce } = createReceipt();
   const sell = (item: Item, count: number) => {
+    const before = f.lot(item).units;
     const amount = formatMoney(f.price(item) * count);
     f.sell(item, count);
-    announce(t("bench.sold", { name: t(`bench.${item}`), count, amount }));
+    if (f.lot(item).units < before) announce(t("bench.sold", { name: t(`bench.${item}`), count, amount }));
   };
   return (
     <Show when={stock().length || receipt()}>
@@ -330,6 +337,7 @@ function WorkshopMarket(props: { lot: number }) {
 function Wholesale(props: { inspectBid: (good: Good) => void }) {
   const [batch, setBatch] = createSignal(5);
   const [expanded, setExpanded] = createSignal(false);
+  const editingRoute = createSignal<Good | null>(null);
   let lot!: HTMLInputElement;
   const seconds = createMemo(() => Math.max(0, Math.ceil((district.untilTide() * cycleMs - time.time()) / 1000)));
   onMount(() => {
@@ -401,7 +409,7 @@ function Wholesale(props: { inspectBid: (good: Good) => void }) {
         <For each={goods}>
           {(g) => (
             <Show when={district.unlocked(g)}>
-              <Commodity good={g} lot={batch()} inspectBid={props.inspectBid} />
+              <Commodity good={g} lot={batch()} inspectBid={props.inspectBid} editingRoute={editingRoute} />
             </Show>
           )}
         </For>

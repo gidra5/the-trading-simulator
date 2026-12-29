@@ -1,5 +1,5 @@
 import { BadgePercent, CheckCircle2, Circle, Megaphone } from "lucide-solid";
-import { createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { channels, houseTarget, signatures, type Channel, type Signature } from "../../economy/editions";
 import { t } from "../../i18n/game";
 import { knownProduct } from "./workshop";
@@ -22,21 +22,35 @@ const products = () =>
     label: t(`editions.name.${value}`) + " · " + t(`bench.${value}`),
   }));
 const loyalty = () => t("editions.loyalty", { level: editions.brand().loyalty, bonus: editions.brand().loyalty * 2 });
-type EditionProps = { prepare: (item: Signature, units: number) => void; clearPlan: () => void };
+type EditionProps = {
+  prepare: (item: Signature, units: number) => void;
+  clearPlan: () => void;
+  quiet: boolean;
+  onLaunchReady: (ready: boolean) => void;
+};
 
 function ReleaseDesk(props: EditionProps) {
+  const [open, setOpen] = createSignal(false);
   const [item, setItem] = createSignal<Signature>(available().find((i) => lot(i).units > 0) ?? "bread");
   const [channel, select] = createSignal<Channel>("window");
   const draft = () => editions.preview(item(), channel());
   const offer = () => editions.quote(draft());
   const canLaunch = () => actor.inventory.resources().Money >= offer().cost;
   const stock = () => lot(item()).units;
+  const ready = () => open() && stock() >= offer().size && canLaunch();
+  const primary = () => !props.quiet && ready();
+  createEffect(() => props.onLaunchReady(ready()));
+  onCleanup(() => props.onLaunchReady(false));
   const launch = () => {
     editions.launch(item(), channel());
     if (editions.brand().current) props.clearPlan();
   };
   return (
-    <Collapse class="edition-release" title={t("editions.title", { serial: editions.brand().serial + 1 })}>
+    <Collapse
+      class="edition-release"
+      title={t("editions.title", { serial: editions.brand().serial + 1 })}
+      onOpenChange={setOpen}
+    >
       <div class="bench-recipe">
         <Showcase />
         <div class="edition-options">
@@ -83,8 +97,8 @@ function ReleaseDesk(props: EditionProps) {
           >
             <Button
               size="sm"
-              variant={canLaunch() ? "primary" : "secondary"}
-              attention={canLaunch() ? "ready" : undefined}
+              variant={primary() ? "primary" : "secondary"}
+              attention={primary() ? "ready" : undefined}
               onClick={launch}
               disabled={!canLaunch()}
             >

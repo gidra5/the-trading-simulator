@@ -107,8 +107,10 @@ function ProjectPlan(props: {
       .map((g) => `${Math.ceil(recipes[next()].goods[g]! - resources()[g])} ${t(`resource.${g}`)}`)
       .join(", ");
   const deliver = () => {
+    const completed = f.bench().missions.completed;
     const receipt = t("bench.received", { name: customer(), amount: formatMoney(f.commission().pay) });
     f.deliver();
+    if (f.bench().missions.completed === completed) return;
     if (!canOrder()) props.choose(null);
     props.announce(receipt);
   };
@@ -250,6 +252,7 @@ export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>
     return selected === "materials" ? "bakery" : selected;
   };
   const [project, select] = props.workshop.project;
+  const [launchReady, setLaunchReady] = createSignal(false);
   const lines = () => {
     const current = project();
     return trained(N.BatchPlanning) && Array.isArray(current) ? current : [];
@@ -271,21 +274,24 @@ export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>
     }
   };
   const make = (i: Item) => {
+    const before = f.lot(i).units;
     const grade = f.grade(i, false);
     f.craft(i);
-    announce(t("bench.made", { name: itemName(i), count: recipes[i].yield, grade }));
+    const count = f.lot(i).units - before;
+    if (count > 0) announce(t("bench.made", { name: itemName(i), count, grade }));
   };
   const sell = (i: Item) => {
-    announce(
-      t("bench.sold", { name: itemName(i), count: f.lot(i).units, amount: formatMoney(f.price(i) * f.lot(i).units) }),
-    );
-    f.sell(i, f.lot(i).units);
+    const units = f.lot(i).units;
+    const amount = f.price(i) * units;
+    f.sell(i, units);
+    if (f.lot(i).units < units)
+      announce(t("bench.sold", { name: itemName(i), count: units, amount: formatMoney(amount) }));
   };
   const tools = () => 2 * (f.bench().tools + 1);
   const specialty = createMemo(() => items.filter((i) => recipes[i].trade === trade() && canProduce(i, trained)));
   const available = createMemo(() => specialty().filter(f.known));
   const featured = createMemo(() => {
-    if (project() || editionReady()) return;
+    if (project() || editionReady() || launchReady()) return;
     const demand = f.demand();
     return available().includes(demand) && f.possible(demand) ? demand : available().find(f.possible);
   });
@@ -369,6 +375,8 @@ export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>
         </Show>
         <Show when={trained(N.Editions) && f.editions.hasBrand()}>
           <Editions
+            quiet={!!project()}
+            onLaunchReady={setLaunchReady}
             prepare={(item, units) => choose({ item, units })}
             clearPlan={() => {
               const active = project();
@@ -382,6 +390,19 @@ export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>
           </Show>
           <output class="met">{receipt()}</output>
         </div>
+        <Show when={trained(N.Apprentices) && f.bench().line}>
+          {(i) => (
+            <div class="bench-row bench-equipment">
+              <b>{t("bench.active", { product: itemName(i()), next: itemName(f.next(i())) })}</b>
+              <Show when={apprenticeStalled(i())}>
+                <span class="text-warning">{t("bench.needs")}</span>
+              </Show>
+              <Button size="sm" onClick={() => f.assign(i())}>
+                {t("bench.off")}
+              </Button>
+            </div>
+          )}
+        </Show>
         <div class="bench-grid">
           <For each={available()}>
             {(i) => {
@@ -471,8 +492,9 @@ export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>
                             size="sm"
                             disabled={!lot().units}
                             onClick={() => {
+                              const wasInstalled = f.installed(machine());
                               f.install(machine());
-                              announce(t("bench.fitted", { name }));
+                              if (!wasInstalled && f.installed(machine())) announce(t("bench.fitted", { name }));
                             }}
                           >
                             <Wrench size={15} />
@@ -511,19 +533,6 @@ export function Fabrication(props: { workshop: ReturnType<typeof createWorkshop>
               )}
             </For>
           </Collapse>
-        </Show>
-        <Show when={trained(N.Apprentices) && f.bench().line}>
-          {(i) => (
-            <div class="bench-row bench-equipment">
-              <b>{t("bench.active", { product: itemName(i()), next: itemName(f.next(i())) })}</b>
-              <Show when={apprenticeStalled(i())}>
-                <span class="text-warning">{t("bench.needs")}</span>
-              </Show>
-              <Button size="sm" onClick={() => f.assign(i())}>
-                {t("bench.off")}
-              </Button>
-            </div>
-          )}
         </Show>
       </Show>
     </div>

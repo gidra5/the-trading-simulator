@@ -671,7 +671,7 @@
   padding: 12px 20px;
   background: #193a3e;
 }
-.kitchen-shortfall button {
+.kitchen-shortfall button:not(.button-primary) {
   color: #b6efc8;
   border-color: #427766;
 }

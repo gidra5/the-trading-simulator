@@ -25,6 +25,8 @@ const workshop = async () => {
 };
 const release = page.locator(".edition-release");
 const active = page.locator(".edition-active");
+const primary = page.locator(".fabrication .button-primary:visible");
+const plan = page.locator(".bench-card").filter({ hasText: "Bakery loaves ·" }).getByRole("button", { name: "Plan" });
 const make = (item, count) =>
   page
     .locator(".bench-card")
@@ -65,8 +67,14 @@ try {
   await make("Bakery loaves", 4);
   assert.equal(await release.count(), 0);
   await make("Fresh cream", 1);
+  assert.match(await primary.innerText(), /^Make \d+$/);
   await click("Limited editions · Plan release #1");
   await tab("Radio");
+  assert.match(await primary.innerText(), /^Release 8/);
+  await plan.click();
+  assert.match(await primary.innerText(), /^Make next/);
+  await click("Close plan");
+  assert.match(await primary.innerText(), /^Release 8/);
   await photo(release, "launch");
   const launch = release.getByRole("button", { name: /^Release 8/ });
   const amount = Number((await launch.innerText()).split("$")[1]);
@@ -90,6 +98,9 @@ try {
   await skip(120);
   await skip(24);
   await button("Archive release").waitFor();
+  await plan.click();
+  assert.equal(await primary.innerText(), "Archive release");
+  await click("Close plan");
   await photo(active, "close");
   assert.ok((await cash()) > before);
   await click("Archive release");
