@@ -17,7 +17,7 @@ import {
 import { clothes, houses, improvements } from "../economy/household";
 import { Resource, resourceValues } from "../economy/inventory";
 import { jobs } from "../economy/jobs";
-import { branches, opportunities, techs, tracks } from "../economy/knowledge";
+import { branches, opportunities, techs } from "../economy/knowledge";
 import { wageBands } from "../economy/logistics";
 import { boroughs, ordinances, wonders } from "../economy/metropolis";
 import { Need } from "../economy/needs";
@@ -275,7 +275,6 @@ function registry(game: Game) {
     "district",
     d,
     {
-      specialize: [path, one(tracks)],
       learn: [tech],
       publish: [tech],
       licensePatent: [area, tech],

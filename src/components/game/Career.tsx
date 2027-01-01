@@ -2,7 +2,6 @@ import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, onMo
 import {
   ArrowRight,
   HeartHandshake,
-  Award,
   BookOpen,
   Footprints,
   Gavel,
@@ -34,9 +33,7 @@ import { Stock } from "./EconomyBody";
 import { routines } from "../../economy/routine";
 import { Need } from "../../economy/needs";
 import { Resource } from "../../economy/inventory";
-import { masteryCost, tracks as specialties } from "../../economy/knowledge";
 import { careerPaths, handSkills, ProgressionNode } from "../../progression/data";
-import { AttentionPip } from "../../ui-kit/AttentionPip";
 import { Button } from "../../ui-kit/Button";
 import { Hint } from "../../ui-kit/Hint";
 import { ProgressionGraph, type GraphNode } from "../../ui-kit/ProgressionGraph";
@@ -47,7 +44,7 @@ import { ProgressionScheduleQueue } from "../ProgressionScheduleQueue";
 import { milestones } from "./skillMilestones";
 import { RequirementSummary, SkillLinks, SkillRequirements } from "./SkillRequirements";
 import { Academy } from "./Academy";
-import { readyMastery, readySkills, scholarshipOffered, subviewAttention } from "./attention";
+import { readySkills, scholarshipOffered, subviewAttention } from "./attention";
 import { BuildLedger } from "./BuildLedger";
 import type { CareerJourney } from "./careerJourney";
 import { Household } from "./Household";
@@ -172,111 +169,6 @@ function Purchase(props: { node: ProgressionNode; learn: Learn; details: boolean
         </Show>
       </Button>
     </>
-  );
-}
-
-const hasMentoring = () => progression.isComplete(ProgressionNode.Mentoring);
-
-function Specialties(props: { journey: CareerJourney }) {
-  const { focus, licenses, pick } = props.journey;
-  const ready = createMemo(readyMastery);
-  const points = () => district.academy().points;
-  return (
-    <Show keyed when={focus()}>
-      {(path) => {
-        const chosen = () => district.academy().mastery[path];
-        const unlocked = () => district.canMaster(path);
-        const Icon = symbols[path];
-        return (
-          <div class="practice">
-            <div class="article-title">
-              <h2>
-                {t("mastery.title")} <Hint label={t("mastery.title")}>{t("mastery.guide")}</Hint>
-              </h2>
-              <small>{t("mastery.progress", { points: points(), cost: masteryCost })}</small>
-            </div>
-            <Show when={unlocked() && points() < masteryCost}>
-              <progress max={masteryCost} value={points()} aria-label={t("mastery.title")} />
-            </Show>
-            <Show when={licenses().length > 1}>
-              <div class="practice-picker">
-                <For each={licenses()}>
-                  {(key) => {
-                    const Badge = symbols[key];
-                    return (
-                      <Button
-                        size="sm"
-                        aria-pressed={path === key}
-                        aria-description={ready().includes(key) ? t("mastery.ready", { count: 1 }) : undefined}
-                        onClick={() => pick(key)}
-                      >
-                        <Badge size={15} />
-                        {title(key)}
-                        <Show when={district.academy().mastery[key]}>
-                          <Check size={15} />
-                        </Show>
-                        <Show when={ready().includes(key)}>
-                          <AttentionPip tone="ready" />
-                        </Show>
-                      </Button>
-                    );
-                  }}
-                </For>
-              </div>
-            </Show>
-            <div class="practice-board" data-career={path}>
-              <header>
-                <div class="practice-seal">
-                  <Icon size={28} />
-                </div>
-                <div>
-                  <strong>{title(path)}</strong>
-                  <Show when={!chosen()} fallback={<small class="met">{t("mastery.enrolled")}</small>}>
-                    <Show when={unlocked()} fallback={<small>{t(`mastery.gate.${path}`)}</small>}>
-                      <Show when={points() < masteryCost}>
-                        <small>{t("mastery.remaining", { count: masteryCost - points() })}</small>
-                      </Show>
-                    </Show>
-                  </Show>
-                </div>
-              </header>
-              <For each={specialties.filter((key) => !chosen() || key === chosen())}>
-                {(track) => {
-                  const name = () => t(`mastery.${track}.${path}`);
-                  return (
-                    <div class="practice-option" classList={{ practicing: !!chosen() }}>
-                      <h3>
-                        <Show
-                          when={chosen()}
-                          fallback={
-                            <Show when={!unlocked()}>
-                              <LockKeyhole size={15} />
-                            </Show>
-                          }
-                        >
-                          <BadgeCheck size={19} />
-                        </Show>
-                        {name()}
-                      </h3>
-                      <Show when={unlocked()}>
-                        <Button
-                          size="sm"
-                          disabled={points() < masteryCost}
-                          onClick={() => district.specialize(path, track)}
-                        >
-                          {t("mastery.enroll", { course: name(), cost: masteryCost })}
-                        </Button>
-                      </Show>
-                      <Hint label={name()}>{t(`mastery.effect.${track}.${path}`)}</Hint>
-                    </div>
-                  );
-                }}
-              </For>
-            </div>
-          </div>
-        );
-      }}
-    </Show>
   );
 }
 
@@ -596,7 +488,7 @@ function Catalogue(
                 <div class="article-title">
                   <h2>{title(key)}</h2>
                   <small>
-                    {t("ops.mastery", {
+                    {t("ops.learnedCount", {
                       n: members(key).filter(progression.isComplete).length,
                       total: members(key).length,
                     })}
@@ -641,8 +533,8 @@ export function Career(props: { quiet: boolean; onLearn: Learn; visit: Learn; jo
   });
   const scholarshipPrimary = () => !props.quiet && !economy.canApprentice() && !subviewAttention.licenses();
   const choices = createMemo(() =>
-    (["licenses", "careerGraph", "skills", "school"] as const)
-      .filter((key) => (key === "school" ? hasSchool() : key !== "skills" || hasMentoring()))
+    (["licenses", "careerGraph", "school"] as const)
+      .filter((key) => key !== "school" || hasSchool())
       .map((value) => ({
         value,
         label: t(`ops.track.${value}`),
@@ -670,7 +562,7 @@ export function Career(props: { quiet: boolean; onLearn: Learn; visit: Learn; jo
       <div class="course-picker">
         <Radio options={choices()} value={view()} onChange={setView} />
         <small class="inline-flex items-center gap-1">
-          {t("ops.mastery", { n: progression.completed().size, total: nodes.length })}
+          {t("ops.learnedCount", { n: progression.completed().size, total: nodes.length })}
           <Hint label={t("planner.requirements")}>
             <p>{t("opening.how")}</p>
             <p>{t("planner.hint")}</p>
@@ -686,14 +578,6 @@ export function Career(props: { quiet: boolean; onLearn: Learn; visit: Learn; jo
               onClick={() => learn(node())}
             >
               {t("ops.enroll", { title: title(node()) })}
-            </Button>
-          )}
-        </Show>
-        <Show when={view() === "licenses" && subviewAttention.skills()}>
-          {(mastery) => (
-            <Button size="sm" onClick={() => setView("skills")}>
-              <Award size={16} />
-              {mastery().reason}
             </Button>
           )}
         </Show>
@@ -719,18 +603,6 @@ export function Career(props: { quiet: boolean; onLearn: Learn; visit: Learn; jo
             learn={learn}
             visit={visit}
           />
-        </Show>
-        <Show when={hasMentoring() && view() === "skills"}>
-          <Show when={district.state().charter}>
-            {(charter) => (
-              <div class="specialty-note">
-                <BadgeCheck size={21} aria-hidden="true" />
-                <b>{t(`city.${charter()}`)}</b>
-                <Hint label={t(`city.${charter()}`)}>{t(`city.perk.${charter()}`)}</Hint>
-              </div>
-            )}
-          </Show>
-          <Specialties journey={props.journey} />
         </Show>
         <Show when={view() === "careerGraph"}>
           <CareerGraph quiet={props.quiet} learn={learn} visit={visit} inspect={inspect} selected={selected()} />

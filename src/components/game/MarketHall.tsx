@@ -1,6 +1,6 @@
 import { batch, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { ArrowLeftRight, Clock3, Gavel, Newspaper, Star } from "lucide-solid";
-import { products, catalog, auctionCycles, type Product } from "../../economy/auction";
+import { products, catalog, auctionCycles, swapCycles, type Product } from "../../economy/auction";
 import { cycleMs, goods, type Good } from "../../economy/district";
 import { Resource } from "../../economy/inventory";
 import { ProgressionNode } from "../../progression/data";
@@ -313,9 +313,7 @@ function Barter(props: HallProps) {
       <div class="article-title">
         <h2>
           {t("hall.exchange")}{" "}
-          <Hint label={t("hall.exchange")}>
-            {t("hall.exchangeHelp", { seconds: (auction.swapCycles() * cycleMs) / 1000 })}
-          </Hint>
+          <Hint label={t("hall.exchange")}>{t("hall.exchangeHelp", { seconds: (swapCycles * cycleMs) / 1000 })}</Hint>
         </h2>
       </div>
 

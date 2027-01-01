@@ -184,15 +184,14 @@ try {
   assert.equal(await focus.locator("button").count(), 0);
   await click("Settings");
 
-  // A letter, two honors and a specialty are ready on the same paused save.
+  // A letter and two honors are ready on the same paused save.
   const late = structuredClone(specialty);
-  trainSeat(late, "Honors", "Mentoring", "Listing");
-  const { work, finance, academy, company } = late.district;
+  trainSeat(late, "Honors", "Listing");
+  const { work, finance, company } = late.district;
   Object.assign(late.district, { stage: 3, earned: 400, charter: "maker", contracts: [] });
   work.shifts.papers = late.actor.progression.metrics.Handwork = 500;
   work.honors = ["Handwork"];
   work.deals = { Handwork: "partner", Investment: "cash" };
-  academy.points = 60;
   finance.income = 100;
   company.name = "Union Works";
   const { balances } = late.actor.inventory.circulation;
@@ -208,7 +207,7 @@ try {
     assert.equal(await primary.evaluate((button) => button.closest("[data-honor]").dataset.honor), id);
     await primary.click();
   }
-  assert.match(await primary.innerText(), /Choose a specialty/);
+  assert.equal(await page.locator("[data-honor] button").count(), 0);
 
   // A deposit supplies the last fifty cents of the bank's $100 offering.
   await tab("Invest");

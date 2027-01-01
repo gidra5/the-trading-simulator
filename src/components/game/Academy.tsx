@@ -38,7 +38,16 @@ import {
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { ProgressionNode } from "../../progression/data";
 import { district, actor } from "../../routes/game/state";
-import { branches, trials, program, research, techs, thresholds, type Technology } from "../../economy/knowledge";
+import {
+  bookCost,
+  branches,
+  trials,
+  program,
+  research,
+  techs,
+  thresholds,
+  type Technology,
+} from "../../economy/knowledge";
 import { boroughs } from "../../economy/metropolis";
 import { Collapse } from "../../ui-kit/Collapse";
 import { Hint } from "../../ui-kit/Hint";
@@ -215,12 +224,8 @@ function SubjectDetails(props: { tech: Technology; expanded: boolean; featured: 
                 </small>
               }
             >
-              <Button
-                size="sm"
-                disabled={academy().points < district.bookCost()}
-                onClick={() => district.publish(tech)}
-              >
-                {t("school.book", { cost: district.bookCost() })}
+              <Button size="sm" disabled={academy().points < bookCost} onClick={() => district.publish(tech)}>
+                {t("school.book", { cost: bookCost })}
               </Button>
             </Show>
           </Show>
@@ -454,11 +459,7 @@ export function Academy(props: { quiet: boolean }) {
               <Hint label={t("school.path")}>
                 <Show
                   when={learned("library")}
-                  fallback={
-                    <p>
-                      {learned("apprentices") ? t("school.press", { cost: district.bookCost() }) : t("school.first")}
-                    </p>
-                  }
+                  fallback={<p>{learned("apprentices") ? t("school.press", { cost: bookCost }) : t("school.first")}</p>}
                 >
                   <p>{t("school.library", { amount: formatMoney(district.royaltyRate()) })}</p>
                 </Show>

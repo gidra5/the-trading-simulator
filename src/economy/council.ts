@@ -364,10 +364,7 @@ export function createCouncil(
     const available = (id: keyof Accounts, due: number) => Math.min(due, Math.floor(circulation.balance(id)));
     const receipts = {
       bank: available("bank", Math.max(0, Math.floor(state().finance.taxes) - office().collected)),
-      households: available(
-        "households",
-        [7, 10, 14][draft.tax] + (state().academy.mastery.Government === "specialist" ? 8 : 0),
-      ),
+      households: available("households", [7, 10, 14][draft.tax]),
       industry: available("industry", stores + [0, 4, 7][draft.tax] + (stores + shops) * [0, 1, 3][draft.tax]),
       employers: available("employers", jobs + (labor?.fees ?? 0)),
     };
@@ -397,7 +394,7 @@ export function createCouncil(
   const projected = (draft: Code, support: Polls, treasury: number, rolls: Polls, trust: Polls) => {
     const total = blocs.reduce((n, b) => n + rolls[b], 0);
     const approval = blocs.reduce((n, b) => n + support[b] * rolls[b], 0) / total;
-    const pledge = promiseKept(draft) ? (state().academy.mastery.Government === "mentor" ? 13 : 7) : -9;
+    const pledge = promiseKept(draft) ? 7 : -9;
     const deficit = treasury < 0 ? Math.min(24, Math.ceil(-treasury / 3) + 4) : 0;
     const pact = pactPoll(draft);
     const standing = Math.round(blocs.reduce((n, b) => n + (trust[b] - 50) * rolls[b], 0) / (5 * total));

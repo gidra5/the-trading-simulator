@@ -17,8 +17,8 @@ const dictionary = async (lang, file) => (await import(`../src/i18n/game/${lang}
 
 async function check(locale, other) {
   const lang = locale.slice(0, 2);
-  const [home, common, city, work, ops, mastery] = await Promise.all(
-    ["campaign", "common", "city", "work", "operations", "mastery"].map((file) => dictionary(lang, file)),
+  const [home, common, city, work, ops] = await Promise.all(
+    ["campaign", "common", "city", "work", "operations"].map((file) => dictionary(lang, file)),
   );
   const page = await browser.newPage({
     locale,
@@ -164,23 +164,19 @@ async function check(locale, other) {
     await inspect("letter", "#career-letter");
     await click(work["mail.partner"]);
     await inspect("focus", "#career-focus");
-    await click(work["work.specialize"].replace("{{ cost }}", "60"));
-    await inspect("training", ".practice-board");
-    await page.locator(".practice-option button").first().click();
+    await tab(city["tabs.skills"]);
     await tab(ops["ops.track.careerGraph"]);
     await inspect("graph", ".progression-graph");
     await tab(work["tabs.work"]);
     const focus = page.locator("#career-focus");
-    await focus.getByText(mastery["mastery.specialist.Handwork"], { exact: true }).waitFor();
+    const partnership = (text) => text["work.partner"].replace("{{ name }}", text["mail.from.Handwork"]);
+    await focus.getByText(partnership(work)).waitFor();
     // Change the language while Work stays mounted behind the menu.
     await click(home["home.menu"]);
     await page.locator(".game-title .language-picker select").selectOption(other);
     const resume = (await dictionary(other, "campaign"))["home.resume"];
     await page.locator(".game-title").getByRole("button", { name: resume, exact: true }).click();
-    await focus
-      .getByText((await dictionary(other, "mastery"))["mastery.specialist.Handwork"], { exact: true })
-      .waitFor();
-    assert.ok((await focus.innerText()).includes((await dictionary(other, "work"))["mail.from.Handwork"]));
+    await focus.getByText(partnership(await dictionary(other, "work"))).waitFor();
   } catch (error) {
     console.error(errors, (await page.locator("body").innerText()).slice(0, 2000));
     throw error;

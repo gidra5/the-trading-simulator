@@ -85,10 +85,8 @@ const careers = {
     await shifts("papers", 8);
     assert.equal(await cash(), start + 8 * 110);
     await tab("Career");
-    await tab("Training");
-    const habits = page.locator(".course").filter({ hasText: "Habits" });
-    await habits.getByRole("button", { name: "Learn", exact: true }).click();
-    await habits.getByText("Learned").waitFor();
+    await page.locator("[data-ready-skill=Habits]").click();
+    await page.locator("article[data-node=Habits][data-status=complete]").waitFor();
     const before = await cash();
     await skip(6);
     assert.ok((await cash()) > before, "Habits should earn shift pay without clicking");

@@ -1,5 +1,6 @@
 import { batch, createRoot } from "solid-js";
 import { createAccount, type Account } from "../economy/account";
+import { exchangeFeeRate } from "../economy/jobs";
 import { compareOrders, type RestingOrder } from "../market/order";
 import { progressionGraph, ProgressionNode } from "../progression/data";
 import { createProgression } from "../progression/interface";
@@ -149,9 +150,7 @@ export function bindBroker(game: Game, peers: GameSnapshot[]) {
             market: game.market,
             time: game.time,
             progression,
-            feeRate: () =>
-              (peer.district.work.deals.Trading === "partner" ? 0.00005 : 0.0001) *
-              (peer.district.academy.mastery.Trading === "mentor" ? 0.5 : 1),
+            feeRate: () => exchangeFeeRate(peer.district.work),
             debtCapitalizationRate: () => 0,
             maintenanceMargin: () => 0.05,
           },

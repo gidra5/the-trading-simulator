@@ -27,6 +27,7 @@ const favorites: Record<Product, Bid["bidder"]> = {
 type Sale = Bid & { product: Product; promoted: boolean };
 type Listing = { product: Product; closes: number; promoted: boolean; reserve: number; bids: Bid[] };
 export const auctionCycles = 8;
+export const swapCycles = 4;
 export const newAuction = () => ({
   live: null as Listing | null,
   sold: { radio: 0, tonic: 0, chronometer: 0, express: 0, pullman: 0 },
@@ -177,7 +178,6 @@ export function createAuction(
 
   // Barter uses the local relative prices, without the cash market's markup.
   // Every pair shares the same cooldown.
-  const swapCycles = () => (read().academy.mastery.Trading === "specialist" ? 2 : 4);
   const fee = () => (read().charter === "broker" ? 10 : 11);
   const value = (g: Good) =>
     Math.round(
@@ -205,7 +205,7 @@ export function createAuction(
       inventory.circulation.move(take, -units, "wallet");
       removeResource(give, cost);
       addResource(take, units);
-      write({ ...current(), nextSwap: read().cycle + swapCycles(), swaps: current().swaps + 1 });
+      write({ ...current(), nextSwap: read().cycle + swapCycles, swaps: current().swaps + 1 });
     });
   const desk = createTradeDesk(
     read,
@@ -218,7 +218,6 @@ export function createAuction(
   );
   return {
     desk,
-    swapCycles,
     tick() {
       bidding();
       desk.tick();

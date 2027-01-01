@@ -2,8 +2,7 @@ import { afterEach, expect, test } from "vitest";
 import { accounts } from "../src/economy/circulation";
 import { plans } from "../src/economy/district";
 import { Resource } from "../src/economy/inventory";
-import { masteryCost } from "../src/economy/knowledge";
-import { careerPaths, ProgressionMetric, ProgressionNode } from "../src/progression/data";
+import { ProgressionNode } from "../src/progression/data";
 import { saveFormat, validSave } from "../src/routes/game/saveFormat";
 import { actor, district, economy, resetProgress, restore, snapshot } from "../src/routes/game/state";
 
@@ -29,9 +28,8 @@ function start() {
 
 afterEach(resetProgress);
 
-test("training and mastering Handwork raise wages without spending cash", () => {
+test("Skilled hands and a partnership raise wages without spending cash", () => {
   start();
-  progression.grant(Handwork);
   inventory.addResource(Resource.Money, 100);
   const first = structuredClone(snapshot());
   const base = office.pay("papers");
@@ -47,21 +45,20 @@ test("training and mastering Handwork raise wages without spending cash", () => 
   progression.grant(HandworkProficiency);
   expect(office.pay("papers")).toBeGreaterThan(generalist);
   expect(cash()).toBe(remaining);
-  progression.grant(ProgressionNode.Mentoring);
-  office.reply(Handwork, "partner");
-  district.study(masteryCost - district.academy().points);
+  progression.grant(ProgressionNode.Negotiation);
   const trained = office.pay("papers");
-  district.specialize(Handwork, "specialist");
-  expect(district.academy().points).toBe(0);
-  expect(office.pay("papers")).toBeCloseTo(trained * 1.5, 2);
+  office.reply(Handwork, "partner");
+  expect(office.pay("papers")).toBeCloseTo(trained * 1.25, 2);
   const file = structuredClone(snapshot());
   expect(validSave({ ...file, format: saveFormat }, snapshot())).toBe(true);
   resetProgress();
   restore(file);
-  expect(district.academy().mastery.Handwork).toBe("specialist");
+  expect(district.state().work.deals.Handwork).toBe("partner");
   const wallet = cash();
   const employers = inventory.circulation.balance("employers");
-  office.shift("papers");
+  progression.grant(ProgressionNode.Duty);
+  office.clock("papers");
+  office.tick();
   expect(cash() - wallet).toBeCloseTo(office.pay("papers"));
   expect(employers - inventory.circulation.balance("employers")).toBeCloseTo(cash() - wallet);
   reconcile();
@@ -79,18 +76,10 @@ test("a distant trading goal orders shared prerequisites once without spending c
   reconcile();
 });
 
-function becomeContractor() {
-  [ProgressionNode.Mentoring, ProgressionNode.Blueprints, ProgressionNode.Renovations].forEach(progression.grant);
-  district.setWork({ ...district.state().work, deals: { Entrepreneur: "cash" } });
-  district.study(masteryCost);
-  district.specialize(Entrepreneur, "specialist");
-}
-
-test("contractor previews match the blueprint total from the first building", () => {
+test("building previews match the blueprint total from the first building", () => {
   start();
   inventory.addResource(Resource.Money, 200);
-  progression.grant(Entrepreneur);
-  becomeContractor();
+  progression.grant(ProgressionNode.Blueprints);
   let total = 0;
   for (const [i, kind] of [
     [274, "farm"],
@@ -98,7 +87,7 @@ test("contractor previews match the blueprint total from the first building", ()
     [276, "farm"],
   ] as const) {
     const preview = district.cost(kind, "riverside");
-    expect(preview).toBe(Math.ceil(plans[kind].cost * 0.8));
+    expect(preview).toBe(plans[kind].cost);
     total += preview;
     district.sketch(i, kind);
     expect(district.pricePlan()).toBe(total);
@@ -109,23 +98,20 @@ test("contractor previews match the blueprint total from the first building", ()
   reconcile();
 });
 
-test("a contractor's discount carries through to upgrades and salvage uses the actual investment", () => {
+test("upgrade previews match the payment and salvage uses the actual investment", () => {
   start();
   inventory.addResource(Resource.Money, 200);
-  progression.grant(Entrepreneur);
+  progression.grant(ProgressionNode.Renovations);
   district.build(274, "farm");
   const plot = () => district.state().plots[274];
-  const regular = district.upgradeCost(plot(), 274);
-  becomeContractor();
-  const discounted = district.upgradeCost(plot(), 274);
-  expect(discounted).toBeLessThan(regular);
+  const upgrade = district.upgradeCost(plot(), 274);
   const before = cash();
   district.manage(274, "upgrade");
-  expect(cash()).toBe(before - discounted);
-  const invested = plans.farm.cost + discounted;
+  expect(cash()).toBe(before - upgrade);
+  const invested = plans.farm.cost + upgrade;
   expect(plot().paid).toBe(invested);
   reconcile();
   district.manage(274, "remove");
-  expect(cash()).toBe(before - discounted + Math.floor(invested * 0.65));
+  expect(cash()).toBe(before - upgrade + Math.floor(invested * 0.65));
   reconcile();
 });

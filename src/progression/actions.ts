@@ -163,7 +163,6 @@ export function gateActions({ actor, district: d, economy: e }: Game) {
       setProfitShare: N.Benefits,
       bidFor: N.Projects,
       supply: N.Projects,
-      specialize: N.Mentoring,
       learn: N.Science,
       publish: N.Publishing,
       licensePatent: N.Patents,

@@ -9,7 +9,7 @@ import {
 } from "../../progression/data";
 import { createRoutines } from "../../economy/routine";
 import { equipped } from "../../economy/household";
-import { createJobs } from "../../economy/jobs";
+import { createJobs, exchangeFeeRate } from "../../economy/jobs";
 import { Resource } from "../../economy/inventory";
 import { Need } from "../../economy/needs";
 import { handRecipes, goods, isRawGood, type Good } from "../../economy/district";
@@ -60,9 +60,7 @@ export function createGame() {
     progressionGraph,
     sampleCraftingQuality: distributions.sampleLogNormal,
     sampleSleepDuration: (durationMs) => Math.max(1, distributions.sampleNormal(durationMs, durationMs / 12)),
-    feeRate: (): number =>
-      (district.state().work.deals.Trading === "partner" ? 0.00005 : 0.0001) *
-      (district.academy().mastery.Trading === "mentor" ? 0.5 : 1),
+    feeRate: (): number => exchangeFeeRate(district.state().work),
     debtCapitalizationRate: () => 0.00001,
     maintenanceMargin: () => 0.05,
 
@@ -70,8 +68,7 @@ export function createGame() {
       base: () => ({ Food: 100, Sleep: 100, Health: 100, Stress: 100 }),
       decayRates: () => {
         const rate = district.settling() ? 0 : 1e-4;
-        const recovery = district.academy().mastery.PersonalDevelopment === "mentor" ? 0.5 : 1;
-        return { Food: rate * recovery, Sleep: rate, Health: rate * recovery, Stress: rate };
+        return { Food: rate, Sleep: rate, Health: rate, Stress: rate };
       },
       thresholds: () => ({
         Food: [0.35, 0.7, 0.9, 1.5],

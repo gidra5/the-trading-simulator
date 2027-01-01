@@ -19,7 +19,7 @@ On Debian or Ubuntu, the **capital-city-amd64.deb** installer adds a Capital Cit
 - **Hard Winter** opens with $45 and Entrepreneurship. Deliver freight, then set aside the materials for two Exchange Tower stages by cycle 72. The first 36 cycles are snowy.
 - **Merchant Freeport** opens with $120 and access to both City and Exchange. Reach $1,500 in net worth by cycle 60. Moving money between your wallet and broker leaves that total unchanged.
 - **People’s Charter** starts you in City Hall with $33 of public debt. Win two elections and reach 70 average prosperity by cycle 120. Try funding three public works jobs in the second term.
-- **Open City** starts with all 101 skills, all four districts, rail freight, free construction and upgrades, and $100,000. The rest of the economy still runs.
+- **Open City** starts with all 100 skills, all four districts, rail freight, free construction and upgrades, and $100,000. The rest of the economy still runs.
 
 Timed scenarios start with the skills needed for their deadlines. First Avenue lets you choose every step yourself.
 
@@ -41,7 +41,7 @@ Open **Career** and tap a skill for its checklist. **Next step** takes you to th
 
 The queue stops at the first unmet requirement. Move a ready skill ahead of it to learn that skill immediately. Removing a prerequisite also removes the goals that depend on it.
 
-The [opening playtests](docs/career-playtests.md) target roughly two minutes per skill including reading and planning. Faster play earns skills sooner. Study points fund Academy research, publishing and specialization. See the [skill catalog](docs/game-design.md#complete-skill-catalog) for all 101 skills.
+The [opening playtests](docs/career-playtests.md) target roughly two minutes per skill including reading and planning. Faster play earns skills sooner. Spend study points on research and publishing at the Institute. See the [skill catalog](docs/game-design.md#complete-skill-catalog) for all 100 skills.
 
 **Save format.** Start a fresh city or load a `capital-city/6` save. Earlier files lack mineral stocks, shared reserves and gathering counters.
 
@@ -77,12 +77,12 @@ For a working example, import a `capital-city/6` copy of **Riverside.json** thro
 | Entrepreneurship | Buy a $32 garden or $36 sawmill in Riverside | Finish Exchange Tower |
 | Government official | Represent workers, Main Street or industry in City Hall | Win three elections |
 
-A career letter in **Work** offers a one-time check or a lasting partnership. Learn **Negotiation** to reply. After learning **Mentoring**, spend 60 study points to specialize. **Professional honors** lets you claim honors and start the next generation with a family grant and an optional apprenticeship. A published handbook also passes down a technology.
+A career letter in **Work** offers a one-time check or a lasting partnership. Learn **Negotiation** to reply. **Professional honors** lets you claim honors and start the next generation with a family grant and an optional apprenticeship. A published handbook also passes down a technology.
 
-### Develop a second specialty
+### Explore other careers
 
 - In **Work**, learn **Night Line** and follow the story after the introductory period. Keep a neighborhood project on your own schedule or take a deadline for better pay. Three decisions shape this generation’s benefits and the family album.
-- In **Career → Training**, choose a focus after a career offer. Look ahead in the Institute’s three branches, queue a goal and study the prerequisites in order. Trade published field guides with neighbors for courses you haven’t learned.
+- In **Career → Institute**, explore three research branches, queue a goal and study its prerequisites in order. Trade published field guides with neighbors for courses you haven’t learned.
 - **After hours** offers a boarding room, apartment or cottage once you learn Housekeeping. Clothing and water support paid shifts. Going without them keeps your ordinary pay. With Renovation and 24 supplied shifts, choose a home improvement.
 - Open **Goods → Wholesale** to buy and sell minerals as you unlock them. Mining advances gathering milestones even if you sell the ore. Buying minerals counts toward trade milestones. The Foundry turns iron ore into concentrate and stone into silica sand. Rail works uses iron ore for plates and native copper for coils.
 - In **Crafting → Workshop**, discover 41 products across six trades. Open the question mark beside your trade rank for a research lead. Sell the whole lot here or learn **Wholesale** and sell any quantity from **Goods → Wholesale**. Learn **Artisan contracts** to tune equipment and fill guild orders.
@@ -159,17 +159,17 @@ Run `pnpm test:hints` after building to check help dialogs, keyboard and touch c
 
 Run `pnpm test:bakery` after building to play from Gathering through engine assembly. It checks mining unlocks, tool and engine costs, recipe discovery, both planning skills, mixed batches, partial sales and layouts down to 320 px.
 
-Run `pnpm test:skill-planner` to queue a cross-branch goal, change its priority and inspect all 101 skills in each language. The built game also has phone and language walkthroughs. Run `pnpm test:mobile` for pinning and scroll restoration, `pnpm test:languages` for language changes and saves, and `pnpm test:localized-career`, `pnpm test:localized-city` and `pnpm test:localized-exchange` for localized journeys. Each starts its own local preview.
+Run `pnpm test:skill-planner` to queue a cross-branch goal, change its priority and inspect all 100 skills in each language. The built game also has phone and language walkthroughs. Run `pnpm test:mobile` for pinning and scroll restoration, `pnpm test:languages` for language changes and saves, and `pnpm test:localized-career`, `pnpm test:localized-city` and `pnpm test:localized-exchange` for localized journeys. Each starts its own local preview.
 
 Run `pnpm test:first-shift` for the grower opening or `node scripts/play-opening.mjs` to follow a worker to the first freight delivery. Use a second terminal against the preview server. These two scripts accept a game URL as their first argument. Older scenario walkthroughs listed below may still refer to the former cash-based licenses.
 
-- `pnpm test:career-journey` follows a founder with two waiting letters through a partnership, a cash offer, advanced practice, an honor and a visit to the Institute.
+- `pnpm test:career-journey` follows a founder with two waiting letters through a partnership, a cash offer, an honor and a visit to the Institute.
 - `pnpm test:careers`, `pnpm test:government` and `pnpm test:family` cover starting paths, elections and inheritance. `node scripts/play-lifetimes.mjs` takes seven careers through succession.
 - `pnpm test:campaign` plays from a blank profile to Exchange Tower. `node scripts/play-metropolis.mjs` targets all four landmarks. `pnpm test:city` imports an advanced city for late-game checks.
 - `pnpm test:planning` covers the camera, planning, sharing, saves and time controls. `node scripts/play-world.mjs` tests cross-district routes, pins and rail. `pnpm test:neighborhood` creates and reloads `test-results/capital-city/Riverside.json`.
 - `node scripts/play-workshop.mjs http://127.0.0.1:4182/game` checks household supplies. See the [feedback service guide](server/feedback/README.md) for private inbox tests.
 
-Additional playtests cover the trade desk, merchant defaults, story chapters, training, home improvements, editions and search. Run `pnpm test:rooms` to check the private service and two four-founder campaigns. After a production build, `pnpm test:partners` uses a local in-memory service and two browser profiles. Run `node scripts/play-contracts.mjs` for vacancy, counteroffer and shipping checks. See [running shared worlds](server/partners/README.md) for deployment.
+Additional playtests cover the trade desk, merchant defaults, story chapters, research, home improvements, editions and search. Run `pnpm test:rooms` to check the private service and two four-founder campaigns. After a production build, `pnpm test:partners` uses a local in-memory service and two browser profiles. Run `node scripts/play-contracts.mjs` for vacancy, counteroffer and shipping checks. See [running shared worlds](server/partners/README.md) for deployment.
 
 The [market profile](docs/simulation-profiling.md) includes the command for reproducing the eight-hour model test.
 

@@ -49,7 +49,7 @@ try {
   await page.getByText("Rose · Generation 2").waitFor();
   await page.getByText("Handwork", { exact: true }).waitFor();
   assert.deepEqual(errors, []);
-  console.log("First Avenue, union offer, reload, mastery, inheritance and family album passed");
+  console.log("First Avenue, union offer, reload, honor, inheritance and family album passed");
 } catch (e) {
   console.error(errors, (await page.locator("body").innerText()).slice(0, 2000));
   await photo("family-failure");

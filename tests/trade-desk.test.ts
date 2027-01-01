@@ -89,7 +89,9 @@ test("every distinct pair settles with the displayed inputs, barter spreads and 
       if (give !== Money && take !== Money) {
         expect(stock().Money).toBe(before.Money);
         expect(desk.quote({ give: Tools, take: Food, units: 1 }).status).toBe("cooldown");
-        advance(4);
+        advance(3);
+        expect(desk.quote({ give: Tools, take: Food, units: 1 }).status).toBe("cooldown");
+        advance();
         expect(desk.quote({ give: Tools, take: Food, units: 1 }).status).toBe("ready");
       }
     }
@@ -276,16 +278,4 @@ test("pair breakouts use strictly earlier closes, never the active cycle or a ti
   advance();
   expect(stock().Food).toBe(2);
   expect(book().history[0].event).toBe("fill");
-});
-
-test("professional traders can swap a different pair after only two cycles", () => {
-  const { city, inv, desk, advance } = start();
-  city.restore({ ...city.state(), academy: { ...city.state().academy, mastery: { Trading: "specialist" } } });
-  inv.addResource(Tools, 20);
-  expect(city.auction.swapCycles()).toBe(2);
-  expect(desk.spot({ give: Tools, take: Food, units: 1 })).toBe(true);
-  advance();
-  expect(desk.spot({ give: Tools, take: Commodities, units: 1 })).toBe(false);
-  advance();
-  expect(desk.spot({ give: Tools, take: Commodities, units: 1 })).toBe(true);
 });

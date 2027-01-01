@@ -15,7 +15,6 @@ import {
 } from "lucide-solid";
 import { createMemo, For, Show } from "solid-js";
 import { invitations, jobs, jobSkills, shiftStudy, type Job } from "../../economy/jobs";
-import { masteryCost } from "../../economy/knowledge";
 import { Resource } from "../../economy/inventory";
 import { ProgressionNode, type CareerPath } from "../../progression/data";
 import { t } from "../../i18n/game";
@@ -139,8 +138,6 @@ export function createWorkRecord(focus: Focus) {
   };
   const showRead = () =>
     pending().includes(journey.focus()) && (!suggested("work") || journey.focus() !== pending()[0]);
-  const training = () => trained(ProgressionNode.Mentoring) && district.canMaster(journey.focus());
-  const onTraining = () => active() === "skills" && journey.view() === "skills";
   const showStory = () =>
     active() === "work" && !online.seat() && trained(ProgressionNode.Story) && office.story.visible();
   const primary = createMemo(() => {
@@ -157,10 +154,7 @@ export function createWorkRecord(focus: Focus) {
     if (pending().length && (active() === "work" || !trained(ProgressionNode.Handwork))) return "invitation";
     if (showStory() && office.story.available() && (office.story.canAid() || office.story.canSignOff())) return "story";
     if (claimable()) return claimable();
-    if (showFocus() && licenses().length) {
-      if (showRead()) return "read";
-      if (training() && !onTraining() && district.academy().points >= masteryCost) return "mastery";
-    }
+    if (showFocus() && licenses().length && showRead()) return "read";
     return "shift";
   });
   return {
@@ -171,8 +165,6 @@ export function createWorkRecord(focus: Focus) {
     goals,
     suggested,
     showRead,
-    training,
-    onTraining,
     showStory,
     primary,
   };
@@ -358,11 +350,8 @@ function CareerFocus(props: WorkProps) {
     primary,
     suggested,
     showRead,
-    training,
-    onTraining,
   } = props.record;
   const { focus, licenses, pending } = journey;
-  const points = () => district.academy().points;
   const read = (path: CareerPath) => {
     if (trained(ProgressionNode.Handwork)) journey.open("work");
     journey.pick(path);
@@ -447,32 +436,12 @@ function CareerFocus(props: WorkProps) {
                   </Show>
                 )}
               </Show>
-              <Show when={training() && !onTraining()}>
-                <Button
-                  size="sm"
-                  variant={primary() === "mastery" ? "primary" : "secondary"}
-                  attention={primary() === "mastery" ? "ready" : undefined}
-                  onClick={() => journey.open("training")}
-                >
-                  <BookOpen size={16} />
-                  {points() >= masteryCost
-                    ? t("work.specialize", { cost: masteryCost })
-                    : t("work.trainingProgress", { points: formatAmount(points()), cost: masteryCost })}
-                </Button>
-              </Show>
-              <Show when={district.academy().mastery[path]}>
-                {(track) => (
-                  <small class="seal">
-                    <BadgeCheck size={16} />
-                    {t(`mastery.${track()}.${path}`)}
-                  </small>
-                )}
-              </Show>
               <Show
                 when={
                   trained(jobSkills.library) &&
                   office.canWork("library") &&
-                  ((training() && points() < masteryCost) || (path === ProgressionNode.Science && step().next))
+                  path === ProgressionNode.Science &&
+                  step().next
                 }
               >
                 <Button size="sm" onClick={() => office.shift("library")}>

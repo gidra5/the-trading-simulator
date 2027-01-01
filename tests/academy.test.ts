@@ -1,29 +1,20 @@
 import { afterEach, expect, test } from "vitest";
-import { actor, district, resetProgress, snapshot, restore } from "../src/routes/game/state";
+import { actor, district, economy, resetProgress, snapshot, restore } from "../src/routes/game/state";
 import { saveFormat, validSave, type SaveFile } from "../src/routes/game/saveFormat";
-import { createJobs, shiftStudy } from "../src/economy/jobs";
-import { masteryCost, program, research, techs, tracks } from "../src/economy/knowledge";
-import { Need } from "../src/economy/needs";
-import { Resource } from "../src/economy/inventory";
-import { careerPaths, ProgressionNode } from "../src/progression/data";
-import { cycleMs } from "../src/economy/district";
+import { shiftStudy } from "../src/economy/jobs";
+import { program, research, techs } from "../src/economy/knowledge";
+import { ProgressionNode } from "../src/progression/data";
 
-const office = createJobs(actor, district, () => 1);
-const start = (node: ProgressionNode) => {
+const { academy, learned, planResearch, study } = district;
+const startResearch = () => {
   district.found("classic", "Ella");
-  actor.progression.grant(Handwork);
-  actor.progression.grant(ProgressionNode.Duty);
-  actor.progression.grant(ProgressionNode.Mentoring);
-  if (node === Science) [ProgressionNode.ResearchPlan, ProgressionNode.Publishing].forEach(actor.progression.grant);
-  for (let i = 0; i < 10; i++) office.shift("papers");
-  actor.progression.grant(node);
+  actor.progression.grant(ProgressionNode.ResearchPlan);
+  actor.progression.grant(ProgressionNode.Publishing);
 };
-const { academy, learned, planResearch, study, specialize } = district;
-const { Science, Handwork, Government, Investment, Management, Entrepreneur } = ProgressionNode;
 afterEach(resetProgress);
 
 test("a full research path spends only earned points and survives a save", () => {
-  start(Science);
+  startResearch();
   planResearch("robotics");
   expect(academy().plan).toEqual(["machining", "switchyard", "assembly", "automation", "robotics"]);
   study(47);
@@ -43,7 +34,7 @@ test("a full research path spends only earned points and survives a save", () =>
 });
 
 test("every subject has a reachable path and a book, and known subjects are paid for only once", () => {
-  start(Science);
+  startResearch();
   study(10000);
   const initial = academy().points;
   for (const tech of techs) {
@@ -63,8 +54,10 @@ test("every subject has a reachable path and a book, and known subjects are paid
   district.restore({ ...district.state(), academy: { ...academy(), perks: ["endowment"] } });
   expect(district.royaltyRate()).toBe(48);
 });
-test("planning needs the Institute and save validation rejects incorrect paths and unearned specialties", () => {
-  start(Handwork);
+
+test("planning needs Study plans and save validation rejects incorrect paths", () => {
+  district.found("classic", "Ella");
+  actor.progression.grant(ProgressionNode.Science);
   planResearch("apprentices");
   expect(academy().plan).toEqual([]);
   const data: SaveFile = { ...structuredClone(snapshot()), format: saveFormat };
@@ -72,116 +65,24 @@ test("planning needs the Institute and save validation rejects incorrect paths a
   expect(validSave(data, snapshot())).toBe(true);
   a.plan = ["automation", "machining"];
   expect(validSave(data, snapshot())).toBe(false);
-  a.plan = [];
-  a.mastery.Handwork = "specialist";
-  expect(validSave(data, snapshot())).toBe(false);
 });
 
-test.each(careerPaths)(
-  "%s offers two mutually exclusive, lifetime specialties after replying to its letter",
-  (path) => {
-    start(path);
-    const saved = structuredClone(snapshot());
-    for (const track of tracks) {
-      restore(saved);
-      specialize(path, track);
-      expect(academy().mastery[path]).toBeUndefined();
-      district.setWork({ ...district.state().work, deals: { [path]: "cash" } });
-      specialize(path, track);
-      expect(academy().mastery[path]).toBeUndefined();
-      study(masteryCost * 2);
-      specialize(path, track);
-      specialize(path, track === "specialist" ? "mentor" : "specialist");
-      expect(academy().mastery[path]).toBe(track);
-      expect(academy().points).toBe(masteryCost);
-      expect(validSave({ ...structuredClone(snapshot()), format: saveFormat }, snapshot())).toBe(true);
-    }
-  },
-);
-
-test("a first publication opens two distinct routes to scientific mastery", () => {
-  start(Science);
+test("a Science partnership improves library shifts while publishing still costs 40 points", () => {
+  startResearch();
+  actor.progression.grant(ProgressionNode.Negotiation);
   study(300);
   planResearch("library");
   district.publish("apprentices");
-  office.reply(Science, "cash");
-  const saved = structuredClone(snapshot());
-  specialize(Science, "mentor");
-  expect(shiftStudy("library", district)).toBe(16);
-  expect(district.bookCost()).toBe(40);
-  restore(saved);
-  specialize(Science, "specialist");
   expect(shiftStudy("library", district)).toBe(8);
-  expect(district.bookCost()).toBe(20);
+  economy.office.reply(ProgressionNode.Science, "partner");
+  expect(shiftStudy("library", district)).toBe(16);
   const before = academy().points;
   district.publish("library");
-  expect(before - academy().points).toBe(20);
-});
-
-test("a laborer's premium applies to automatic shifts", () => {
-  start(Handwork);
-  for (let i = 0; i < 50; i++) office.shift("papers");
-  office.reply(Handwork, "cash");
-  study(masteryCost);
-  specialize(Handwork, "specialist");
-  office.clock("papers");
-  const before = actor.inventory.resources().Money;
-  office.tick();
-  expect(actor.inventory.resources().Money - before).toBeCloseTo(1.5);
-});
-test("mindful workers recover three calm per shift and personnel directors cut the actual payroll", () => {
-  const personal = ProgressionNode.PersonalDevelopment;
-  start(personal);
-  actor.inventory.addResource(Resource.Money, 100);
-  actor.progression.grant(ProgressionNode.Hiring);
-  district.setWork({ ...district.state().work, deals: { PersonalDevelopment: "cash", Management: "cash" } });
-  study(2 * masteryCost);
-  specialize(personal, "specialist");
-  actor.needs.consumeNeed(Need.Stress, 10);
-  office.shift("papers");
-  expect(actor.needs.needs().Stress).toBe(93);
-
-  district.register("Evergreen");
-  district.hire("engineer");
-  const regular = district.payroll();
-  specialize(Management, "specialist");
-  expect(district.payroll()).toBeCloseTo(regular * 0.7);
-  const wallet = actor.inventory.resources().Money;
-  district.advance(cycleMs);
-  expect(wallet - actor.inventory.resources().Money).toBeCloseTo(regular * 0.7);
-});
-
-test("career benefits apply to both previews and the actual simulation", () => {
-  start(Management);
-  actor.inventory.addResource(Resource.Money, 2000);
-  for (const path of [Government, Entrepreneur, Investment]) actor.progression.grant(path);
-  district.setWork({
-    ...district.state().work,
-    deals: { Government: "cash", Entrepreneur: "cash", Investment: "cash", Management: "cash" },
-  });
-  study(500);
-  const revenue = () => district.council.budget(district.state().council.code).revenue;
-  const before = revenue();
-  specialize(Government, "specialist");
-  expect(revenue()).toBe(before + 8);
-  specialize(Investment, "specialist");
-  expect(district.bank.savingsRate()).toBe(30);
-  specialize(Management, "mentor");
-  district.register("Evergreen");
-  district.crew.assign("dispatcher");
-  expect(district.crew.quote("dispatcher").due).toBe(1);
-  district.advance(cycleMs);
-  expect(district.crew.completed()).toBe(1);
-  specialize(Entrepreneur, "specialist");
-  district.build(274, "farm");
-  actor.progression.grant(ProgressionNode.Blueprints);
-  district.sketch(299, "mill");
-  expect(district.cost("mill", "riverside")).toBe(29);
-  expect(district.pricePlan()).toBe(29);
+  expect(before - academy().points).toBe(40);
 });
 
 test("neighborhood book exchanges transfer knowledge once and update the remaining automatic study plan", () => {
-  start(Science);
+  startResearch();
   actor.progression.grant(ProgressionNode.Teaching);
   study(268);
   planResearch("library");

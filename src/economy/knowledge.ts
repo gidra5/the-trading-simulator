@@ -1,6 +1,5 @@
 import type { items, trades } from "./fabrication";
 import type { Borough } from "./metropolis";
-import type { CareerPath } from "../progression/data";
 import { createRng } from "../rng";
 export const branches = ["coldStorage", "apprentices", "machining"] as const;
 export const techs = [
@@ -95,9 +94,7 @@ export const fieldGuides = {
   uptown: { offer: "sanitation", take: "correspondence" },
   heights: { offer: "assembly", take: "powerGrid" },
 } as const satisfies Record<Borough, { offer: Technology; take: Technology }>;
-export const tracks = ["specialist", "mentor"] as const;
-export type Mastery = (typeof tracks)[number];
-export const masteryCost = 60;
+export const bookCost = 40;
 
 // A focus is an ordered, self-contained program. It can start at any branch
 // and skips subjects already learned from a family book or a previous plan.
@@ -124,7 +121,6 @@ export type Perk = (typeof opportunities)[number];
 export const thresholds = [250, 2000, 12500, 60000];
 export const newAcademy = () => ({
   points: 0,
-  mastery: {} as Partial<Record<CareerPath, Mastery>>,
   plan: [] as Technology[],
   tech: [] as Technology[],
   books: [] as Technology[],

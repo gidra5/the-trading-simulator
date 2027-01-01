@@ -1,5 +1,11 @@
 # Career playtests
 
+## 2027-01-01 · Milestone 55 · Career progression and publishing
+
+I compared Open City seed 17 on `f4d216f` with the production build for this milestone. The Career screen now has Skills, Tree and Institute. The graph and catalogue contain 100 skills across ten branches, down from 101. Research has seven skills and the Institute still has 27 subjects. A new export contains eight Academy fields, down from nine. Both runs completed without page errors.
+
+The [career walkthrough](../scripts/play-career-journey.mjs) followed two invitations through a partnership, a cash payment and a paid work honor. The [Institute walkthrough](../scripts/play-academy.mjs) checked that a library shift with Apprenticeships earned 8 points before the partnership and 16 afterwards. Both handbooks cost 40 points. The five-stage study plan survived a checkpoint and completed while the founder was in After hours.
+
 ## 2026-12-29 · Milestone 54 · Home improvements, Career focus and histogram keyboard access
 
 I compared production builds of `14f43a2` and Milestone 54 in Chromium 148 using Open City seed 17. I followed Next move to a townhouse after 24 shifts. For Training I started on mastered Enterprise with Research eligible for specialization.

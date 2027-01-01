@@ -8,7 +8,7 @@ import { createLogistics, newNetwork, warehouseLimit } from "./logistics";
 import { newWork } from "./jobs";
 import { nightLineDemand } from "./story";
 import { newCouncil, createCouncil } from "./council";
-import { careerPaths, handSkills, ProgressionNode, type CareerPath } from "../progression/data";
+import { careerPaths, handSkills, ProgressionNode } from "../progression/data";
 import { energizedCells, zoning } from "./zoning";
 import { forecast, seasonAt, weatherOutput } from "./weather";
 import { validCell } from "./world";
@@ -39,8 +39,7 @@ import {
   drawPerks,
   research,
   thresholds,
-  masteryCost,
-  type Mastery,
+  bookCost,
   program,
   type Perk,
   type Technology,
@@ -493,11 +492,6 @@ export const createDistrict = (
   const selectPerk = (pick: Perk) => {
     if (offered().includes(pick)) updateSchool({ perks: [...academy().perks, pick] });
   };
-  const canMaster = (path: CareerPath) => trained(path) && !!state().work.deals[path] && !academy().mastery[path];
-  const specialize = (path: CareerPath, track: Mastery) => {
-    if (!canMaster(path) || academy().points < masteryCost) return;
-    updateSchool({ points: academy().points - masteryCost, mastery: { ...academy().mastery, [path]: track } });
-  };
   const study = (amount: number) => {
     if (amount > 0) {
       updateSchool({ points: academy().points + studyGain(state(), amount) });
@@ -525,13 +519,11 @@ export const createDistrict = (
     if (!sameItems(next, academy().plan)) updateSchool({ plan: next });
     followPlan();
   };
-  const bookCost = () => (academy().mastery.Science === "specialist" ? 20 : 40);
   const royaltyRate = () => (learned("syndication") ? 24 : 14) * (perk("endowment") ? 2 : 1);
   const studyRate = () => (perk("nightSchool") ? 3 : 2) + Number(learned("correspondence"));
   const publish = (tech: Technology) => {
-    if (!learned(tech) || !learned("library") || academy().books.includes(tech) || academy().points < bookCost())
-      return;
-    updateSchool({ points: academy().points - bookCost(), books: [...academy().books, tech] });
+    if (!learned(tech) || !learned("library") || academy().books.includes(tech) || academy().points < bookCost) return;
+    updateSchool({ points: academy().points - bookCost, books: [...academy().books, tech] });
   };
   const licensePatent = (area: Borough, tech: Technology) =>
     batch(() => {
@@ -630,9 +622,7 @@ export const createDistrict = (
   const salaries = () =>
     (healthPlan() ? 2 * covered() : 0) +
     (training() ? 2 : 0) +
-    (academy().mastery.Management === "specialist" ? 0.7 : 1) *
-      council.wageFactor() *
-      company().staff.reduce((sum, r) => sum + wages[r] + (perk("union") ? 3 : 0), 0);
+    council.wageFactor() * company().staff.reduce((sum, r) => sum + wages[r] + (perk("union") ? 3 : 0), 0);
   const bidFor = (project: Project) =>
     batch(() => {
       const c = company();
@@ -822,7 +812,6 @@ export const createDistrict = (
       (state().finance.policy === "freight" ? 3 : 0) +
       Math.min(10, company().wins.bridge) +
       (learned("switchyard") ? 3 : 0) +
-      (academy().mastery.Entrepreneur === "mentor" ? 8 : 0) +
       (perk("freight") ? 2 : 0));
   const freightRate = () =>
     (1 + 0.08 * boroughs.filter((b) => policies()[b] === "commerce").length) *
@@ -944,7 +933,6 @@ export const createDistrict = (
     engineer,
     capacity,
     automation,
-    study,
   );
   const canTrial = (branch: keyof typeof trials) =>
     science() &&
@@ -989,10 +977,7 @@ export const createDistrict = (
   const cost = (kind: Building, borough: Borough) => {
     if (builder()) return 0;
     return Math.ceil(
-      plans[kind].cost *
-        (academy().mastery.Entrepreneur === "specialist" ? 0.8 : 1) *
-        (crests().includes("patron") ? 0.85 : 1) *
-        (policies()[borough] === "commerce" ? 1.15 : 1),
+      plans[kind].cost * (crests().includes("patron") ? 0.85 : 1) * (policies()[borough] === "commerce" ? 1.15 : 1),
     );
   };
   const changePlot = (i: number, plot: Facility | null) =>
@@ -1185,7 +1170,6 @@ export const createDistrict = (
       Number(learned("agronomy") && output === Food) +
       Number(learned("forestry") && output === Commodities) +
       Number(learned("antibiotics") && output === Medicine) +
-      Number(academy().mastery.Engineering === "mentor" && power) +
       2 * Number(learned("robotics") && state().network.shops[i]?.shift === "machine") +
       Number(learned("assembly") && output === Engines) +
       Number(perk("harvest") && output === Food) +
@@ -1620,9 +1604,6 @@ export const createDistrict = (
     seminar,
     teach,
     royaltyRate,
-    bookCost,
-    canMaster,
-    specialize,
     publish,
     licensePatent,
     canTrial,

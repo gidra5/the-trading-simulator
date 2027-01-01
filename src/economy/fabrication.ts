@@ -348,7 +348,6 @@ export function createFabrication(
   unlocked: () => boolean,
   capacity: () => number,
   canAutomate: () => boolean,
-  study: (points: number) => void,
 ) {
   const bench = () => read().fabrication;
   const lot = (i: Item) => bench().lots[i] ?? { units: 0, grade: 100, made: 0 };
@@ -386,19 +385,14 @@ export function createFabrication(
   const grade = (i: Item, automated: boolean) => {
     const r = recipes[i];
     const training = read().company.benefits.includes("trainingStipend") ? 8 : 0;
-    const engineering = read().academy.mastery.Engineering === "specialist" ? 20 : 0;
     if (automated)
-      return Math.min(
-        150,
-        100 + (mastery(r.trade) === "master" ? 15 : 0) + (installed("lathe") ? 10 : 0) + engineering + training,
-      );
+      return Math.min(150, 100 + (mastery(r.trade) === "master" ? 15 : 0) + (installed("lathe") ? 10 : 0) + training);
     const ingredients = items.filter((p) => r.parts[p]);
     const input = ingredients.length ? ingredients.reduce((sum, p) => sum + lot(p).grade, 0) / ingredients.length : 100;
     return Math.min(
       150,
       Math.round(
         85 +
-          engineering +
           training +
           (installed("overalls") ? 5 : 0) +
           (input - 100) / 2 +
@@ -420,7 +414,6 @@ export function createFabrication(
       const units = old.units + r.yield;
       lots[i] = { units, grade: Math.round((old.grade * old.units + quality * r.yield) / units), made: old.made + 1 };
       change({ lots });
-      if (!automated && read().academy.mastery.Handwork === "mentor") study(3);
     });
   const demand = () => items[Math.floor(read().cycle / 12) % items.length];
   const brand = () => bench().brand;

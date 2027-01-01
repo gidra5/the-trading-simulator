@@ -17,7 +17,6 @@ import type { CityDesk } from "../src/components/game/nextGoal";
 import { cycleMs } from "../src/economy/district";
 import { opening } from "../src/economy/editions";
 import { projectGoal } from "../src/economy/household";
-import { masteryCost } from "../src/economy/knowledge";
 import { Resource } from "../src/economy/inventory";
 import { Need } from "../src/economy/needs";
 import { t } from "../src/i18n/game";
@@ -61,7 +60,8 @@ test("only unlocked tabs report ready skills and the count follows learning", ()
 
 test("only the Career catalogue takes Learn out of the focus card", () => {
   district.found("classic", "Jan");
-  train(N.Mentoring);
+  train(N.Freight);
+  train(N.Science);
   actor.progression.addMetric(M.Handwork, 180);
   const focus = createRoot((stop) => {
     dispose = stop;
@@ -80,7 +80,7 @@ test("only the Career catalogue takes Learn out of the focus card", () => {
     });
   });
   expect(focus.goal()?.action).toMatchObject({ kind: "skill", node: N.Duty });
-  for (const view of ["school", "skills", "careerGraph"] as const) {
+  for (const view of ["school", "careerGraph"] as const) {
     focus.journey.setView(view);
     expect(focus.action()).toMatchObject({ kind: "skill", node: N.Duty });
     expect(focus.direct()).toBe(true);
@@ -484,20 +484,4 @@ test("Career counts seminar exchanges only when the handbook is ready and clears
   district.teach("foundry");
   expect(attention("skills")).toBeNull();
   expect(readySeminars()).toBe(0);
-});
-
-test("Career and Specialties sub-tab mastery alerts both require enough study points", () => {
-  const { attention } = session("skills");
-  train(N.Mentoring);
-  const work = district.state().work;
-  district.setWork({ ...work, deals: { ...work.deals, Handwork: "partner" } });
-  district.restore({ ...district.state(), academy: { ...district.academy(), points: masteryCost - 1 } });
-  expect(subviewAttention.skills()).toBeNull();
-  expect(attention("skills")).toBeNull();
-  district.restore({ ...district.state(), academy: { ...district.academy(), points: masteryCost } });
-  expect(subviewAttention.skills()).toEqual({ tone: "ready", count: 1, reason: t("mastery.ready", { count: 1 }) });
-  expect(attention("skills")).toEqual(subviewAttention.skills());
-  district.specialize(N.Handwork, "specialist");
-  expect(subviewAttention.skills()).toBeNull();
-  expect(attention("skills")).toBeNull();
 });

@@ -7,7 +7,6 @@ import { roles } from "../src/economy/company";
 import { cycleMs, goods, stages } from "../src/economy/district";
 import { Resource } from "../src/economy/inventory";
 import { invitations } from "../src/economy/jobs";
-import { masteryCost } from "../src/economy/knowledge";
 import { t } from "../src/i18n/game";
 import { neighborhood } from "../src/partners/common";
 import { newContracts } from "../src/partners/contracts";
@@ -76,11 +75,10 @@ test("Trading uses fills for letters and complete profitable positions for honor
   expect(office.earned.Trading()).toBe(0);
   office.reply(Trading, "partner");
   expect(j.step(Trading)).toMatchObject({ deal: "partner", invited: false, next: { tab: "market" } });
-  expect(district.canMaster(Trading)).toBe(true);
   j.dispose();
 });
 
-test("a second letter is independently accessible and training follows the selected career", () => {
+test("a second letter is independently accessible and answering it keeps the selected career", () => {
   const j = setup();
   train(Handwork);
   train(Investment);
@@ -99,15 +97,6 @@ test("a second letter is independently accessible and training follows the selec
   expect(j.step(Investment).deal).toBe("cash");
   expect(j.pending()).toEqual([Handwork]);
   expect(j.focus()).toBe(Investment);
-  j.open("training");
-  expect([j.active(), j.view()]).toEqual(["skills", "skills"]);
-  district.study(masteryCost);
-  train(ProgressionNode.Mentoring);
-  district.specialize(Investment, "mentor");
-  expect(district.academy().mastery.Investment).toBe("mentor");
-  expect(district.canMaster(Investment)).toBe(false);
-  j.open("work");
-  expect(j.view()).toBe("licenses");
   resetProgress();
   district.found("classic", "Jan");
   train(ProgressionNode.Negotiation);
@@ -221,46 +210,19 @@ test("online snapshots preserve focus until a room or founder changes", () => {
   j.dispose();
 });
 
-test("Training switches from mastered or locked careers only on entry with enough points", () => {
-  const j = setup();
-  train(ProgressionNode.Mentoring);
-  train(Investment);
-  const work = district.state().work;
-  district.setWork({ ...work, deals: { Handwork: "partner", Science: "partner", Investment: "cash" } });
-  district.study(2 * masteryCost - 1);
-  district.specialize(Handwork, "mentor");
-  j.pick(Handwork);
-  j.open("training");
-  expect(j.focus()).toBe(Handwork);
-  district.study(1);
-  expect(j.focus()).toBe(Handwork);
-  j.open("work");
-  j.open("training");
-  expect(j.focus()).toBe(Investment);
-  j.pick(ProgressionNode.PersonalDevelopment);
-  expect(j.focus()).toBe(ProgressionNode.PersonalDevelopment);
-  j.setView("licenses");
-  j.setView("skills");
-  expect(j.focus()).toBe(Investment);
-  j.pick(Science);
-  j.open("school");
-  j.open("training");
-  expect(j.focus()).toBe(Science);
-  j.dispose();
-});
-
-test("opening training keeps its original path when another invitation arrives", () => {
+test("opening the Institute keeps the selected career when another invitation arrives", () => {
   const j = setup();
   train(Handwork);
   train(Investment);
   for (let i = 0; i < 20; i++) office.shift("papers");
   office.reply(Handwork, "partner");
   expect(j.focus()).toBe(Handwork);
-  j.open("training");
+  train(Science);
+  j.open("school");
   district.restore({ ...district.state(), finance: { ...district.state().finance, income: 1 } });
   expect(j.pending()).toEqual([Investment]);
   expect(j.focus()).toBe(Handwork);
-  expect(j.view()).toBe("skills");
+  expect(j.view()).toBe("school");
   j.dispose();
 });
 

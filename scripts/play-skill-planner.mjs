@@ -228,10 +228,12 @@ async function verify(lang) {
     await openTarget("Freight");
     assert.equal(await card("Freight").getAttribute("data-status"), "available");
     await checkGoal(card("Freight"), "Handwork", 120, 120);
-    assert.equal(await card("Freight").locator('.license-actions .button-primary[data-attention="ready"]').count(), 1);
+    const learnFreight = page.locator('[data-ready-skill="Freight"]');
+    assert.equal(await learnFreight.getAttribute("data-attention"), "ready");
+    assert.equal(await page.locator(".career .button-primary[data-attention=ready]").count(), 1);
     await page.setViewportSize({ width: 320, height: 568 });
     await inspect("ready", ".ready-skills");
-    await page.locator('[data-ready-skill="Freight"]').tap();
+    await learnFreight.tap();
     assert.equal(await card("Freight").getAttribute("data-status"), "complete");
     await page.setViewportSize({ width: 1280, height: 800 });
     await search.fill(names["progression.node.title.Duty"]);

@@ -15,7 +15,7 @@ import { validAuction } from "../../economy/auction";
 import { exchangeStock, orderCapacity, validRecurring, validBrokerage } from "../../economy/account";
 import { policies, validInvestment } from "../../economy/finance";
 import { partnerSides, validNeighbors } from "../../economy/neighbors";
-import { opportunities, techs, tracks, program } from "../../economy/knowledge";
+import { opportunities, techs, program } from "../../economy/knowledge";
 import { boroughs, boroughOf, levelOf, ordinances, wonders } from "../../economy/metropolis";
 import { companyBenefits, profitShares, projects, roles, validCrew } from "../../economy/company";
 import {
@@ -182,9 +182,6 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   new Set(d.academy.books).size === d.academy.books.length &&
   d.academy.plan.every((k) => techs.includes(k)) &&
   (!d.academy.plan.length || d.academy.plan.join() === program(d.academy.plan.at(-1)!, d.academy.tech).join()) &&
-  Object.entries(d.academy.mastery).every(
-    ([key, track]) => tracks.includes(track) && careerPaths.some((path) => path === key && !!d.work.deals[path]),
-  ) &&
   d.academy.books.every((k) => d.academy.tech.includes(k)) &&
   d.academy.perks.every((k) => opportunities.includes(k)) &&
   validSites(d, settings.seed) &&

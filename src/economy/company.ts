@@ -80,7 +80,7 @@ export function createCrew(
     const payment = cost + Math.round(fee * multiplier * (1 + experience * 0.1 + (priority ? 0.5 : 0)));
     return {
       start,
-      due: start + cycles - Number(state().academy.mastery.Management === "mentor"),
+      due: start + cycles,
       payment,
       cost,
       priority,

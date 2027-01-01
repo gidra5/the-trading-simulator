@@ -118,7 +118,6 @@ export function BuildLedger(props: { courses: ProgressionNode[] }) {
             <Row label={t("build.routines")}>
               {routines.filter(economy.routines.available).length} / {routines.length}
             </Row>
-            <Row label={t("build.mastery")}>{Object.keys(academy().mastery).length}</Row>
           </dl>
         </section>
         <section>

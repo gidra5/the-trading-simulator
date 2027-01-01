@@ -138,8 +138,6 @@ export default {
   "progression.node.description.Trials": "Испытывай прототипы для исследований.",
   "progression.node.title.Teaching": "Преподавание",
   "progression.node.description.Teaching": "Обучай соседей и нанимай преподавателя.",
-  "progression.node.title.Mentoring": "Наставничество",
-  "progression.node.description.Mentoring": "Выбирай мастерство в каждой освоенной профессии.",
   "progression.node.title.Scholarships": "Стипендии",
   "progression.node.description.Scholarships": "Выбирай преимущества института.",
   "progression.node.title.Management": "Управление",

@@ -19,12 +19,9 @@ function journey(page) {
       for (let i = 0; i < n; i++) button.click();
     }, count);
   };
-  const course = async (name) => {
+  const course = async (node) => {
     await tab("Career");
-    await tab("Training");
-    const row = page.locator(".course").filter({ hasText: name });
-    await row.getByRole("button", { name: /^Learn/ }).click();
-    await row.getByText("Learned").waitFor();
+    await page.locator(`[data-ready-skill=${node}]`).click();
   };
   const partnership = async () => {
     await tab("Work");
@@ -264,7 +261,7 @@ const careers = {
     await work("freight", 8);
     await work("library", 12);
     await partnership();
-    for (const name of ["Handwork Proficiency", "Habits", "Hardworking"]) await course(name);
+    for (const node of ["HandworkProficiency", "Habits", "Hardworking"]) await course(node);
     await tab("Work");
     await page.locator("[data-job=papers]").getByText("Clock in").click();
     for (let i = 0; i < 9 && (await progress()) < 200; i++) await skip(120);

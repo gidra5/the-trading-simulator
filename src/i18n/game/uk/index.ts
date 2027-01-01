@@ -15,7 +15,6 @@ import household from "./household";
 import industry from "./industry";
 import knowledge from "./knowledge";
 import land from "./land";
-import mastery from "./mastery";
 import metropolis from "./metropolis";
 import neighbors from "./neighbors";
 import operations from "./operations";
@@ -45,7 +44,6 @@ export default {
   ...industry,
   ...knowledge,
   ...land,
-  ...mastery,
   ...metropolis,
   ...neighbors,
   ...operations,

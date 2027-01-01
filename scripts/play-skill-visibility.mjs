@@ -135,7 +135,8 @@ try {
   await tab("Goods");
   await shown(page.getByRole("radio", { name: "Trade desk", exact: true, checked: true }));
   await tab("Career");
-  await absent(radio("Training"));
+  const views = page.locator(".course-picker [role=radio]");
+  assert.equal(await views.count(), 2);
   await absent(radio("Institute"));
   await tab("Exchange");
   await absent(radio("Limit"));
@@ -144,7 +145,7 @@ try {
   assert.ok(await accountSidebar.isHidden());
   console.log("Entry-level City, Workshop, Life, Company and Exchange passed.");
 
-  await study("Blueprints", "Hiring", "Laboratory", "PriceAlerts", "TradeDesk", "Duty", "Mentoring", "Legislation");
+  await study("Blueprints", "Hiring", "Laboratory", "PriceAlerts", "TradeDesk", "Duty", "Science", "Legislation");
   await shown(duty);
   await tab("City");
   await shown(road);
@@ -165,7 +166,7 @@ try {
   await tab("Standing order");
   await shown(page.locator(".desk-presets"));
   await tab("Career");
-  await shown(radio("Training"));
+  assert.equal(await views.count(), 3);
   await tab("Institute");
   await absent(page.locator(".study-path").filter({ hasText: "Publishing desk" }));
   await tab("Exchange");

@@ -269,19 +269,3 @@ test("a blanket and a weekly restore sleep and calm from the household inventory
   expect(b.use("weekly", person)).toEqual(b.benefits("weekly"));
   expect(b.supplies()).toEqual(["weekly"]);
 });
-
-test("engineering specialists improve every batch while guild instructors earn study only by hand", () => {
-  const { b, d } = industrial();
-  d.restore({
-    ...d.state(),
-    academy: { ...d.academy(), mastery: { Engineering: "specialist", Handwork: "mentor" } },
-  });
-  const points = d.academy().points;
-  b.craft("flour");
-  expect(b.lot("flour").grade).toBe(105);
-  expect(d.academy().points).toBe(points + 3);
-  b.assign("bread");
-  d.advance(cycleMs);
-  expect(b.lot("bread").grade).toBe(120);
-  expect(d.academy().points).toBe(points + 3);
-});

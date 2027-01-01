@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { controls } from "./career-controls.mjs";
+import { openCity } from "./start-city.mjs";
 
 const server = await preview({
   configFile: false,
@@ -21,7 +22,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (e) => {
   if (e.type() === "error") errors.push(e.text());
 });
-const { button, cash, click, tab } = controls(page);
+const { cash, click, tab } = controls(page);
 const workspace = page.locator(".workspace");
 
 async function primary(selector) {
@@ -65,13 +66,8 @@ async function homeImprovement(save) {
   save.district.work.shifts.papers = 24;
   save.actor.progression.metrics.Handwork = 24;
   Object.assign(save.district.work.household, { house: "townhouse", enabled: true, shifts: 24 });
-  save.district.academy.points = 59;
   await load(save);
   await tab("Career");
-  assert.equal(await button("1 ready to specialize").count(), 0);
-  await tab("Training");
-  assert.equal(await page.locator(".practice-board").getAttribute("data-career"), "Entrepreneur");
-  assert.equal(await page.locator(".practice-picker .attention-pip").count(), 0);
   await page.locator(".focus-card").getByRole("button", { name: "After hours" }).click();
   const header = page.locator(".household > button");
   assert.equal(await header.getAttribute("aria-expanded"), "true");
@@ -91,11 +87,7 @@ async function learnFromCard() {
 
 try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/game`);
-  await click("Choose a scenario");
-  await page.locator(".mode-pick").filter({ hasText: "Open City" }).click();
-  await page.getByLabel("City seed").fill("17");
-  await click("Found this city");
-  await click("Pause");
+  await openCity(page);
   await click("Settings");
   const download = page.waitForEvent("download");
   await click("Export");
@@ -104,13 +96,12 @@ try {
   await beforeFirstShift(structuredClone(save));
   const { actor, district } = save;
   Object.assign(district.work.deals, { Entrepreneur: "partner", Science: "partner" });
-  district.academy.mastery.Entrepreneur = "mentor";
   await homeImprovement(structuredClone(save));
-  // Learn once from the catalogue and once from each of the other three Career views.
+  // Learn once from each Career view.
   actor.progression.completed = actor.progression.completed.filter(
-    (id) => !["Hardworking", "Story", "Honors", "Hearth"].includes(id),
+    (id) => !["Hardworking", "Story", "Honors"].includes(id),
   );
-  Object.assign(actor.progression.metrics, { Handwork: 600, FreightShifts: 100, LibraryShifts: 80, Timber: 12 });
+  Object.assign(actor.progression.metrics, { Handwork: 600, FreightShifts: 100, LibraryShifts: 80 });
   Object.assign(actor.needs.needs, { Food: 50, Stress: 50 });
   actor.inventory.resources.Food = 18;
   Object.assign(district.neighbors.firms.riverside, { active: true, made: 12, stock: 12 });
@@ -131,27 +122,11 @@ try {
   await primary("[data-ready-skill=Hardworking][data-attention=ready]");
   assert.equal(await page.locator(".license-actions button[aria-label^=Learn]:enabled").count(), 3);
   await page.locator("[data-ready-skill=Story]").click();
-  assert.equal(await page.locator("[data-ready-skill]").count(), 3);
-  await page.locator(".career-focus select").selectOption("Entrepreneur");
-  await button("1 ready to specialize").waitFor();
-  await tab("Training");
-  const board = page.locator(".practice-board");
-  assert.equal(await board.getAttribute("data-career"), "Science");
-  const ready = page.locator(".practice-picker button:has(.attention-pip[data-tone=ready])");
-  assert.equal(await ready.getAttribute("aria-description"), "1 ready to specialize");
-  assert.equal(await ready.getAttribute("aria-pressed"), "true");
-  assert.equal(await board.locator(".practice-option button:not(.hint-trigger):enabled").count(), 2);
-  await page.locator(".practice-picker button").first().click();
-  assert.equal(await board.getAttribute("data-career"), "Entrepreneur");
-  await tab("Skills");
-  await click("1 ready to specialize");
-  assert.equal(await board.getAttribute("data-career"), "Science");
+  assert.equal(await page.locator("[data-ready-skill]").count(), 2);
   await tab("Tree");
   await page.locator(".tree-controls select").last().selectOption("Hardworking");
   await learnFromCard();
   assert.equal(await page.locator(".career-inspector article").getAttribute("data-status"), "complete");
-  await tab("Training");
-  await learnFromCard();
   await tab("Skills");
   assert.equal(await page.locator("[data-ready-skill]").count(), 1);
   await tab("Institute");
@@ -164,7 +139,7 @@ try {
   await click("Settings");
   await load({ ...save, district: { ...district, earned: 250 } });
   await tab("Career");
-  await tab("Training");
+  await tab("Tree");
   await primary(".focus-card button[data-attention=ready]");
   await tab("Institute");
   await page.locator(".academy .opportunities").waitFor();

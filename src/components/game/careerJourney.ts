@@ -4,19 +4,19 @@ import { roles } from "../../economy/company";
 import { stages } from "../../economy/district";
 import { principals } from "../../economy/finance";
 import { invitations } from "../../economy/jobs";
-import { program, research } from "../../economy/knowledge";
+import { bookCost, program, research } from "../../economy/knowledge";
 import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
 import { careerPaths, ProgressionNode, type CareerPath } from "../../progression/data";
 import { actor, district, economy } from "../../routes/game/state";
-import { observingCouncil, readyMastery } from "./attention";
+import { observingCouncil } from "./attention";
 import type { Tab } from "./Header";
 import { formatMoney } from "./format";
 
 const { office } = economy;
 const { state } = district;
 type Destination = Tab | "school";
-type View = "licenses" | "skills" | "school" | "careerGraph";
+type View = "licenses" | "school" | "careerGraph";
 
 export const skillTabs: Partial<Record<ProgressionNode, Tab>> = {
   Entrepreneur: "economy",
@@ -112,7 +112,7 @@ function nextAction(path: CareerPath): { tab: Destination; hint: string } | null
       return {
         tab: "school",
         hint: book
-          ? t("work.next.publish", { subject: t(`school.tech.${book}`), points: district.bookCost() })
+          ? t("work.next.publish", { subject: t(`school.tech.${book}`), points: bookCost })
           : t("work.next.subject"),
       };
     }
@@ -151,7 +151,7 @@ export function createCareerJourney(active: Accessor<Tab>, go: (tab: Tab) => voi
       go("skills");
     });
   const [picked, pick] = createSignal<CareerPath>();
-  const [view, show] = createSignal<View>("licenses");
+  const [view, setView] = createSignal<View>("licenses");
   const licenses = createMemo(() => careerPaths.filter(actor.progression.isComplete));
   const tabPath = () => licenses().find((key) => key !== ProgressionNode.Engineering && skillTabs[key] === active());
   const pending = createMemo(() =>
@@ -189,18 +189,11 @@ export function createCareerJourney(active: Accessor<Tab>, go: (tab: Tab) => voi
     if (active() === "work" && pending().length) return pending()[0];
     return tabPath() ?? pending()[0] ?? licenses().find((key) => !state().work.honors.includes(key)) ?? licenses()[0];
   });
-  function setView(next: View) {
-    if (next === "skills" && view() !== next) {
-      const ready = readyMastery();
-      if (ready.length && !ready.includes(focus())) pick(ready[0]);
-    }
-    show(next);
-  }
-  const open = (destination: Destination | "training") =>
+  const open = (destination: Destination) =>
     batch(() => {
-      if (destination === "school" || destination === "training") {
+      if (destination === "school") {
         pick(focus());
-        setView(destination === "school" ? "school" : "skills");
+        setView("school");
         go("skills");
       } else go(destination);
     });

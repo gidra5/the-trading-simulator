@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { controls } from "./career-controls.mjs";
 
+export async function openCity(page) {
+  const { click } = controls(page);
+  await click("Choose a scenario");
+  await page.locator(".mode-pick").filter({ hasText: "Open City" }).click();
+  await page.getByLabel("City seed").fill("17");
+  await click("Found this city");
+  await click("Pause");
+}
+
 export async function beginWork(page) {
   const { click, tab, shifts } = controls(page);
   await click("Start working");

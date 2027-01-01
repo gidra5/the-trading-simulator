@@ -1,5 +1,6 @@
 import { ArrowDownUp, ArrowRight, ArrowUpToLine, ChevronDown, ClipboardList, Clock3, ScrollText } from "lucide-solid";
 import { batch, createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { swapCycles } from "../../economy/auction";
 import { cycleMs, goods, type Good } from "../../economy/district";
 import { Resource } from "../../economy/inventory";
 import { type Instruction, orderLimit, signals } from "../../economy/tradeDesk";
@@ -442,7 +443,7 @@ export function TradeDesk(props: { sell: Good | null; quiet: boolean }) {
               </Show>
               <p>
                 {t(barter() ? "desk.barter" : selling() ? "desk.sale" : "desk.purchase", {
-                  seconds: (district.auction.swapCycles() * cycleMs) / 1000,
+                  seconds: (swapCycles * cycleMs) / 1000,
                 })}
               </p>
               <Show when={standing() && (rule().signal === "freshLow" || rule().signal === "freshHigh")}>

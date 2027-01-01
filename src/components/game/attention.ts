@@ -4,12 +4,12 @@ import { stages } from "../../economy/district";
 import type { Item } from "../../economy/fabrication";
 import { projectGoal } from "../../economy/household";
 import { pledges } from "../../economy/council";
-import { masteryCost, research, techs } from "../../economy/knowledge";
+import { research, techs } from "../../economy/knowledge";
 import { boroughs, type Borough } from "../../economy/metropolis";
 import { Need } from "../../economy/needs";
 import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
-import { careerPaths, type CareerPath, ProgressionNode as N } from "../../progression/data";
+import { type CareerPath, ProgressionNode as N } from "../../progression/data";
 import { actor, district, economy, settings } from "../../routes/game/state";
 import type { AttentionTone } from "../../ui-kit/AttentionPip";
 import type { CareerJourney } from "./careerJourney";
@@ -103,9 +103,6 @@ export function combineAttention(items: (Attention | null)[]): Attention | null 
 
 export const readySkills = () => progression.frontier().filter((node) => progression.getStatus(node) === "available");
 
-export const readyMastery = () =>
-  trained(N.Mentoring) && district.academy().points >= masteryCost ? careerPaths.filter(district.canMaster) : [];
-
 export function readySeminars() {
   if (!trained(N.Teaching)) return 0;
   return boroughs.filter((area) => {
@@ -122,10 +119,6 @@ export const subviewAttention = {
   licenses() {
     const count = readySkills().length;
     return ready(t("nav.skillsReady", { count }), count);
-  },
-  skills() {
-    const count = readyMastery().length;
-    return ready(t("mastery.ready", { count }), count);
   },
   school() {
     const count = readySeminars();
@@ -185,7 +178,7 @@ function read(tab: Tab, journey: CareerJourney) {
   };
   switch (tab) {
     case "skills":
-      return combineAttention([subviewAttention.licenses(), subviewAttention.school(), subviewAttention.skills()]);
+      return combineAttention([subviewAttention.licenses(), subviewAttention.school()]);
     case "goods":
       return subviewAttention.hall();
     case "work": {

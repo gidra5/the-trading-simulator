@@ -366,7 +366,6 @@ test("even unlocked commands cannot inject grant data, bypass service costs, or 
     ["district", "dispatch", { town: "orchard", cargo: {}, due: 0, reward: 10_000 }],
     ["logistics", "setWage", 276, 3],
     ["district", "planResearch", "constructor"],
-    ["district", "specialize", "Science", "owner"],
     ["district", "selectPerk", "__proto__"],
     ["council", "enroll", "health", "self", 24],
     ["council", "move", "immigration", 3],

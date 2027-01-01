@@ -133,8 +133,6 @@ export default {
   "progression.node.description.Trials": "Test prototypes to advance research.",
   "progression.node.title.Teaching": "Teaching",
   "progression.node.description.Teaching": "Teach neighbors and hire a tutor.",
-  "progression.node.title.Mentoring": "Mentoring",
-  "progression.node.description.Mentoring": "Choose a mastery track for each qualified career.",
   "progression.node.title.Scholarships": "Scholarships",
   "progression.node.description.Scholarships": "Choose institute perks.",
   "progression.node.title.Management": "Management",

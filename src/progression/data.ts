@@ -69,7 +69,6 @@ export enum ProgressionNode {
   Patents = "Patents",
   Trials = "Trials",
   Teaching = "Teaching",
-  Mentoring = "Mentoring",
   Scholarships = "Scholarships",
   Management = "Management",
   Hiring = "Hiring",
@@ -258,7 +257,6 @@ export const progressionGraph: ProgressionGraph = {
   [N.Patents]: course(N.Science, [N.Publishing, N.Neighbors], { Studies: 5, Books: 2 }),
   [N.Trials]: course(N.Science, [N.Science, N.Engineering], { Studies: 3, Batches: 6 }),
   [N.Teaching]: course(N.Science, [N.Publishing, N.Neighbors], { Studies: 3, Books: 1 }),
-  [N.Mentoring]: course(N.Science, [N.Negotiation, N.Science], { Studies: 6 }),
   [N.Scholarships]: course(N.Science, [N.Science], { Studies: 4 }),
 
   [N.Management]: course(N.Management, [N.Negotiation], { FreightShifts: 80, Letters: 1 }),

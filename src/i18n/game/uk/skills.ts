@@ -138,8 +138,6 @@ export default {
   "progression.node.description.Trials": "Випробовуй прототипи заради досліджень.",
   "progression.node.title.Teaching": "Викладання",
   "progression.node.description.Teaching": "Навчай сусідів і наймай викладача.",
-  "progression.node.title.Mentoring": "Наставництво",
-  "progression.node.description.Mentoring": "Обирай майстерність у кожній опанованій професії.",
   "progression.node.title.Scholarships": "Стипендії",
   "progression.node.description.Scholarships": "Обирай переваги інституту.",
   "progression.node.title.Management": "Управління",

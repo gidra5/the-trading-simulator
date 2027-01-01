@@ -24,7 +24,6 @@ export const shiftStudy = (job: Job, district: ReturnType<typeof createDistrict>
   return (
     base * (trained ? 2 : 1) +
     bonus +
-    (district.academy().mastery.Science === "mentor" ? 8 : 0) +
     (district.learned("correspondence") ? 2 : 0) +
     (district.council.program() === "mainStreet" ? 2 : 0) +
     (district.state().work.story.finished[1] === "local" ? 2 : 0)
@@ -54,6 +53,9 @@ export const newWork = () => ({
   honors: [] as CareerPath[],
 });
 
+export const exchangeFeeRate = (work: ReturnType<typeof newWork>) =>
+  work.deals.Trading === "partner" ? 0.00005 : 0.0001;
+
 export function createJobs(
   actor: ReturnType<typeof createActor>,
   district: ReturnType<typeof createDistrict>,
@@ -69,7 +71,6 @@ export function createJobs(
     Math.round(
       (work().deals.Handwork === "partner" ? 125 : 100) *
         wage() *
-        (district.academy().mastery.Handwork === "specialist" ? 1.5 : 1) *
         (work().story.finished[0] === "express" ? 1.2 : 1) *
         district.council.wageFactor() *
         (district.residents.negotiated() ? 1.15 : 1) *
@@ -99,7 +100,6 @@ export function createJobs(
       district.study(shiftStudy(job, district));
       if (job === "freight")
         needs.consumeNeed(Need.Stress, progression.isComplete(ProgressionNode.PersonalDevelopment) ? 0.5 : 1);
-      if (district.academy().mastery.PersonalDevelopment === "specialist") needs.fulfillNeed(Need.Stress, 3);
       const item = job === "freight" ? Resource.Commodities : Resource.Food;
       if (job !== "library" && count % 4 === 0) {
         const units = job === "freight" && work().story.finished[1] === "express" ? 2 : 1;
