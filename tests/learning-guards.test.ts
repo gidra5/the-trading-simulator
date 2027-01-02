@@ -207,7 +207,7 @@ test("the mining queue needs successful harvests of each preceding material", ()
     [N.CopperMining, Resource.Iron, 16, Resource.Copper],
   ] as const) {
     for (let i = 1; i < total; i++) {
-      if (game.actor.needs.needs().Stress < economy.craftCost()) economy.rest(0, economy.breakMs, false);
+      if (game.actor.needs.needs().Stress < economy.craftCost(input)) economy.rest(0, economy.breakMs, false);
       economy.makeResource(input);
     }
     expect(progression.isComplete(skill)).toBe(false);
@@ -268,20 +268,20 @@ test("handmade materials, finished tools and workshop batches are separate achie
   expect(inventory.resources().Tools).toBeGreaterThan(0);
 });
 
-test("study points fund knowledge and only finished subjects and handbooks advance their milestones", () => {
+test("study points fund theory and only finished subjects and papers advance their milestones", () => {
   const { district, progression } = setup(N.Science);
   progression.scheduler.scheduleLast(N.Publishing);
   const prior = progression.metrics();
   district.study(1000);
   expect(progression.metrics()).toEqual(prior);
-  district.learn("apprentices");
-  district.learn("apprentices");
+  district.analyze("mathematics");
+  district.analyze("mathematics");
   expect(progression.metrics().Studies).toBe(1);
   expect(progression.isComplete(N.Publishing)).toBe(false);
-  district.learn("library");
+  district.analyze("statistics");
   expect(progression.isComplete(N.Publishing)).toBe(true);
-  district.publish("apprentices");
-  district.publish("apprentices");
+  district.write({ tree: "science", id: "mathematics" });
+  district.write({ tree: "science", id: "mathematics" });
   expect(progression.metrics()).toMatchObject({ Studies: 2, Books: 1, Sales: 0, Crafts: 0, Handwork: 0 });
 });
 

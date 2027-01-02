@@ -1,0 +1,36 @@
+.career .expertise > button > span {
+  white-space: normal;
+}
+.expertise strong,
+.expertise h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffda8b;
+}
+.expertise p {
+  margin-bottom: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #c4dbe3;
+}
+.expertise-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
+  gap: 10px;
+}
+.expertise-fields section {
+  border-radius: 6px;
+  padding: 14px;
+  background: #112839;
+}
+.expertise-fields h2 {
+  font:
+    bold 18px/1.2 Georgia,
+    serif;
+  margin-bottom: 6px;
+}
+.expertise-fields .changes {
+  max-width: 100%;
+  box-shadow: none;
+}

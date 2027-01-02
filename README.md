@@ -19,7 +19,7 @@ On Debian or Ubuntu, the **capital-city-amd64.deb** installer adds a Capital Cit
 - **Hard Winter** opens with $45 and Entrepreneurship. Deliver freight, then set aside the materials for two Exchange Tower stages by cycle 72. The first 36 cycles are snowy.
 - **Merchant Freeport** opens with $120 and access to both City and Exchange. Reach $1,500 in net worth by cycle 60. Moving money between your wallet and broker leaves that total unchanged.
 - **People’s Charter** starts you in City Hall with $33 of public debt. Win two elections and reach 70 average prosperity by cycle 120. Try funding three public works jobs in the second term.
-- **Open City** starts with all 100 skills, all four districts, rail freight, free construction and upgrades, and $100,000. The rest of the economy still runs.
+- **Open City** starts with all 102 skills, all four districts, rail freight, free construction and upgrades, and $100,000. The rest of the economy still runs.
 
 Timed scenarios start with the skills needed for their deadlines. First Avenue lets you choose every step yourself.
 
@@ -41,9 +41,21 @@ Open **Career** and tap a skill for its checklist. **Next step** takes you to th
 
 The queue stops at the first unmet requirement. Move a ready skill ahead of it to learn that skill immediately. Removing a prerequisite also removes the goals that depend on it.
 
-The [opening playtests](docs/career-playtests.md) target roughly two minutes per skill including reading and planning. Faster play earns skills sooner. Spend study points on research and publishing at the Institute. See the [skill catalog](docs/game-design.md#complete-skill-catalog) for all 100 skills.
+The [opening playtests](docs/career-playtests.md) target roughly two minutes per skill including reading and planning. Faster play earns skills sooner. See the [skill catalog](docs/game-design.md#complete-skill-catalog) for all 102 skills.
 
-**Save format.** Start a fresh city or load a `capital-city/6` save. Earlier files lack mineral stocks, shared reserves and gathering counters.
+**Save format.** Start a fresh city or load a `capital-city/7` save. This milestone starts a new save format for the separate trees, references and lessons.
+
+### Learn across three trees
+
+- **Skills** unlock actions as you work. The checklist shows your current targets. You keep all the progress you earn.
+- **Engineering** uses hands-on experience from making goods, production, calculations and field trials. Learn Workshop trades to start developing technologies at **Career → Institute**.
+- **Science** uses study points from reading, library shifts, written work and research facilities. Learn Research to start exploring theories. You can earn a living publishing papers without running a factory.
+
+For example, learn Physics, then study Mechanical dynamics using Machine tools you developed or a book you bought. A manufacturer can buy your paper to develop Assembly lines. Learning the underlying theory personally also reduces the engineering cost by 10%.
+
+**Career → Expertise** shows which fields lead in each tree and what that does to learning costs, Calm use, quality and work speed. An even spread is neutral. Two strong fields can earn an extra shared benefit. Learn **Adaptability** to halve penalties or **Deliberate practice** to increase bonuses by 20%.
+
+A manual lets you follow an activity before you have the skill. A book supplies technology and a journal paper supplies theory. A copy cuts the work for mastery by 25%. A direct lesson cuts it by 40%. Together they save 55% before rounding. You still need the earlier subjects in your own branch to master it. Find copies in the Institute’s reference library in solo play.
 
 ### Play together
 
@@ -54,14 +66,14 @@ Share your private code with up to three people you trust. Guests enter it under
 - Each founder has their own milestones and skill queue. Paid partner shifts and Exchange fills count toward the founder who earned them. Learn **Enterprise** to build. A founder owns the lots they develop. Everyone can use the roads and inspect neighboring businesses.
 - Learning **Trade relations** opens Neighbors. Use **Post an offer** to bid on a job, buy stock or sell a product. With **Factory staffing** you can also hire another founder for a vacant workshop. For a live supply line, pick a workshop at either end. Price and capacity matter. Payment happens when goods leave, so a paid load still arrives if you end the contract.
 - Contract trucks can take streets built by any founder. For journeys beyond 192 blocks, either trading partner can study **Rail signals**. The **In transit** list shows the current leg and time remaining until the goods reach the buyer.
-- After learning Research and Publishing, open **Career → Institute** to research and publish a handbook. Other founders with Research, Trade relations and the prerequisite can buy it from **Neighbors**. Each study point saved pays the author $1.
+- With **Trade relations**, open **Neighbors** to buy manuals, engineering books and papers from other founders. **Publishing** lets authors sell copies of subjects they have mastered. An online founder with **Teaching** can also teach a skill, mentor an engineer or tutor a science student. The instructor or author receives the full price.
 - Founders draw food, timber, stone, iron ore and native copper from shared reserves that replenish every fourth cycle. Shops compete for the same households, land and labor. Founders trade on one stock exchange. City Hall sets a single wage floor and tax policy. Each career, brokerage account, loan, warehouse and company belongs to its founder.
 
 Time advances at normal speed while someone plays. Return with the same browser profile and cookies to resume. Worlds expire after 30 inactive days. **Return to solo** preserves the online seat. **Give up seat** permanently retires the guest. The host can delete the entire online world.
 
 ### Explore a finished block
 
-For a working example, import a `capital-city/6` copy of **Riverside.json** through **Settings → Import** after starting a game. Import replaces the current autosave, so keep a checkpoint first if you want to return. The example is paused in Open City with 63 buildings and 56 road segments. Zoom out to see the freight station and industrial blocks. Choose **Freight** to dispatch orders or **Goods → Logistics** to inspect payroll and deliveries. Use Resume when you want the city to run.
+For a working example, import a `capital-city/7` copy of **Riverside.json** through **Settings → Import** after starting a game. Import replaces the current autosave, so keep a checkpoint first if you want to return. The example is paused in Open City with 63 buildings and 56 road segments. Zoom out to see the freight station and industrial blocks. Choose **Freight** to dispatch orders or **Goods → Logistics** to inspect payroll and deliveries. Use Resume when you want the city to run.
 
 ### Work toward a career honor
 
@@ -70,7 +82,7 @@ For a working example, import a `capital-city/6` copy of **Riverside.json** thro
 | Handwork | Deliver papers and learn Freight shifts | Complete 200 paid shifts |
 | Investment | Learn Savings after $150 in wholesale deals and open a deposit | Earn $100 from investments |
 | Management | Register a firm and send the crew on a free mail run | Complete 24 crew jobs |
-| Science | Work at the library, research apprenticeships and start publishing | Write five handbooks |
+| Science | Study theories at the Institute and publish papers | Publish five works |
 | Engineering | Make tools in Crafting and auction finished inventions | Sell 12 inventions |
 | Personal development | Take a walk or study at the diner | Keep every need at 80% or higher for 96 waking cycles |
 | Trading | Deposit funds and trade a fraction of the freight index | Close eight positions at a profit after fees |
@@ -82,7 +94,7 @@ A career letter in **Work** offers a one-time check or a lasting partnership. Le
 ### Explore other careers
 
 - In **Work**, learn **Night Line** and follow the story after the introductory period. Keep a neighborhood project on your own schedule or take a deadline for better pay. Three decisions shape this generation’s benefits and the family album.
-- In **Career → Institute**, explore three research branches, queue a goal and study its prerequisites in order. Trade published field guides with neighbors for courses you haven’t learned.
+- In **Career → Institute**, explore the science and engineering graphs, queue a technology and trade publications with neighbors.
 - **After hours** offers a boarding room, apartment or cottage once you learn Housekeeping. Clothing and water support paid shifts. Going without them keeps your ordinary pay. With Renovation and 24 supplied shifts, choose a home improvement.
 - Open **Goods → Wholesale** to buy and sell minerals as you unlock them. Mining advances gathering milestones even if you sell the ore. Buying minerals counts toward trade milestones. The Foundry turns iron ore into concentrate and stone into silica sand. Rail works uses iron ore for plates and native copper for coils.
 - In **Crafting → Workshop**, discover 41 products across six trades. Open the question mark beside your trade rank for a research lead. Sell the whole lot here or learn **Wholesale** and sell any quantity from **Goods → Wholesale**. Learn **Artisan contracts** to tune equipment and fill guild orders.
@@ -159,7 +171,7 @@ Run `pnpm test:hints` after building to check help dialogs, keyboard and touch c
 
 Run `pnpm test:bakery` after building to play from Gathering through engine assembly. It checks mining unlocks, tool and engine costs, recipe discovery, both planning skills, mixed batches, partial sales and layouts down to 320 px.
 
-Run `pnpm test:skill-planner` to queue a cross-branch goal, change its priority and inspect all 100 skills in each language. The built game also has phone and language walkthroughs. Run `pnpm test:mobile` for pinning and scroll restoration, `pnpm test:languages` for language changes and saves, and `pnpm test:localized-career`, `pnpm test:localized-city` and `pnpm test:localized-exchange` for localized journeys. Each starts its own local preview.
+Run `pnpm test:skill-planner` to queue a cross-branch goal, change its priority and inspect all 102 skills in each language. The built game also has phone and language walkthroughs. Run `pnpm test:mobile` for pinning and scroll restoration, `pnpm test:languages` for language changes and saves, and `pnpm test:localized-career`, `pnpm test:localized-city` and `pnpm test:localized-exchange` for localized journeys. Each starts its own local preview.
 
 Run `pnpm test:first-shift` for the grower opening or `node scripts/play-opening.mjs` to follow a worker to the first freight delivery. Use a second terminal against the preview server. These two scripts accept a game URL as their first argument. Older scenario walkthroughs listed below may still refer to the former cash-based licenses.
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { controls } from "./career-controls.mjs";
@@ -47,7 +47,7 @@ const craft = async (name) => {
 const license = page.getByRole("combobox", { name: "Patent license" });
 const garden = page.locator('[data-cell="276"]');
 const gear = page.locator('[data-gear="belt"]');
-const points = async () => parseInt(await page.locator(".academy strong.reward").innerText(), 10);
+const points = async () => parseFloat(await page.locator("[data-balance=science]").innerText());
 try {
   await page.goto("http://127.0.0.1:4299/game");
   await click("Choose a scenario");
@@ -73,7 +73,30 @@ try {
     });
   await institute();
   assert.equal(await page.locator(".field-trials").count(), 0);
-  for (const cost of [36, 80, 150, 72, 48, 132]) await click("Study · " + cost + " pts");
+  // This scenario exercises production equipment and patent settlement.
+  // Fund the engineering desk separately from the study points above.
+  await click("Settings");
+  const download = page.waitForEvent("download");
+  await click("Export");
+  const save = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  save.district.academy.engineering = 800;
+  const chooser = page.waitForEvent("filechooser");
+  await click("Import");
+  await (
+    await chooser
+  ).setFiles({
+    name: "Workshop.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(save)),
+  });
+  await click("Confirm");
+  await page.getByText("Save imported.").waitFor();
+  await institute();
+  for (const id of ["apprentices", "library", "printing", "textiles", "machining", "metallurgy"])
+    await page
+      .locator(`[data-tech="${id}"]`)
+      .getByRole("button", { name: /^Develop/ })
+      .click();
   assert.equal(await page.locator(".field-trials [data-branch]").count(), 1);
   assert.ok(await page.locator('.field-trials [data-branch="apprentices"]').isVisible());
   await tab("Crafting");
@@ -118,6 +141,7 @@ try {
   assert.ok((await cash()) - opening >= 2000);
   await photo("patents", ".neighbor-directory");
   await tab("Goods");
+  await tab("Wholesale");
   for (const [kind, amount] of [
     ["Patent royalties", "$6.00"],
     ["Book royalties", "$14.00"],

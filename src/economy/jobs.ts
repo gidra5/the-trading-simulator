@@ -17,14 +17,14 @@ export const jobSkills: Record<Job, ProgressionNode> = {
   library: ProgressionNode.Library,
 };
 export const shiftStudy = (job: Job, district: ReturnType<typeof createDistrict>) => {
-  const trained = district.learned("apprentices");
+  const trained = district.applies("apprentices");
   const bonus = equipped(district.state().work.household) === "vest" ? 2 : 0;
   if (job !== "library") return bonus + (trained ? 2 : 0);
   const base = district.state().work.deals.Science === "partner" ? 8 : 4;
   return (
     base * (trained ? 2 : 1) +
     bonus +
-    (district.learned("correspondence") ? 2 : 0) +
+    (district.applies("correspondence") ? 2 : 0) +
     (district.council.program() === "mainStreet" ? 2 : 0) +
     (district.state().work.story.finished[1] === "local" ? 2 : 0)
   );
@@ -99,7 +99,11 @@ export function createJobs(
       if (job === "library") progression.addMetric(ProgressionMetric.LibraryShifts, 1);
       district.study(shiftStudy(job, district));
       if (job === "freight")
-        needs.consumeNeed(Need.Stress, progression.isComplete(ProgressionNode.PersonalDevelopment) ? 0.5 : 1);
+        needs.consumeNeed(
+          Need.Stress,
+          (progression.isComplete(ProgressionNode.PersonalDevelopment) ? 0.5 : 1) *
+            (1 - district.expertise().effects({ tree: "skill", id: jobSkills[job] }).stamina),
+        );
       const item = job === "freight" ? Resource.Commodities : Resource.Food;
       if (job !== "library" && count % 4 === 0) {
         const units = job === "freight" && work().story.finished[1] === "express" ? 2 : 1;
@@ -130,7 +134,8 @@ export function createJobs(
     Handwork: progress,
     Trading: actor.account.profitablePositions,
     PersonalDevelopment: () => work().healthyCycles,
-    Science: () => district.academy().books.length,
+    Science: () =>
+      district.academy().books.length + district.academy().papers.length + district.academy().manuals.length,
     Engineering: () => Object.values(district.state().auction.sold).reduce((a, b) => a + b, 0),
     Investment: () => Math.max(0, Math.floor(district.state().finance.income)),
     Management: district.crew.completed,

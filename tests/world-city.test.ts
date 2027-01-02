@@ -14,7 +14,7 @@ function city() {
       inv,
       () => 1729,
       () => 1,
-      (node) => node === ProgressionNode.Science,
+      (node) => node === ProgressionNode.Science || node === ProgressionNode.Engineering,
       { train: () => {}, brokerage: () => 0 },
     );
     d.found("builder", "Ann");
@@ -126,7 +126,7 @@ test("rail signals extend delivery beyond cart range in a working career", () =>
   d.build(store, "depot");
   d.restore({ ...d.state(), deliveries: 5, campaign: { ...d.state().campaign, mode: "classic" } });
   expect(d.logistics.connect(farm, store)).toBe(false);
-  d.study(500);
+  d.practice(500);
   d.learn("machining");
   d.learn("switchyard");
   expect(d.logistics.connect(farm, store)).toBe(true);

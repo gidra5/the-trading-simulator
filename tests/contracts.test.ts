@@ -4,6 +4,7 @@ import { createRoot } from "solid-js";
 import { afterEach, expect, test } from "vitest";
 import { cycleMs } from "../src/economy/district";
 import { Resource } from "../src/economy/inventory";
+import { referencePrice, type Subject } from "../src/economy/knowledge";
 import { validNetwork } from "../src/economy/logistics";
 import { worldId } from "../src/economy/world";
 import { createGame, type Game, type GameSnapshot } from "../src/routes/game/createGame";
@@ -18,6 +19,7 @@ import {
   type DealAction,
 } from "../src/partners/contracts";
 import type { Seat } from "../src/partners/seats";
+import { joinWorld, openWorld, simulateWorld, viewWorld } from "../src/partners/world";
 
 const roots: VoidFunction[] = [];
 afterEach(() => roots.splice(0).forEach((dispose) => dispose()));
@@ -48,7 +50,7 @@ function room() {
     gold: create(() => {}),
   };
   const book = newContracts();
-  const act = (seat: Seat, a: DealAction) => deal(book, players, seat, a, book.cycle);
+  const act = (seat: Seat, a: DealAction) => deal(book, players, seat, a, book.cycle, ["red", "blue", "gold"]);
   const red = (a: DealAction) => act("red", a),
     blue = (a: DealAction) => act("blue", a);
   const simulate = (seat: keyof typeof players, fn: (g: Game) => void) => {
@@ -155,7 +157,7 @@ test("a named employee commutes, earns real wages only on completed batches and 
   players.blue.actor.progression.metrics.Handwork = 179;
   players.blue.actor.progression.scheduler.nodes = [ProgressionNode.Duty, ProgressionNode.Crafting];
   const previous = { ...players.blue.actor.progression.metrics };
-  const study = players.blue.district.academy.points;
+  const { points: study, engineering } = players.blue.district.academy;
   players.blue.district.work.duty = "papers";
   expect(blue({ kind: "accept", id: 1, at: null })).toBe(true);
   expect(players.blue.district.work.duty).toBe(null);
@@ -169,6 +171,7 @@ test("a named employee commutes, earns real wages only on completed batches and 
   expect(wallet(players.blue).Money).toBeCloseTo(100001.75);
   expect(players.blue.actor.progression.metrics).toEqual({ ...previous, Handwork: 180, FreightShifts: 1 });
   expect(players.blue.district.academy.points).toBe(study);
+  expect(players.blue.district.academy.engineering).toBe(engineering + 1);
   simulate("blue", ({ actor }) => {
     expect(actor.progression.isComplete(ProgressionNode.Duty)).toBe(true);
     expect(actor.progression.isComplete(ProgressionNode.Crafting)).toBe(false);
@@ -177,8 +180,9 @@ test("a named employee commutes, earns real wages only on completed batches and 
   expect(players.blue.district.work.shifts.freight).toBe(1);
   expect(players.blue.district.work.income).toBeCloseTo(1.75);
   expect(book.offers[0].sent).toBe(1);
-  players.blue.district.academy.tech.push("apprentices");
+  players.blue.district.academy.references.engineering.push("apprentices");
   step(3);
+  expect(players.blue.district.academy.engineering).toBe(engineering + 4);
   expect(players.blue.district.academy.points).toBe(study + 6);
   expect(book.history[0]).toMatchObject({ outcome: "complete", paid: 700, sent: 4 });
   const fees = players.blue.actor.inventory.circulation.stand.revenue;
@@ -375,7 +379,7 @@ test("a stale pledge neither blocks cancellation nor earns Exchange Hall study f
   expect(wallet(players.red).Money).toBe(99880);
 });
 
-test("the Exchange Hall awards study to contributors and counts only research actually completed", () => {
+test("the Exchange Hall awards science points without spending them on the engineering queue", () => {
   const { red, blue, players, novice } = room();
   players.red.actor.progression = structuredClone(novice);
   players.blue.actor.progression = structuredClone(novice);
@@ -390,76 +394,163 @@ test("the Exchange Hall awards study to contributors and counts only research ac
   expect(red(pledge)).toBe(true);
   expect(academy.points).toBe(21);
   expect(blue({ kind: "pledge", amount: 60 })).toBe(true);
-  expect(academy).toMatchObject({ points: 0, tech: ["apprentices"], plan: ["library"] });
-  expect(players.red.actor.progression.metrics.Studies).toBe(1);
+  expect(academy).toMatchObject({ points: 36, engineering: 0, tech: [], plan: ["apprentices", "library"] });
+  expect(players.red.actor.progression.metrics.Studies).toBe(0);
   expect(players.blue.district.academy.points).toBe(15);
   expect(players.blue.actor.progression.metrics.Studies).toBe(0);
   expect(blue(pledge)).toBe(false);
   expect(players.blue.district.academy.points).toBe(15);
 });
 
-test("a paid handbook transfers the actual course price, credits its publisher and advances a study plan", () => {
+test("manuals, books and journal papers can be purchased before prerequisites without granting mastery", () => {
   const { players, blue, red, book, wallet, novice } = room();
   const author = players.red.district.academy;
   const reader = players.blue.district.academy;
   author.tech = ["apprentices", "library", "machining", "switchyard"];
+  author.theories = ["physics", "dynamics"];
   author.books = ["switchyard"];
+  author.papers = ["dynamics"];
+  author.manuals = [ProgressionNode.Metalwork];
   players.blue.actor.progression = novice;
-  trainSeat(players.blue, ProgressionNode.Neighbors, ProgressionNode.ResearchPlan);
-  players.blue.actor.progression.metrics.Studies = 1;
-  const previous = { ...players.blue.actor.progression.metrics };
-  reader.tech = ["machining"];
-  reader.plan = ["switchyard", "assembly", "automation"];
+  trainSeat(players.blue, ProgressionNode.Neighbors);
+  const previous = structuredClone(players.blue.actor.progression);
+  reader.plan = ["machining", "switchyard", "assembly"];
   reader.points = 250;
-  const action = { kind: "read", author: "red", tech: "switchyard" } as const;
-  expect(red(action)).toBe(false);
-  expect(blue(action)).toBe(true);
-  expect(wallet(players.red).Money).toBe(100140);
-  expect(wallet(players.blue).Money).toBe(99860);
-  expect(reader.tech).toEqual(["machining", "switchyard", "assembly"]);
-  expect(reader.plan).toEqual(["automation"]);
-  expect(players.blue.actor.progression.metrics).toEqual({ ...previous, Studies: 3 });
-  expect(reader.points).toBe(10);
-  expect(reader.books).toEqual([]);
-  expect(author.books).toEqual(["switchyard"]);
-  expect(players.red.district.ledger[0]).toMatchObject({ kind: "royalties", amount: 140 });
-  expect(players.blue.district.ledger[0]).toMatchObject({ kind: "tuition", amount: -140 });
-  expect(book.history[0]).toMatchObject({
-    side: "book",
-    author: "red",
-    other: "blue",
-    tech: "switchyard",
-    paid: 14000,
+  const publications: Subject[] = [
+    { tree: "skill", id: ProgressionNode.Metalwork },
+    { tree: "engineering", id: "switchyard" },
+    { tree: "science", id: "dynamics" },
+  ];
+  let sum = 0;
+  for (const subject of publications) {
+    const action = { kind: "reference", author: "red", subject } as const;
+    expect(red(action)).toBe(false);
+    expect(blue(action)).toBe(true);
+    expect(blue(action)).toBe(false);
+    const fee = referencePrice(subject);
+    sum += fee;
+    expect(players.red.district.ledger[0]).toMatchObject({ kind: "royalties", amount: fee });
+    expect(players.blue.district.ledger[0]).toMatchObject({ kind: "tuition", amount: -fee });
+    expect(book.history[0]).toMatchObject({
+      side: "reference",
+      author: "red",
+      other: "blue",
+      subject,
+      paid: 100 * fee,
+    });
+  }
+  expect(wallet(players.red).Money).toBe(100000 + sum);
+  expect(wallet(players.blue).Money).toBe(100000 - sum);
+  expect(reader.references).toEqual({
+    skill: [ProgressionNode.Metalwork],
+    engineering: ["switchyard"],
+    science: ["dynamics"],
   });
-  expect(blue(action)).toBe(false);
-  expect(book.history).toHaveLength(1);
+  expect(reader).toMatchObject({
+    points: 250,
+    tech: [],
+    theories: [],
+    plan: ["machining", "switchyard", "assembly"],
+    books: [],
+    manuals: [],
+    papers: [],
+  });
+  expect(players.blue.actor.progression).toEqual(previous);
+  expect(author.books).toEqual(["switchyard"]);
+  expect(book.history).toHaveLength(3);
 });
 
-test("handbooks require an actual publisher, Institute access, prerequisites and sufficient cash", () => {
+test("buyers need trade relations, a real offering, a new subject and enough cash", () => {
   const { players, blue, book, wallet, novice } = room();
-  const action = { kind: "read", author: "red", tech: "library" } as const;
-  const d = players.blue.district;
-  d.academy.tech = ["apprentices"];
-  players.red.district.academy.tech = ["apprentices", "library"];
+  const action = { kind: "reference", author: "red", subject: { tree: "engineering", id: "library" } } as const;
+  const reader = players.blue.district.academy;
+  const seller = players.red.district.academy;
+  seller.tech = ["apprentices", "library"];
   expect(blue(action)).toBe(false);
-  players.red.district.academy.books = ["library"];
+  seller.books = ["library"];
   expect(blue({ ...action, author: "green" })).toBe(false);
-  expect(blue({ ...action, tech: "constructor" } as unknown as DealAction)).toBe(false);
-  d.academy.tech = [];
+  for (const subject of [
+    null,
+    {},
+    "library",
+    { tree: "skill", id: "library" },
+    { tree: "science", id: "constructor" },
+    { tree: "skill", id: "Handwork" },
+  ])
+    expect(blue({ ...action, subject } as DealAction)).toBe(false);
+  seller.tech = [];
   expect(blue(action)).toBe(false);
-  d.academy.tech = ["apprentices"];
+  seller.tech = ["apprentices", "library"];
+  reader.tech = ["apprentices", "library"];
+  expect(blue(action)).toBe(false);
+  reader.tech = [];
   wallet(players.blue).Money = 79.99;
   expect(blue(action)).toBe(false);
   wallet(players.blue).Money = 80;
-  d.campaign.mode = "classic";
   players.blue.actor.progression = novice;
-  trainSeat(players.blue, ProgressionNode.Neighbors);
-  d.deliveries = 5;
   expect(blue(action)).toBe(false);
   expect(book.history).toEqual([]);
   expect(wallet(players.blue).Money).toBe(80);
-  trainSeat(players.blue, ProgressionNode.Science);
-  d.deliveries = 0;
+  trainSeat(players.blue, ProgressionNode.Neighbors);
   expect(blue(action)).toBe(true);
   expect(wallet(players.blue).Money).toBe(0);
+});
+
+test("teaching, mentoring and tutoring require a present qualified instructor, independently of publication", () => {
+  const world = openWorld(null, "May", 17)!;
+  expect(joinWorld(world, "blue", "Kai")).toBe(true);
+  const buyer = () => viewWorld(world, "blue");
+  const author = () => viewWorld(world, "red").player;
+  trainSeat(author(), ProgressionNode.Metalwork);
+  trainSeat(buyer().player, ProgressionNode.Neighbors);
+  buyer().player.actor.inventory.resources.Money = 1000;
+  author().actor.inventory.circulation.balances.bank -= 1000;
+  const both: Seat[] = ["red", "blue"];
+  const purchase = (kind: "reference" | "lesson", subject: Subject, online: Seat[]) =>
+    simulateWorld(world, 0, "blue", { kind: "deal", action: { kind, author: "red", subject } }, online);
+  const physics = { tree: "science", id: "physics" } as const;
+  const engineering = { tree: "engineering", id: "machining" } as const;
+  const skills = { tree: "skill", id: ProgressionNode.Metalwork } as const;
+  expect(purchase("lesson", skills, both)).toBe(false);
+  expect(buyer().peers[0].catalog.lesson).toBeNull();
+  trainSeat(author(), ProgressionNode.Teaching);
+  expect(purchase("lesson", physics, both)).toBe(false);
+  author().district.academy.theories = ["physics"];
+  author().district.academy.tech = ["machining"];
+  expect(purchase("lesson", physics, ["blue"])).toBe(false);
+  expect(buyer().peers[0].catalog.lesson).toBeNull();
+  expect(purchase("lesson", { tree: "skill", id: ProgressionNode.Handwork }, both)).toBe(false);
+  const publishing = { tree: "skill", id: ProgressionNode.Publishing } as const;
+  const subjects = [skills, publishing, engineering, physics];
+  for (const subject of subjects) {
+    expect(purchase("reference", subject, both)).toBe(false);
+    expect(purchase("lesson", subject, both)).toBe(true);
+    expect(purchase("lesson", subject, both)).toBe(false);
+    expect(buyer().contracts.history[0]).toMatchObject({
+      side: "lesson",
+      subject,
+      paid: referencePrice(subject) * 200,
+    });
+  }
+  const learned = {
+    skill: [ProgressionNode.Metalwork, ProgressionNode.Publishing],
+    engineering: ["machining"],
+    science: ["physics"],
+  };
+  expect(buyer().peers[0].catalog.lesson?.engineering).toEqual(["machining"]);
+  expect(buyer().player.district.academy).toMatchObject({
+    lessons: learned,
+    references: { skill: [], engineering: [], science: [] },
+    tech: [],
+    theories: [],
+  });
+  expect(buyer().player.actor.progression.completed).not.toContain(ProgressionNode.Metalwork);
+  author().district.academy.papers = ["physics"];
+  expect(purchase("reference", physics, ["blue"])).toBe(true);
+  const charges = subjects.reduce((n, subject) => n + 2 * referencePrice(subject), referencePrice(physics));
+  expect(author().actor.inventory.resources.Money).toBe(charges);
+  expect(buyer().player.actor.inventory.resources.Money).toBe(1000 - charges);
+  simulateWorld(world, cycleMs, "blue", null, both);
+  expect(buyer().player.district.academy.lessons).toEqual(learned);
+  expect(buyer().player.district.academy.references.science).toEqual(["physics"]);
 });

@@ -1,7 +1,15 @@
 import { studyGain } from "../economy/campaign";
 import { createInventory } from "../economy/inventory";
 import { goods, plans, type DistrictSnapshot, type Good } from "../economy/district";
-import { program, research, techs, type Technology } from "../economy/knowledge";
+import {
+  addSubject,
+  hasSubject,
+  hasTechnology,
+  referencePrice,
+  validSubject,
+  validTeachingSubject,
+  type Subject,
+} from "../economy/knowledge";
 import { ProgressionMetric as M, ProgressionNode } from "../progression/data";
 import { recordActivity } from "../progression/interface";
 import { forecast } from "../economy/weather";
@@ -52,11 +60,12 @@ type JointVenture = {
 };
 type DispatchNote = { seat: Seat; cycle: number; text: string };
 type Outcome = "complete" | "canceled" | "expired" | "default" | "removed";
+type Exchange = "reference" | "lesson";
 type Receipt = Pick<Listing, "id" | "author" | "other" | "sent" | "paid"> &
   (
     | (Pick<Listing, "side" | "good" | "at" | "there"> & { outcome: Outcome })
     | { side: "venture"; project: VentureKind; outcome: "complete" }
-    | { side: "book"; tech: Technology; outcome: "complete" }
+    | { side: Exchange; subject: Subject; outcome: "complete" }
   );
 type Leg = { kind: "contract" | "transfer" | "rail"; path: number[]; duration: number };
 type Load = { deal: number; buyer: Seat; at: number | null; trip: Trip & Pick<Leg, "kind">; onward?: Leg[] };
@@ -67,7 +76,7 @@ export type DealAction =
   | { kind: "pledge"; amount: Pledge }
   | { kind: "cancelVenture" }
   | { kind: "note"; text: string }
-  | { kind: "read"; author: Seat; tech: Technology }
+  | { kind: Exchange; author: Seat; subject: Subject }
   | ({ kind: "post" } & Terms)
   | { kind: "cancel" | "withdraw"; id: number }
   | { kind: "accept"; id: number; at: number | null }
@@ -148,7 +157,7 @@ function itinerary(
     seller.district.metro.wonders.transcontinental,
   );
   const streets = new Set(Object.values(players).flatMap((p) => p.district.roads));
-  const rapid = seller.district.academy.tech.includes("trucking");
+  const rapid = hasTechnology(seller.district.academy, "trucking");
   const snow = forecast(seller.settings.seed, seller.district.cycle, seller.district.campaign.mode).sky === "snow";
   const plots = { ...seller.district.plots, ...buyer.district.plots };
   const truck = (a: number, b: number, kind: "transfer" | "contract"): Leg => {
@@ -207,19 +216,8 @@ function credit(player: GameSnapshot, metric: M) {
   const p = player.actor.progression;
   p.metrics = recordActivity(p.metrics, metric, 1);
 }
-function followPlan(player: GameSnapshot) {
-  const { academy } = player.district;
-  if (!player.actor.progression.completed.includes(ProgressionNode.ResearchPlan)) return;
-  while (academy.plan.length && academy.points >= research[academy.plan[0]].points) {
-    const next = academy.plan.shift()!;
-    academy.points -= research[next].points;
-    academy.tech.push(next);
-    credit(player, M.Studies);
-  }
-}
 function study(player: GameSnapshot, amount: number) {
   player.district.academy.points += studyGain(player.district, amount);
-  followPlan(player);
 }
 function payroll(employer: GameSnapshot, worker: GameSnapshot, o: Listing) {
   const binding = shopAt(employer, o.at)?.partner;
@@ -231,7 +229,8 @@ function payroll(employer: GameSnapshot, worker: GameSnapshot, o: Listing) {
   worker.district.work.shifts.freight++;
   credit(worker, M.Handwork);
   credit(worker, M.FreightShifts);
-  if (worker.district.academy.tech.includes("apprentices")) study(worker, 2);
+  worker.district.academy.engineering++;
+  if (hasTechnology(worker.district.academy, "apprentices")) study(worker, 2);
   entry(employer, "wages", -earned);
   entry(worker, "order", earned);
   o.paid += binding.earned;
@@ -378,7 +377,30 @@ function contribute(
   }
   return true;
 }
-export function deal(book: ContractsState, players: Players, seat: Seat, action: DealAction, cycle: number): boolean {
+function mastery(p: GameSnapshot) {
+  const { tech, theories } = p.district.academy;
+  return { skill: p.actor.progression.completed, engineering: tech, science: theories };
+}
+export function knowledgeCatalog(p: GameSnapshot, online: boolean) {
+  const { manuals, books, papers } = p.district.academy;
+  const known = mastery(p);
+  return {
+    reference: { skill: manuals, engineering: books, science: papers },
+    lesson:
+      online && known.skill.includes(ProgressionNode.Teaching)
+        ? { ...known, skill: known.skill.filter((id) => validTeachingSubject({ tree: "skill", id })) }
+        : null,
+  };
+}
+export const exchangeFee = (kind: Exchange, subject: Subject) => referencePrice(subject) * (kind === "lesson" ? 2 : 1);
+export function deal(
+  book: ContractsState,
+  players: Players,
+  seat: Seat,
+  action: DealAction,
+  cycle: number,
+  connected: Seat[],
+): boolean {
   const actor = players[seat];
   if (
     !Object.hasOwn(players, seat) ||
@@ -417,33 +439,31 @@ export function deal(book: ContractsState, players: Players, seat: Seat, action:
     book.venture = null;
     return true;
   }
-  if (action.kind === "read") {
-    const { author, tech } = action;
-    if (typeof author !== "string" || !Object.hasOwn(players, author) || seat === author || !techs.includes(tech))
-      return false;
-    const seller = players[author],
-      d = actor.district,
-      a = d.academy;
-    if (!trained(ProgressionNode.Science)) return false;
-    if (!seller?.district.academy.books.includes(tech) || a.tech.includes(tech)) return false;
-    // One dollar per study point. The server calculates the whole charge.
-    const { prior, points: fee } = research[tech];
-    if ((prior && !a.tech.includes(prior)) || cash(actor) < fee * 100) return false;
+  if ("subject" in action) {
+    const { kind, author, subject } = action;
+    if (kind !== "reference" && kind !== "lesson") return false;
+    if (!seats.includes(author) || seat === author) return false;
+    if (!(kind === "lesson" ? validTeachingSubject(subject) : validSubject(subject))) return false;
+    const seller = players[author];
+    if (!seller || !hasSubject(mastery(seller), subject)) return false;
+    const offer = knowledgeCatalog(seller, connected.includes(author))[kind];
+    if (!offer || !hasSubject(offer, subject)) return false;
+    const a = actor.district.academy;
+    const shelf = kind === "lesson" ? "lessons" : "references";
+    if (hasSubject(mastery(actor), subject) || hasSubject(a[shelf], subject)) return false;
+    const fee = exchangeFee(kind, subject);
+    if (cash(actor) < fee * 100) return false;
     stock(actor).Money = Math.max(0, stock(actor).Money - fee);
     stock(seller).Money += fee;
     entry(actor, "tuition", -fee);
     entry(seller, "royalties", fee);
-    a.tech.push(tech);
-    credit(actor, M.Studies);
-    const goal = a.plan.at(-1);
-    a.plan = goal ? program(goal, a.tech) : [];
-    followPlan(actor);
+    a[shelf] = addSubject(a[shelf], subject);
     record(book, {
       id: book.next++,
-      side: "book",
+      side: kind,
       author,
       other: seat,
-      tech,
+      subject,
       sent: 1,
       paid: fee * 100,
       outcome: "complete",

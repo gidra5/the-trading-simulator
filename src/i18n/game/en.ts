@@ -1,3 +1,4 @@
+import { expertise } from "./expertise";
 import { plannerEn } from "./planner";
 import { openingEn } from "./opening";
 import skills from "./skills";
@@ -22,6 +23,7 @@ import { exchange } from "./exchange";
 import { saves } from "./saves";
 export const dict = {
   ...chronicle,
+  ...expertise,
   ...skills,
   ...plannerEn,
   ...openingEn,

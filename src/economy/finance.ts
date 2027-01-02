@@ -1,3 +1,4 @@
+import { hasTechnology } from "./knowledge";
 import { batch } from "solid-js";
 import { createDisclosures, validBulletin, type Bulletin } from "./disclosures";
 import { boroughs, type Borough } from "./metropolis";
@@ -519,7 +520,7 @@ export function createFinance(
       const payout = Math.min(12, Math.floor((sales[b] - balance().sales[b]) / 2)) * balance().holdings[b];
       dividends += boardDirective(balance(), b) === "dividend" ? Math.floor(payout * 1.5) : payout;
     }
-    if (state().academy.tech.includes("dividends")) dividends = Math.floor(dividends * 1.5);
+    if (hasTechnology(state().academy, "dividends")) dividends = Math.floor(dividends * 1.5);
     if (dividends > 0 && !log("dividend", dividends)) return;
     update({ sales, income: incomeAfter(dividends) });
   };

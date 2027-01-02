@@ -146,9 +146,9 @@ for (const seed of [17, 1729])
     act("blue", command("crew", "assign", "dispatcher"));
     trainSeat(player("gold"), "Trading");
     act("gold", command("account", "addMoney", 20));
-    trainSeat(player("green"), "Publishing");
-    act("green", district("learn", "apprentices"));
-    act("green", district("learn", "library"));
+    trainSeat(player("green"), "Publishing", "Engineering");
+    act("green", ...Array(36).fill(shift("library")));
+    act("green", ...Array(36).fill(shift("library")));
     act("red", ...Array(36).fill(shift("papers")));
     // The starting station in each district borders the same buildable block.
     const block = 24 * 24;
@@ -164,9 +164,13 @@ for (const seed of [17, 1729])
       );
     };
     const hire = (role) => act("red", district("hire", role));
-    const research = (tech, points) => {
-      progress("research " + tech, () => state().academy.points >= points);
-      act("red", district("learn", tech));
+    const develop = (seat, tech) => {
+      const school = () => player(seat).district.academy;
+      progress("develop " + tech, () => {
+        if (asleep(seat) || stock(seat).Money < 6 || school().deskUntil > state().cycle) return false;
+        act(seat, district("calculate", tech), district("learn", tech));
+        return school().tech.includes(tech);
+      });
     };
     const invest = (money, cargo) => {
       progress("Riverside " + state().stage, () => cash() >= money + 100 && holds(cargo));
@@ -211,6 +215,8 @@ for (const seed of [17, 1729])
     act("red", district("choose", "maker"));
     act("blue", district("hire", "dispatcher"));
     act("gold", command("account", "placeMarketOrder", "buy", 1));
+    develop("green", "apprentices");
+    develop("green", "library");
     act("green", district("publish", "library"));
     plan(0, [
       [275, "clinic", 80],
@@ -224,8 +230,8 @@ for (const seed of [17, 1729])
     assert.equal(state().company.name, "Union Company");
     hire("engineer");
     progress("institute license", () => state().deliveries >= 5);
-    research("coldStorage", 28);
-    research("machining", 48);
+    develop("red", "coldStorage");
+    develop("red", "machining");
     plan(0, [
       [226, "forge", 125],
       [276, "clinic", 80],
@@ -282,7 +288,7 @@ for (const seed of [17, 1729])
       [275, "college", 640],
       [276, "farm", 32],
     ]);
-    research("apprentices", 36);
+    develop("red", "apprentices");
     progress("local ironworks", () => state().metro.production.foundry >= 220 && state().metro.exported >= 350);
     finish("foundry", [1800, 5200, 11500]);
     progress("a thriving Uptown", () => state().metro.population.uptown >= 65);

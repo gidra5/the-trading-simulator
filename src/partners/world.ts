@@ -312,7 +312,7 @@ function action(w: World, s: Seat, a: WorldAction) {
       !w.breaks[s] &&
       p.actor.sleep.wakeAt <= p.time.time &&
       p.actor.needs.needs.Health > 0 &&
-      deal(w.contracts, w.players, s, a.action, p.district.cycle)
+      deal(w.contracts, w.players, s, a.action, p.district.cycle, w.connected)
     );
   return activate(w, s, false, null, (g) => {
     const { inventory, needs, sleep } = g.actor;

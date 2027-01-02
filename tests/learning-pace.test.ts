@@ -79,11 +79,6 @@ function play(origin: N.Crafting | N.Handwork, pace: typeof normal) {
         spend(pace.navigate + 1 / pace.taps);
         economy.apprentice();
       } else {
-        if (needs.needs().Stress < economy.craftCost()) {
-          spend(2 * pace.navigate + pace.check);
-          advance(economy.breakMs, true);
-        }
-        let made = 0;
         const gathering = () => {
           if (goal === N.Smithing) return progression.metrics().Timber < 35 ? Resource.Commodities : Resource.Stone;
           if (goal === N.Prospecting) return Resource.Stone;
@@ -91,7 +86,12 @@ function play(origin: N.Crafting | N.Handwork, pace: typeof normal) {
           return Resource.Food;
         };
         const good = gathering();
-        while (made < 10 && needs.needs().Stress >= economy.craftCost() && !progression.isComplete(goal)) {
+        if (needs.needs().Stress < economy.craftCost(good)) {
+          spend(2 * pace.navigate + pace.check);
+          advance(economy.breakMs, true);
+        }
+        let made = 0;
+        while (made < 10 && needs.needs().Stress >= economy.craftCost(good) && !progression.isComplete(goal)) {
           economy.makeResource(good);
           made++;
           if (gathering() !== good) break;
@@ -139,9 +139,9 @@ test("a worker can open the Academy at full health while paused", () => {
   expect(progression.isComplete(N.Science)).toBe(true);
   expect(progression.metrics()).toMatchObject({ Meals: 8, Walks: 3, Readings: 6, Studies: 0 });
   expect(district.academy().points).toBe(48);
-  district.learn("machining");
+  district.analyze("physics");
   expect(progression.metrics().Studies).toBe(1);
-  expect(district.academy().points).toBe(0);
+  expect(district.academy().points).toBe(16);
 });
 
 test("a grower can reach the workshop within starter storage without unlocking trade", () => {
@@ -156,7 +156,7 @@ test("a grower can reach the workshop within starter storage without unlocking t
     [Resource.Tools, 8],
   ] as const) {
     for (let i = 0; i < count; i++) {
-      if (needs.needs().Stress < economy.craftCost()) advance(economy.breakMs, true);
+      if (needs.needs().Stress < economy.craftCost(resource)) advance(economy.breakMs, true);
       economy.makeResource(resource);
     }
   }

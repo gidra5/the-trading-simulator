@@ -1,10 +1,10 @@
 import { createSignal } from "solid-js";
 import { recipes, type Item, type Ingredients, type trades } from "../../economy/fabrication";
 import { canProduce } from "../../progression/actions";
-import { actor, district } from "../../routes/game/state";
+import { district } from "../../routes/game/state";
 
 const { fabrication } = district;
-export const knownProduct = (item: Item) => canProduce(item, actor.progression.isComplete) && fabrication.known(item);
+export const knownProduct = (item: Item) => canProduce(item, district.canUse) && fabrication.known(item);
 
 type Line = { item: Item; batches: number; initial: number };
 export type Project = "order" | { item: Item; units: number } | Line[];

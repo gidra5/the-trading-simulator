@@ -13,7 +13,7 @@ import {
   type Charter,
 } from "../src/economy/district";
 import { progressBid, projects } from "../src/economy/company";
-import { research } from "../src/economy/knowledge";
+
 import { createInventory } from "../src/economy/inventory";
 import {
   boroughOf,
@@ -63,7 +63,7 @@ function play(seed: number, charter: Charter, expand: boolean) {
       inventory,
       () => seed,
       () => quote,
-      (node) => node === ProgressionNode.Science,
+      (node) => node === ProgressionNode.Science || node === ProgressionNode.Engineering,
       { train: () => {}, brokerage: () => 0 },
     );
     const { state } = d;
@@ -165,9 +165,11 @@ function play(seed: number, charter: Charter, expand: boolean) {
       if (d.company().name && canSpend(250) && !d.hired("engineer")) d.hire("engineer");
       if (deliveries >= 12 && canSpend(300) && !d.hired("dispatcher")) d.hire("dispatcher");
       if (d.offered().length) d.selectPerk(d.offered()[0]);
+      d.analyze("physics");
+      d.analyze("dynamics");
       for (const tech of ["coldStorage", "machining", "apprentices", "switchyard", "assembly"] as const) {
         if (!d.learned(tech)) {
-          if (d.academy().points >= research[tech].points) d.learn(tech);
+          d.learn(tech);
           break;
         }
       }

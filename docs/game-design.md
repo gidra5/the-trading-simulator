@@ -1,6 +1,6 @@
 # Capital City • Game design document
 
-**Implemented rules · 25 December 2026 · Milestone 30 · save format `capital-city/6`**
+**Implemented rules · 2 January 2027 · Milestone 56 · save format `capital-city/7`**
 
 Capital City is a real-time career, trading and city-building game for one founder or a shared city of up to four. A founder starts by delivering papers for wages or growing food. They can turn that experience into a profession, a business, a portfolio or political power. The city keeps running as the founder changes jobs. A missed shipment can hurt the Exchange, a wage law can make a factory unprofitable, and a family business can finance a different career in the next generation.
 
@@ -25,7 +25,7 @@ The rules describe observable behavior, including exceptions to the UI summaries
 | Quick lookup | Sections |
 |---|---|
 | Start a run | [Scenarios](#12-founding-rules-and-goals) · [Cycle order](#14-time-and-settlement-order) · [Shifts](#21-work-and-the-time-card) · [Needs](#22-needs-recovery-and-exhaustion) · [Seed 17 replay](#115-reference-playthrough-and-acceptance-tests) |
-| Plan a build | [Licenses and courses](#24-licenses-training-and-scheduling) · [Invitations and honors](#25-career-invitations-and-honors) · [Research tree](#26-study-and-the-institute) · [Buildings](#32-construction-catalog) · [Recipes](#44-workshop-recipe-catalog) |
+| Plan a build | [Licenses and courses](#24-licenses-training-and-scheduling) · [Invitations and honors](#25-career-invitations-and-honors) · [Engineering and science](#26-study-and-the-institute) · [Buildings](#32-construction-catalog) · [Recipes](#44-workshop-recipe-catalog) |
 | Move and sell goods | [Resources](#41-resources-and-basic-production) · [Logistics](#36-freight-movement-and-storage) · [Freight and charters](#37-freight-orders-charters-and-the-worlds-fair) · [Trade Desk](#43-barter-and-the-trade-desk) · [Market Hall](#47-market-hall-consignments) |
 | Trace money | [Money supply](#15-accounts-and-conservation) · [Residents](#51-the-six-household-budgets) · [Bank and securities](#55-union-savings--trust) · [Treasury](#63-labor-pacts-and-the-hearing-budget) · [Broker ledger](#74-position-accounting-and-a-worked-trade) · [Price drivers](#81-what-moves-the-index) |
 | Finish or continue | [Story branches](#91-the-night-line) · [Victory](#92-building-the-skyline) · [Inheritance](#94-inheritance-and-the-city-record) · [Partner contracts](#105-the-company-board) · [Save and rewind](#113-saves-catch-up-and-rewind) |
@@ -109,7 +109,7 @@ The table gives the desktop and keyboard order as destinations unlock. The mobil
 
 Home is City with Enterprise, otherwise City Hall in People’s Charter, otherwise the chosen starting path. The destination bar is empty until a founder chooses a path. Learn the other path to keep both available. With a city, the side panel gives access to the freight and landmark loop from other management screens. On desktop the main panel and sidebar scroll back to the top when switching tabs.
 
-**Action visibility.** Show an action only after the founder learns its required skills. Apply this to individual controls, options, shortcuts and whole sections. When a queued skill completes, reveal its actions immediately on the open screen. For example, Paid work starts with paper shifts. Learning Freight adds a second job, while automatic shifts need Duty. Career keeps every unlearned skill, its requirements and its queue controls visible for planning. Workshop products stay hidden until the founder knows the trade skills and research for the entire recipe. Insufficient stock, money or a cooldown can still disable a visible action. [Action checks](../src/progression/actions.ts) also apply to keyboard input and multiplayer commands.
+**Action visibility.** Show an action when the founder has the required skills or their applicable manuals. Apply this to individual controls, options, shortcuts and whole sections. When a queued skill completes, reveal its actions immediately on the open screen. For example, Paid work starts with paper shifts. Learning Freight adds a second job, while automatic shifts need Duty. Career keeps every unlearned skill, its requirements and its queue controls visible for planning. Workshop products stay hidden until the founder knows the trade skills and research for the entire recipe. Insufficient stock, money or a cooldown can still disable a visible action. [Action checks](../src/progression/actions.ts) also apply to keyboard input and multiplayer commands.
 
 **Phone navigation.** Place the destination bar below the footer at widths up to 800 CSS pixels. Also use it on a coarse-pointer device in landscape up to 960 px wide and 480 px tall. Leave room for the bottom safe area. Reserve the right edge for **All**. The rest scrolls horizontally, usually showing four tabs at a time, or three at widths up to 380 px. Give each tab an icon above the label and a height of 50 px. At heights up to 480 px, use 44 px text buttons.
 
@@ -300,11 +300,11 @@ A first-generation founder on First Avenue sees just two offers before play begi
 
 **Milestones.** After choosing an origin, each successful action advances its named [counters](#milestone-counters). All goals that reference a counter see its full value, including goals outside the current plan. For example, the 40th food harvest qualifies for Forestry and leaves 40 of the 75 hand batches required for Herbal remedies. It adds nothing to paid shifts, wholesale orders or research. Producing timber by hand advances both Crafts and Timber. Failed attempts, navigation and idle time earn nothing. Paid shifts completed during a skip count like manual shifts.
 
-**Eligibility.** Check every direct prerequisite and every listed threshold. Once all hold, the player can select **Learn** immediately, including while solo time is paused. Learning leaves all counters intact. The skill itself has no price. The underlying actions can still cost money, materials, study points, permits or time. Cash on hand cannot replace turnover from actual orders. Study points stay in the Academy until spent on research or publishing. Only a completed technology advances Studies.
+**Eligibility.** Check every direct prerequisite and every listed threshold. Once all hold, the player can select **Learn** immediately, including while solo time is paused. Learning leaves all counters intact. The skill itself has no price. The underlying actions can still cost money, materials, study points, permits or time. Cash on hand cannot replace turnover from actual orders. Study points stay in the Academy until spent on research or publishing. Both technologies and theories advance Studies when mastered.
 
 **Grants.** Scenarios and inheritance can give a skill and its prerequisite chain directly. Preserve the player's true action totals. A grant of Library desk opens the job even with zero previous shifts.
 
-**Pacing.** The opening design target is about two real minutes per skill for a player who reads the options, decides, changes tabs and checks results between bursts of 4–5 taps per second. A worker concentrating on 180 shifts can finish the inputs in 36–45 seconds. A grower makes fewer taps but needs Calm, storage and buyers. Milestone thresholds are fixed. A player can complete the actions at any pace. See the [career playtests](career-playtests.md) for the routes, assumptions and observed results.
+**Pacing.** The opening design target is about two real minutes per skill for a player who reads the options, decides, changes tabs and checks results between bursts of 4–5 taps per second. A worker concentrating on 180 shifts can finish the inputs in 36–45 seconds. A grower makes fewer taps but needs Calm, storage and buyers. Base thresholds are adjusted by expertise, references and lessons as described in §2.6. A player can complete the actions at any pace. See the [career playtests](career-playtests.md) for the routes, assumptions and observed results.
 
 #### Planning a route
 
@@ -349,8 +349,8 @@ Automatically learn consecutive eligible entries from the front. Stop at the fir
 | Construction | Add the actual dollar cost paid for each qualifying building. |
 | Shipments | Dispatch one manual freight order. Count it when the manifest leaves. |
 | Batches | Complete one manual batch in any of the six Workshop trades, including an intermediate ingredient or a Make next step. Count once per batch regardless of yield. Exclude Materials and automatic production. |
-| Studies | Learn a technology directly, through a research plan or from a shared handbook. Count each subject in a group. |
-| Books | Publish one handbook. |
+| Studies | Master a technology or theory. Count each subject in a plan once. |
+| Books | Publish a manual, engineering book or journal paper. |
 | Assignments | Assign one job to a crew member. |
 | Banking | Borrow, buy a bond or savings certificate, back a venture through the bank, buy an option, place a prediction or settle an eligible future. |
 | StockDeals | Buy or sell company shares in Invest. Each successful transaction counts once. |
@@ -364,7 +364,7 @@ The [action rules](../src/progression/actions.ts) apply to buttons, keyboard con
 
 #### Complete skill catalog
 
-Each row lists the stable identifier, displayed name, direct prerequisites, cumulative thresholds and gameplay effect. All listed conditions apply together. The two starting skills list the requirement for learning them later. Waive it for the initial choice. A dash means no prerequisite. Of the 100 skills, 46 have at least one prerequisite from another branch. All 31 named counters appear above. Game rules apply to clicks, keyboard actions and shared commands. Automation checks its own authorizations. For example, an apprentice assigned to dressings must qualify for both the laboratory and the textile mill that makes yarn, even with yarn already in stock.
+Each row lists the stable identifier, displayed name, direct prerequisites, cumulative thresholds and gameplay effect. All listed conditions apply together. The two starting skills list the requirement for learning them later. Waive it for the initial choice. A dash means no prerequisite. The 102 skills include cross-tree requirements that a purchased reference can supply. All 31 named counters appear above. Game rules apply to clicks, keyboard actions and shared commands. Automation checks its own authorizations. For example, an apprentice assigned to dressings must qualify for both the laboratory and the textile mill that makes yarn, even with yarn already in stock.
 
 ##### Paid work · 10 skills
 
@@ -396,12 +396,14 @@ Each row lists the stable identifier, displayed name, direct prerequisites, cumu
 | `Machining` | Engine assembly | `Engineering`, `CopperMining` | Tools 16, Copper 10 | Use 2 tools, 2 units of iron ore and 1 unit of native copper per engine. |
 | `Stewardship` | Conservation | `Forestry`, `PersonalDevelopment` | Timber 25, Meals 12 | Spend one less calm per handmade batch. |
 
-##### Self-care · 6 skills
+##### Self-care · 8 skills
 
 | ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
 | `PersonalDevelopment` | Self-care | — | Meals 8 | Walk, earn 20% more and recover more from meals and breaks. |
 | `Reading` | Independent study | `PersonalDevelopment` | Walks 3 | Read for eight research points. |
+| `Adaptability` | Adaptability | `Science`, `Habits`, Mathematics | Studies 4, Readings 15 | Halve specialization penalties. |
+| `DeliberatePractice` | Deliberate practice | `Engineering`, `Reading`, Apprenticeships | Batches 16, Studies 3 | Increase positive effects by 20%. |
 | `Hearth` | Warm hearth | `Forestry` | Timber 12 | Burn timber to improve health and calm during breaks. |
 | `Housing` | Housekeeping | `PersonalDevelopment`, `Handwork` | Handwork 240, Meals 15 | Move house, refill water and manage household supplies. |
 | `Tailoring` | Tailoring | `Housing`, `Crafting` | Crafts 90 | Tailor work clothes for bonuses. |
@@ -444,8 +446,8 @@ Each row lists the stable identifier, displayed name, direct prerequisites, cumu
 | `Textiles` | Textile mill | `Engineering` | Batches 3 | Process cotton, weave fabric and sew clothing. |
 | `Metalwork` | Metalwork | `Engineering` | Batches 6, Tools 12 | Process ore, glass and precision parts. |
 | `Printing` | Print shop | `Engineering`, `Science` | Batches 10, Studies 2 | Make paper, prints and cameras. |
-| `Railshop` | Rail workshop | `Metalwork`, `Machining` | Batches 22, Tools 20 | Assemble electrical and mechanical equipment. |
-| `Tooling` | Machine installation | `Metalwork`, `Entrepreneur` | Batches 15, Builds 3 | Install machines and equip city workshops. |
+| `Railshop` | Rail workshop | `Metalwork`, `Machining`, Machine tools | Batches 22, Tools 20 | Assemble electrical and mechanical equipment. |
+| `Tooling` | Machine installation | `Metalwork`, `Entrepreneur`, Metallurgy | Batches 15, Builds 3 | Install machines and equip city workshops. |
 | `Artisan` | Artisan contracts | `Engineering` | Batches 8 | Choose a trade, tune equipment and fill commissions. |
 | `Editions` | Signature collections | `Artisan`, `Retail` | Batches 18, Sales 25 | Launch, discount and archive branded goods. |
 | `Auctions` | Auctioneer | `Engineering`, `Wholesale` | Batches 5, Sales 10 | List and close auctions. |
@@ -454,12 +456,12 @@ Each row lists the stable identifier, displayed name, direct prerequisites, cumu
 
 | ID | Skill | Requires | Milestones | Effect |
 |---|---|---|---|---|
-| `Science` | Research | `Reading` | Readings 6 | Research technologies at the institute. |
+| `Science` | Research | `Reading` | Readings 6 | Study theories and write derivations at the Institute. |
 | `ResearchPlan` | Study plans | `Science` | Studies 1 | Queue a chain of technologies. |
-| `Publishing` | Publishing | `Science` | Studies 2 | Publish research as books. |
+| `Publishing` | Publishing | `Science` | Studies 2 | Publish manuals, books and journal papers. |
 | `Patents` | Patent law | `Publishing`, `Neighbors` | Studies 5, Books 2 | License patents to neighboring firms. |
 | `Trials` | Field trials | `Science`, `Engineering` | Studies 3, Batches 6 | Test prototypes to advance research. |
-| `Teaching` | Teaching | `Publishing`, `Neighbors` | Studies 3, Books 1 | Teach neighbors and hire a tutor. |
+| `Teaching` | Teaching | `Publishing`, `Neighbors` | Studies 3, Books 1 | Teach skills, mentor engineers, tutor researchers and hire a tutor. |
 | `Scholarships` | Scholarships | `Science` | Studies 4 | Choose institute perks. |
 
 ##### Management · 7 skills
@@ -486,7 +488,7 @@ Each row lists the stable identifier, displayed name, direct prerequisites, cumu
 | `Directors` | Boardroom | `Equity`, `Negotiation` | StockDeals 6 | Set board directives and respond to disclosures. |
 | `Options` | Options | `Equity`, `Trading` | Trades 12, StockDeals 2 | Buy calls and puts. |
 | `Futures` | Futures | `Options`, `TradingAdvanced` | Trades 24, StockDeals 4 | Open and close futures contracts. |
-| `Prediction` | Forecasting | `Investment`, `Science` | Studies 2, Banking 3 | Trade event predictions. |
+| `Prediction` | Forecasting | `Investment`, `Science`, Statistics | Studies 2, Banking 3 | Trade event predictions. |
 
 ##### Spot trading · 10 skills
 
@@ -532,7 +534,7 @@ Display the sender, capped invitation progress and a route to the next action. U
 | Engineering | Parts for a radio, listing funds, an eligible product, then bids and auction close |
 | Management | Name the company, book a dispatcher, then check active bookings |
 | Investment | Existing certificate maturity, otherwise the largest affordable principal and 12-cycle due date |
-| Science | Library prerequisites, a subject to research or a handbook to publish |
+| Science | Theory to study or a paper to publish |
 | Personal development | Restore low needs or maintain healthy waking cycles |
 | Government | Chair access, ticket selection, hearings, countdown and voting |
 
@@ -546,7 +548,7 @@ Display the sender, capped invitation progress and a route to the next action. U
 | Engineering · Atlas Machine Works | 1 auction sale | $150 | ×1.5 Gathering and Materials yield | 12 successful auction sales across all lot types |
 | Management · City Dispatch | 4 completed crew bookings | $55 | ×1.25 crew fee before rounding, excluding cost reimbursement | 24 completed crew bookings |
 | Investment · Union Savings & Trust | $1 net investment income | $30 | Certificate interest rises from 20% to 30% | $100 net investment income |
-| Science · Dr. Mae Bell | 1 published handbook | $75 | Base study on library shifts rises from 4 to 8 | 5 published handbooks |
+| Science · Dr. Mae Bell | 1 publication | $75 | Base study on library shifts rises from 4 to 8 | 5 publications |
 | Personal development · Ruby's Diner | 16 healthy waking cycles | $35 | Automatically eat one food below 65 Food if stocked | 96 healthy waking cycles |
 | Government · League of Neighborhoods | 1 election win | $40 | Begin each subsequent term with 3 favors instead of 2 | 3 election wins |
 
@@ -558,7 +560,17 @@ See [career decisions](../src/economy/jobs.ts), [family controls](../src/compone
 
 ### 2.6 Study and the Institute
 
-Study points are the learning currency for research and publishing. They accumulate before the Institute opens. Research unlocks the Institute. Learn Study plans for automatic research and Publishing to write handbooks. Store points in eighths without discarding fractions. For every study award use
+The Institute opens with Independent study, Smithing, Trade relations or access to either tree. Each skill still needs its own prerequisites and activities. Workshop trades opens Engineering and Research opens Science. The corresponding manual grants working access. Every non-root technology and theory requires personal mastery of its parent. A requirement from a different tree accepts either mastery or a matching reference.
+
+**Engineering.** Each successful Materials batch earns 3 points and each handmade workshop batch earns 6. District production earns one point per four units per cycle, rounded up. A hired founder earns one point per paid batch. A field trial awards 60. At the Institute, calculations cost $6 and yield 12 base points. Developing a technology spends engineering points. Mastering its required theory reduces the cost by 10%.
+
+**Science.** Study points pay for theories and publishing. The three starting subjects are Mathematics, Physics and Biology. Statistics builds on Mathematics. Economics follows Statistics and uses Apprenticeships. Information theory uses Mathematics and Printing press. From Physics, study Mechanical dynamics with Machine tools, Electromagnetism with Electrics, Thermodynamics with Refrigeration, or Materials with Metallurgy. From Biology, study Ecology with Agronomy or Medicine with Sanitation. Worked derivations cost $4 and yield 10 base study points. Calculations and derivations share a one-cycle desk cooldown. The chosen field adjusts the work rate.
+
+**Expertise.** Each subject has a field within Physics, Life sciences, Economics or Math & information. Each tree compares depth and fraction mastered within each family, excluding shared roots. A lead over the third family of up to 20 percentage points stays neutral. Beyond that point, the larger the lead, the stronger the benefits and drawbacks. Skills emphasize Calm savings, engineering emphasizes quality and speed, and science emphasizes learning. Deeper fields receive more of their family’s benefit. A second strong family adds a paired effect. See the [tag assignments and weights](../src/economy/expertise.ts) and the live breakdown in **Career → Expertise**.
+
+**References and instruction.** A copy multiplies the remaining cost factor by 0.75. A lesson multiplies it by 0.6. Together they multiply it by 0.45. Round subject costs up and skill targets to the nearest whole unit with a minimum of one. Starting-trade payments stay fixed. Only mastery counts toward expertise and the right to publish or teach.
+
+Store points in eighths without discarding fractions. For every study award use
 
 ```text
 points gained = base × (1 + 0.5 × Observatory stage) × (House of Letters active ? 1.25 : 1)
@@ -576,13 +588,13 @@ points gained = base × (1 + 0.5 × Observatory stage) × (House of Letters acti
 | Expo bid, choice A | +15 on funding |
 | Partner room | +2 per paid contractor batch with Apprenticeships. +15 to each contributor on fully funding Exchange Hall |
 
-**Automatic study.** Use the three-branch list or graph to inspect any subject, its prerequisite chain, total remaining cost, next unlocks and estimated library shifts. The estimate is the positive study shortfall divided by the current library shift award, rounded up. Learn a ready subject immediately or choose one target. Build its ordered list backwards through the single prerequisite chain, stopping at the first known subject. Buy from the beginning until funds run short, immediately and again on each positive district study award. Replacing or canceling a plan retains learned subjects. Manual study removes that subject from the plan. Partner payroll and venture credits add directly to points without running this purchase loop. The skill queue checks milestones independently. Each technology learned advances Studies.
+**Automatic study.** Study plans queues an engineering goal and its earlier technologies. The plan spends available experience in order and waits for missing outside requirements. Purchasing a paper, mastering a theory, earning experience or receiving a lesson can resume the plan. Canceling leaves all mastered subjects intact. The skill queue advances separately.
 
-**All 27 research subjects** cost 4,149 points in total if purchased normally. An em dash marks a root. Each recipe named below lists its direct technology requirement. Fabrication also checks the technologies of every component recursively.
+The following tables list base engineering costs for all 27 technologies. The [curriculum](../src/economy/knowledge.ts) also lists the required scientific foundations. Workshop recipes check for access to all component technologies.
 
 #### Public health
 
-| Technology | Study | Prior ID | Effect or recipe access |
+| Technology | Engineering | Prior ID | Effect or recipe access |
 |---|---:|---|---|
 | Refrigeration (`coldStorage`) | 28 | — | Stops food and medicine spoilage, raises Cold Vault capacity from 90 to 140 per good, gives Market gardens their heat bonus. Fruit preserves and fresh cream |
 | Sanitation (`sanitation`) | 110 | `coldStorage` | +6 housing per Apartments, full home water delivery. First aid kits and cotton dressings |
@@ -595,7 +607,7 @@ points gained = base × (1 + 0.5 × Observatory stage) × (House of Letters acti
 
 #### Arts and letters
 
-| Technology | Study | Prior ID | Effect or recipe access |
+| Technology | Engineering | Prior ID | Effect or recipe access |
 |---|---:|---|---|
 | Apprenticeships (`apprentices`) | 36 | — | Doubles base library study. Adds 2 base study per paper or freight shift, partner batch and batch in Gathering or Materials |
 | Printing press (`library`) | 80 | `apprentices` | Publish any known subject and exchange local handbooks |
@@ -608,7 +620,7 @@ points gained = base × (1 + 0.5 × Observatory stage) × (House of Letters acti
 
 #### Industry
 
-| Technology | Study | Prior ID | Effect or recipe access |
+| Technology | Engineering | Prior ID | Effect or recipe access |
 |---|---:|---|---|
 | Machine tools (`machining`) | 48 | — | +1 tool per Tool shop batch. Drive belts |
 | Rail signals (`switchyard`) | 140 | `machining` | +3 units per good per depot per cycle. Allows rail beyond 192 blocks |
@@ -626,7 +638,7 @@ For example, planning Industrial robotics from scratch spends 48 + 140 + 240 + 3
 
 #### Field trials, books and licensing
 
-Learn Field trials. Show a trial only once the founder knows every trade and technology needed to make its kit. Hide the section until a trial qualifies. Consume the entire kit to run the trial. All branches share an eight-cycle cooldown. Remove the inputs first, add 5 grade to each remaining nonempty lot in both affected trades up to 150, then grant 60 base study. The improvement applies to current stock only.
+Learn Field trials. Show a trial only once the founder knows every trade and technology needed to make its kit. Hide the section until a trial qualifies. Consume the entire kit to run the trial. All branches share an eight-cycle cooldown. Remove the inputs first, add 5 grade to each remaining nonempty lot in both affected trades up to 150, then grant 60 engineering and 60 base study points. The improvement applies to current stock only.
 
 | Trial | Kit | Trades improved |
 |---|---|---|
@@ -634,16 +646,16 @@ Learn Field trials. Show a trial only once the founder knows every trade and tec
 | Arts and letters | 2 paper rolls, 1 printing ink | Textile mill and Print shop |
 | Industry | 1 precision gear, 1 copper coil | Foundry and Rail works |
 
-With Printing press, spend **40 study** per distinct known subject. Publishing is immediate and includes Printing press itself. Every fourth cycle, after rent, employers pay one combined royalty of `book count × ($24 with Book syndication, otherwise $14) × (2 with Publishing house, otherwise 1)` if they can cover it. Books stay in print during every use below.
+Publishing costs **40 study points** per mastered subject. Engineering books also require access to Printing press. Manuals and papers can be published independently. Every fourth cycle, after rent, employers pay one combined royalty of `publication count × ($24 with Book syndication, otherwise $14) × (2 with Publishing house, otherwise 1)` if they can cover it. Books stay in print during every use below.
 
-| Local seminar partner | Share this published subject | Learn immediately |
+| Local seminar partner | Share this published subject | Receive a reference |
 |---|---|---|
 | Riverside · Keel & Co. Remedies | Agronomy | Antibiotics |
 | Ironworks · Red Hook Tool & Die | Forestry | Precision machining |
 | Uptown · Linden Greenhouses | Sanitation | Distance learning |
 | Crown Heights · Sterling Motors | Assembly lines | Electrical grids |
 
-Use **Exchange handbooks** when research and Printing press are unlocked and the active firm has made at least one unit. Show an exchange only after learning the subject the firm wants. Publish its handbook to enable the exchange. The received subject must be unknown. It bypasses prerequisites and costs no study. Increase the firm by one level up to 5, rebuild the current plan and spend available points. Reading another player's published book in a partner room instead requires normal Institute access and the immediate prerequisite. Transfer $1 per listed study point to the author, learn the subject and resume the plan.
+Use **Exchange handbooks** when Research and Printing press are available and the active firm has produced goods. A published book earns one reference to the offered technology and raises the firm by one level up to 5. The copy supplies working access and the ordinary learning discount.
 
 **Patents.** In Neighbors, select a published book for an active firm. Assign one title per borough, replaceable at no charge. Multiple firms can license the same title. The firm's first license raises trust by 1 up to 4. Every fourth cycle after book royalties, each active license with at least $6 in firm cash above its reserved tender pool transfers $6 to the founder, adds 1 to firm stock and production, and caps any pending bid from that firm to its remaining unreserved cash. Skip an unfunded payment. Both ordinary book and patent payouts enter district revenue and undergo profit sharing, taxes and public-company payouts.
 
@@ -1939,7 +1951,7 @@ Choose **Play together** on the title screen or **Settings → Multiplayer** in 
 
 The name field trims input and allows 24 characters. The engine allows up to 32, requires nonblank text and rejects ASCII controls and DEL. Seats fill in order, Red `#fd8872` as permanent host, Blue `#75caff`, Gold `#ffc55d`, Green `#6be1ab`. Away founders keep their seats. Company names can change independently.
 
-The host chooses the starting position. A copied save must pass the ordinary `capital-city/6` validation, be started in classic mode, have time ≤ 10¹² ms and seed ≤ 4,294,967,295, and reconcile cash and every exchange order. The per-founder limits at opening and after play are 512 plots, 1,024 roads and 512 blueprint cells, finite inventory quantities and a nonnegative wallet. Prior solo play is not replayed for verification.
+The host chooses the starting position. A copied save must pass the ordinary `capital-city/7` validation, be started in classic mode, have time ≤ 10¹² ms and seed ≤ 4,294,967,295, and reconcile cash and every exchange order. The per-founder limits at opening and after play are 512 plots, 1,024 roads and 512 blueprint cells, finite inventory quantities and a nonnegative wallet. Prior solo play is not replayed for verification.
 
 Entering keeps a separate in-memory snapshot of the local game. **Return to solo** restores it, leaving the seat intact. Local display preferences survive entry. The shared clock runs at 1×. Solo save controls, pause, time skip, rewind, scenario rules, story decisions, succession and the victory dialog are unavailable. Honors still accumulate.
 
@@ -1986,7 +1998,7 @@ The server or direct host owns time and resolves conflicts in processing order. 
 5. On a crossed cycle, run the office and then a Habits papers shift only for founders who started the step awake, alive, present and outside a break, have a career or assigned duty and have no signed player job. This includes the ordinary $2 office payment from Employers while a hearing is pending. Publish each founder's city state before the next founder acts.
 6. After settling retail receipts, expire completed venture bonuses, unload paid partner cargo, then process vacancies, wages and new loads in posting order. Reconcile all money. An input arriving here can first enter production next cycle.
 
-**Personal skill plans.** Each seat owns its starting path, completed skills, ordered queue and [milestone counters](#milestone-counters). A resting order fill, partner wage or handbook can credit a founder outside their turn. Preserve that founder’s queue until the next activation of their own game state. Evaluate its head there, including any newly satisfied milestone.
+**Personal skill plans.** Each seat owns its starting path, completed skills, ordered queue and [milestone counters](#milestone-counters). A resting order fill, partner wage or knowledge purchase can update a founder outside their turn. Preserve that founder’s queue until the next activation of their own game state. Evaluate its head there, including any newly satisfied milestone.
 
 Sleep requests 60 seconds. Sample its actual duration from a normal distribution with mean 60,000 ms and standard deviation 5,000 ms, floor at 1 ms and round to the nearest millisecond. A break lasts 12 seconds. Comfort costs 1 Timber. Apply the ordinary quadratic rest curve over actual elapsed time, for 30 Stress restored on a full ordinary break or 55 Stress and 5 Health with comfort. Personal Development adds 15 Stress recovery to either. Interrupting keeps accrued recovery. Sleep, breaks and death block ordinary inputs and deals for that founder. Recovery interrupts rest, removes 10% of wallet cash and sets Health to 100 and Food, Stress and Sleep to 90.
 
@@ -2050,9 +2062,9 @@ See [board controls](../src/partners/Contracts.tsx), [contract settlement](../sr
 
 **Shared qualifications.** Contract actions require Trade relations. Posting a job also requires Factory staffing. Accepting a job requires Paid work. Forming or funding a joint venture requires Venture capital.
 
-**Published handbooks** appear under unfiltered Offers while the posting form is closed. With Research and Trade relations, select another founder's published technology. It must be unknown and its prerequisite must already be learned. Pay the author $1 per listed research point as tuition and royalties. Learn immediately without spending study points. The author keeps the publication. Rebuild the research queue toward its former last goal and buy successive affordable steps with saved study points. Add one Studies credit for every technology gained. A handbook plus two additional technologies advances Studies by three.
+**Publications and lessons** are sold in Neighbors with Trade relations. A publication can sell while its author is offline. Direct teaching, mentoring and tutoring require an online instructor with Teaching and personal mastery. A skill manual costs $120. Books and papers cost $1 per base point. A lesson costs twice the matching price. Charge the learner and credit the author or instructor once. The receiver can own both a reference and a lesson for the same topic. Neither purchase grants mastery.
 
-**Founder Gazette** shows the cycle, presence, chair, revenue, deliveries, plots and books. Sort by earned revenue descending, deliveries descending, then normal seat order. **Founder Dispatch Notes** accepts trimmed, nonempty text up to 120 UTF-16 code units with no control characters. Keep the 12 newest notes, with seat and cycle.
+**Founder Gazette** shows the cycle, presence, chair, revenue, deliveries, plots and publications. Sort by earned revenue descending, deliveries descending, then normal seat order. **Founder Dispatch Notes** accepts trimmed, nonempty text up to 120 UTF-16 code units with no control characters. Keep the 12 newest notes, with seat and cycle.
 
 The whole city can have one venture at a time, including the funding period. Choose a project and pledge $20, $40 or $60 to start. Any founder may pledge repeatedly, even alone. The interface limits choices to remaining need. The engine clips any valid pledge to the balance. Each contribution moves immediately from wallet to Industry. Until fully funded, only the proposer can cancel, and Industry must cover a full refund. At target, issue one receipt, then grant benefits only to contributors. Benefits apply while `cycle < funding cycle + 24`. Clear the project on reaching that cycle.
 
@@ -2166,7 +2178,7 @@ The solo city has two persistent local slots, **resume** and **checkpoint**, and
 
 ### 11.4 Reconstructing a city
 
-A solo file has a `format` field equal to `capital-city/6` and the following eight records. Reject prior formats. The current structure includes all eight goods, five common reserves and 31 activity counters. Preserve full-precision values even when the interface rounds them. Restore in the order shown inside one UI update.
+A solo file has a `format` field equal to `capital-city/7` and the following eight records. Reject prior formats. The current structure includes all eight goods, five common reserves and 31 activity counters. Preserve full-precision values even when the interface rounds them. Restore in the order shown inside one UI update.
 
 | Record | Content required for continuation |
 |---|---|

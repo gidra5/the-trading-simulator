@@ -26,6 +26,8 @@ export enum ProgressionNode {
   Stewardship = "Stewardship",
   PersonalDevelopment = "PersonalDevelopment",
   Reading = "Reading",
+  Adaptability = "Adaptability",
+  DeliberatePractice = "DeliberatePractice",
   Hearth = "Hearth",
   Housing = "Housing",
   Tailoring = "Tailoring",
@@ -210,6 +212,8 @@ export const progressionGraph: ProgressionGraph = {
 
   [N.PersonalDevelopment]: course(N.PersonalDevelopment, [], { Meals: 8 }),
   [N.Reading]: course(N.PersonalDevelopment, [N.PersonalDevelopment], { Walks: 3 }),
+  [N.Adaptability]: course(N.PersonalDevelopment, [N.Science, N.Habits], { Studies: 4, Readings: 15 }),
+  [N.DeliberatePractice]: course(N.PersonalDevelopment, [N.Engineering, N.Reading], { Batches: 16, Studies: 3 }),
   [N.Hearth]: course(N.PersonalDevelopment, [N.Forestry], { Timber: 12 }),
   [N.Housing]: course(N.PersonalDevelopment, [N.PersonalDevelopment, N.Handwork], { Handwork: 240, Meals: 15 }),
   [N.Tailoring]: course(N.PersonalDevelopment, [N.Housing, N.Crafting], { Crafts: 90 }),

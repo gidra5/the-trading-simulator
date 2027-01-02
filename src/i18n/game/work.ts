@@ -27,7 +27,7 @@ export const work = {
   "mail.story.Handwork":
     "Thirty shifts and you still beat the whistle. Sign the union roll, and we’ll make sure you get the senior rate on every job in town.",
   "mail.story.Science":
-    "Your first handbook has a waiting list three pages long. Come teach at the library. You’ll be surprised how much you learn from the night class.",
+    "Your first publication has a waiting list three pages long. Come teach at the library. You’ll be surprised how much you learn from the night class.",
   "mail.story.Trading":
     "Four fills on the tape. We’ve pulled up a chair for you on the floor. Members get the house rate on both sides of a trade.",
   "mail.story.Investment":
@@ -93,7 +93,7 @@ export const work = {
   "work.metric.Handwork": "Shifts credited",
   "work.metric.Trading": "Exchange fills",
   "work.metric.Management": "Crew jobs finished",
-  "work.metric.Science": "Handbooks published",
+  "work.metric.Science": "Publications",
   "work.metric.Engineering": "Inventions sold",
   "work.metric.PersonalDevelopment": "Healthy waking cycles",
   "work.metric.Investment": "Whole dollars in net returns",
@@ -122,7 +122,7 @@ export const work = {
     "A {{ amount }} savings deposit now earns interest in cycle {{ cycle }}. Only net returns count.",
   "work.next.study": "Study {{ subject }} at the Institute for {{ points }} points on the path to publishing.",
   "work.next.publish": "Publish {{ subject }} at the Institute for {{ points }} study points.",
-  "work.next.subject": "Study a new subject at the Institute, then publish its handbook.",
+  "work.next.subject": "Study another theory at the Institute, then publish a paper.",
   "work.next.handwork": "Take a paid shift or clock in to earn one shift every six seconds while awake.",
   "work.next.contract": "Each completed contract batch earns wages and one shift credit. Manage the job in Neighbors.",
   "work.next.healthy": "All four needs are at least 80%. Stay awake through the next cycle to earn credit.",
@@ -133,7 +133,7 @@ export const work = {
   "work.honor.Handwork": "Complete 200 paid shifts.",
   "work.honor.Trading": "Close eight positions at a profit after fees. Partial sales count once you exit.",
   "work.honor.Management": "Finish 24 jobs through the hiring hall.",
-  "work.honor.Science": "Research and publish five handbooks.",
+  "work.honor.Science": "Publish five manuals, books or papers.",
   "work.honor.Engineering": "Sell 12 inventions at auction.",
   "work.honor.PersonalDevelopment": "Spend 96 waking cycles with every need at 80% or higher.",
   "work.honor.Investment":

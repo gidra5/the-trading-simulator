@@ -1,3 +1,4 @@
+import { createInstitute } from "./institute";
 import { createEvents, newCivicEvent, tickEvent } from "./events";
 import { headline, newChronicle, sampleCity } from "./chronicle";
 import type { VentureKind } from "../partners/contracts";
@@ -13,7 +14,7 @@ import { energizedCells, zoning } from "./zoning";
 import { forecast, seasonAt, weatherOutput } from "./weather";
 import { validCell } from "./world";
 import { adjoining, landAt, developable } from "./terrain";
-import { challenges, dynastyCrests, foundingRecord, newCampaign, studyGain, type Mode } from "./campaign";
+import { challenges, dynastyCrests, foundingRecord, newCampaign, type Mode } from "./campaign";
 import { createAuction, newAuction } from "./auction";
 import { boardDirective, createFinance, newFinance, type FinanceEntry } from "./finance";
 import {
@@ -37,10 +38,8 @@ import {
   trials,
   fieldGuides,
   drawPerks,
-  research,
+  addSubject,
   thresholds,
-  bookCost,
-  program,
   type Perk,
   type Technology,
 } from "./knowledge";
@@ -57,7 +56,7 @@ import {
 } from "./neighbors";
 import { batch, createComputed, createMemo, createSignal } from "solid-js";
 import { createCrew, newCompany, wages, progressBid, type Role, type Project } from "./company";
-import { clamp, sameItems } from "../utils";
+import { clamp } from "../utils";
 import { createRng } from "../rng";
 import { Resource, type InventoryState } from "./inventory";
 
@@ -308,16 +307,24 @@ export const createDistrict = (
   const hasCareer = () => trained(ProgressionNode.Crafting) || careerPaths.some(trained);
   const waiting = () => !builder() && !rush() && !hasCareer() && !state().work.duty;
   const settling = () => !builder() && !rush() && state().orientation < 20;
-  const engineer = () => trained(ProgressionNode.Engineering);
+  const updateSchool = (change: Partial<ReturnType<typeof newAcademy>>) =>
+    set((s) => ({ ...s, academy: { ...s.academy, ...change } }));
+  const institute = createInstitute(
+    state,
+    updateSchool,
+    trained,
+    (amount) => log("tuition", -amount),
+    () => !shared(),
+  );
+  const { academy, study, practice, canUse, applies } = institute;
+  const engineer = () => canUse(ProgressionNode.Engineering);
   const trader = () => trained(ProgressionNode.Trading);
   const management = () => trained(ProgressionNode.Management);
   const investor = () => trained(ProgressionNode.Investment);
-  const science = () => trained(ProgressionNode.Science);
+  const science = () => canUse(ProgressionNode.Science);
   const rush = () => state().campaign.mode === "rush";
   const permits = () => (builder() ? 48 : state().deliveries);
   const local = (area: Borough) => localPlots(state(), area);
-  const academy = () => state().academy;
-  const learned = (tech: Technology) => academy().tech.includes(tech);
   const perk = (p: Perk) => academy().perks.includes(p);
   const capacity = createMemo(() => warehouseLimit(state(), count("depot"), count("vault")));
   const land = (i: number) => landAt(seed(), i);
@@ -484,47 +491,14 @@ export const createDistrict = (
     (amount) => log("neighbor", amount),
     ({ borough, closes }) => state().cycle <= closes - 6 || boardDirective(state().finance, borough) !== null,
   );
-  const updateSchool = (change: Partial<ReturnType<typeof newAcademy>>) =>
-    set((s) => ({ ...s, academy: { ...s.academy, ...change } }));
   const offered = createMemo(() =>
     state().earned >= thresholds[academy().perks.length] ? drawPerks(seed(), academy().perks) : [],
   );
   const selectPerk = (pick: Perk) => {
     if (offered().includes(pick)) updateSchool({ perks: [...academy().perks, pick] });
   };
-  const study = (amount: number) => {
-    if (amount > 0) {
-      updateSchool({ points: academy().points + studyGain(state(), amount) });
-      followPlan();
-    }
-  };
-  const learn = (tech: Technology) => {
-    const { prior, points } = research[tech];
-    if (!science() || learned(tech) || (prior && !learned(prior)) || academy().points < points) return;
-    updateSchool({
-      points: academy().points - points,
-      tech: [...academy().tech, tech],
-      plan: academy().plan.filter((k) => k !== tech),
-    });
-  };
-  const followPlan = () => {
-    for (const tech of academy().plan) {
-      if (academy().points < research[tech].points) break;
-      learn(tech);
-    }
-  };
-  const planResearch = (goal: Technology | null) => {
-    if (!science()) return;
-    const next = goal ? program(goal, academy().tech) : [];
-    if (!sameItems(next, academy().plan)) updateSchool({ plan: next });
-    followPlan();
-  };
-  const royaltyRate = () => (learned("syndication") ? 24 : 14) * (perk("endowment") ? 2 : 1);
-  const studyRate = () => (perk("nightSchool") ? 3 : 2) + Number(learned("correspondence"));
-  const publish = (tech: Technology) => {
-    if (!learned(tech) || !learned("library") || academy().books.includes(tech) || academy().points < bookCost) return;
-    updateSchool({ points: academy().points - bookCost, books: [...academy().books, tech] });
-  };
+  const royaltyRate = () => (applies("syndication") ? 24 : 14) * (perk("endowment") ? 2 : 1);
+  const studyRate = () => (perk("nightSchool") ? 3 : 2) + Number(applies("correspondence"));
   const licensePatent = (area: Borough, tech: Technology) =>
     batch(() => {
       const { neighbors } = state();
@@ -540,21 +514,18 @@ export const createDistrict = (
   const seminar = (area: Borough) => {
     const { offer, take } = fieldGuides[area];
     const partner = state().neighbors.firms[area];
-    if (!science() || !learned("library") || !partner.active || !partner.made || learned(take)) return null;
+    if (!science() || !applies("library") || !partner.active || !partner.made || applies(take)) return null;
     return { offer, take, ready: academy().books.includes(offer) };
   };
   const teach = (area: Borough) =>
     batch(() => {
       const invitation = seminar(area);
       if (!invitation?.ready) return;
-      const tech = [...academy().tech, invitation.take];
-      const goal = academy().plan.at(-1);
-      updateSchool({ tech, plan: goal ? program(goal, tech) : [] });
+      updateSchool({ references: addSubject(academy().references, { tree: "engineering", id: invitation.take }) });
       const { neighbors } = state();
       const firm = neighbors.firms[area];
       const upgraded = { ...firm, level: Math.min(5, firm.level + 1) };
       set((s) => ({ ...s, neighbors: { ...neighbors, firms: { ...neighbors.firms, [area]: upgraded } } }));
-      followPlan();
     });
   const tutor = () =>
     batch(() => {
@@ -566,7 +537,7 @@ export const createDistrict = (
     engineer() ||
     trader() ||
     management() ||
-    (isRawGood(g) && trained(handSkills[g])) ||
+    (isRawGood(g) && canUse(handSkills[g])) ||
     buildings.some((b) => plans[b].output === g && plans[b].unlock <= permits());
   const tide = createMemo(() => Math.floor(state().cycle / cyclesPerTide));
   const event = createMemo(() => {
@@ -811,7 +782,7 @@ export const createDistrict = (
     (4 +
       (state().finance.policy === "freight" ? 3 : 0) +
       Math.min(10, company().wins.bridge) +
-      (learned("switchyard") ? 3 : 0) +
+      (applies("switchyard") ? 3 : 0) +
       (perk("freight") ? 2 : 0));
   const freightRate = () =>
     (1 + 0.08 * boroughs.filter((b) => policies()[b] === "commerce").length) *
@@ -900,7 +871,7 @@ export const createDistrict = (
     !roads().has(i) &&
     !shared()?.occupied.has(i) &&
     !state().network.sites.some((s) => s.i === i);
-  const automation = () => learned("automation") || learned("robotics") || hired("engineer");
+  const automation = () => applies("automation") || applies("robotics") || hired("engineer");
   const logistics = createLogistics({
     read: state,
     write: (network) => set((s) => ({ ...s, network })),
@@ -914,7 +885,7 @@ export const createDistrict = (
     wage: () => council.wageFactor(),
     takeBelt: () => fabrication.take("belt", 1),
     rewardRaise: () => council.relate("labor", 1),
-    rapid: () => learned("trucking"),
+    rapid: () => applies("trucking"),
     automation,
     post: log,
     firms: (firms) => set((s) => ({ ...s, neighbors: { ...s.neighbors, firms } })),
@@ -933,6 +904,7 @@ export const createDistrict = (
     engineer,
     capacity,
     automation,
+    institute,
   );
   const canTrial = (branch: keyof typeof trials) =>
     science() &&
@@ -952,6 +924,7 @@ export const createDistrict = (
       }
       set((s) => ({ ...s, fabrication: { ...s.fabrication, lots } }));
       updateSchool({ trialUntil: state().cycle + 8 });
+      practice(60);
       study(60);
     });
   const residents = createResidents(inventory, state, council, (amount) => log("retail", amount), fabrication.take);
@@ -1087,7 +1060,7 @@ export const createDistrict = (
       changePlot(i, { ...p, wear: 0 });
     });
   const updateWear = (completed: Set<number>) => {
-    const robotics = learned("robotics");
+    const robotics = applies("robotics");
     const paymentDue = !robotics && state().cycle % 10 === 0;
     const service = robotics || (hired("engineer") && (!paymentDue || resources().Tools >= 1));
     if (!completed.size && !service) return;
@@ -1144,7 +1117,7 @@ export const createDistrict = (
     const gridBonus =
       (p.kind === "forge" || p.kind === "works") &&
       neighbors.some((j) => plots()[j]?.kind === "substation" && !plots()[j].paused && powered().has(j))
-        ? 1 + Number(p.kind === "works" && learned("powerGrid"))
+        ? 1 + Number(p.kind === "works" && applies("powerGrid"))
         : 0;
     const connected = nearby.some((q) => q && plans[q.kind].output && inputs[plans[q.kind].output!]);
     const cargo: Cargo = {};
@@ -1166,12 +1139,12 @@ export const createDistrict = (
       Number(regional) +
       Number(freight) +
       Number(natural) +
-      Number(learned("machining") && output === Tools) +
-      Number(learned("agronomy") && output === Food) +
-      Number(learned("forestry") && output === Commodities) +
-      Number(learned("antibiotics") && output === Medicine) +
-      2 * Number(learned("robotics") && state().network.shops[i]?.shift === "machine") +
-      Number(learned("assembly") && output === Engines) +
+      Number(applies("machining") && output === Tools) +
+      Number(applies("agronomy") && output === Food) +
+      Number(applies("forestry") && output === Commodities) +
+      Number(applies("antibiotics") && output === Medicine) +
+      2 * Number(applies("robotics") && state().network.shops[i]?.shift === "machine") +
+      Number(applies("assembly") && output === Engines) +
       Number(perk("harvest") && output === Food) +
       Number(perk("patent") && p.level === 3) +
       Number(power) * (1 + Number(effect()?.kind === "energyBoom") + Number(venture() === "powerLine")) +
@@ -1269,7 +1242,7 @@ export const createDistrict = (
       awards: Object.values(company().wins).reduce((a, b) => a + b, 0),
       population: metro().population[area],
       production: metro().production[area],
-      research: academy().tech.length,
+      research: academy().tech.length + academy().theories.length,
       fairs: fair().round,
     }[plan.source];
     const remaining = metro().sites[area];
@@ -1305,12 +1278,12 @@ export const createDistrict = (
   const housing = (area: Borough) => {
     return developed().active.reduce((sum, i) => {
       if (boroughOf(i) !== area || state().plots[i].kind !== "homes") return sum;
-      return sum + Math.max(0, 16 + 6 * zone(i).livability + (learned("sanitation") ? 6 : 0));
+      return sum + Math.max(0, 16 + 6 * zone(i).livability + (applies("sanitation") ? 6 : 0));
     }, 0);
   };
   const spoilage = (g: Good) => {
     const vaults = count("vault");
-    if (learned("coldStorage") || vaults >= 2 || (g !== Food && g !== Medicine)) return null;
+    if (applies("coldStorage") || vaults >= 2 || (g !== Food && g !== Medicine)) return null;
     const interval = g === Food ? 10 : 20;
     const summerHeat = g === Food && forecast(seed(), state().cycle, state().campaign.mode).sky === "heat";
     if (summerHeat && metro().wonders.observatory) return null;
@@ -1322,12 +1295,12 @@ export const createDistrict = (
     };
   };
   const arrivals = () =>
-    council.arrivals() + (learned("zoning") ? 2 : 0) + (state().finance.policy === "housing" ? 8 : 4);
+    council.arrivals() + (applies("zoning") ? 2 : 0) + (state().finance.policy === "housing" ? 8 : 4);
   const nextTenants = (area: Borough) => {
     const capacity = housing(area);
     const current = metro().population[area];
     const prospective = Math.min(current + arrivals(), capacity);
-    const needed = Math.ceil(prospective / (learned("dietary") ? 10 : 8));
+    const needed = Math.ceil(prospective / (applies("dietary") ? 10 : 8));
     return { capacity, current, prospective, needed };
   };
   const settleCity = (workforce: Record<Borough, number>) => {
@@ -1379,7 +1352,8 @@ export const createDistrict = (
       }
       updateMetro({ population });
       if (rent) log("rent", Math.min(rent, circulation.balance("households")));
-      const royalties = academy().books.length * royaltyRate();
+      const { books, papers, manuals } = academy();
+      const royalties = (books.length + papers.length + manuals.length) * royaltyRate();
       if (royalties) log("royalties", royalties);
       for (const area of boroughs) {
         if (!academy().licenses[area]) continue;
@@ -1447,6 +1421,7 @@ export const createDistrict = (
     });
     const { produced, production: productionByArea, workforce, completed } = logistics.tick(developed().active, recipe);
     updateWear(completed);
+    if (produced) practice(Math.ceil(produced / 4));
     set((s) => ({ ...s, produced: s.produced + produced, contracts }));
     updateMetro({ production: productionByArea });
     settleCity(workforce);
@@ -1593,18 +1568,13 @@ export const createDistrict = (
     resolveInvoice,
     creditTerms,
     spoilage,
-    academy,
-    learned,
+    ...institute,
     perk,
     offered,
     selectPerk,
-    study,
-    learn,
-    planResearch,
     seminar,
     teach,
     royaltyRate,
-    publish,
     licensePatent,
     canTrial,
     fieldTrial,

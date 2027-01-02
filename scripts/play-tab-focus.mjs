@@ -101,14 +101,15 @@ try {
   actor.progression.completed = actor.progression.completed.filter(
     (id) => !["Hardworking", "Story", "Honors"].includes(id),
   );
-  Object.assign(actor.progression.metrics, { Handwork: 600, FreightShifts: 100, LibraryShifts: 80 });
+  // These missing work skills make the character specialize outside logistics.
+  Object.assign(actor.progression.metrics, { Handwork: 750, FreightShifts: 125, LibraryShifts: 100 });
   Object.assign(actor.needs.needs, { Food: 50, Stress: 50 });
   actor.inventory.resources.Food = 18;
   Object.assign(district.neighbors.firms.riverside, { active: true, made: 12, stock: 12 });
   Object.assign(district.academy, {
     tech: ["apprentices", "library", "coldStorage", "agronomy"],
     books: ["agronomy"],
-    points: 60,
+    engineering: 60,
   });
   await load(save);
   await primary("main button");
@@ -130,7 +131,7 @@ try {
   await tab("Skills");
   assert.equal(await page.locator("[data-ready-skill]").count(), 1);
   await tab("Institute");
-  await page.locator(".study-path > button[aria-expanded=false]").click();
+  await page.locator(".seminars > button[aria-expanded=false]").click();
   await learnFromCard();
   await primary("[data-tech=machining] button[data-attention=ready]");
   await page.locator("[data-tech=machining] .course-price button").click();
@@ -144,13 +145,13 @@ try {
   await tab("Institute");
   await page.locator(".academy .opportunities").waitFor();
   await primary(".focus-card button[data-attention=ready]");
-  await page.locator(".study-path > button[aria-expanded=false]").click();
-  await page.locator(".study-path .line button:enabled").first().waitFor();
+  await page.locator(".seminars > button[aria-expanded=false]").click();
+  await page.locator(".seminars .line button:enabled").first().waitFor();
   assert.equal(await page.locator(".academy .study-path .button-primary").count(), 0);
 
   await click("Settings");
   // Use the original city so a ready skill in the sidebar doesn't take priority over the bench.
-  Object.assign(workshop.district.academy, { tech: ["coldStorage"], points: 36 });
+  Object.assign(workshop.district.academy, { tech: ["coldStorage"], engineering: 36 });
   workshop.actor.inventory.resources.Food = 18;
   await load(workshop);
   await tab("Career");

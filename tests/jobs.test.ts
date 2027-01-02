@@ -56,6 +56,8 @@ test("a scientist can pass on an illustrated family record and a handbook withou
   office.award(science);
   expect(district.state().work.honors).toEqual([]);
   for (let i = 0; i < 126; i++) office.shift("library");
+  actor.progression.grant(ProgressionNode.Engineering);
+  district.practice(500);
   district.learn("apprentices");
   district.learn("library");
   for (const id of ["apprentices", "library", "coldStorage", "machining", "sanitation"] as const) {

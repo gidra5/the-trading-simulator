@@ -13,6 +13,7 @@ export function receiptValues() {
     stock: actor.inventory.resources(),
     lots: fabrication.lots,
     points: academy.points,
+    engineering: academy.engineering,
     needs: actor.needs.needs(),
     portfolio: actor.account.portfolio(),
     trust: boroughs.reduce((sum, b) => sum + neighbors.firms[b].trust, 0),
@@ -50,6 +51,7 @@ export function receiptChanges(before: Values, after: Values) {
   add(after.treasury - before.treasury, t("receipt.treasury"), formatMoney);
   add(after.influence - before.influence, t("receipt.influence"));
   if (before.ticket === after.ticket) add(after.support - before.support, t("receipt.support"), percent);
+  add(after.engineering - before.engineering, t("school.tree.engineering"));
   add(after.points - before.points, t("work.studyBrief"));
   for (const n of Object.values(Need)) add(after.needs[n] - before.needs[n], t(`needs.need.${n}`), percent);
   return entries;

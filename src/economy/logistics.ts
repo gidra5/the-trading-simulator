@@ -1,3 +1,4 @@
+import { hasTechnology } from "./knowledge";
 import { dynastyCrests } from "./campaign";
 import { boardDirective } from "./finance";
 import { forecast } from "./weather";
@@ -89,7 +90,7 @@ const nearestStation = (i: number, hubs: number[]) => {
 };
 const range = 192;
 export const railEnabled = (d: DistrictSnapshot) =>
-  d.campaign.mode === "builder" || d.academy.tech.includes("switchyard");
+  d.campaign.mode === "builder" || hasTechnology(d.academy, "switchyard");
 const longHaul = (from: number, to: number) => distance(from, to) > range;
 const trainTime = (a: number, b: number, terminal: number) =>
   Math.max(1, 2 + Math.ceil(Math.log2(1 + distance(a, b) / 96)) - Number(terminal > 0));
@@ -108,8 +109,8 @@ export function warehouseLimit(d: DistrictSnapshot, depots: number, vaults: numb
     (d.academy.perks.includes("survey") ? 50 : 0) +
     (d.work.deals.Entrepreneur === "partner" ? 36 : 0) +
     60 * (d.metro.open.length - 1) +
-    (d.academy.tech.includes("containers") ? 120 : 72) * depots +
-    (d.academy.tech.includes("coldStorage") ? 140 : 90) * vaults +
+    (hasTechnology(d.academy, "containers") ? 120 : 72) * depots +
+    (hasTechnology(d.academy, "coldStorage") ? 140 : 90) * vaults +
     d.stage * 24 +
     Math.min(d.company.wins.hospital, 10) * 10;
   return Math.floor(base * (1 + 0.25 * d.metro.wonders.reserve));

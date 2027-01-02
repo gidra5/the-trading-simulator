@@ -136,8 +136,8 @@ try {
   await shown(page.getByRole("radio", { name: "Trade desk", exact: true, checked: true }));
   await tab("Career");
   const views = page.locator(".course-picker [role=radio]");
-  assert.equal(await views.count(), 2);
-  await absent(radio("Institute"));
+  assert.equal(await views.count(), 3);
+  await shown(radio("Institute"));
   await tab("Exchange");
   await absent(radio("Limit"));
   await absent(priceAlerts);

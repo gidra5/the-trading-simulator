@@ -4,7 +4,7 @@ import { products } from "../../economy/auction";
 import { houseTarget, signatures } from "../../economy/editions";
 import { shopGear } from "../../economy/district";
 import { boardDirective } from "../../economy/finance";
-import { techs } from "../../economy/knowledge";
+import { techs, theories } from "../../economy/knowledge";
 import { boroughs, wonders } from "../../economy/metropolis";
 import { routines } from "../../economy/routine";
 import { t } from "../../i18n/game";
@@ -129,8 +129,11 @@ export function BuildLedger(props: { courses: ProgressionNode[] }) {
             <Row label={t("build.tech")}>
               {academy().tech.length} / {techs.length}
             </Row>
+            <Row label={t("school.tree.science")}>
+              {academy().theories.length} / {theories.length}
+            </Row>
             <Row label={t("build.unlocks")}>
-              {list(unlocks.filter(district.learned).map((id) => t(`school.tech.${id}`)))}
+              {list(unlocks.filter(district.applies).map((id) => t(`school.tech.${id}`)))}
             </Row>
             <Row label={t("build.gear")}>{equipment()}</Row>
             <Row label={t("build.lines")}>{state().network.lines.filter((line) => line.express).length}</Row>

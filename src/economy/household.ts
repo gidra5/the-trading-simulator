@@ -61,7 +61,7 @@ export function createHousehold(actor: ReturnType<typeof createActor>, district:
   };
   const visible = () => actor.progression.isComplete(ProgressionNode.Housing);
   const { resources, removeResource, addResource } = actor.inventory;
-  const fullWear = () => (district.learned("textiles") ? 32 : 16);
+  const fullWear = () => (district.applies("textiles") ? 32 : 16);
   const capacity = () => tanks[read().house ?? "room"];
   const active = () => equipped(read());
   const remaining = () => {
@@ -82,7 +82,7 @@ export function createHousehold(actor: ReturnType<typeof createActor>, district:
   const enable = (enabled: boolean) => {
     if (read().house && read().enabled !== enabled) write({ enabled });
   };
-  const delivery = () => (district.learned("sanitation") ? capacity() : 8);
+  const delivery = () => (district.applies("sanitation") ? capacity() : 8);
   const refill = (fuel: boolean) =>
     batch(() => {
       const input = fuel ? Resource.Commodities : Resource.Money;

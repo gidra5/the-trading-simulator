@@ -1,3 +1,4 @@
+import expertise from "./expertise";
 import { plannerUk } from "../planner";
 import { openingUk } from "../opening";
 import skills from "./skills";
@@ -29,6 +30,7 @@ import work from "./work";
 export default {
   ...campaign,
   ...chronicle,
+  ...expertise,
   ...skills,
   ...plannerUk,
   ...openingUk,

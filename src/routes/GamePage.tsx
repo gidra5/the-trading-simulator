@@ -50,7 +50,7 @@ import { SettingsBody } from "../components/game/SettingsBody";
 import { SettingsSidebar } from "../components/game/SettingsSidebar";
 import { Resource } from "../economy/inventory";
 import { t } from "../i18n/game";
-import { ProgressionNode } from "../progression/data";
+import { handSkills, ProgressionNode } from "../progression/data";
 import { stages } from "../economy/district";
 import { jobs } from "../economy/jobs";
 import { gameSaves, useGameSaves } from "./game/saves";
@@ -314,7 +314,7 @@ export default function GamePage() {
       const tabs: Tab[] = [];
       if (!gates.skills()) return tabs;
       if (trained(ProgressionNode.Handwork)) tabs.push("work");
-      if (trained(ProgressionNode.Crafting)) tabs.push("crafting");
+      if (district.engineer() || Object.values(handSkills).some(district.canUse)) tabs.push("crafting");
       tabs.push("life", "skills");
       if (gates.city()) tabs.push("economy");
       if (trained(ProgressionNode.Wholesale)) tabs.push("goods");

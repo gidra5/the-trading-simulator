@@ -1,3 +1,5 @@
+import { studyGain } from "../../economy/campaign";
+import { Expertise, tagName } from "./Expertise";
 import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import {
   ArrowRight,
@@ -247,7 +249,9 @@ function Course(props: CourseActions & { node: ProgressionNode; mode: "tree" | "
           </Show>
         }
       >
-        <p>{description(node)}</p>
+        <p>
+          {description(node)} · {tagName({ tree: "skill", id: node })}
+        </p>
         <Show when={!complete()} fallback={<SkillLinks nodes={requirements} kind="require" inspect={props.inspect} />}>
           <SkillRequirements
             node={node}
@@ -523,7 +527,7 @@ export function Career(props: { quiet: boolean; onLearn: Learn; visit: Learn; jo
   const [selected, select] = createSignal<ProgressionNode>(
     props.journey.target() ?? scheduler.nodes()[0] ?? progression.origin() ?? Handwork,
   );
-  const hasSchool = () => progression.isComplete(ProgressionNode.Science);
+  const hasSchool = district.instituteOpen;
   const school = () => hasSchool() && view() === "school";
   // Before the time card appears, keep Learn available outside the catalogue and inspector.
   const localSkill = createMemo(() => {
@@ -592,6 +596,7 @@ export function Career(props: { quiet: boolean; onLearn: Learn; visit: Learn; jo
           </Button>
         </Show>
       </div>
+      <Expertise />
       <Show when={!school()} fallback={<Academy quiet={props.quiet || queuedApprentice() || !!localSkill()} />}>
         <Show when={view() === "licenses"}>
           <Catalogue
@@ -631,7 +636,7 @@ function Routines() {
     const points = district.academy().points;
     economy.routines.run(id);
     if (needs.needs() === before && district.academy().points === points) return;
-    if (id === "read") announce(t("ops.after.read"));
+    if (id === "read") announce(t("ops.after.read", { points: district.academy().points - points }));
     else
       announce(
         t("ops.after.walk", {
@@ -660,7 +665,11 @@ function Routines() {
             <For each={available()}>
               {(id) => (
                 <p>
-                  <b>{t(`ops.activity.${id}`)}</b> · {t(`ops.cost.${id}`)}
+                  <b>{t(`ops.activity.${id}`)}</b> ·{" "}
+                  {t(`ops.cost.${id}`, {
+                    calm: economy.routines.readingCost(),
+                    points: studyGain(district.state(), 8),
+                  })}
                 </p>
               )}
             </For>
@@ -685,7 +694,8 @@ function Routines() {
                 <span>
                   <b>{t(`ops.activity.${id}`)}</b>
                   <small id={`routine-${id}`}>
-                    −8 {t(id === "walk" ? "needs.need.Food" : "needs.need.Stress")} · −4 {t("needs.need.Sleep")}
+                    −{id === "walk" ? 8 : economy.routines.readingCost()}{" "}
+                    {t(id === "walk" ? "needs.need.Food" : "needs.need.Stress")} · −4 {t("needs.need.Sleep")}
                   </small>
                 </span>
               </Button>
@@ -703,8 +713,9 @@ function Routines() {
 type CraftingProps = { make: (g: Good) => void; afterHours: () => void; rest: () => void; quiet: boolean };
 export function Crafting(props: CraftingProps & { workshop: ReturnType<typeof createWorkshop> }) {
   const [view, pick] = props.workshop.view;
-  const hasBench = () => goods.some((g) => !isRawGood(g) && progression.isComplete(handSkills[g]));
-  const workshop = () => hasBench() && view() === "bench";
+  const hasBench = () => district.engineer() || goods.some((g) => !isRawGood(g) && district.canUse(handSkills[g]));
+  const hasGathering = () => goods.some((g) => isRawGood(g) && district.canUse(handSkills[g]));
+  const workshop = () => hasBench() && (!hasGathering() || view() === "bench");
   const openSupplies = () => {
     props.afterHours();
     queueMicrotask(() => {
@@ -727,7 +738,7 @@ export function Crafting(props: CraftingProps & { workshop: ReturnType<typeof cr
   );
   return (
     <div class="city-page operations crafting">
-      <Show when={hasBench()}>
+      <Show when={hasBench() && hasGathering()}>
         <div class="course-picker">
           <Radio options={choices()} value={view()} onChange={pick} />
         </div>
@@ -760,12 +771,18 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
   const canCraft = (g: Good) =>
     (!isRawGood(g) || inventory.circulation.state().plots[g] > 0) &&
     stock()[g] < district.capacity() &&
-    needs.needs().Stress >= cost() &&
+    needs.needs().Stress >= cost(g) &&
     district.has(recipes[g]);
   const products = goods.filter((g) => isRawGood(g) === props.gathering);
+  const displayCost = () => {
+    const costs = products.filter((g) => district.canUse(handSkills[g])).map(cost);
+    const low = Math.min(...costs),
+      high = Math.max(...costs);
+    return low === high ? formatAmount(low) : formatAmount(low) + "–" + formatAmount(high);
+  };
   const primary = createMemo(() => {
     if (props.quiet || tired()) return;
-    return products.find((g) => progression.isComplete(handSkills[g]) && canCraft(g));
+    return products.find((g) => district.canUse(handSkills[g]) && canCraft(g));
   });
   const make = (g: Good, quantity: number) => {
     const start = stock()[g];
@@ -785,11 +802,13 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
       </Show>
       <div class="line flex-wrap">
         <small class="craft-cost">
-          {t("opening.batch", { cost: cost() })}
+          <Show when={products.some((g) => district.canUse(handSkills[g]))}>
+            {t("opening.batch", { cost: displayCost() })}
+          </Show>
           <Hint label={t("tabs.crafting")}>
             <p>{t(props.gathering ? "opening.sale" : "bench.materialsHelp")}</p>
             <Show when={batchCraft()}>
-              <p>{t("ops.craft", { cost: cost() })}</p>
+              <p>{t("ops.craft", { cost: displayCost() })}</p>
             </Show>
             <Show when={progression.isComplete(ProgressionNode.Auctions)}>
               <p>{t("ops.auctionHint")}</p>
@@ -839,7 +858,7 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
               if (stock()[g] < before) setCrafted(receipt);
             };
             return (
-              <Show when={progression.isComplete(handSkills[g])}>
+              <Show when={district.canUse(handSkills[g])}>
                 <div class="hand-item" data-good={g}>
                   <b>
                     {label()} <span>{Number(stock()[g].toFixed(2))}</span>
@@ -853,6 +872,12 @@ function ResourceCraft(props: CraftingProps & { gathering: boolean }) {
                       <Stock cargo={recipes[g]} />
                     </div>
                   )}
+                  <Show when={!progression.isComplete(handSkills[g])}>
+                    <small>{t("school.held")}</small>
+                  </Show>
+                  <Show when={formatAmount(cost(g)) !== displayCost()}>
+                    <small>{t("opening.batch", { cost: formatAmount(cost(g)) })}</small>
+                  </Show>
                   <div class="make-batch">
                     <Button
                       size="sm"
@@ -1095,7 +1120,7 @@ export function Life(props: {
       <Show when={progression.isComplete(ProgressionNode.Housing)}>
         <Household />
       </Show>
-      <Show when={progression.isComplete(ProgressionNode.Engineering)}>
+      <Show when={district.engineer()}>
         <Supplies />
       </Show>
       <Show when={personal()}>

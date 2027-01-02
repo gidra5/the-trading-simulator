@@ -59,7 +59,7 @@ export default {
   "gazette.earned": "Виторг",
   "gazette.deliveries": "Доставки",
   "gazette.plots": "Ділянки",
-  "gazette.books": "Посібники",
+  "gazette.publications": "Публікації",
   "gazette.chair": "Голова",
   "gazette.notes": "Повідомлення засновників",
   "gazette.placeholder": "Напиши повідомлення",

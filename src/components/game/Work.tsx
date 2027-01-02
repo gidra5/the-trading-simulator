@@ -147,7 +147,7 @@ export function createWorkRecord(focus: Focus) {
       (subviewAttention.licenses() ||
         scholarshipOffered() ||
         economy.canApprentice() ||
-        (journey.view() === "school" && (readySeminars() > 0 || !!featuredResearch())))
+        (journey.view() === "school" && (readySeminars() > 0 || !!featuredResearch("both"))))
     )
       return;
     if (active() === "government" && councilPrimary()) return;

@@ -51,9 +51,13 @@ export function gateActions({ actor, district: d, economy: e }: Game) {
   const { office } = e;
   const { fabrication: f, bank, auction } = d;
   const ready = p.isComplete;
+  p.connect({
+    ready: (id) => !d.requirements({ tree: "skill", id }).length,
+    factor: (id) => d.learningFactor({ tree: "skill", id }),
+  });
   // Both independent study and automatic research plans can finish a
   // subject. Count the change in the library once, including group plans.
-  const subjects = createMemo(() => d.academy().tech.length);
+  const subjects = createMemo(() => d.academy().tech.length + d.academy().theories.length);
   createComputed(() => {
     const learned = subjects() - untrack(p.metrics).Studies;
     if (learned > 0) p.addMetric(M.Studies, learned);
@@ -67,7 +71,7 @@ export function gateActions({ actor, district: d, economy: e }: Game) {
       Reflect.set(owner, key, (...args: unknown[]) =>
         batch(() => {
           const needed = typeof rule === "function" ? Reflect.apply(rule, owner, args) : rule;
-          if (!needed || !ready(needed)) return;
+          if (!needed || !d.canUse(needed)) return;
           if (!metric) return fn(...args);
           return untrack(() => {
             const before = d.state(),
@@ -163,7 +167,11 @@ export function gateActions({ actor, district: d, economy: e }: Game) {
       setProfitShare: N.Benefits,
       bidFor: N.Projects,
       supply: N.Projects,
-      learn: N.Science,
+      learn: N.Engineering,
+      calculate: N.Engineering,
+      derive: N.Science,
+      analyze: N.Science,
+      write: N.Publishing,
       publish: N.Publishing,
       licensePatent: N.Patents,
       fieldTrial: N.Trials,
@@ -183,6 +191,7 @@ export function gateActions({ actor, district: d, economy: e }: Game) {
       construct: M.Builds,
       dispatch: M.Shipments,
       publish: M.Books,
+      write: M.Books,
     },
   );
   guard(d.crew, { assign: N.Management }, { assign: M.Assignments });
@@ -210,7 +219,7 @@ export function gateActions({ actor, district: d, economy: e }: Game) {
       sell: (item, quantity) => (quantity === f.lot(item).units || ready(N.Wholesale) ? N.Engineering : null),
       deliver: N.Artisan,
       tune: N.Artisan,
-      assign: (item) => (f.bench().line === item || canProduce(item, ready) ? N.Apprentices : null),
+      assign: (item) => (f.bench().line === item || canProduce(item, d.canUse) ? N.Apprentices : null),
       specialize: (trade) => (ready(N.Artisan) ? workshopSkills[trade] : N.Artisan),
       install: N.Tooling,
       use: N.Engineering,

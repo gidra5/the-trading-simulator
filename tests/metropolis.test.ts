@@ -11,7 +11,7 @@ function city() {
       inventory,
       () => 17,
       () => 1,
-      (node) => node === ProgressionNode.Science,
+      (node) => node === ProgressionNode.Science || node === ProgressionNode.Engineering,
       { train: () => {}, brokerage: () => 0 },
     );
     inventory.addResource(Resource.Money, 100000);
@@ -73,15 +73,16 @@ test("research, tutors, publishing and spoilage persist across cycle boundaries"
   advance(10);
   expect(stock().Food).toBe(38);
   expect(d.academy().points).toBe(50);
+  d.practice(200);
   d.learn("library");
   expect(d.learned("library")).toBe(false);
   d.learn("coldStorage");
   d.learn("coldStorage");
   advance(10);
   expect(stock().Food).toBe(38);
-  expect(d.academy().points).toBe(72);
+  expect(d.academy().points).toBe(100);
   advance(1);
-  expect(d.academy().points).toBe(74);
+  expect(d.academy().points).toBe(102);
   d.study(100);
   d.learn("apprentices");
   d.learn("library");

@@ -148,7 +148,12 @@ test("replacing a robot keeps a machine shift only with global automation", () =
     d.logistics.automate(274);
     expect(d.logistics.shop(274).shift).toBe("machine");
     if (global) {
-      d.study(1000);
+      d.study(500);
+      d.practice(1500);
+      d.learn("machining");
+      d.analyze("mathematics");
+      d.analyze("physics");
+      d.analyze("dynamics");
       d.planResearch("automation");
     }
     expect(command("equip", 274, global ? null : "belt")).toBe(true);
@@ -217,6 +222,7 @@ test("winter markets prioritize blankets", () => {
 test("licensed firms pay for one extra unit every fourth cycle, with trust only once", () => {
   const { d, inv, c, step, command, save, valid, check } = setup("builder");
   d.study(500);
+  d.practice(200);
   d.planResearch("library");
   d.publish("library");
   expect(command("licensePatent", "riverside", "library")).toBe(false);
@@ -260,6 +266,7 @@ test("licensed firms pay for one extra unit every fourth cycle, with trust only 
 test("book and patent royalties both pay corporate tax and public shareholders", () => {
   const { d, inv, step, check } = setup("builder");
   d.study(500);
+  d.practice(200);
   d.planResearch("library");
   d.publish("library");
   step(1);
@@ -354,6 +361,7 @@ test.each([
 test("royalties stop when the firm runs out of cash and leave its outstanding invitation payable", () => {
   const { d, c, step, save, valid, check } = setup("builder");
   d.study(500);
+  d.practice(200);
   d.planResearch("library");
   d.publish("library");
   const s = structuredClone(d.state());

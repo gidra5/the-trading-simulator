@@ -17,8 +17,9 @@ import {
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { formatMoney } from "../components/game/format";
 import { lotNumber } from "../components/game/location";
+import { subjectName } from "../components/game/subjectName";
 import { basePrice, goods, plans, type Good } from "../economy/district";
-import { research, type Technology } from "../economy/knowledge";
+import { hasSubject, subjects, teachingSubjects, type Subject } from "../economy/knowledge";
 import { t } from "../i18n/game";
 import { ProgressionNode } from "../progression/data";
 import { actor, district } from "../routes/game/state";
@@ -38,6 +39,7 @@ import {
   centsOK,
   connection,
   eligibleEndpoint,
+  exchangeFee,
   isEmployed,
   sides,
   unitsOK,
@@ -472,60 +474,84 @@ export function ContractShift() {
   );
 }
 
-const subject = (tech: Technology) => t(`school.tech.${tech}`);
-function Publications() {
-  const [picked, pick] = createSignal("");
-  const catalog = createMemo(
-    () =>
-      online.peers().flatMap((p) =>
-        p.books
-          .filter((tech) => !district.learned(tech))
-          .map((tech) => ({
-            author: p.seat,
-            tech,
-            value: p.seat + "/" + tech,
-            label: subject(tech) + " · " + name(p.seat),
-          })),
-      ),
-    [],
-    { equals: sameOptions },
-  );
-  const current = () => catalog().find((row) => row.value === picked()) ?? catalog()[0];
+const exchangeTypes = ["reference", "lesson"] as const;
+const exchangeTitle = (kind: (typeof exchangeTypes)[number], subject: Subject) =>
+  t(`deals.${kind}.${subject.tree}`) + " · " + subjectName(subject);
+
+function KnowledgeExchange() {
+  const school = district.academy;
+  const courses = () => (trained(ProgressionNode.Teaching) ? teachingSubjects.filter(district.knows).length : 0);
   return (
-    <Show when={current()}>
-      {(volume) => {
-        const price = () => research[volume().tech].points;
-        const need = () => research[volume().tech].prior;
-        const blocked = () => {
-          const prior = need();
-          if (prior && !district.learned(prior)) return t("school.need", { name: subject(prior) });
-          return stock().Money < price() ? t("deals.lowFunds") : "";
-        };
-        return (
-          <details class="contract-trucks contract-library">
-            <summary>
-              <BookOpen size={16} /> {t("deals.books", { count: catalog().length })}
-            </summary>
-            <div class="contract-row">
-              <Field label={t("deals.reader")}>
-                <Select options={catalog()} value={volume().value} onChange={(e) => pick(e.currentTarget.value)} />
-              </Field>
-              <Button
-                size="sm"
-                disabled={!!blocked()}
-                onClick={() => online.deal({ kind: "read", author: volume().author, tech: volume().tech })}
-              >
-                {t("deals.learn", { amount: formatMoney(price()) })}
-              </Button>
-            </div>
-            <small>{t(`school.benefit.${volume().tech}`)}</small>
-            <small classList={{ "text-warning": !!blocked() }}>
-              {blocked() || t("deals.bookHelp", { name: name(volume().author), count: price() })}
-            </small>
-          </details>
-        );
-      }}
-    </Show>
+    <details class="contract-trucks contract-library">
+      <summary>
+        <BookOpen size={16} /> {t("deals.exchange")}
+      </summary>
+      <div>
+        <strong>
+          {t("deals.listings", { publications: founderStats(district.state()).publications, lessons: courses() })}
+        </strong>
+        <small class="block">{t("deals.sellerHelp")}</small>
+      </div>
+      <For each={exchangeTypes}>
+        {(kind) => {
+          const [picked, pick] = createSignal("");
+          const options = kind === "lesson" ? teachingSubjects : subjects;
+          const missing = createMemo(() => options.filter((subject) => !district.knows(subject)));
+          const catalog = createMemo(
+            () => {
+              const owned = kind === "lesson" ? school().lessons : school().references;
+              return online.peers().flatMap((p) => {
+                const offered = p.catalog[kind];
+                if (!offered || (kind === "lesson" && !p.online)) return [];
+                return missing()
+                  .filter((subject) => hasSubject(offered, subject) && !hasSubject(owned, subject))
+                  .map((subject) => ({
+                    author: p.seat,
+                    subject,
+                    value: [p.seat, subject.tree, subject.id].join("/"),
+                    label: exchangeTitle(kind, subject) + " · " + name(p.seat),
+                  }));
+              });
+            },
+            [],
+            { equals: sameOptions },
+          );
+          const current = () => catalog().find((row) => row.value === picked()) ?? catalog()[0];
+          return (
+            <Show when={current()} fallback={<small>{t(`deals.none.${kind}`)}</small>}>
+              {(offer) => {
+                const fee = () => exchangeFee(kind, offer().subject);
+                const blocked = () => stock().Money < fee();
+                return (
+                  <>
+                    <div class="contract-row">
+                      <Field label={t(`deals.catalog.${kind}`)}>
+                        <Select
+                          options={catalog()}
+                          value={offer().value}
+                          onChange={(e) => pick(e.currentTarget.value)}
+                        />
+                      </Field>
+                      <Button
+                        size="sm"
+                        disabled={blocked() || online.busy()}
+                        onClick={() => online.deal({ kind, author: offer().author, subject: offer().subject })}
+                      >
+                        {t(`deals.buy.${kind}`, { amount: formatMoney(fee()) })}
+                      </Button>
+                    </div>
+                    <small>{t(`deals.help.${kind}`, { name: name(offer().author) })}</small>
+                    <Show when={blocked()}>
+                      <small class="text-warning">{t("deals.lowFunds")}</small>
+                    </Show>
+                  </>
+                );
+              }}
+            </Show>
+          );
+        }}
+      </For>
+    </details>
   );
 }
 
@@ -568,7 +594,7 @@ export function Gazette() {
       <table>
         <thead>
           <tr>
-            <For each={["founder", "earned", "deliveries", "plots", "books"] as const}>
+            <For each={["founder", "earned", "deliveries", "plots", "publications"] as const}>
               {(column) => <th scope="col">{t(`gazette.${column}`)}</th>}
             </For>
           </tr>
@@ -589,7 +615,7 @@ export function Gazette() {
                 <td>{formatMoney(f.earned)}</td>
                 <td>{f.deliveries}</td>
                 <td>{f.plotsCount}</td>
-                <td>{f.booksCount}</td>
+                <td>{f.publications}</td>
               </tr>
             )}
           </For>
@@ -791,7 +817,7 @@ export function Contracts(
   );
   const latest = () => {
     const r = book().history[0];
-    return r?.side === "book" && (r.author === mine() || r.other === mine()) ? r : null;
+    return r && "subject" in r && (r.author === mine() || r.other === mine()) ? r : null;
   };
   return (
     <section class="contract-board" ref={board}>
@@ -838,15 +864,13 @@ export function Contracts(
       </Show>
       <Radio value={view()} onChange={setView} options={panes()} />
       <Show when={view() === "open" && !editing() && !props.filter}>
-        <Show when={district.science()}>
-          <Publications />
-        </Show>
+        <KnowledgeExchange />
         <Show when={latest()}>
           {(r) => (
             <small role="status">
-              {t("deals.bookPaid", {
-                reader: name(r().other!),
-                subject: subject(r().tech),
+              {t("deals.exchangePaid", {
+                buyer: name(r().other!),
+                title: exchangeTitle(r().side, r().subject),
                 author: name(r().author),
                 amount: cost(r().paid),
               })}
@@ -888,8 +912,8 @@ export function Contracts(
                   <small>
                     {record.side === "venture" ? (
                       t(`venture.${record.project}`)
-                    ) : record.side === "book" ? (
-                      t("deals.bookTitle", { subject: subject(record.tech) })
+                    ) : "subject" in record ? (
+                      exchangeTitle(record.side, record.subject)
                     ) : (
                       <>
                         {t(`deals.kind.${record.side}`)} · {record.sent}{" "}

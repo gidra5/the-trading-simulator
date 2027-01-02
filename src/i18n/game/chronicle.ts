@@ -58,7 +58,7 @@ export const chronicle = {
   "gazette.earned": "Revenue",
   "gazette.deliveries": "Loads",
   "gazette.plots": "Plots",
-  "gazette.books": "Books",
+  "gazette.publications": "Publications",
   "gazette.chair": "Chair",
   "gazette.notes": "Founder Dispatch Notes",
   "gazette.placeholder": "Write a note",

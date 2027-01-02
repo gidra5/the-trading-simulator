@@ -1,6 +1,7 @@
 import { gateActions } from "../../progression/actions";
 import { assert, clamp } from "../../utils";
 import {
+  handSkills,
   lunchOrderSize,
   progressionGraph,
   ProgressionMetric,
@@ -182,7 +183,11 @@ export function createGame() {
       100,
   );
   const office = createJobs(actor, district, clickValue);
-  const craftCost = () => (wellness() ? 2 : 3) - Number(skill(ProgressionNode.Stewardship));
+  const craftEffects = (g: Good) => district.expertise().effects({ tree: "skill", id: handSkills[g] });
+  const craftCost = (g: Good) => {
+    const base = (wellness() ? 2 : 3) - Number(skill(ProgressionNode.Stewardship));
+    return base * (1 - craftEffects(g).stamina);
+  };
   const handProducts: Partial<Record<Good, ProgressionMetric>> = {
     Commodities: ProgressionMetric.Timber,
     Stone: ProgressionMetric.Stone,
@@ -201,12 +206,13 @@ export function createGame() {
         room <= 0 ||
         !district.has(inputs) ||
         (raw && !circulation.state().plots[resource]) ||
-        actor.needs.needs().Stress < craftCost()
+        actor.needs.needs().Stress < craftCost(resource)
       )
         return;
-      if (district.learned("apprentices")) district.study(2);
+      if (district.applies("apprentices")) district.study(2);
       const quality =
         (pay() / 100) *
+        (1 + craftEffects(resource).quality) *
         (district.state().work.deals.Engineering === "partner" ? 1.5 : 1) *
         actor.crafting.craftResource(resource) *
         (skill(ProgressionNode.HandworkProficiency) ? 1.5 : 1);
@@ -222,8 +228,9 @@ export function createGame() {
           }
         circulation.note("workbench", "wallet", resource, units);
       }
-      actor.needs.consumeNeed(Need.Stress, craftCost());
+      actor.needs.consumeNeed(Need.Stress, craftCost(resource));
       addResource(resource, units);
+      if (!raw) district.practice(3);
       actor.progression.addMetric(ProgressionMetric.Crafts, 1);
       const product = handProducts[resource];
       if (product) actor.progression.addMetric(product, 1);

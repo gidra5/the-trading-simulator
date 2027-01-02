@@ -1,3 +1,4 @@
+import type { createInstitute } from "./institute";
 import { batch } from "solid-js";
 import { newBrand, opening, terms, validBrand, visit, type Channel, type Signature } from "./editions";
 import { baseValue, goods, type Cargo, type DistrictSnapshot } from "./district";
@@ -316,6 +317,7 @@ export const newFabrication = () => ({
   missions: { completed: 0 },
   lots: {} as Partial<Record<Item, Lot>>,
   line: null as Item | null,
+  progress: 0,
   specialty: null as Trade | null,
   sold: 0,
   revenue: 0,
@@ -326,6 +328,8 @@ export const validFabrication = (b: Fabrication) => {
   const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
   return (
     count(b.sold) &&
+    b.progress >= 0 &&
+    b.progress < 1 &&
     validBrand(b.brand) &&
     count(b.missions.completed) &&
     new Set(b.installed).size === b.installed.length &&
@@ -348,11 +352,21 @@ export function createFabrication(
   unlocked: () => boolean,
   capacity: () => number,
   canAutomate: () => boolean,
+  institute: ReturnType<typeof createInstitute>,
 ) {
   const bench = () => read().fabrication;
   const lot = (i: Item) => bench().lots[i] ?? { units: 0, grade: 100, made: 0 };
   const change = (patch: Partial<Fabrication>) => write({ ...bench(), ...patch });
-  const learned = (tech: Technology) => read().academy.tech.includes(tech);
+  const fields: Record<Trade, Technology> = {
+    bakery: "dietary",
+    laboratory: "chemistry",
+    mill: "textiles",
+    foundry: "metallurgy",
+    printingHouse: "printing",
+    railshop: "machining",
+  };
+  const effects = (i: Item) =>
+    institute.expertise().effects({ tree: "engineering", id: recipes[i].tech ?? fields[recipes[i].trade] });
   const requiredTech = (i: Item): Technology | null => {
     const r = recipes[i];
     for (const p of items)
@@ -360,7 +374,7 @@ export function createFabrication(
         const missing = requiredTech(p);
         if (missing) return missing;
       }
-    return r.tech && !learned(r.tech) ? r.tech : null;
+    return r.tech && !institute.applies(r.tech) ? r.tech : null;
   };
   const known = (i: Item) => !requiredTech(i);
   const installed = (i: Machine) => bench().installed.includes(i);
@@ -385,21 +399,19 @@ export function createFabrication(
   const grade = (i: Item, automated: boolean) => {
     const r = recipes[i];
     const training = read().company.benefits.includes("trainingStipend") ? 8 : 0;
+    const finish = (base: number) => Math.min(150, Math.max(60, Math.round(base * (1 + effects(i).quality))));
     if (automated)
-      return Math.min(150, 100 + (mastery(r.trade) === "master" ? 15 : 0) + (installed("lathe") ? 10 : 0) + training);
+      return finish(100 + (mastery(r.trade) === "master" ? 15 : 0) + (installed("lathe") ? 10 : 0) + training);
     const ingredients = items.filter((p) => r.parts[p]);
     const input = ingredients.length ? ingredients.reduce((sum, p) => sum + lot(p).grade, 0) / ingredients.length : 100;
-    return Math.min(
-      150,
-      Math.round(
-        85 +
-          training +
-          (installed("overalls") ? 5 : 0) +
-          (input - 100) / 2 +
-          5 * bench().tools +
-          Math.min(25, batches(r.trade)) +
-          Number(bench().specialty === r.trade) * 15,
-      ),
+    return finish(
+      85 +
+        training +
+        (installed("overalls") ? 5 : 0) +
+        (input - 100) / 2 +
+        5 * bench().tools +
+        Math.min(25, batches(r.trade)) +
+        Number(bench().specialty === r.trade) * 15,
     );
   };
   const make = (i: Item, automated: boolean) =>
@@ -414,6 +426,7 @@ export function createFabrication(
       const units = old.units + r.yield;
       lots[i] = { units, grade: Math.round((old.grade * old.units + quality * r.yield) / units), made: old.made + 1 };
       change({ lots });
+      if (!automated) institute.practice(6);
     });
   const demand = () => items[Math.floor(read().cycle / 12) % items.length];
   const brand = () => bench().brand;
@@ -557,13 +570,20 @@ export function createFabrication(
     const part = items.find((p) => lot(p).units < (recipes[i].parts[p] ?? 0));
     return part ? next(part) : i;
   };
-  const speed = () => 1 + Number(installed("dynamo")) + Number(installed("robot"));
+  const speed = () => {
+    const line = bench().line;
+    const base = 1 + Number(installed("dynamo")) + Number(installed("robot"));
+    return line ? Math.round(base * (1 + effects(line).speed) * 100) / 100 : base;
+  };
   const tick = () => {
     const result = visit(brand(), read().cycle, brand().current?.item === demand());
     if (result && (!result.units || recordSale(result.units, result.amount))) change({ brand: result.brand });
     const i = bench().line;
     if (!i || !canAutomate()) return;
-    for (let n = 0; n < speed() && !full(i); n++) {
+    const work = Math.round((bench().progress + speed()) * 100);
+    const progress = (work % 100) / 100;
+    if (progress !== bench().progress) change({ progress });
+    for (let n = 0; n < Math.floor(work / 100) && !full(i); n++) {
       const job = next(i);
       if (!possible(job)) return;
       make(job, true);

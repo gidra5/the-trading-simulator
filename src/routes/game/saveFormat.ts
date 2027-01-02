@@ -15,7 +15,16 @@ import { validAuction } from "../../economy/auction";
 import { exchangeStock, orderCapacity, validRecurring, validBrokerage } from "../../economy/account";
 import { policies, validInvestment } from "../../economy/finance";
 import { partnerSides, validNeighbors } from "../../economy/neighbors";
-import { opportunities, techs, program } from "../../economy/knowledge";
+import {
+  opportunities,
+  techs,
+  program,
+  theories,
+  materialSkill,
+  validSubject,
+  validTeachingSubject,
+  type Materials,
+} from "../../economy/knowledge";
 import { boroughs, boroughOf, levelOf, ordinances, wonders } from "../../economy/metropolis";
 import { companyBenefits, profitShares, projects, roles, validCrew } from "../../economy/company";
 import {
@@ -38,7 +47,7 @@ import type { GameSnapshot } from "./state";
 
 // A save is a data file from outside the game. Check its structure before touching
 // the live simulation, including values used to drive loops and index recipes.
-export const saveFormat = "capital-city/6";
+export const saveFormat = "capital-city/7";
 export type SaveFile = GameSnapshot & { format: typeof saveFormat };
 
 const matchesShape = (value: unknown, example: unknown): boolean => {
@@ -105,7 +114,12 @@ const validSites = (d: SaveFile["district"], seed: number) => {
     d.roads.every((i) => count(i) && usable(i) && !d.plots[i])
   );
 };
-const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSnapshot) =>
+const validMaterials = (materials: Materials, valid: typeof validSubject) =>
+  Object.entries<string[]>(materials).every(
+    ([tree, ids]) => new Set(ids).size === ids.length && ids.every((id) => valid({ tree, id })),
+  );
+
+const validDistrict = ({ district: d, time, settings, actor }: SaveFile, shape: GameSnapshot) =>
   count(d.cycle) &&
   Math.abs(d.cycle - Math.floor(time.time / cycleMs)) <= 1 &&
   validCivicEvent(d, settings.seed) &&
@@ -170,6 +184,17 @@ const validDistrict = ({ district: d, time, settings }: SaveFile, shape: GameSna
   wonders.every((w) => [0, 1, 2].includes(d.metro.wonders[w])) &&
   // Scholar and Observatory can combine to award 1.875 points per unit.
   count(d.academy.points * 8) &&
+  count(d.academy.engineering * 8) &&
+  count(d.academy.deskUntil) &&
+  d.academy.deskUntil <= d.cycle + 1 &&
+  validMaterials(d.academy.references, validSubject) &&
+  validMaterials(d.academy.lessons, validTeachingSubject) &&
+  d.academy.theories.every((id) => theories.includes(id)) &&
+  new Set(d.academy.theories).size === d.academy.theories.length &&
+  d.academy.papers.every((id) => d.academy.theories.includes(id)) &&
+  new Set(d.academy.papers).size === d.academy.papers.length &&
+  d.academy.manuals.every((id) => materialSkill(id) && actor.progression.completed.includes(id)) &&
+  new Set(d.academy.manuals).size === d.academy.manuals.length &&
   count(d.academy.trialUntil) &&
   d.academy.trialUntil <= d.cycle + 8 &&
   Object.entries(d.academy.licenses).every(

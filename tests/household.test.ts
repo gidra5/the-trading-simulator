@@ -132,7 +132,8 @@ test("textiles and sanitation improve services without charging for the upgrade"
   home.move("flat");
   shifts(16);
   const balance = resources().Money;
-  district.study(500);
+  actor.progression.grant(ProgressionNode.Engineering);
+  district.practice(500);
   district.planResearch("textiles");
   district.planResearch("sanitation");
   expect(resources().Money).toBe(balance);

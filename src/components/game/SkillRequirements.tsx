@@ -1,8 +1,10 @@
+import { subjectName } from "./subjectName";
+import { skillStudies, hasSubject } from "../../economy/knowledge";
 import { ArrowRight, Check, Circle } from "lucide-solid";
 import { createMemo, For, Show } from "solid-js";
 import { t } from "../../i18n/game";
 import { lunchOrderSize, ProgressionNode as N, seedKitPrice } from "../../progression/data";
-import { actor, economy } from "../../routes/game/state";
+import { actor, district, economy } from "../../routes/game/state";
 import { Button } from "../../ui-kit/Button";
 import { subviewAttention } from "./attention";
 import { skillTabs, type CareerJourney } from "./careerJourney";
@@ -16,6 +18,7 @@ const title = (node: N) => t(`progression.node.title.${node}`);
 // Keep the list and the Exchange sidebar focused on what's still missing.
 export function RequirementSummary(props: { node: N }) {
   const goals = milestones(props.node);
+  const knowledge = () => district.requirements({ tree: "skill", id: props.node });
   const prior = graph[props.node].requirements;
   const missing = createMemo(() => prior.filter((id) => !isComplete(id)));
   const pending = createMemo(() => goals.filter((goal) => !goal.met()));
@@ -31,7 +34,8 @@ export function RequirementSummary(props: { node: N }) {
           </span>
         )}
       </For>
-      <Show when={!pending().length && !missing().length}>
+      <For each={knowledge()}>{(input) => <span>{t("school.need", { name: subjectName(input) })}</span>}</For>
+      <Show when={!pending().length && !missing().length && !knowledge().length}>
         <span>{t("progression.status.available")}</span>
       </Show>
     </span>
@@ -106,7 +110,7 @@ export function LearningProgress(props: {
             when={goal()}
             fallback={
               <Show when={next()}>
-                <strong>{t("progression.status.available")}</strong>
+                <strong>{ready() ? t("progression.status.available") : t("ops.track.school")}</strong>
               </Show>
             }
           >
@@ -154,6 +158,8 @@ export function SkillRequirements(props: {
 }) {
   const { node, agenda } = props;
   const goals = milestones(node);
+  const subject = { tree: "skill", id: node } as const;
+  const input = skillStudies[node];
   const prior = graph[node].requirements;
   const apprenticeship = () => progression.origin() && goals.some((goal) => goal.payment && !goal.met());
   const paymentPrimary = () => !props.quiet && economy.canApprentice() && (agenda || !subviewAttention.licenses());
@@ -162,6 +168,7 @@ export function SkillRequirements(props: {
     const first = path()[0];
     if (!first) return;
     if (first !== node) return { label: title(first), open: () => props.inspect(first) };
+    if (input && !district.access(input)) return { label: t("ops.track.school"), open: () => props.visit(N.Science) };
     const target = goals.find((goal) => !goal.met())?.destination();
     if (!target) return;
     const label =
@@ -181,7 +188,25 @@ export function SkillRequirements(props: {
             <small>{t("planner.pathLength", { count: path().length })}</small>
           </Show>
         </div>
+        <Show when={hasSubject(district.academy().references, subject)}>
+          <small>{t("school.held")}</small>
+        </Show>
+        <Show when={hasSubject(district.academy().lessons, subject)}>
+          <small>{t("school.lesson")}</small>
+        </Show>
         <SkillLinks nodes={prior} kind="require" inspect={props.inspect} />
+      </Show>
+      <Show when={input}>
+        {(required) => (
+          <div class="course-goal" classList={{ met: district.access(required()) }}>
+            <Show when={district.access(required())} fallback={<Circle size={14} />}>
+              <Check size={16} />
+            </Show>
+            <span>
+              {t("ops.track.school")} · {subjectName(required())}
+            </span>
+          </div>
+        )}
       </Show>
       <For each={goals}>
         {(goal) => (

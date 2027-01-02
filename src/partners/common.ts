@@ -3,14 +3,14 @@ import { boardDirective } from "../economy/finance";
 import { railEnabled } from "../economy/logistics";
 import type { GameSnapshot } from "../routes/game/createGame";
 import type { Command } from "./commands";
-import { isEmployed, type ContractsState, type DealAction } from "./contracts";
+import { isEmployed, knowledgeCatalog, type ContractsState, type DealAction } from "./contracts";
 import type { Seat } from "./seats";
 
 export const founderStats = (d: GameSnapshot["district"]) => ({
   earned: d.earned,
   deliveries: d.deliveries,
   plotsCount: Object.keys(d.plots).length,
-  booksCount: d.academy.books.length,
+  publications: d.academy.manuals.length + d.academy.books.length + d.academy.papers.length,
 });
 export function publicFounder(seat: Seat, p: GameSnapshot, chair: Seat | null, online: boolean) {
   const { company, network, plots, roads, metro } = p.district;
@@ -26,7 +26,7 @@ export function publicFounder(seat: Seat, p: GameSnapshot, chair: Seat | null, o
     ...founderStats(p.district),
     company: company.name,
     boards: boroughs.map((b) => boardDirective(p.district.finance, b)),
-    books: p.district.academy.books,
+    catalog: knowledgeCatalog(p, online),
     plots,
     roads,
     railway: railEnabled(p.district),

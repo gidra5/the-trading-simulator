@@ -1,3 +1,4 @@
+import { hasTechnology } from "./knowledge";
 import { challenges, type Mode } from "./campaign";
 import type { DistrictSnapshot } from "./district";
 import { createRng } from "../rng";
@@ -44,6 +45,8 @@ export function weatherOutput(
   const near = (kind: "park" | "turbine" | "vault") =>
     adjoining(i).some((j) => city.plots[j]?.kind === kind && !city.plots[j]!.paused);
   if (sky === "heat")
-    return Number(plot.kind === "farm" && (city.academy.tech.includes("coldStorage") || near("park") || near("vault")));
+    return Number(
+      plot.kind === "farm" && (hasTechnology(city.academy, "coldStorage") || near("park") || near("vault")),
+    );
   return Number(["farm", "mill", "forge", "works", "clinic"].includes(plot.kind) && near("turbine"));
 }

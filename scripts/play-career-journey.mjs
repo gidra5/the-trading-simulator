@@ -29,7 +29,7 @@ try {
   await openCity(page);
   await tab("Career");
   assert.deepEqual(await page.locator(".course-picker [role=radio]").allTextContents(), ["Skills", "Tree", "Institute"]);
-  await page.locator(".course-picker").getByText("100 of 100 learned").waitFor();
+  await page.locator(".course-picker").getByText("102 of 102 learned").waitFor();
   await tab("Work");
   await focus.getByText("0 / 30").waitFor();
   await shifts("library", 30);

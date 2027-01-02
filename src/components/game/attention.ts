@@ -4,7 +4,7 @@ import { stages } from "../../economy/district";
 import type { Item } from "../../economy/fabrication";
 import { projectGoal } from "../../economy/household";
 import { pledges } from "../../economy/council";
-import { research, techs } from "../../economy/knowledge";
+import { subjects, type Subject } from "../../economy/knowledge";
 import { boroughs, type Borough } from "../../economy/metropolis";
 import { Need } from "../../economy/needs";
 import { t } from "../../i18n/game";
@@ -50,13 +50,17 @@ export function councilPrimary() {
   );
 }
 
-export function featuredResearch() {
-  const school = district.academy();
-  if (school.plan.length || scholarshipOffered()) return;
-  return techs.find((id) => {
-    const { prior, points } = research[id];
-    return !district.learned(id) && (!prior || district.learned(prior)) && school.points >= points;
-  });
+export function featuredResearch(tree: "engineering" | "science" | "both") {
+  if (scholarshipOffered()) return;
+  const { plan, engineering, points } = district.academy();
+  const ready = (s: Subject) =>
+    s.tree !== "skill" &&
+    (tree === "both" || tree === s.tree) &&
+    (s.tree === "science" || !plan.length) &&
+    !district.knows(s) &&
+    !district.requirements(s).length &&
+    (s.tree === "science" ? points : engineering) >= district.learningCost(s);
+  return subjects.find(ready)?.id;
 }
 
 export function improvementReady() {

@@ -109,6 +109,9 @@ export function useCitySound() {
       else if (city.metro.current !== previous.metro.current) cue("travel");
       else if (
         city.academy.tech.length > previous.academy.tech.length ||
+        city.academy.theories.length > previous.academy.theories.length ||
+        city.academy.papers.length > previous.academy.papers.length ||
+        city.academy.manuals.length > previous.academy.manuals.length ||
         city.academy.books.length > previous.academy.books.length ||
         city.academy.perks.length > previous.academy.perks.length
       )

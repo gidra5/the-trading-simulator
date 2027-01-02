@@ -48,12 +48,24 @@ export function createProgression(graph: ProgressionGraph) {
     goals.forEach(visit);
     return [...result];
   };
+  // Standalone skill graphs (including the exchange simulator) have no
+  // district. A live game binds the two other trees here.
+  const [training, connect] = createSignal({
+    ready: (_node: N): boolean => true,
+    factor: (_node: N): number => 1,
+  });
+  const target = (node: N, metric: M) => {
+    const amount = graph[node].milestones[metric]!;
+    if (metric === M.SeedKits || metric === M.LunchOrders || amount === 1) return amount;
+    return Math.max(1, Math.round(amount * training().factor(node)));
+  };
   const getStatus = (node: N): Status => {
     if (isComplete(node)) return "complete";
     if (!frontier().includes(node)) return "inaccessible";
     if (!origin()) return "available";
+    if (!training().ready(node)) return "accessible";
     const goals = graph[node].milestones;
-    return (Object.keys(goals) as M[]).every((k) => metrics()[k] >= goals[k]!) ? "available" : "accessible";
+    return (Object.keys(goals) as M[]).every((k) => metrics()[k] >= target(node, k)) ? "available" : "accessible";
   };
   const complete = (node: N) => {
     setCompleted((current) => new Set(current).add(node));
@@ -130,6 +142,8 @@ export function createProgression(graph: ProgressionGraph) {
     frontier,
     metrics,
     scheduler,
+    connect,
+    target,
     addMetric,
     restore,
     snapshot,

@@ -5,7 +5,7 @@ import { createDistrict, cycleMs, goods } from "../src/economy/district";
 import { validFabrication } from "../src/economy/fabrication";
 import { createInventory, Resource } from "../src/economy/inventory";
 import { channels, newBrand, opening, signatures, terms, validBrand, visit } from "../src/economy/editions";
-import { techs } from "../src/economy/knowledge";
+import { techs, theories } from "../src/economy/knowledge";
 
 const setup = () =>
   createRoot(() => {
@@ -20,8 +20,7 @@ const setup = () =>
     city.found("builder", "Ellis");
     for (const g of goods) inventory.addResource(g, 150);
     const bench = city.fabrication;
-    city.study(5000);
-    for (const tech of techs) city.learn(tech);
+    city.restore({ ...city.state(), academy: { ...city.academy(), tech: [...techs], theories: [...theories] } });
     const advance = (n: number) => city.advance((city.state().cycle + n) * cycleMs);
     const cash = () => inventory.resources().Money;
     const master = () => {

@@ -55,11 +55,12 @@ test("rail rush pays once on the final qualifying delivery and keeps play open a
 });
 
 test("a successor keeps a family book and the founding record without inheriting the buildings or debt", () => {
-  const { city, inventory } = start(ProgressionNode.Science, ProgressionNode.Publishing);
+  const { city, inventory } = start(ProgressionNode.Engineering, ProgressionNode.Publishing);
   city.found("classic", "Kit");
   city.build(274, "mill");
   city.restore({ ...city.state(), stage: 3, deliveries: 20 });
-  city.study(500);
+  city.practice(200);
+  city.study(40);
   city.learn("apprentices");
   city.learn("library");
   city.publish("apprentices");

@@ -4,7 +4,7 @@ import { roles } from "../../economy/company";
 import { stages } from "../../economy/district";
 import { principals } from "../../economy/finance";
 import { invitations } from "../../economy/jobs";
-import { bookCost, program, research } from "../../economy/knowledge";
+import { bookCost, theories } from "../../economy/knowledge";
 import { t } from "../../i18n/game";
 import { online } from "../../partners/online";
 import { careerPaths, ProgressionNode, type CareerPath } from "../../progression/data";
@@ -100,19 +100,21 @@ function nextAction(path: CareerPath): { tab: Destination; hint: string } | null
       return { tab: "invest", hint: t("work.next.certificate", { amount: formatMoney(amount), cycle: cycle + 12 }) };
     }
     case ProgressionNode.Science: {
-      const { tech, books } = district.academy();
-      const next = program("library", tech)[0];
-      if (next)
+      const { theories: known, papers } = district.academy();
+      const paper = known.find((id) => !papers.includes(id));
+      if (paper && actor.progression.isComplete(ProgressionNode.Publishing))
         return {
           tab: "school",
-          hint: t("work.next.study", { subject: t(`school.tech.${next}`), points: research[next].points }),
+          hint: t("work.next.publish", { subject: t(`school.theory.${paper}`), points: bookCost }),
         };
-      if (!actor.progression.isComplete(ProgressionNode.Publishing)) return null;
-      const book = tech.find((id) => !books.includes(id));
+      const next = theories.find((id) => !known.includes(id) && !district.requirements({ tree: "science", id }).length);
       return {
         tab: "school",
-        hint: book
-          ? t("work.next.publish", { subject: t(`school.tech.${book}`), points: bookCost })
+        hint: next
+          ? t("work.next.study", {
+              subject: t(`school.theory.${next}`),
+              points: district.learningCost({ tree: "science", id: next }),
+            })
           : t("work.next.subject"),
       };
     }

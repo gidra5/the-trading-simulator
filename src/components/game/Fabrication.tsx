@@ -15,7 +15,7 @@ import {
 } from "lucide-solid";
 import { Dynamic } from "solid-js/web";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
-import { goods, type Cargo } from "../../economy/district";
+import { goods, isRawGood, type Cargo } from "../../economy/district";
 import { items, rawBatchCost, recipes, trades, type Item } from "../../economy/fabrication";
 import { program } from "../../economy/knowledge";
 import { canProduce, workshopSkills } from "../../progression/actions";
@@ -28,7 +28,7 @@ import {
   type createWorkshop,
   type Project,
 } from "./workshop";
-import { ProgressionNode as N } from "../../progression/data";
+import { handSkills, ProgressionNode as N } from "../../progression/data";
 import { actor, district } from "../../routes/game/state";
 import { t } from "../../i18n/game";
 import { Radio } from "../../ui-kit/Radio";
@@ -54,7 +54,11 @@ const icons = {
 const stations = ["materials", ...trades] as const;
 const options = () =>
   stations
-    .filter((s) => s === "materials" || trained(workshopSkills[s]))
+    .filter((s) =>
+      s === "materials"
+        ? goods.some((g) => !isRawGood(g) && district.canUse(handSkills[g]))
+        : district.canUse(workshopSkills[s]),
+    )
     .map((value) => ({ value, label: t(`bench.${value}`) }));
 const canOrder = () => trained(N.Artisan) && (Object.keys(f.request()) as Item[]).every(knownProduct);
 const itemName = (item: Item) => t(`bench.${item}`);
@@ -247,7 +251,8 @@ export function Fabrication(props: {
   quiet: boolean;
   children: JSX.Element;
 }) {
-  const [station, pick] = props.workshop.station;
+  const [selectedStation, pick] = props.workshop.station;
+  const station = () => (options().some((option) => option.value === selectedStation()) ? selectedStation() : "bakery");
   const trade = () => {
     const selected = station();
     return selected === "materials" ? "bakery" : selected;
@@ -289,7 +294,9 @@ export function Fabrication(props: {
       announce(t("bench.sold", { name: itemName(i), count: units, amount: formatMoney(amount) }));
   };
   const tools = () => 2 * (f.bench().tools + 1);
-  const specialty = createMemo(() => items.filter((i) => recipes[i].trade === trade() && canProduce(i, trained)));
+  const specialty = createMemo(() =>
+    items.filter((i) => recipes[i].trade === trade() && canProduce(i, district.canUse)),
+  );
   const available = createMemo(() => specialty().filter(f.known));
   const projectActionable = () => {
     const current = project();
@@ -325,9 +332,9 @@ export function Fabrication(props: {
               <Show when={suggestion()}>
                 {(subject) => (
                   <p>
-                    {trained(N.Science)
+                    {district.engineer()
                       ? t("bench.discover", { name: t(`school.tech.${subject()}`) })
-                      : t("bench.explore", { name: t("progression.node.title.Science") })}
+                      : t("bench.explore", { name: t("progression.node.title.Engineering") })}
                   </p>
                 )}
               </Show>

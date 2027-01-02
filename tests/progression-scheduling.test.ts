@@ -262,7 +262,12 @@ test("an apprentice must know how to make every intermediate component", () => {
   } = g;
   d.found("classic", "Jo");
   [N.Apprentices, N.Laboratory, N.ResearchPlan].forEach(p.grant);
-  d.study(10000);
+  d.study(500);
+  d.practice(1500);
+  d.learn("machining");
+  d.analyze("mathematics");
+  d.analyze("physics");
+  d.analyze("dynamics");
   for (const tech of ["sanitation", "textiles", "automation"] as const) d.planResearch(tech);
   d.fabrication.assign("dressing");
   expect(d.fabrication.bench().line).toBeNull();

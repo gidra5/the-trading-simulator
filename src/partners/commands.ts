@@ -17,7 +17,7 @@ import {
 import { clothes, houses, improvements } from "../economy/household";
 import { Resource, resourceValues } from "../economy/inventory";
 import { jobs } from "../economy/jobs";
-import { branches, opportunities, techs } from "../economy/knowledge";
+import { branches, opportunities, techs, theories, validSubject } from "../economy/knowledge";
 import { wageBands } from "../economy/logistics";
 import { boroughs, ordinances, wonders } from "../economy/metropolis";
 import { Need } from "../economy/needs";
@@ -276,6 +276,10 @@ function registry(game: Game) {
     d,
     {
       learn: [tech],
+      analyze: [one(theories)],
+      calculate: [tech],
+      derive: [one(theories)],
+      write: [validSubject],
       publish: [tech],
       licensePatent: [area, tech],
       fieldTrial: [one(branches)],

@@ -5,7 +5,7 @@ import { createDistrict, cycleMs, goods } from "../src/economy/district";
 import { createInventory, Resource } from "../src/economy/inventory";
 import { items, validFabrication } from "../src/economy/fabrication";
 import { createNeeds, Need } from "../src/economy/needs";
-import { techs } from "../src/economy/knowledge";
+import { techs, theories } from "../src/economy/knowledge";
 const start = () =>
   createRoot(() => {
     const inv = createInventory();
@@ -61,8 +61,7 @@ test("an engineer runs exactly one real operation per cycle and stops on dismiss
   d.hire("engineer");
   d.advance(6 * cycleMs);
   expect(b.lot("bread").units).toBe(2);
-  d.study(5000);
-  for (const tech of techs) d.learn(tech);
+  d.restore({ ...d.state(), academy: { ...d.academy(), tech: [...techs], theories: [...theories] } });
   for (const i of items) expect(b.known(i)).toBe(true);
   b.assign("tram");
   d.advance(25 * cycleMs);
@@ -125,8 +124,7 @@ test("one loaf restores food and calm at the batch grade and can't be sold after
 test("jars, soap and first aid restore their advertised needs without spending raw goods twice", () => {
   const { b, d, inv } = start();
   const person = resident();
-  d.study(5000);
-  for (const tech of techs) d.learn(tech);
+  d.restore({ ...d.state(), academy: { ...d.academy(), tech: [...techs], theories: [...theories] } });
   for (const item of ["flour", "preserves", "herbs", "herbs", "solvent", "solvent", "soap", "remedy"] as const)
     b.craft(item);
   expect(b.supplies()).toEqual(["preserves", "soap", "remedy"]);
@@ -153,8 +151,7 @@ test("jars, soap and first aid restore their advertised needs without spending r
 
 const industrial = () => {
   const state = start();
-  state.d.study(5000);
-  for (const tech of techs) state.d.learn(tech);
+  state.d.restore({ ...state.d.state(), academy: { ...state.d.academy(), tech: [...techs], theories: [...theories] } });
   return state;
 };
 

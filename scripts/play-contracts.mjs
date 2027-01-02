@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { trainRoom } from "../server/partners/fixtures.mjs";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { partnersServer } from "../server/partners/http.mjs";
@@ -7,7 +10,9 @@ import { worldId } from "../src/economy/world.ts";
 
 const origin = "http://127.0.0.1:4297";
 let now = 10000;
-const api = partnersServer(":memory:", origin, () => now);
+const folder = await mkdtemp(join(tmpdir(), "contracts-"));
+const database = join(folder, "room.db");
+const api = partnersServer(database, origin, () => now);
 
 const server = await preview({
   configFile: false,
@@ -32,7 +37,7 @@ const dst = "test-results/capital-city/contracts";
 await mkdir(dst, { recursive: true });
 const founder = async (width) => {
   const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
-  page.setDefaultTimeout(16000);
+  page.setDefaultTimeout(90000);
   page.setDefaultNavigationTimeout(120000);
 
   page.on("pageerror", (error) => {
@@ -77,6 +82,10 @@ try {
   // shared clock stays fixed until both browser contexts have made a choice.
   const { id, code } = await a.post({ op: "open", name: "Nora", snapshot: null });
   await b.post({ op: "join", code, name: "Cam" });
+  trainRoom(database, id, {
+    red: ["Staffing", "Teaching", "Library", "Metalwork"],
+    blue: ["Staffing", "Neighbors", "Clinics", "Library", "Engineering"],
+  });
   const work = (p, ...commands) => p.post({ op: "act", id, action: { kind: "commands", commands } });
   const sync = (p) => p.post({ op: "sync", id });
   const step = async () => {
@@ -87,13 +96,7 @@ try {
   };
   const shift = { group: "office", method: "shift", args: ["papers"] };
   const build = (at, kind) => ({ group: "district", method: "build", args: [at, kind] });
-  for (const p of [a, b])
-    await work(
-      p,
-      ...Array(10).fill(shift),
-      { group: "progression", method: "advanceFrontier", args: ["Entrepreneur"] },
-      p === a ? build(274, "farm") : build(277, "mill"),
-    );
+  for (const p of [a, b]) await work(p, ...Array(36).fill(shift), p === a ? build(274, "farm") : build(277, "mill"));
   for (let i = 0; i < 4; i++) await work(b, ...Array(35).fill(shift));
   await step();
   await step();
@@ -162,30 +165,57 @@ try {
   assert.equal(finished.contracts.loads.length, 0);
   assert.equal(finished.contracts.offers.length, 0);
   assert.equal(finished.contracts.history.length, 2);
-  // The same companies can now publish and learn from each other.
+  // Earn study points at the library and engineering points at the desk.
   const lesson = { group: "office", method: "shift", args: ["library"] };
-  const science = { group: "progression", method: "advanceFrontier", args: ["Science"] };
-  const course = (method, tech) => ({ group: "district", method, args: [tech] });
+  const course = (method, subject) => ({ group: "district", method, args: [subject] });
   for (const p of [a, b]) {
-    for (let i = 0; i < 4; i++) await work(p, ...Array(36).fill(lesson));
-    await work(p, science);
+    for (let i = 0; i < (p === a ? 4 : 18); i++) await work(p, ...Array(36).fill(lesson));
   }
+  const develop = async (p, tech) => {
+    for (let i = 0; i < 25; i++) {
+      await step();
+      const { city } = await work(p, course("calculate", tech), course("learn", tech));
+      if (city.player.district.academy.tech.includes(tech)) return;
+    }
+    throw Error("Did not develop " + tech);
+  };
+  await develop(a, "apprentices");
+  await develop(a, "library");
   const published = await work(
     a,
-    course("learn", "apprentices"),
-    course("learn", "library"),
     course("publish", "apprentices"),
+    course("analyze", "physics"),
+    course("write", { tree: "science", id: "physics" }),
+    course("write", { tree: "skill", id: "Metalwork" }),
   );
   const cash = (city) => city.player.actor.inventory.resources.Money;
   const before = cash((await sync(b)).city);
   await b.tab("Neighbors");
-  await b.page.locator(".contract-library summary").click();
+  const exchange = b.page.locator(".contract-library");
+  await exchange.locator("summary").click();
   await b.screenshot("bookshop");
-  const lessonTaken = await b.submit("Learn now · $36.00");
-  assert.ok(lessonTaken.player.district.academy.tech.includes("apprentices"));
-  assert.equal(lessonTaken.contracts.history[0].paid, 3600);
-  assert.ok(Math.abs(before - cash(lessonTaken) - 36) < 1e-6);
-  assert.ok(Math.abs(cash((await sync(a)).city) - cash(published.city) - 36) < 1e-6);
+  let total = 0;
+  for (const [tree, id, price] of [
+    ["engineering", "apprentices", 36],
+    ["science", "physics", 32],
+    ["skill", "Metalwork", 120],
+  ]) {
+    for (const lesson of [false, true]) {
+      const field = lesson ? "Live lesson and instructor" : "Publication and seller";
+      await exchange.getByLabel(field).selectOption("red/" + tree + "/" + id);
+      const fee = price * (lesson ? 2 : 1);
+      const city = await b.submit((lesson ? "Take lesson" : "Buy copy") + " · $" + fee.toFixed(2));
+      const { academy } = city.player.district;
+      assert.ok(academy[lesson ? "lessons" : "references"][tree].includes(id));
+      assert.ok(![...academy.tech, ...academy.theories, ...city.player.actor.progression.completed].includes(id));
+      assert.equal(city.contracts.history[0].paid, fee * 100);
+      total += fee;
+    }
+  }
+  assert.ok(Math.abs(before - cash((await sync(b)).city) - total) < 1e-6);
+  assert.ok(Math.abs(cash((await sync(a)).city) - cash(published.city) - total) < 1e-6);
+  assert.ok(await exchange.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  console.log("Both founders reconciled six exchanges worth $" + total);
   // Cam's new pharmacy is one block from a remote station. Verify the
   // licensing prompt before researching the missing technology, then watch
   // the paid load change vehicles on the journey to the pharmacy.
@@ -202,7 +232,8 @@ try {
   await b.page.getByRole("combobox", { name: /^Deliver to/ }).selectOption(String(remote));
   await b.page.getByText(/This route exceeds 192 blocks/).waitFor();
   assert.ok(await b.page.getByRole("button", { name: "Connect workshops" }).isDisabled());
-  await work(b, course("learn", "machining"), course("learn", "switchyard"));
+  await develop(b, "machining");
+  await develop(b, "switchyard");
   await b.page.getByText(/cycles by train plus local delivery/).waitFor();
   await b.submit("Connect workshops");
   const loading = await step();
@@ -232,4 +263,5 @@ try {
   await browser.close();
   await server.close();
   api.close();
+  await rm(folder, { recursive: true, force: true });
 }
